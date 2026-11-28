@@ -28,10 +28,13 @@ const NOTES: Record<ScriptView, string> = {
 
 interface Props {
   flowId: number;
+
+  /** While the flow executes: nothing here puts it back. */
+  isReadOnly: boolean;
 }
 
 /** The Script tab: the flow's file, what changed in it since the last commit, and its commits. */
-export function WorkflowScriptComponent({ flowId }: Props) {
+export function WorkflowScriptComponent({ flowId, isReadOnly }: Props) {
   const { scriptView, setScriptView } = useWorkflowStore();
   const { data: status } = RepositoryHooks.useRepositoryStatus();
   const { data: script, isLoading, error } = FlowPartHooks.useFlowScript(flowId);
@@ -109,6 +112,7 @@ export function WorkflowScriptComponent({ flowId }: Props) {
             severity="danger"
             outlined
             loading={discard.isPending}
+            disabled={isReadOnly}
             tooltip="Puts the flow back as it was at the last commit"
             tooltipOptions={{ position: "bottom" }}
             onClick={askToDiscard}
@@ -148,7 +152,12 @@ export function WorkflowScriptComponent({ flowId }: Props) {
       )}
 
       {scriptView === "changes" && <FlowChangesComponent flowId={flowId} />}
-      {scriptView === "history" && <FlowHistoryComponent flowId={flowId} />}
+      {scriptView === "history" && (
+        <FlowHistoryComponent
+          flowId={flowId}
+          isReadOnly={isReadOnly}
+        />
+      )}
     </div>
   );
 }

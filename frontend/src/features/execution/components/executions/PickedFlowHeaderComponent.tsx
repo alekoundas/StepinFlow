@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "primereact/button";
 
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import type { FlowExecutionSummaryDto } from "@/shared/models/database/flow-execution-summary-dto";
 import OutcomeStripComponent from "@/features/execution/components/executions/OutcomeStripComponent";
 
@@ -9,11 +10,12 @@ interface Props {
 
   /** One of its executions is going now, and stays when the rest are deleted. */
   isExecuting: boolean;
+  isAnotherExecuting: boolean;
   onDeleteExecutions: () => void;
 }
 
 /** The flow picked on the left, and the ways on from here: its editor, its execution page, and clearing out its executions. */
-export default function PickedFlowHeaderComponent({ summary, isExecuting, onDeleteExecutions }: Props) {
+export default function PickedFlowHeaderComponent({ summary, isExecuting, isAnotherExecuting, onDeleteExecutions }: Props) {
   const navigate = useNavigate();
 
   let deletable = summary.runCount;
@@ -44,13 +46,16 @@ export default function PickedFlowHeaderComponent({ summary, isExecuting, onDele
           outlined
           onClick={() => navigate(`/workflow/${summary.flowId}`)}
         />
-        <Button
-          type="button"
-          label="Execute"
-          icon="pi pi-play"
-          size="small"
-          onClick={() => navigate(`/execution/${summary.flowId}`)}
-        />
+        <DisabledTooltipComponent tooltip={isAnotherExecuting ? "Another flow is executing" : null}>
+          <Button
+            type="button"
+            label={isExecuting ? "Executing" : "Execute"}
+            icon={isExecuting ? "pi pi-spin pi-spinner" : "pi pi-play"}
+            size="small"
+            disabled={isAnotherExecuting}
+            onClick={() => navigate(`/execution/${summary.flowId}`)}
+          />
+        </DisabledTooltipComponent>
       </div>
     </div>
   );

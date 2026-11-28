@@ -5,6 +5,7 @@ import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
 
 import { ActionsMenuComponent } from "@/shared/components/ActionsMenuComponent";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import StatusPillComponent from "@/shared/components/StatusPillComponent";
 import { ExecutionStatusEnum } from "@/shared/enums/backend/execution/execution-status-enum";
 import type { FlowDto } from "@/shared/models/database/flow-dto";
@@ -15,6 +16,7 @@ import FlowHealthBadgeComponent from "@/features/flow/components/FlowHealthBadge
 import { useDeleteFlow } from "@/features/flow/hooks/use-delete-flow";
 import { FlowHealthHooks } from "@/features/flow/hooks/use-flow-health";
 import { ExecutionHooks } from "@/features/execution/hooks/use-execution";
+import { useIsExecuting } from "@/features/execution/hooks/use-is-executing";
 import UncommittedBadgeComponent from "@/features/repository/components/UncommittedBadgeComponent";
 import { RepositoryFormat } from "@/features/repository/repository-format";
 
@@ -41,6 +43,10 @@ export function FlowDataTableComponent({
   const deleteFlow = useDeleteFlow();
   const health = FlowHealthHooks.useFlowHealth();
   const { data: summaries } = ExecutionHooks.useFlowExecutionSummaries();
+
+  // One flow executes at a time: its row opens it as it goes, and no other row can start one.
+  const isExecuting = useIsExecuting();
+  const { data: engine } = ExecutionHooks.useExecutionState();
 
   // Undefined until they arrive, so a row does not say "Never executed" for a moment first.
   const executions = summaries
@@ -102,36 +108,48 @@ export function FlowDataTableComponent({
         />
         <Column
           align="right"
-          body={(row: FlowDto) => (
-            // The menu's items are in a portal, and React still bubbles their clicks up to the row.
-            <div
-              className="flex align-items-center justify-content-end gap-1"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Button
-                type="button"
-                label="Execute"
-                icon="pi pi-play"
-                size="small"
-                severity="secondary"
-                outlined
-                aria-label={`Execute ${row.name}`}
-                onClick={() => navigate(`/execution/${row.id}`)}
-              />
-              <ActionsMenuComponent
-                id={row.id}
-                onClone={(id) => navigate(`/flows/${id}/clone`)}
-                onDelete={() => deleteFlow(row)}
-                extraActions={[
-                  {
-                    label: "Settings",
-                    icon: "pi pi-cog",
-                    command: (id) => navigate(`/flows/${id}/edit`),
-                  },
-                ]}
-              />
-            </div>
-          )}
+          body={(row: FlowDto) => {
+            const isRowExecuting = isExecuting && engine?.flowId === row.id;
+            const isAnotherExecuting = isExecuting && engine?.flowId !== row.id;
+            const label = isRowExecuting ? "Executing" : "Execute";
+
+            return (
+              // The menu's items are in a portal, and React still bubbles their clicks up to the row.
+              <div
+                className="flex align-items-center justify-content-end gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <DisabledTooltipComponent tooltip={isAnotherExecuting ? "Another flow is executing" : null}>
+                  <Button
+                    type="button"
+                    label={label}
+                    icon={isRowExecuting ? "pi pi-spin pi-spinner" : "pi pi-play"}
+                    size="small"
+                    severity="secondary"
+                    outlined
+                    aria-label={`${label} ${row.name}`}
+                    disabled={isAnotherExecuting}
+                    onClick={() => navigate(`/execution/${row.id}`)}
+                  />
+                </DisabledTooltipComponent>
+                <DisabledTooltipComponent tooltip={isRowExecuting ? "This flow is executing" : null}>
+                  <ActionsMenuComponent
+                    id={row.id}
+                    onClone={(id) => navigate(`/flows/${id}/clone`)}
+                    onDelete={() => deleteFlow(row)}
+                    extraActions={[
+                      {
+                        label: "Settings",
+                        icon: "pi pi-cog",
+                        command: (id) => navigate(`/flows/${id}/edit`),
+                      },
+                    ]}
+                    isDisabled={isRowExecuting}
+                  />
+                </DisabledTooltipComponent>
+              </div>
+            );
+          }}
         />
       </DataTable>
     </div>

@@ -15,10 +15,13 @@ const MUTED: CSSProperties = { color: "var(--text-color-secondary)" };
 
 interface Props {
   flowId: number;
+
+  /** While the flow executes: no version is brought back. */
+  isReadOnly: boolean;
 }
 
 /** The commits that changed the flow, newest first, and what the picked one changed. */
-export default function FlowHistoryComponent({ flowId }: Props) {
+export default function FlowHistoryComponent({ flowId, isReadOnly }: Props) {
   const { data: commits, isLoading, error } = RepositoryHooks.useFlowRepositoryHistory(flowId);
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -72,6 +75,7 @@ export default function FlowHistoryComponent({ flowId }: Props) {
         <CommitDetailComponent
           flowId={flowId}
           sha={sha}
+          isReadOnly={isReadOnly}
         />
       </div>
     </div>
@@ -124,9 +128,10 @@ function CommitRowComponent({ commit, isPicked, onPick }: RowProps) {
 interface DetailProps {
   flowId: number;
   sha: string;
+  isReadOnly: boolean;
 }
 
-function CommitDetailComponent({ flowId, sha }: DetailProps) {
+function CommitDetailComponent({ flowId, sha, isReadOnly }: DetailProps) {
   const { data: detail, isLoading, error } = RepositoryHooks.useFlowRepositoryCommit(flowId, sha);
   const { data: status } = RepositoryHooks.useRepositoryStatus();
   const { restore } = RepositoryHooks.useBringBackFlow(flowId);
@@ -197,6 +202,7 @@ function CommitDetailComponent({ flowId, sha }: DetailProps) {
           size="small"
           outlined
           loading={restore.isPending}
+          disabled={isReadOnly}
           tooltip="Brings the flow back to how it was after this commit, as an uncommitted change"
           tooltipOptions={{ position: "bottom" }}
           onClick={askToRestore}

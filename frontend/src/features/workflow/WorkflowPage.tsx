@@ -6,6 +6,8 @@ import { WorkflowHeaderComponent } from "@/features/workflow/components/Workflow
 import { WorkflowEditorComponent } from "@/features/workflow/components/WorkflowEditorComponent";
 import ExportFlowDialogComponent from "@/features/flow-script/components/ExportFlowDialogComponent";
 import { FlowHooks } from "@/features/flow/hooks/use-flow";
+import { ExecutionHooks } from "@/features/execution/hooks/use-execution";
+import { useIsExecuting } from "@/features/execution/hooks/use-is-executing";
 
 export default function WorkflowPage() {
   const { id } = useParams<{
@@ -30,6 +32,12 @@ export default function WorkflowPage() {
   } = useWorkflowStore();
   const { data: flow } = FlowHooks.useFlow(flowId ?? null);
   const [isExporting, setIsExporting] = useState(false);
+
+  // One flow executes at a time: its own editor changes nothing meanwhile, and no other can start.
+  const isExecuting = useIsExecuting();
+  const { data: engine } = ExecutionHooks.useExecutionState();
+  const isFlowExecuting = isExecuting && engine?.flowId === flowId;
+  const isAnotherFlowExecuting = isExecuting && engine?.flowId !== flowId;
 
   // The selection lives in a store that outlives this page. A flow opened here, from the list or
   // by going back to another, starts with nothing selected, on its Flow tab and with its own
@@ -72,6 +80,8 @@ export default function WorkflowPage() {
     >
       <WorkflowHeaderComponent
         flow={flow}
+        isExecuting={isFlowExecuting}
+        isAnotherExecuting={isAnotherFlowExecuting}
         onExport={() => setIsExporting(true)}
         onExecute={() => navigate(`/execution/${id}`)}
       />
@@ -91,6 +101,7 @@ export default function WorkflowPage() {
           key={flowId}
           flowId={flowId}
           flow={flow}
+          isReadOnly={isFlowExecuting}
         />
       )}
     </div>

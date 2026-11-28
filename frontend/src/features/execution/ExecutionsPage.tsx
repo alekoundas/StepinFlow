@@ -29,6 +29,7 @@ export default function ExecutionsPage() {
   const selectedFlowId = Number(searchParams.get("flow")) || null;
   const picked = summaries?.find((x) => x.flowId === selectedFlowId);
   const isPickedExecuting = !!picked && live?.flowId === picked.flowId;
+  const isAnotherExecuting = live !== null && !isPickedExecuting;
 
   const select = (flowId: number | null) => {
     setSearchParams(flowId === null ? {} : { flow: String(flowId) }, { replace: true });
@@ -98,6 +99,7 @@ export default function ExecutionsPage() {
             <PickedFlowHeaderComponent
               summary={picked}
               isExecuting={isPickedExecuting}
+              isAnotherExecuting={isAnotherExecuting}
               onDeleteExecutions={() => deleteAll(picked, isPickedExecuting)}
             />
           )}

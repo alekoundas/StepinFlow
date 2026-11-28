@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { classNames } from "primereact/utils";
+import { Message } from "primereact/message";
 import { ScrollPanel } from "primereact/scrollpanel";
 import { Splitter, SplitterPanel } from "primereact/splitter";
 
@@ -29,6 +30,9 @@ import type { WorkflowPartSelection } from "@/features/workflow/components/Workf
 interface Props {
   flowId: number;
   flow: FlowDto | undefined;
+
+  /** While the flow executes: it is read, and nothing changes it. */
+  isReadOnly: boolean;
 }
 
 /**
@@ -39,7 +43,7 @@ interface Props {
  * The Flow tab is hidden rather than unmounted while another is open, so the tree keeps the
  * branches that were open and a half-edited step keeps its edits.
  */
-export function WorkflowEditorComponent({ flowId, flow }: Props) {
+export function WorkflowEditorComponent({ flowId, flow, isReadOnly }: Props) {
   const activeTab = useWorkflowStore((x) => x.activeTab);
   const setActiveTab = useWorkflowStore((x) => x.setActiveTab);
   const treeZoom = useWorkflowStore((x) => x.treeZoom);
@@ -66,6 +70,14 @@ export function WorkflowEditorComponent({ flowId, flow }: Props) {
 
     setActiveTab(tab);
   };
+
+  const readOnlyMessage = isReadOnly && (
+    <Message
+      severity="info"
+      text="This flow is executing. It can be edited again once the execution ends."
+      className="w-full justify-content-start mb-3"
+    />
+  );
 
   return (
     <div className="flex flex-column flex-1 min-h-0">
@@ -106,7 +118,10 @@ export function WorkflowEditorComponent({ flowId, flow }: Props) {
                 {/* zoom rather than a font size: the rows' padding, icons and thumbnails are in rem
                     and would not follow. */}
                 <div style={{ zoom: treeZoom / 100 }}>
-                  <DataTreeComponent flowId={flowId} />
+                  <DataTreeComponent
+                    flowId={flowId}
+                    isReadOnly={isReadOnly}
+                  />
                 </div>
               </ScrollPanel>
             </div>
@@ -170,9 +185,14 @@ export function WorkflowEditorComponent({ flowId, flow }: Props) {
               className={classNames("flex-1", { hidden: !showsStepForm })}
               style={{ minHeight: 0 }}
             >
-              <div className="p-4">
+              {/* A disabled fieldset turns off every button and field inside it. */}
+              <fieldset
+                disabled={isReadOnly}
+                className="p-4 m-0 border-none min-w-0"
+              >
+                {readOnlyMessage}
                 <WorkflowContentComponent />
-              </div>
+              </fieldset>
             </ScrollPanel>
 
             {!showsStepForm && flow && (
@@ -180,7 +200,11 @@ export function WorkflowEditorComponent({ flowId, flow }: Props) {
                 className="flex-1"
                 style={{ minHeight: 0 }}
               >
-                <div className="p-4">
+                <fieldset
+                  disabled={isReadOnly}
+                  className="p-4 m-0 border-none min-w-0"
+                >
+                  {readOnlyMessage}
                   {activeTab === "areas" && (
                     <FlowAreaPanelComponent
                       flow={flow}
@@ -211,7 +235,7 @@ export function WorkflowEditorComponent({ flowId, flow }: Props) {
                       uses={uses}
                     />
                   )}
-                </div>
+                </fieldset>
               </ScrollPanel>
             )}
           </SplitterPanel>
@@ -219,7 +243,10 @@ export function WorkflowEditorComponent({ flowId, flow }: Props) {
 
         {isScript && (
           <ScrollPanel className="h-full">
-            <WorkflowScriptComponent flowId={flowId} />
+            <WorkflowScriptComponent
+              flowId={flowId}
+              isReadOnly={isReadOnly}
+            />
           </ScrollPanel>
         )}
       </div>

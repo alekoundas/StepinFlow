@@ -17,6 +17,7 @@ interface Props {
   onDelete?: (id: number) => void;
   // Anything that is not edit/clone/delete, rather than overloading one of those.
   extraActions?: ExtraAction[];
+  isDisabled?: boolean;
 }
 
 export function ActionsMenuComponent({
@@ -25,6 +26,7 @@ export function ActionsMenuComponent({
   onClone,
   onDelete,
   extraActions,
+  isDisabled = false,
 }: Props) {
   const menuRef = useRef<Menu>(null);
   const menuItems: MenuItem[] = [];
@@ -65,6 +67,7 @@ export function ActionsMenuComponent({
         type="button"
         icon="pi pi-ellipsis-v"
         text
+        disabled={isDisabled}
         onClick={(e) => menuRef.current?.toggle(e)}
       />
       <Menu

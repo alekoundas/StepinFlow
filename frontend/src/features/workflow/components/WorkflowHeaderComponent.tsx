@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Button } from "primereact/button";
 
 import type { FlowDto } from "@/shared/models/database/flow-dto";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import { useFlowValidation } from "@/features/flow/hooks/use-flow-validation";
 import { useWorkflowStore } from "@/features/workflow/store/workflow-store";
 import RepositoryChipComponent from "@/features/repository/components/RepositoryChipComponent";
@@ -9,6 +10,10 @@ import { FlowValidation } from "@/features/flow/flow-validation";
 
 interface Props {
   flow: FlowDto | undefined;
+
+  /** This flow is executing: Execute opens it as it goes. */
+  isExecuting: boolean;
+  isAnotherExecuting: boolean;
   onExport: () => void;
   onExecute: () => void;
 }
@@ -17,7 +22,7 @@ interface Props {
  * Where the flow sits, what kind it is, whether it would execute, what is not committed yet, and
  * the things to do with it.
  */
-export function WorkflowHeaderComponent({ flow, onExport, onExecute }: Props) {
+export function WorkflowHeaderComponent({ flow, isExecuting, isAnotherExecuting, onExport, onExecute }: Props) {
   const { data: validation } = useFlowValidation(flow?.id ?? null);
   const { setActiveTab, setScriptView } = useWorkflowStore();
 
@@ -82,12 +87,14 @@ export function WorkflowHeaderComponent({ flow, onExport, onExecute }: Props) {
           severity="secondary"
           outlined
         />
-        <Button
-          label="Execute"
-          icon="pi pi-play"
-          onClick={onExecute}
-          disabled={!flow}
-        />
+        <DisabledTooltipComponent tooltip={isAnotherExecuting ? "Another flow is executing" : null}>
+          <Button
+            label={isExecuting ? "Executing" : "Execute"}
+            icon={isExecuting ? "pi pi-spin pi-spinner" : "pi pi-play"}
+            onClick={onExecute}
+            disabled={!flow || isAnotherExecuting}
+          />
+        </DisabledTooltipComponent>
       </div>
     </header>
   );

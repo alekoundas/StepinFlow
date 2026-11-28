@@ -38,6 +38,9 @@ import type { FlowStepMovePreviewDto } from "@/shared/models/flow-step-move-prev
 
 interface Props {
   flowId: number;
+
+  /** No moves, pastes or enabling: the flow is executing. */
+  isReadOnly: boolean;
 }
 
 // A step and everything under it. A branch belongs to its step, so it is copied with it.
@@ -51,7 +54,7 @@ const isCopyable = (node: TreeNodeDto): boolean =>
 const canBeDisabled = (node: TreeNodeDto): boolean =>
   isCopyable(node) && node.flowStepType !== FlowStepTypeEnum.STAGE_MARKER;
 
-export function DataTreeComponent({ flowId }: Props) {
+export function DataTreeComponent({ flowId, isReadOnly }: Props) {
   const [data, setData] = useState<TreeNodeDto[]>([]);
   const [expandedKeys, setExpandedKeys] = useState<TreeExpandedKeysType>({});
   const {
@@ -543,7 +546,7 @@ export function DataTreeComponent({ flowId }: Props) {
             <IconComponent name="plus" />
             Add step
           </span>
-          {copiedStep && (
+          {copiedStep && !isReadOnly && (
             <Button
               type="button"
               label="Paste here"
@@ -592,7 +595,7 @@ export function DataTreeComponent({ flowId }: Props) {
 
     return (
       <div
-        {...getRowDragProps(treeNodeDto)}
+        {...(isReadOnly ? {} : getRowDragProps(treeNodeDto))}
         className={classNames("relative flex w-full gap-2 cursor-pointer", {
           "opacity-40": draggedKey === treeNodeDto.key,
         })}
@@ -647,7 +650,7 @@ export function DataTreeComponent({ flowId }: Props) {
             }}
           />
         )}
-        {isSelected && canBeDisabled(treeNodeDto) && (
+        {isSelected && canBeDisabled(treeNodeDto) && !isReadOnly && (
           <Button
             type="button"
             label={treeNodeDto.isDisabled ? "Enable" : "Disable"}

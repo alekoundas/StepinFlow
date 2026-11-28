@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Splitter, SplitterPanel } from "primereact/splitter";
 
@@ -26,6 +26,9 @@ export default function ExecutionPage() {
   const [searchParams] = useSearchParams();
   const requestedExecutionId = searchParams.get("executionId");
 
+  // Arrived from the executions list with an execution named, so this is history being read back.
+  const isPastExecution = requestedExecutionId !== null;
+
   const flowId = id ? +id : -1;
 
   const overview = useExecutionStore((x) => x.overview);
@@ -44,6 +47,7 @@ export default function ExecutionPage() {
   const setExecutionSteps = useExecutionStore((x) => x.setExecutionSteps);
   const setRunState = useExecutionStore((x) => x.setRunState);
   const setExecutionId = useExecutionStore((x) => x.setExecutionId);
+  const resetRun = useExecutionStore((x) => x.resetRun);
 
   // The execution being read back, when one was opened from the executions list.
   const [openedExecution, setOpenedExecution] = useState<ExecutionDto | undefined>(
@@ -59,9 +63,21 @@ export default function ExecutionPage() {
   } = ExecutionHooks.useExecution(requestedExecutionId ? +requestedExecutionId : null);
 
   const { data: flow } = FlowHooks.useFlow(flowId > 0 ? flowId : null);
-  const { data: engineState } = ExecutionHooks.useExecutionState();
+  const { data: engineState, isFetchedAfterMount: isEngineStateFresh } = ExecutionHooks.useExecutionState();
 
   useExecutionEvents(flowId);
+
+  // Opens on the execution going now or on nothing. Read, not subscribed, so one that ends while
+  // watched keeps its steps.
+  useLayoutEffect(() => {
+    if (!isPastExecution && useExecutionStore.getState().runState === RunStateEnum.FINISHED) resetRun();
+  }, [flowId, isPastExecution, resetRun]);
+
+  // One that ended with this page closed still looks to be going, until the engine says. Once only.
+  useEffect(() => {
+    if (!isPastExecution && isEngineStateFresh && !engineState?.isRunning) resetRun();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEngineStateFresh]);
 
   // The engine outlives the page, so an execution started before this mounted is still going.
   useEffect(() => {
@@ -83,8 +99,6 @@ export default function ExecutionPage() {
       setExecutionSteps(openedExecution.executionSteps ?? [], openedExecution.errorFlowStepId);
   }, [openedExecution, setExecutionSteps]);
 
-  // Arrived from the executions list with an execution named, so this is history being read back.
-  const isPastExecution = requestedExecutionId !== null;
   const isLive = !isPastExecution && runState !== RunStateEnum.FINISHED;
 
   // Only a past execution can fail to load: a live one builds its rows from the events as they arrive.
