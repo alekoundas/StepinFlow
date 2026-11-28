@@ -373,6 +373,19 @@ machine is offline, and all of it goes to `main.log`. Started from source the ve
 there is nothing to check. macOS needs the app signed first, since Squirrel.Mac refuses an unsigned
 update, and on Linux only an AppImage updates itself.
 
+**What's new** is each release's notes, as the description of its GitHub release has them: written
+for whoever uses the app, and pasted into the draft before it is published. `latest.yml` carries no
+notes, since notes there would win over the description and could not be edited afterwards.
+`electron/ipc/services/whats-new-service.ts` asks GitHub's API for the releases each time, passes
+over every tag that is not `vX.Y.Z`, and keeps a copy of the answer in `release-notes.json` in the
+app's data folder for when GitHub cannot be reached, so an edit on GitHub shows the next time. The
+first start of a new version opens the notes of every version since they were last shown, once
+(`release-notes-shown.txt`), and only when one of them has notes. Home's Updates card has What's new
+for the installed version's notes, and What's in beside Restart to update for the downloaded one's.
+The notes are Markdown, drawn by react-markdown, which leaves raw HTML out; a link shows as its
+words, since opening it would take the app's own window to the page. Started from source there are
+none.
+
 **The icon** is `win.icon` in `package.json`, naming one of the colour schemes in `assets/logo/`.
 Each has the logo as SVG, a simpler SVG for small sizes, a PNG, and an `.ico` that uses the simpler
 drawing at 24 px and under. macOS and Linux would point `mac.icon` and `linux.icon` at the same

@@ -4,6 +4,7 @@ import { ScrollPanel } from "primereact/scrollpanel";
 import { Tooltip } from "primereact/tooltip";
 
 import AutoUpdaterRailBlockComponent from "@/features/auto-updater/components/AutoUpdaterRailBlockComponent";
+import WhatsNewOnStartComponent from "@/features/auto-updater/components/WhatsNewOnStartComponent";
 import AiChatPanelComponent from "@/features/ai/components/AiChatPanelComponent";
 import { AiChatHooks } from "@/features/ai/hooks/use-ai-chat";
 import { useAiChatStore } from "@/features/ai/store/ai-chat-store";
@@ -123,6 +124,7 @@ export default function AppLayout() {
       </main>
 
       <AiChatPanelComponent />
+      <WhatsNewOnStartComponent />
     </div>
   );
 }

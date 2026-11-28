@@ -74,6 +74,15 @@ export interface AutoUpdaterStatus {
   logPath: string;
 }
 
+/** One release's notes, as the description of its GitHub release has them. */
+export interface ReleaseNotes {
+  version: string;
+  // Markdown. Empty when the release was published without notes.
+  body: string;
+  // As an ISO date.
+  publishedAt: string;
+}
+
 export interface MonitorInfo {
   deviceId: string;
   logicalBounds: Electron.Rectangle;

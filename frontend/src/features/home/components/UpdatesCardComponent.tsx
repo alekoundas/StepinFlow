@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "primereact/button";
 import { ProgressBar } from "primereact/progressbar";
 import { Skeleton } from "primereact/skeleton";
@@ -7,7 +8,9 @@ import { ElectronApiService } from "@/shared/services/electron-api-service";
 import { DayAndTime } from "@/shared/utils/day-and-time";
 import { AiFormat } from "@/features/ai/ai-format";
 import { downloadedOf } from "@/features/auto-updater/auto-updater-format";
+import WhatsNewDialogComponent from "@/features/auto-updater/components/WhatsNewDialogComponent";
 import { useAutoUpdaterStatus } from "@/features/auto-updater/hooks/use-auto-updater-status";
+import { useReleaseNotes } from "@/features/auto-updater/hooks/use-release-notes";
 import { useIsExecuting } from "@/features/execution/hooks/use-is-executing";
 import HomeCardComponent from "@/features/home/components/HomeCardComponent";
 import StatTileComponent from "@/features/home/components/StatTileComponent";
@@ -69,6 +72,16 @@ export default function UpdatesCardComponent() {
   const status = useAutoUpdaterStatus();
   const isExecuting = useIsExecuting();
 
+  // Kept while the dialog closes, so it does not empty as it fades.
+  const [notesRange, setNotesRange] = useState<NotesRange>({ fromVersion: null, toVersion: "" });
+  const [isNotesOpen, setIsNotesOpen] = useState(false);
+  const notes = useReleaseNotes(notesRange.fromVersion, notesRange.toVersion, isNotesOpen);
+
+  const showNotes = (range: NotesRange) => {
+    setNotesRange(range);
+    setIsNotesOpen(true);
+  };
+
   if (!status)
     return (
       <HomeCardComponent
@@ -84,6 +97,9 @@ export default function UpdatesCardComponent() {
   const isDownloading = status.state === AutoUpdaterStateEnum.DOWNLOADING;
   const isReady = status.state === AutoUpdaterStateEnum.READY;
   const isSizeKnown = status.totalBytes > 0;
+
+  // Started from source there is no release, so no notes either.
+  const hasNotes = status.state !== AutoUpdaterStateEnum.UNAVAILABLE;
 
   return (
     <HomeCardComponent
@@ -147,6 +163,28 @@ export default function UpdatesCardComponent() {
         </span>
 
         <div className="flex align-items-center flex-none gap-1 ml-auto">
+          {hasNotes && (
+            <Button
+              type="button"
+              label="What's new"
+              size="small"
+              severity="secondary"
+              text
+              onClick={() => showNotes({ fromVersion: null, toVersion: status.currentVersion })}
+            />
+          )}
+
+          {isReady && (
+            <Button
+              type="button"
+              label={`What's in ${status.version}`}
+              size="small"
+              severity="secondary"
+              text
+              onClick={() => showNotes({ fromVersion: status.currentVersion, toVersion: status.version })}
+            />
+          )}
+
           {status.state === AutoUpdaterStateEnum.FAILED && (
             <Button
               type="button"
@@ -182,6 +220,19 @@ export default function UpdatesCardComponent() {
           )}
         </div>
       </div>
+
+      <WhatsNewDialogComponent
+        visible={isNotesOpen}
+        releases={notes.isError ? null : notes.data}
+        isLoading={notes.isLoading}
+        onHide={() => setIsNotesOpen(false)}
+      />
     </HomeCardComponent>
   );
+}
+
+// The installed version's notes, or the downloaded one's with any skipped between.
+interface NotesRange {
+  fromVersion: string | null;
+  toVersion: string;
 }

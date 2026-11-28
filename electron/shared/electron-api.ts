@@ -9,6 +9,7 @@ import type {
   ResultDto,
   SignalReadyResponse,
   AutoUpdaterStatus,
+  ReleaseNotes,
 } from "./types.js";
 
 /**
@@ -42,6 +43,16 @@ export interface ElectronApi {
     check: () => Promise<void>;
     // Closes StepinFlow, installs the downloaded version and opens it again.
     restart: () => Promise<void>;
+  };
+
+  // The notes of the app's GitHub releases, newest first. Null when GitHub cannot be reached and
+  // no copy of an earlier answer is kept.
+  whatsNew: {
+    // Every release after fromVersion up to toVersion, or toVersion's alone without a fromVersion.
+    getNotes: (fromVersion: string | null, toVersion: string) => Promise<ReleaseNotes[] | null>;
+    // At the first start of a new version, those since the notes were last shown. Empty otherwise.
+    getUnshown: () => Promise<ReleaseNotes[]>;
+    markShown: () => Promise<void>;
   };
 
   overlay: {

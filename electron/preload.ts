@@ -11,6 +11,7 @@ type IpcBroadcastMessage<T> =
 type ResultDto<T> = import("./shared/types.js").ResultDto<T>;
 type BackendStatus = import("./shared/types.js").BackendStatus;
 type AutoUpdaterStatus = import("./shared/types.js").AutoUpdaterStatus;
+type ReleaseNotes = import("./shared/types.js").ReleaseNotes;
 type SignalReadyResponse = import("./shared/types.js").SignalReadyResponse;
 type OverlayCaptureResult = import("./shared/types.js").OverlayCaptureResult;
 type ImageEditorOpenRequest =
@@ -38,6 +39,11 @@ const IPC_CHANNELS = {
   AUTO_UPDATER_STATUS_CHANGED: "AUTO_UPDATER_STATUS_CHANGED",
   AUTO_UPDATER_CHECK: "AUTO_UPDATER_CHECK",
   AUTO_UPDATER_RESTART: "AUTO_UPDATER_RESTART",
+
+  // ========== What's new channels ==========
+  WHATS_NEW_GET_NOTES: "WHATS_NEW_GET_NOTES",
+  WHATS_NEW_GET_UNSHOWN: "WHATS_NEW_GET_UNSHOWN",
+  WHATS_NEW_MARK_SHOWN: "WHATS_NEW_MARK_SHOWN",
 
   // ========== Overlay (Search-area)  channels ==========
   OVERLAY_OPEN_CAPTURE_WINDOW: "OVERLAY_OPEN_CAPTURE_WINDOW",
@@ -131,6 +137,13 @@ const api: ElectronApi = {
 
     check: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.AUTO_UPDATER_CHECK),
     restart: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.AUTO_UPDATER_RESTART),
+  },
+
+  whatsNew: {
+    getNotes: (fromVersion: string | null, toVersion: string): Promise<ReleaseNotes[] | null> =>
+      ipcRenderer.invoke(IPC_CHANNELS.WHATS_NEW_GET_NOTES, fromVersion, toVersion),
+    getUnshown: (): Promise<ReleaseNotes[]> => ipcRenderer.invoke(IPC_CHANNELS.WHATS_NEW_GET_UNSHOWN),
+    markShown: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.WHATS_NEW_MARK_SHOWN),
   },
 
   overlay: {

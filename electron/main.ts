@@ -17,6 +17,7 @@ import { registerRecordingBarHandler } from "./ipc/handlers/recording-bar-handle
 import { registerRecordingGestureHandler } from "./ipc/handlers/recording-gesture-handler.js";
 import { registerFilesHandler } from "./ipc/handlers/files-handler.js";
 import { registerAutoUpdaterHandler } from "./ipc/handlers/auto-updater-handler.js";
+import { registerWhatsNewHandler } from "./ipc/handlers/whats-new-handler.js";
 import { startAutoUpdaterChecks } from "./ipc/services/auto-updater-service.js";
 import { BackendStateEnum } from "./shared/types.js";
 import { IS_DEVELOPING, loadPage, PRELOAD_PATH } from "./app-paths.js";
@@ -103,6 +104,7 @@ async function startApp() {
   // Before the window, since the page asks for the backend's status and the auto-updater's as it loads.
   registerElectronProcessHandler();
   registerAutoUpdaterHandler();
+  registerWhatsNewHandler();
   startAutoUpdaterChecks();
 
   // macOS keeps it: Cmd+C and Cmd+V reach a text box only through its Edit menu.

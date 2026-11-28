@@ -23,6 +23,13 @@ export const ElectronApiService = {
     restart: () => window.electronApi.autoUpdater.restart(),
   },
 
+  WhatsNew: {
+    getNotes: (fromVersion: string | null, toVersion: string) =>
+      window.electronApi.whatsNew.getNotes(fromVersion, toVersion),
+    getUnshown: () => window.electronApi.whatsNew.getUnshown(),
+    markShown: () => window.electronApi.whatsNew.markShown(),
+  },
+
   Overlay: {
     openCaptureWindow: (
       parentSearchAreaBounds?: Rectangle | null,
