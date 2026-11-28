@@ -28,6 +28,9 @@ interface BaseProps<TForm extends FieldValues, T> {
   itemTemplate?: (item: T) => ReactNode;
   valueTemplate?: (option: T | null, props: DropdownProps) => ReactNode;
 
+  /** Beside the dropdown, such as New. The hint and the error go under both. */
+  action?: ReactNode;
+
   /**
    * Fires after the field is set, with the option behind the value. For callers that need more
    * than the id — filling a name field from the picked label, say.
@@ -77,6 +80,7 @@ export function FormDropdownComponent<TForm extends FieldValues, T>({
   itemTemplate,
   valueTemplate,
   onChanged,
+  action,
 
   ...props // Rest of props includes either local or remote specific props
 }: LocalProps<TForm, T> | RemoteProps<TForm, T>) {
@@ -144,6 +148,32 @@ export function FormDropdownComponent<TForm extends FieldValues, T>({
   //   return item;
   // };
 
+  const dropdown = (
+    <Dropdown
+      ref={ref}
+      value={value}
+      onChange={(e) => handleChange(e.value)}
+      onBlur={onBlur}
+      options={options}
+      optionLabel={typeof optionLabel === "string" ? optionLabel : undefined}
+      optionValue={typeof optionValue === "string" ? optionValue : undefined}
+      disabled={isDisabled}
+      placeholder={placeholderText}
+      className={classNames(action ? "flex-1 min-w-0" : "w-full", {
+        "p-invalid": invalid,
+      })}
+      itemTemplate={itemTemplate}
+      valueTemplate={valueTemplate}
+      loading={isRemote ? isLoading : false}
+      filter={filter}
+      filterDelay={300}
+      onFilter={onFilter}
+      filterBy={filterBy}
+      showClear={showClear}
+      focusInputRef={ref as any} // PrimeReact RHF recommendation
+    />
+  );
+
   return (
     <>
       <div className={classNames("field", classNameContainer)}>
@@ -153,31 +183,14 @@ export function FormDropdownComponent<TForm extends FieldValues, T>({
           isRequired={isRequired}
         />
 
-        <Dropdown
-          ref={ref}
-          value={value}
-          onChange={(e) => handleChange(e.value)}
-          onBlur={onBlur}
-          options={options}
-          optionLabel={
-            typeof optionLabel === "string" ? optionLabel : undefined
-          }
-          optionValue={
-            typeof optionValue === "string" ? optionValue : undefined
-          }
-          disabled={isDisabled}
-          placeholder={placeholderText}
-          className={classNames("w-full", { "p-invalid": invalid })}
-          itemTemplate={itemTemplate}
-          valueTemplate={valueTemplate}
-          loading={isRemote ? isLoading : false}
-          filter={filter}
-          filterDelay={300}
-          onFilter={onFilter}
-          filterBy={filterBy}
-          showClear={showClear}
-          focusInputRef={ref as any} // PrimeReact RHF recommendation
-        />
+        {action ? (
+          <div className="flex align-items-center gap-3">
+            {dropdown}
+            {action}
+          </div>
+        ) : (
+          dropdown
+        )}
         <LabelComponent
           text={hintText ?? ""}
           weight="bold"
