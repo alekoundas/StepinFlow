@@ -22,6 +22,7 @@ const COLUMNS: CSSProperties = {
 // The first card takes what the other column leaves, so both columns end together.
 const FIRST_CARD_FILLS: CSSProperties = {
   display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)", // Not auto, which grows to the widest flow name.
   gridTemplateRows: "1fr auto",
   gap: "1rem",
   minWidth: 0,

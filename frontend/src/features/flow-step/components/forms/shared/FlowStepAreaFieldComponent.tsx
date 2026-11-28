@@ -106,33 +106,30 @@ export default function FlowStepAreaFieldComponent({
   };
 
   return (
-    <div className="flex gap-3 align-items-end">
-      <div className="flex-1">
-        <FormDropdownComponent<FlowStepDto, IdOption>
-          fieldName="flowAreaId"
-          labelText={labelText}
-          mode="remote"
-          queryKey={["lookup", "flowArea", flowId, flowAreaTypes]}
-          queryFn={loadAreas}
-          optionLabel="label"
-          optionValue="value"
-          placeholderText="Select an area..."
-          isRequired={true}
-          isDisabled={isDisabled}
-          hintText={hintText}
+    <FormDropdownComponent<FlowStepDto, IdOption>
+      fieldName="flowAreaId"
+      labelText={labelText}
+      mode="remote"
+      queryKey={["lookup", "flowArea", flowId, flowAreaTypes]}
+      queryFn={loadAreas}
+      optionLabel="label"
+      optionValue="value"
+      placeholderText="Select an area..."
+      isRequired={true}
+      isDisabled={isDisabled}
+      hintText={hintText}
+      action={
+        <Button
+          type="button"
+          icon="pi pi-plus"
+          label="New"
+          onClick={openAddArea}
+          disabled={isDisabled || !flowId}
+          className="p-button-outlined"
+          tooltip="Create an area and use it here"
+          tooltipOptions={{ position: "top" }}
         />
-      </div>
-
-      <Button
-        type="button"
-        icon="pi pi-plus"
-        label="New"
-        onClick={openAddArea}
-        disabled={isDisabled || !flowId}
-        className="p-button-outlined mb-3"
-        tooltip="Create an area and use it here"
-        tooltipOptions={{ position: "top" }}
-      />
-    </div>
+      }
+    />
   );
 }

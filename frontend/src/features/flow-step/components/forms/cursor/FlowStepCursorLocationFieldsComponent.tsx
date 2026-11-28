@@ -176,42 +176,43 @@ export default function FlowStepCursorLocationFieldsComponent({
       />
 
       {isCustom ? (
-        <div className="flex gap-3 align-items-end mt-3">
-          <div className="flex-1">
-            <FormDropdownComponent<CursorForm, LocationOption>
-              fieldName={locationFieldName}
-              labelText="Location"
-              mode="remote"
-              queryKey={["lookup", "flowPoint", flowId]}
-              queryFn={loadLocations}
-              optionLabel="label"
-              optionValue="value"
-              placeholderText="Select a location..."
-              isRequired={true}
-              isDisabled={isDisabled}
-            />
-          </div>
+        <div className="mt-3">
+          <FormDropdownComponent<CursorForm, LocationOption>
+            fieldName={locationFieldName}
+            labelText="Location"
+            mode="remote"
+            queryKey={["lookup", "flowPoint", flowId]}
+            queryFn={loadLocations}
+            optionLabel="label"
+            optionValue="value"
+            placeholderText="Select a location..."
+            isRequired={true}
+            isDisabled={isDisabled}
+            action={
+              <>
+                <Button
+                  type="button"
+                  icon="pi pi-plus"
+                  label="New"
+                  onClick={openAddLocation}
+                  disabled={isDisabled || !flowId}
+                  className="p-button-outlined"
+                  tooltip="Create a location and use it here"
+                  tooltipOptions={{ position: "top" }}
+                />
 
-          <Button
-            type="button"
-            icon="pi pi-plus"
-            label="New"
-            onClick={openAddLocation}
-            disabled={isDisabled || !flowId}
-            className="p-button-outlined mb-3"
-            tooltip="Create a location and use it here"
-            tooltipOptions={{ position: "top" }}
-          />
-
-          <Button
-            type="button"
-            icon="pi pi-play"
-            label="Test"
-            onClick={handleTest}
-            disabled={!flowPointId}
-            className="p-button-outlined mb-3"
-            tooltip="Move the real cursor to where the flow will put it"
-            tooltipOptions={{ position: "top" }}
+                <Button
+                  type="button"
+                  icon="pi pi-play"
+                  label="Test"
+                  onClick={handleTest}
+                  disabled={!flowPointId}
+                  className="p-button-outlined"
+                  tooltip="Move the real cursor to where the flow will put it"
+                  tooltipOptions={{ position: "top" }}
+                />
+              </>
+            }
           />
         </div>
       ) : (

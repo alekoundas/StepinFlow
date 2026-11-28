@@ -100,35 +100,32 @@ export default function FlowStepNotifyFormFieldsComponent({
 
   return (
     <div className="flex flex-column gap-2 mt-4">
-      <div className="flex gap-3 align-items-end">
-        <div className="flex-1">
-          <FormDropdownComponent<FlowStepDto, IdOption>
-            fieldName="discordBotId"
-            labelText="Send through"
-            mode="remote"
-            queryKey={["lookup", "discordBot"]}
-            queryFn={loadBots}
-            optionLabel="label"
-            optionValue="value"
-            placeholderText="Select a bot..."
-            isRequired={true}
-            isDisabled={isDisabled}
-            hintText="Messages are throttled per bot. Anything sent inside the gap is dropped rather than queued, so a Notify step in a retry loop sends once."
-            itemTemplate={withDescription}
+      <FormDropdownComponent<FlowStepDto, IdOption>
+        fieldName="discordBotId"
+        labelText="Send through"
+        mode="remote"
+        queryKey={["lookup", "discordBot"]}
+        queryFn={loadBots}
+        optionLabel="label"
+        optionValue="value"
+        placeholderText="Select a bot..."
+        isRequired={true}
+        isDisabled={isDisabled}
+        hintText="Messages are throttled per bot. Anything sent inside the gap is dropped rather than queued, so a Notify step in a retry loop sends once."
+        itemTemplate={withDescription}
+        action={
+          <Button
+            type="button"
+            icon="pi pi-plus"
+            label="New"
+            onClick={openAddBot}
+            disabled={isDisabled}
+            className="p-button-outlined"
+            tooltip="Add a Discord bot and use it here"
+            tooltipOptions={{ position: "top" }}
           />
-        </div>
-
-        <Button
-          type="button"
-          icon="pi pi-plus"
-          label="New"
-          onClick={openAddBot}
-          disabled={isDisabled}
-          className="p-button-outlined mb-3"
-          tooltip="Add a Discord bot and use it here"
-          tooltipOptions={{ position: "top" }}
-        />
-      </div>
+        }
+      />
 
       {/* Still shown when it names a step it no longer sits under, so that one can be cleared. */}
       {reportedSteps.length > 0 || referenceId != null ? (
