@@ -3,6 +3,7 @@ import { Skeleton } from "primereact/skeleton";
 
 import PageComponent from "@/shared/components/PageComponent";
 import type { FlowExecutionSummaryDto } from "@/shared/models/database/flow-execution-summary-dto";
+import CleanupCardComponent from "@/features/home/components/CleanupCardComponent";
 import FirstFlowCardComponent from "@/features/home/components/FirstFlowCardComponent";
 import HomeHeroComponent from "@/features/home/components/HomeHeroComponent";
 import LastExecutedCardComponent from "@/features/home/components/LastExecutedCardComponent";
@@ -30,12 +31,11 @@ const CARD_RADIUS = "1rem";
 
 /**
  * What to do next and what is in the way of it: the flow last executed, the flows with issues, the
- * repository, the local model and the updates. Each card reads what it shows for itself and keeps
- * itself up to date, so none of them waits for the others.
+ * repository, the local model, the updates, and the disk space deletes left. Each card reads what it
+ * shows for itself and keeps itself up to date, so none of them waits for the others.
  *
  * Which cards there are depends on whether there is any flow, so until the summaries say, it shows
- * placeholders. The backend answers one request at a time, and cards mounted early would put their
- * requests ahead of the summaries.
+ * placeholders.
  */
 export default function HomePage() {
   const { flow, isExecuting, hasFlows, isLoading } = useLastExecutedFlow();
@@ -110,6 +110,7 @@ function NewInstallComponent() {
         <div className="flex flex-column gap-3 min-w-0">
           <LocalModelCardComponent />
           <UpdatesCardComponent />
+          <CleanupCardComponent />
         </div>
       </div>
     </>
@@ -133,6 +134,7 @@ function WithFlowsComponent({ flow, isExecuting }: { flow: FlowExecutionSummaryD
         <div className="flex flex-column gap-3 min-w-0">
           <RepositoryCardComponent />
           <LocalModelCardComponent />
+          <CleanupCardComponent />
         </div>
       </div>
     </>

@@ -37,14 +37,11 @@ namespace Transport.Ipc.Handlers
                 .Select(x => new ScreenshotLocation(x.Execution.ScreenshotFolderName, x.ScreenshotFileName))
                 .FirstOrDefaultAsync(ct);
 
-            if (string.IsNullOrEmpty(location?.FolderName) || string.IsNullOrEmpty(location.FileName))
-                return ResultDto<string?>.Success(null);
-
-            string file = Path.Combine(PathHelper.GetExecutionHistoryDataPath(), location.FolderName, location.FileName);
+            string? file = PathHelper.GetExecutionScreenshotPath(PathHelper.GetExecutionHistoryDataPath(), location?.FolderName, location?.FileName);
 
             // A run whose folder has been cleared out is not an error - the step still says it kept
             // one, and the page says it is gone.
-            if (!File.Exists(file))
+            if (file == null || !File.Exists(file))
                 return ResultDto<string?>.Success(null);
 
             return ResultDto<string?>.Success(Convert.ToBase64String(await File.ReadAllBytesAsync(file, ct)));

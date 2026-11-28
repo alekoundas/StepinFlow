@@ -64,8 +64,9 @@ namespace Transport.Ipc.Handlers.Execution
                 })
                 .ToListAsync(ct);
 
-            foreach (ExecutionFeedItemDto item in page.Where(x => x.ScreenshotFolderPath != null))
-                item.ScreenshotFolderPath = Path.Combine(PathHelper.GetExecutionHistoryDataPath(), item.ScreenshotFolderPath!);
+            string historyFolder = PathHelper.GetExecutionHistoryDataPath();
+            foreach (ExecutionFeedItemDto item in page)
+                item.ScreenshotFolderPath = PathHelper.GetExecutionFolderPath(historyFolder, item.ScreenshotFolderPath);
 
             return ResultDto<List<ExecutionFeedItemDto>>.Success(page);
         }

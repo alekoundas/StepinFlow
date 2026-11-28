@@ -99,7 +99,7 @@ namespace DataAccess
             return isSuccess;
         }
 
-        /// <summary> Moves free pages to the end of the Database file truncates them. </summary>
+        /// <summary> Moves free pages to the end of the Database file and truncates them. </summary>
         public static async Task ReclaimFreePagesAsync(AppDbContext dbContext, int pages, CancellationToken ct = default)
         {
             DbConnection connection = dbContext.Database.GetDbConnection();
@@ -107,7 +107,6 @@ namespace DataAccess
 
             try
             {
-                // It frees a page a row, and only while it is read.
                 await using DbCommand vacuum = connection.CreateCommand();
                 vacuum.CommandText = $"PRAGMA incremental_vacuum({pages.ToString(CultureInfo.InvariantCulture)});";
 

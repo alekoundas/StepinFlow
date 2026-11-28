@@ -6,12 +6,7 @@ import type { FlowValidationResultDto } from "@/shared/models/database/flow-vali
 import type { TreeNodeDto } from "@/shared/models/tree-node-dto";
 import type { FlowStepDeleteImpactDto } from "@/shared/models/database/flow-step-delete-impact-dto";
 import type { TreeNodeRequestDto } from "@/shared/models/tree-node-request.dto";
-import type {
-  FlowStepDisabledDto,
-  FlowStepMoveDto,
-  FlowStepMovePreviewDto,
-  FlowStepPasteDto,
-} from "@/shared/models/flow-step-move.dto";
+import type { FlowStepMoveDto } from "@/shared/models/flow-step-move.dto";
 import type { FlowStepScriptLineDto } from "@/shared/models/flow-step-script-line-dto";
 import type { FlowStepDto } from "@/shared/models/database/flow-step-dto";
 import type { FlowTemplateDto } from "@/shared/models/database/flow-template-dto";
@@ -29,11 +24,7 @@ import type { AppSettingKeyEnum } from "@/shared/enums/backend/app-setting-key-e
 import type { RecordingSetupDto } from "@/shared/models/recording-setup-dto";
 import type { RecordingResultDto } from "@/shared/models/recording-result-dto";
 import type { RecordingScreenDto } from "@/shared/models/recording-screen-dto";
-import type {
-  RecordingGestureDecisionDto,
-  RecordingGestureDto,
-  RecordingGestureRuleDto,
-} from "@/shared/models/recording-gesture-dto";
+import type { RecordingGestureDto } from "@/shared/models/recording-gesture-dto";
 import type { ReviewedRecordingDto } from "@/shared/models/reviewed-recording-dto";
 import type { FlowScriptImportResultDto } from "@/shared/models/flow-script-import-result-dto";
 import type { RecordingDraftPositionDto } from "@/shared/models/recording-draft-position-dto";
@@ -41,35 +32,12 @@ import type { FlowGenerationResultDto } from "@/shared/models/flow-generation-re
 import type { RecordingDraftRevisionDto } from "@/shared/models/recording-draft-revision-dto";
 import type { ProposedCheckDropDto } from "@/shared/models/proposed-check-drop-dto";
 import type { FlowScriptPreviewDto } from "@/shared/models/flow-script-preview-dto";
-import type { FlowScriptExportFolderDto, FlowScriptExportResultDto } from "@/shared/models/flow-script-export-dtos";
-import type {
-  RepositoryBranchDto,
-  RepositoryBranchSwitchDto,
-  RepositoryConnectDto,
-  RepositoryConnectRequestDto,
-  RepositoryPullDto,
-  RepositoryPushDto,
-  RepositoryCommitDto,
-  RepositoryCommitRequestDto,
-  RepositoryFileChangeDto,
-  RepositoryFlowChangesDto,
-  RepositoryFlowCommitDto,
-  RepositoryFlowCommitRequestDto,
-  RepositoryStatusDto,
-} from "@/shared/models/repository-dtos";
 import type { ShellCommandModeDto } from "@/shared/models/database/shell-command-mode-dto";
 import type { LookupRequestDto } from "@/shared/models/lazy-data/lookup-request.dto";
 import type { LookupResponseDto } from "@/shared/models/lazy-data/lookup-response.dto";
 import type { LookupItemDto } from "@/shared/models/lazy-data/lookup-item.dto";
 import type { DiscordBotDto } from "@/shared/models/database/discord-bot-dto";
-import type {
-  WindowMatchTestRequestDto,
-  WindowMatchTestResultDto,
-} from "@/shared/models/window-match-dto";
-import type {
-  ExtractSubFlowDto,
-  ExtractSubFlowResultDto,
-} from "@/shared/models/database/extract-sub-flow-dto";
+import type { ExtractSubFlowDto } from "@/shared/models/database/extract-sub-flow-dto";
 import type { FlowHealthDto } from "@/shared/models/database/flow-health-dto";
 import type { FlowSearchHitDto } from "@/shared/models/flow-search-hit-dto";
 import type { ScreenshotRequestDto } from "@/shared/models/lazy-data/screenshot-request.dto";
@@ -84,16 +52,38 @@ import type { ExecutionFeedItemDto } from "@/shared/models/database/execution-fe
 import type { ExecutionFeedRequestDto } from "@/shared/models/execution-feed-request-dto";
 import type { ExecutionStatsDto } from "@/shared/models/database/execution-stats-dto";
 import type { ExecutionStatsRequestDto } from "@/shared/models/execution-stats-request-dto";
-import type {
-  AiChatAvailabilityDto,
-  AiChatRequestDto,
-} from "@/shared/models/ai-chat-dtos";
 import type { AiModelsDto } from "@/shared/models/ai-models-dto";
 import type { AiLocalModelStatusDto } from "@/shared/models/ai-local-model-status-dto";
 import type { AiModelSuggestionDto } from "@/shared/models/ai-model-suggestion-dto";
 import type { AiModelDownloadEventDto } from "@/shared/models/ai-model-download-event-dto";
+import type { AiChatRequestDto } from "@/shared/models/ai-chat/ai-chat-request-dto";
+import type { AiChatAvailabilityDto } from "@/shared/models/ai-chat/ai-chat-availability-dto";
+import type { CleanupStatusDto } from "@/shared/models/cleanup/cleanup-status-dto";
+import type { ExtractSubFlowResultDto } from "@/shared/models/database/extract-sub-flow-result-dto";
+import type { FlowScriptExportResultDto } from "@/shared/models/flow-script-export/flow-script-export-result-dto";
+import type { FlowScriptExportFolderDto } from "@/shared/models/flow-script-export/flow-script-export-folder-dto";
+import type { FlowStepPasteDto } from "@/shared/models/flow-step-paste-dto";
+import type { FlowStepDisabledDto } from "@/shared/models/flow-step-disabled-dto";
+import type { FlowStepMovePreviewDto } from "@/shared/models/flow-step-move-preview-dto";
+import type { RecordingGestureDecisionDto } from "@/shared/models/recording-gesture-decision-dto";
+import type { RecordingGestureRuleDto } from "@/shared/models/recording-gesture-rule-dto";
+import type { RepositoryStatusDto } from "@/shared/models/repository/repository-status-dto";
+import type { RepositoryFileChangeDto } from "@/shared/models/repository/repository-file-change-dto";
+import type { RepositoryFlowChangesDto } from "@/shared/models/repository/repository-flow-changes-dto";
+import type { RepositoryCommitRequestDto } from "@/shared/models/repository/repository-commit-request-dto";
+import type { RepositoryCommitDto } from "@/shared/models/repository/repository-commit-dto";
+import type { RepositoryFlowCommitRequestDto } from "@/shared/models/repository/repository-flow-commit-request-dto";
+import type { RepositoryFlowCommitDto } from "@/shared/models/repository/repository-flow-commit-dto";
+import type { RepositoryBranchDto } from "@/shared/models/repository/repository-branch-dto";
+import type { RepositoryBranchSwitchDto } from "@/shared/models/repository/repository-branch-switch-dto";
+import type { RepositoryConnectRequestDto } from "@/shared/models/repository/repository-connect-request-dto";
+import type { RepositoryPullDto } from "@/shared/models/repository/repository-pull-dto";
+import type { RepositoryConnectDto } from "@/shared/models/repository/repository-connect-dto";
+import type { RepositoryPushDto } from "@/shared/models/repository/repository-push-dto";
+import type { WindowMatchTestRequestDto } from "@/shared/models/window-match-test-request-dto";
+import type { WindowMatchTestResultDto } from "@/shared/models/window-match-test-result-dto";
 
-export const backendApiService = {
+export const BackendApiService = {
   greet: (name: string) => call<{ greeting: string }>("greet", { name }),
 
   Flow: {
@@ -400,6 +390,12 @@ export const backendApiService = {
     deleteForFlow: (flowId: number) => call<number>("Execution.deleteForFlow", flowId),
   },
 
+  Cleanup: {
+    getStatus: () => call<CleanupStatusDto>("Cleanup.getStatus"),
+    // Starts it and returns. CLEANUP_PROGRESS says how it goes.
+    start: () => call<boolean>("Cleanup.start"),
+  },
+
   Ai: {
     getStatus: () => call<boolean>("Ai.getStatus"),
     getLocalModelStatus: () => call<AiLocalModelStatusDto>("Ai.getLocalModelStatus"),
@@ -415,15 +411,15 @@ export const backendApiService = {
     clearDownloadState: () => call<boolean>("Ai.clearDownloadState"),
   },
 
-  OnBroadcast: (callback: (msg: IpcBroadcastMessage<any>) => void): (() => void) => {
+  onBroadcast: (callback: (msg: IpcBroadcastMessage<any>) => void): (() => void) => {
     return window.electronApi.backendApi.onBroadcast(callback);
   },
 
-  GetStatus: (): Promise<BackendStatus> => {
+  getStatus: (): Promise<BackendStatus> => {
     return window.electronApi.backendApi.getStatus();
   },
 
-  OnStatusChange: (callback: (status: BackendStatus) => void): (() => void) => {
+  onStatusChange: (callback: (status: BackendStatus) => void): (() => void) => {
     return window.electronApi.backendApi.onStatusChange(callback);
   },
 };
