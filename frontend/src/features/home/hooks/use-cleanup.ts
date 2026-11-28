@@ -24,6 +24,8 @@ export function useCleanup() {
   const { data: status } = useQuery({
     queryKey: cleanupKeys.status,
     queryFn: () => BackendApiService.Cleanup.getStatus(),
+    // Asked each time Home opens: what it counts is deleted on other pages.
+    staleTime: 0,
   });
 
   useEffect(() => {
