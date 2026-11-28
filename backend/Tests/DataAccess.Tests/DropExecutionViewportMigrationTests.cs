@@ -1,5 +1,3 @@
-using Core.Models.Database;
-
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -69,13 +67,11 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = "Login", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
+            int flowId = OldRows.Flow(db, "Login");
 
             db.Database.ExecuteSqlRaw(@"
                 INSERT INTO Executions (Status, HistoryLevel, StepCount, CsvRowIndex, ViewportWidth, ViewportHeight, ErrorMessage, FlowStructureHash, FlowId, CreatedOn)
-                VALUES ('FAILED', 'STEPS_AND_IMAGES', 2, 0, 0, 0, 'It failed', 'hash', {0}, '2026-11-07');", flow.Id);
+                VALUES ('FAILED', 'STEPS_AND_IMAGES', 2, 0, 0, 0, 'It failed', 'hash', {0}, '2026-11-07');", flowId);
 
             int id = db.Executions.Max(x => x.Id);
 

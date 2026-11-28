@@ -72,11 +72,9 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = "Price - Crude Oil", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
+            int flowId = OldRows.Flow(db, "Price - Crude Oil");
 
-            FlowStep step = new FlowStep { FlowId = flow.Id, FlowStepType = FlowStepTypeEnum.SEARCH_TEXT, Name = "Read the price", OcrLanguage = language };
+            FlowStep step = new FlowStep { FlowId = flowId, FlowStepType = FlowStepTypeEnum.SEARCH_TEXT, Name = "Read the price", OcrLanguage = language };
             db.FlowSteps.Add(step);
             db.SaveChanges();
 

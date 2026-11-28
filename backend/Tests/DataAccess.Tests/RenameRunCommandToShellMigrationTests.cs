@@ -70,11 +70,9 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = "Login", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
+            int flowId = OldRows.Flow(db, "Login");
 
-            int id = OldRows.Step(db, flow.Id, null, "SYSTEM_COMMAND", "Close it", 0, runCommandPreset: "KILL_PROCESS", runCommandValue: "chrome.exe");
+            int id = OldRows.Step(db, flowId, null, "SYSTEM_COMMAND", "Close it", 0, runCommandPreset: "KILL_PROCESS", runCommandValue: "chrome.exe");
 
             db.Database.ExecuteSqlRaw(@"
                 UPDATE FlowSteps

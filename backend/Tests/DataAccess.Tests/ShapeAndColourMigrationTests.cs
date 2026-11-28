@@ -67,11 +67,7 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
+            return OldRows.Flow(db, "Firestone");
         }
 
         // The tables are the same before and after, so the model writes the rows; the old mode is

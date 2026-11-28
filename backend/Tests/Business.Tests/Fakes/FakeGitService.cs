@@ -53,6 +53,9 @@ namespace Business.Tests.Fakes
 
         public List<string> Pushed { get; } = [];
 
+        /// <summary>Called inside every fetch and push, where a test can hold them up and count them.</summary>
+        public Action? WhileOnTheNetwork { get; set; }
+
         /// <summary>The commits one commit has that another does not.</summary>
         public Func<string, string?, List<GitCommit>> Between { get; set; } = (_, _) => [];
 
@@ -237,6 +240,7 @@ namespace Business.Tests.Fakes
 
         public void Fetch(string folderPath, string token)
         {
+            WhileOnTheNetwork?.Invoke();
             Tokens.Add(token);
 
             if (FetchError != null)
@@ -245,6 +249,7 @@ namespace Business.Tests.Fakes
 
         public void Push(string folderPath, IReadOnlyList<string> branches, string token)
         {
+            WhileOnTheNetwork?.Invoke();
             Tokens.Add(token);
 
             foreach (string branch in branches)

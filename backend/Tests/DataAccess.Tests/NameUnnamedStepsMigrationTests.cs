@@ -1,5 +1,3 @@
-using Core.Models.Database;
-
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -29,22 +27,19 @@ namespace DataAccess.Tests
             int flowId;
             using (AppDbContext db = _database.Open())
             {
-                Flow flow = new Flow { Name = "Login", PublicId = Guid.NewGuid() };
-                Flow checkout = new Flow { Name = "Checkout", PublicId = Guid.NewGuid(), IsSubFlow = true };
-                db.Flows.AddRange(flow, checkout);
-                db.SaveChanges();
-                flowId = flow.Id;
+                flowId = OldRows.Flow(db, "Login");
+                int checkoutId = OldRows.Flow(db, "Checkout", isSubFlow: true);
 
-                int chromeId = OldRows.AreaWithAddress(db, flow.Id, "chrome");
+                int chromeId = OldRows.AreaWithAddress(db, flowId, "chrome");
 
-                OldRows.Step(db, flow.Id, null, "SYSTEM_COMMAND", "", 0, chromeId, "LAUNCH_APP");
-                OldRows.Step(db, flow.Id, null, "SYSTEM_COMMAND", "", 1, runCommandPreset: "READ_CLIPBOARD");
-                OldRows.Step(db, flow.Id, null, "SUB_FLOW", "", 2, subFlowId: checkout.Id);
-                OldRows.Step(db, flow.Id, null, "NOTIFY", "", 3);
-                OldRows.Step(db, flow.Id, null, "END_EXECUTION", "", 4);
-                OldRows.Step(db, flow.Id, null, "END_EXECUTION", "", 5);
-                OldRows.Step(db, flow.Id, null, "END_EXECUTION", "", 6, endExecutionAsSuccess: true);
-                OldRows.Step(db, flow.Id, null, "END_EXECUTION", "Give up", 7);
+                OldRows.Step(db, flowId, null, "SYSTEM_COMMAND", "", 0, chromeId, "LAUNCH_APP");
+                OldRows.Step(db, flowId, null, "SYSTEM_COMMAND", "", 1, runCommandPreset: "READ_CLIPBOARD");
+                OldRows.Step(db, flowId, null, "SUB_FLOW", "", 2, subFlowId: checkoutId);
+                OldRows.Step(db, flowId, null, "NOTIFY", "", 3);
+                OldRows.Step(db, flowId, null, "END_EXECUTION", "", 4);
+                OldRows.Step(db, flowId, null, "END_EXECUTION", "", 5);
+                OldRows.Step(db, flowId, null, "END_EXECUTION", "", 6, endExecutionAsSuccess: true);
+                OldRows.Step(db, flowId, null, "END_EXECUTION", "Give up", 7);
             }
 
             MigrateTo(AFTER);

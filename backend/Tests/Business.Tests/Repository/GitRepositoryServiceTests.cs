@@ -185,6 +185,34 @@ namespace Business.Tests.Repository
             _git.Pushed.ShouldBeEmpty();
         }
 
+        // Requests go side by side, and two at once would fight over libgit2's lock files.
+        [Fact]
+        public async Task Two_calls_to_the_remote_never_overlap()
+        {
+            _git.Remote = "https://github.com/you/flows.git";
+            _git.Between = (sha, except) => sha == _git.ShaOf("main") ? [CommitNamed("Mine")] : [];
+
+            int inside = 0;
+            bool overlapped = false;
+            _git.WhileOnTheNetwork = () =>
+            {
+                if (Interlocked.Increment(ref inside) > 1)
+                    overlapped = true;
+
+                Thread.Sleep(50);
+                Interlocked.Decrement(ref inside);
+            };
+
+            GitRepositoryService service = Service();
+            await Task.WhenAll(
+                Task.Run(() => service.PushAsync(Ct), Ct),
+                Task.Run(() => service.PreviewPullAsync(Ct), Ct),
+                Task.Run(() => service.PreviewPullAsync(Ct), Ct));
+
+            overlapped.ShouldBeFalse();
+            _git.Pushed.ShouldBe(["main"]);
+        }
+
         [Fact]
         public async Task The_status_says_how_far_the_branch_is_from_the_remote()
         {

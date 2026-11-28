@@ -39,6 +39,8 @@ using Business.Ai.Vision;
 using Business.Ai.ScriptRevision;
 using Business.Repository;
 using Business.ScreenText;
+using Business.Cleanup;
+using Business.Cleanup.Cleaners;
 
 using DataAccess;
 
@@ -147,6 +149,12 @@ namespace App
             builder.Services.AddSingleton<IBranchSwitchService, BranchSwitchService>();
 
             ExecutionServiceRegistration.AddExecutionEngine(builder.Services);
+
+            // What the deletes left, taken when the person presses Clean up on Home.
+            builder.Services.AddSingleton<ExecutionCleaner>(x => ActivatorUtilities.CreateInstance<ExecutionCleaner>(x, PathHelper.GetExecutionHistoryDataPath()));
+            builder.Services.AddSingleton<FlowCleaner>();
+            builder.Services.AddSingleton<DatabaseFileCleaner>();
+            builder.Services.AddSingleton<ICleanupService, CleanupService>();
 
             // AI.
             // Singletons: they hold nothing between calls, and the recording's generation and the chat's answers, both singletons, ask them.
@@ -346,6 +354,8 @@ namespace App
             builder.Services.AddTransient<GetExecutionStepScreenshotHandler>();
             builder.Services.AddTransient<DeleteExecutionHandler>();
             builder.Services.AddTransient<DeleteFlowExecutionsHandler>();
+            builder.Services.AddTransient<GetCleanupStatusHandler>();
+            builder.Services.AddTransient<StartCleanupHandler>();
             builder.Services.AddTransient<ExplainExecutionHandler>();
             builder.Services.AddTransient<GetAiStatusHandler>();
             builder.Services.AddTransient<GetAiLocalModelStatusHandler>();
@@ -375,7 +385,6 @@ namespace App
             builder.Services.AddHostedService<HostedGitRepositoryService>();   // The repository folder, kept a copy of the flows.
             builder.Services.AddHostedService<HostedAiDocumentIndexService>(); // The help docs, embedded once.
             builder.Services.AddHostedService<HostedSharpHookService>();       // The global input hook: hotkeys and recording.
-            builder.Services.AddHostedService(x => ActivatorUtilities.CreateInstance<HostedShutdownService>(x, Console.OpenStandardInput())); // Stops when Electron closes stdin, the engine first.
 
 
             IHost app = builder.Build();

@@ -1,5 +1,3 @@
-using Core.Models.Database;
-
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -45,11 +43,9 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
+            int flowId = OldRows.Flow(db, name);
 
-            return OldRows.AreaWithAddress(db, flow.Id, name, useClientArea);
+            return OldRows.AreaWithAddress(db, flowId, name, useClientArea);
         }
     }
 }

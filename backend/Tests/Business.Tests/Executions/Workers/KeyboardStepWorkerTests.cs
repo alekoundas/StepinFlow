@@ -26,7 +26,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = new FlowStep { Id = 2, Name = "username", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep type = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.TEXT, KeyboardInputText = "hello {{username}}" };
             ExecutionCacheService cache = await WorkerCache.ForAsync(type, read);
-            cache.Ran(read, value: "alex");
+            WorkerCache.Ran(cache, read, value: "alex");
 
             await Keyboard(type, cache);
 

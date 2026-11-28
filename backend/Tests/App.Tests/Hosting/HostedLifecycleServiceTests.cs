@@ -1,43 +1,82 @@
 using System.IO.Pipes;
 using Business.Executions;
 using Core.Enums;
+using Core.Models.Database;
 using Core.Models.Dtos;
+using DataAccess;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace App.Tests.Hosting
 {
     /// <summary>
-    /// How the backend stops: when Electron closes its stdin, and in every stop with the execution
-    /// still going stopped first. A real pipe, since a read on one cannot be cancelled, and that is
-    /// what a stop must not wait for.
+    /// How the backend starts and stops. Before anything else starts, what it does to its database: a
+    /// file, since the write ahead log lives in one. It stops when Electron closes its stdin, and in
+    /// every stop with the execution still going stopped first: a real pipe, since a read on one
+    /// cannot be cancelled, and that is what a stop must not wait for.
     /// </summary>
-    public sealed class HostedShutdownServiceTests : IDisposable
+    public sealed class HostedLifecycleServiceTests : IDisposable
     {
+        private const long INCREMENTAL = 2;
         private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(5);
 
+        private readonly string _file = Path.Combine(Path.GetTempPath(), "sflw-lifecycle-" + Guid.NewGuid().ToString("N")[..8] + ".db");
+        private readonly DbContextOptions<AppDbContext> _options;
         private readonly AnonymousPipeServerStream _electron = new AnonymousPipeServerStream(PipeDirection.Out);
         private readonly AnonymousPipeClientStream _stdin;
         private readonly FakeLifetime _lifetime = new FakeLifetime();
         private readonly FakeExecutionEngine _engine = new FakeExecutionEngine();
-        private readonly HostedShutdownService _shutdown;
+        private readonly HostedLifecycleService _lifecycle;
 
         private static CancellationToken Ct
         {
             get { return TestContext.Current.CancellationToken; }
         }
 
-        public HostedShutdownServiceTests()
+        public HostedLifecycleServiceTests()
         {
+            _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_file}").Options;
             _stdin = new AnonymousPipeClientStream(PipeDirection.In, _electron.ClientSafePipeHandle);
-            _shutdown = new HostedShutdownService(_lifetime, _engine, _stdin);
+            _lifecycle = new HostedLifecycleService(new FileContextFactory(_options), TimeProvider.System, NullLogger<HostedLifecycleService>.Instance, _lifetime, _engine, _stdin);
         }
 
         public void Dispose()
         {
             _electron.Dispose();
-            _shutdown.Dispose();
+            _lifecycle.Dispose();
             _stdin.Dispose();
+
+            SqliteConnection.ClearAllPools();
+            foreach (string path in new[] { _file, _file + "-wal", _file + "-shm" })
+                File.Delete(path);
+        }
+
+        [Fact]
+        public async Task A_new_database_is_migrated_and_set_up()
+        {
+            await _lifecycle.StartingAsync(Ct);
+
+            using (AppDbContext db = new AppDbContext(_options))
+                db.Database.GetPendingMigrations().ShouldBeEmpty();
+
+            Pragma("journal_mode").ShouldBe("wal");
+            Pragma("auto_vacuum").ShouldBe(INCREMENTAL);
+        }
+
+        // As on the launch after the app went away with it going.
+        [Fact]
+        public async Task An_execution_left_running_is_abandoned()
+        {
+            await _lifecycle.StartingAsync(Ct);
+            int id = SavedRunningExecution();
+
+            await _lifecycle.StartingAsync(Ct);
+
+            using AppDbContext db = new AppDbContext(_options);
+            db.Executions.Single(x => x.Id == id).Status.ShouldBe(ExecutionStatusEnum.ABANDONED);
         }
 
         [Fact]
@@ -47,7 +86,7 @@ namespace App.Tests.Hosting
             _lifetime.IsStopAsked.ShouldBeFalse();
 
             _electron.Dispose();
-            await _shutdown.ExecuteTask!.WaitAsync(LONG_ENOUGH, Ct);
+            await _lifecycle.ExecuteTask!.WaitAsync(LONG_ENOUGH, Ct);
 
             _lifetime.IsStopAsked.ShouldBeTrue();
         }
@@ -57,7 +96,7 @@ namespace App.Tests.Hosting
         {
             await StartReadingAsync();
 
-            await _shutdown.StopAsync(Ct).WaitAsync(LONG_ENOUGH, Ct);
+            await _lifecycle.StopAsync(Ct).WaitAsync(LONG_ENOUGH, Ct);
 
             _lifetime.IsStopAsked.ShouldBeFalse();
         }
@@ -67,7 +106,7 @@ namespace App.Tests.Hosting
         {
             _engine.IsRunning = true;
 
-            Task stopping = _shutdown.StoppingAsync(Ct);
+            Task stopping = _lifecycle.StoppingAsync(Ct);
 
             _engine.StopAsked.IsCompleted.ShouldBeTrue();
             stopping.IsCompleted.ShouldBeFalse();
@@ -79,7 +118,7 @@ namespace App.Tests.Hosting
         [Fact]
         public async Task Stopping_with_no_execution_going_stops_nothing()
         {
-            await _shutdown.StoppingAsync(Ct).WaitAsync(LONG_ENOUGH, Ct);
+            await _lifecycle.StoppingAsync(Ct).WaitAsync(LONG_ENOUGH, Ct);
 
             _engine.StopAsked.IsCompleted.ShouldBeFalse();
         }
@@ -92,8 +131,10 @@ namespace App.Tests.Hosting
             _engine.IsRunning = true;
 
             HostApplicationBuilder builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+            builder.Services.AddSingleton<IDbContextFactory<AppDbContext>>(new FileContextFactory(_options));
+            builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddSingleton<IExecutionEngine>(_engine);
-            builder.Services.AddHostedService(x => ActivatorUtilities.CreateInstance<HostedShutdownService>(x, _stdin));
+            builder.Services.AddHostedService(x => ActivatorUtilities.CreateInstance<HostedLifecycleService>(x, _stdin));
             builder.Services.AddHostedService(_ => pipes);
             using IHost host = builder.Build();
             await host.StartAsync(Ct);
@@ -110,13 +151,58 @@ namespace App.Tests.Hosting
             pipes.IsStopped.ShouldBeTrue();
         }
 
-        // A byte taken from the pipe is the shutdown service reading it.
+        // A byte taken from the pipe is the lifecycle service reading it.
         private async Task StartReadingAsync()
         {
-            await _shutdown.StartAsync(Ct);
+            await _lifecycle.StartAsync(Ct);
 
             _electron.WriteByte(1);
             await Task.Run(_electron.WaitForPipeDrain, Ct).WaitAsync(LONG_ENOUGH, Ct);
+        }
+
+        private int SavedRunningExecution()
+        {
+            using AppDbContext db = new AppDbContext(_options);
+
+            Flow flow = new Flow { Name = "Looping", PublicId = Guid.NewGuid() };
+            db.Flows.Add(flow);
+            db.SaveChanges();
+
+            Execution execution = new Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.RUNNING };
+            db.Executions.Add(execution);
+            db.SaveChanges();
+
+            return execution.Id;
+        }
+
+        private object Pragma(string name)
+        {
+            using SqliteConnection connection = new SqliteConnection($"Data Source={_file};Pooling=False");
+            connection.Open();
+
+            using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = $"PRAGMA {name};";
+            return command.ExecuteScalar()!;
+        }
+
+
+        // ================================================================
+        // Private types
+        // ================================================================
+
+        private sealed class FileContextFactory : IDbContextFactory<AppDbContext>
+        {
+            private readonly DbContextOptions<AppDbContext> _options;
+
+            public FileContextFactory(DbContextOptions<AppDbContext> options)
+            {
+                _options = options;
+            }
+
+            public AppDbContext CreateDbContext()
+            {
+                return new AppDbContext(_options);
+            }
         }
 
         private sealed class FakeLifetime : IHostApplicationLifetime

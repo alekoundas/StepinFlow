@@ -55,11 +55,7 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = "Prices", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
+            return OldRows.Flow(db, "Prices");
         }
 
         // As SQL: the model has a column the table does not have yet, and not one it still has.

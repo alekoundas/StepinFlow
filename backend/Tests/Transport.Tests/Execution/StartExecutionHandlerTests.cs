@@ -67,6 +67,26 @@ namespace Transport.Tests.Execution
             (_hotkeys.BindCount, _hotkeys.WasListening).ShouldBe((1, true));
         }
 
+        // Its steps stay until the cleanup on Home, so a page left open could still ask.
+        [Fact]
+        public async Task A_deleted_flow_is_refused()
+        {
+            int flowId = Seed("Deleted", new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, Name = "Wait", WaitForMilliseconds = 100 });
+            using (AppDbContext db = _database.CreateDbContext())
+            {
+                Flow flow = db.Flows.Single(x => x.Id == flowId);
+                flow.IsDeleted = true;
+                flow.IsHidden = true;
+                db.SaveChanges();
+            }
+
+            ResultDto<int> started = await StartAsync(flowId);
+
+            started.IsSuccess.ShouldBeFalse();
+            started.ErrorMessage.ShouldBe("That flow is not there any more.");
+            _engine.WasStarted.ShouldBeFalse();
+        }
+
         // Refused before the engine is asked, with the reason the UI shows.
         [Fact]
         public async Task A_flow_with_errors_is_refused_and_says_why()

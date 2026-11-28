@@ -50,7 +50,7 @@ namespace DataAccess.Tests
             int id = SavedExecution(ExecutionStatusEnum.RUNNING, 0, 3);
 
             using (AppDbContext db = _database.Open())
-                await db.AbandonUnfinishedExecutionsAsync(new FixedTimeProvider());
+                await AppDbContextInitialize.AbandonUnfinishedExecutionsAsync(db, new FixedTimeProvider());
 
             Execution execution = Saved(id);
             execution.Status.ShouldBe(ExecutionStatusEnum.ABANDONED);
@@ -64,7 +64,7 @@ namespace DataAccess.Tests
             int id = SavedExecution(ExecutionStatusEnum.STOPPED, 7, 2);
 
             using (AppDbContext db = _database.Open())
-                await db.AbandonUnfinishedExecutionsAsync(new FixedTimeProvider());
+                await AppDbContextInitialize.AbandonUnfinishedExecutionsAsync(db, new FixedTimeProvider());
 
             Execution execution = Saved(id);
             execution.Status.ShouldBe(ExecutionStatusEnum.STOPPED);

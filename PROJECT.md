@@ -459,7 +459,7 @@ Vite when the session ends.
 `color-scheme`, and `index.html` paints `#startup-screen`, which needs no bundle, theme or backend.
 The overlay, the image editor and the recording bar load the same page and keep it hidden.
 `BackendGateComponent`, around `AppLayout`, holds every page back until the request pipe connects.
-The database is migrated in `HostedStartupService.StartingAsync`, which the host finishes before it
+The database is migrated in `HostedLifecycleService.StartingAsync`, which the host finishes before it
 starts any hosted service, the pipes included, so a connection also means the database is ready.
 The repository and the docs index are not waited for, since they build in the background.
 `backend-status-service.ts` in Electron's main process holds `STARTING`, `READY`, `STOPPING` or
@@ -486,19 +486,20 @@ Windows), so the dev build and the installed app can still be open together. Try
 **Closing.** Electron holds the window's close, and its own quit, until the backend it started has
 left (`main.ts`). The window says Closing… meanwhile: `STOPPING`, which `BackendGateComponent` draws
 over everything, an open dialog included. It asks by closing the backend's stdin, which
-`HostedShutdownService` turns into `StopApplication`. In every stop, whatever asked for it, the same
+`HostedLifecycleService` turns into `StopApplication`. In every stop, whatever asked for it, the same
 service's `StoppingAsync` then stops an execution still going, before any hosted service stops, and
 waits while it lets go of what it held and writes its history and its screenshots. A backend still
 there after 10 seconds is killed. The one in Visual Studio is not Electron's to stop, so the window closes at once; its
 stdin is a console's, which stays open. A backend started with no stdin at all, as a script or a CI
 step starts one, leaves as soon as it starts.
 
-It is not a request on the request pipe, which answers one at a time: a stop would wait behind a
-delete or a push, and the execution it is there to save would be killed after the 10 seconds.
+It is not a request on the request pipe: stdin closes however Electron goes, a crash included, and a
+request needs an Electron still there to send it.
 
 The host has 30 seconds for the whole stop: every `StoppingAsync`, then the services one at a time,
 the last registered first, then the container disposes what it made, stopping at the first dispose
-that throws. So each service has to end when its token is cancelled. Until 2026-11-25 the input hook
+that throws. So each service has to end when its token is cancelled: the request pipe waits for the
+answers still going, and a cleanup stops between two chunks as it is disposed. Until 2026-11-25 the input hook
 went on, and the engine, which then stopped after it, found its time used up. Until 2026-11-26 the
 Discord queue was registered twice, so it was disposed twice and threw on the second, at every
 close. Neither showed, because Electron killed the backend as it quit and Windows ends a killed
@@ -519,6 +520,11 @@ message IpcBroadcast { string type = 1;   bytes payload = 2; }
 
 `action` is a string like `"FlowStep.update"`, routed by a switch in `Transport/Ipc/IpcDispatcher.cs`
 to its handler. `payload` is UTF-8 JSON, camelCase, enums as strings, `ReferenceHandler.IgnoreCycles`.
+
+On a pipe, each message is its length, 4 bytes big-endian, and then the message. A request whose
+length is below 0 or above 256 MB means the two ends are out of step, since everything after it would
+be read from the wrong place, so the backend closes the connection and Electron connects again with its
+next request. The largest real request, every monitor's screenshot sent back to be cropped, is tens of MB.
 
 The dispatcher is written by hand: one switch arm per action, 120 of them, and each handler
 registered by name in `Program.cs`.
@@ -549,17 +555,35 @@ laying all of them out made the page lag. Scrolled down to read, the rows stay p
 arrive on top. What the page keeps, and how a batch costs the same at any length, is under The
 execution page.
 
+**Requests take turns only where they have to.** The request pipe reads requests in the order they
+come. One that changes what other requests read - the database, the repository, the execution, the
+recording, the mouse - waits its turn: it is answered alone, and nothing after it starts until it is
+done, so no request sees the state from before one sent ahead of it. Every other request is answered
+side by side, on the thread pool, so a slow one - Explain, a push, a pull preview, Test command, a text
+reader downloading - holds nothing up, Stop included. A read already going when a change starts keeps
+going, on the snapshot SQLite's write-ahead log gave it. Each action's line in `IpcDispatcher` says its
+lane, `InTurn` or `SideBySide`, and an action nobody routed waits its turn. Answers are written one at
+a time and whole, and come back in any order, since Electron matches each to its request by the
+correlation id. At a stop the pipe waits for the answers still going, so none outlives the services it
+uses. What a side-by-side request shares it guards itself: the screen capture's Direct3D context takes
+one capture at a time, and the repository's fetches and pushes take turns. It is Roslyn's request
+queue, where a handler says whether it mutates the solution: a mutating request is a barrier and the
+rest go in parallel. Until 2026-11-27 every request waited for the one before it, so a delete, a push
+or Explain held up every page, and Stop with them.
+
 **Work longer than a request can wait for is started by the request and reported by broadcast.**
-The pipe answers one call at a time and Electron gives up on a call after 30 seconds, so the
-request starts the work and returns, the progress goes out as a broadcast, and the result is asked
+Electron gives up on a call after 30 seconds, so the request starts the work and returns, the
+progress goes out as a broadcast, and the result is asked
 for once the progress says it is there - Google's long-running operations, Azure's 202 with a
 status URL. The result is a request rather than one more broadcast because it can be megabytes,
 which every window would be sent, and a window that missed it would never get it.
 
 The hosted services are registered together in `Program.cs`, in the order they start:
-`HostedStartupService`, the request and broadcast pipe listeners, the repository, the docs index, the
-SharpHook global hook and `HostedShutdownService`. Only the database is waited for; the rest start
-side by side. The hook runs for the whole process lifetime. It is an `EventLoopGlobalHook`: its
+`HostedLifecycleService`, the request and broadcast pipe listeners, the repository, the docs index and
+the SharpHook global hook. Only the database is waited for; the rest start side by side. The app's
+start and its stop are one service, since `IHostedLifecycleService` runs every `StartingAsync` before
+any service starts and every `StoppingAsync` before any stops, whatever the order: the database
+first, and an execution stopped before the pipes go. The hook runs for the whole process lifetime. It is an `EventLoopGlobalHook`: its
 handlers run on one thread of their own, one at a time and in the order the inputs came, so the
 hook itself is never held up and a recording keeps their order.
 
@@ -567,11 +591,11 @@ hook itself is never held up and a recording keeps their order.
 
 ## 5. Data model
 
-SQLite at `PathHelper.GetDatabaseDataPath()/StepinFlowSQLite.db`, migrated on startup by
-`HostedStartupService` with `dbContext.Database.Migrate()`. Contexts come from
+SQLite at `PathHelper.GetDatabaseFilePath()` (`.../Database/StepinFlowSQLite.db`), migrated on startup by
+`HostedLifecycleService` with `dbContext.Database.Migrate()`. Contexts come from
 `AddPooledDbContextFactory`.
 
-It is in write-ahead-log mode (`UseWriteAheadLog`, asked on every start, kept by the file): a save
+It is in write-ahead-log mode (`SetWALMode`, asked on every start, kept by the file): a save
 goes on the end of `-wal` rather than through a journal made, synced and deleted each time, and a
 read never waits for a save. An execution's history saves several times a second, and in the
 default mode that was a journal file made and deleted every time. The database is three files, the
@@ -2214,9 +2238,8 @@ is `POST /api/generate` with the model, `keep_alive: 0` and no prompt. Ollama ag
 the model is busy, unloads it when it goes idle, cutting nothing off, another app's request included.
 So the reply confirms nothing, and `useLocalModel` shows the button loading and checks `/api/ps` every
 second until the model has gone. That stops at 2 minutes, with "Still in use", since a job of several
-model calls loads the model again after each one. Such a job gets slower and does not break. The
-request can wait behind another call on the request pipe past Electron's 30 seconds and the backend
-still acts on it, so the hook ignores how the request ends. `/api/ps` has no busy field, so there is no
+model calls loads the model again after each one. Such a job gets slower and does not break.
+`/api/ps` has no busy field, so there is no
 "Using" state; counting the app's own calls in `AiClientFactory` would give one, for this app only.
 
 **Ask** is a chat about your own flows and executions, in a panel docked beside the page
@@ -2377,8 +2400,10 @@ writes the flows, reads the changes and commits - and `IGitService` reaches git.
   now: who a commit is by only matters once its history is shared.
 - **One thing at a time.** A write, a read and a commit each wait their turn on the service's own
   lock, so a commit never takes a file half written. Writing takes its turn a flow at a time, after
-  reading the flow from the database: requests are answered one at a time on one pipe, so a read
-  waiting behind the whole startup would hold up every other request.
+  reading the flow from the database, so a read or a commit waits for one flow rather than for the
+  whole startup. A fetch and a push go outside that lock, since the network can take seconds, and take
+  turns on one of their own: requests go side by side (§4), and two at once would fight over
+  libgit2's lock files.
 - **Templates are PNGs.** A template's name ends in lowercase `.png` (`TEMPLATE_NOT_PNG` otherwise),
   and an import reads only the PNGs beside the script, by their bytes as well as their name, so the
   `.gitignore` above can let back `*.png` alone.
@@ -2433,7 +2458,9 @@ AI's search - its name is free for another flow, a `Sub Flow` line does not link
 writer leaves it out of the folder. A branch that has it imports it back as the same row, since
 identity is the `PublicId`: the same flow on two branches is one row, and its executions
 accumulate. `REPOSITORY_BRANCH_SWITCH` carries the progress to a dialog that holds the app until the
-switch is done, and a flow open in the editor that the branch hides is left for its list.
+switch is done, and a flow open in the editor that the branch hides is left for its list. The dialog
+closes on the answer, so Electron gives a switch and a pull ten minutes for it rather than 30 seconds;
+both wait their turn (§4), so nothing that changes state goes while they do, whatever window asks.
 
 **The remote.** Settings, Repository has its address, HTTPS only, and a token - a secret setting,
 `GIT_REMOTE_TOKEN`, never sent back to the page. The address lives where git keeps it, as `origin`
@@ -2672,16 +2699,44 @@ megabyte a second of disk writes, so they wait in memory instead. Closing the ap
 first (§4, Closing), so it writes them. One the app had no chance to stop, in a crash or when its
 process is killed, writes none.
 
+The execution pages, Explain and the cleanup find a screenshot through
+`PathHelper.GetExecutionFolderPath` and `GetExecutionScreenshotPath`. The names come from the
+database, so one that would land anywhere but directly inside the folder before it gives no path:
+`..`, a path, or `...` and a space, which Windows reads as the history folder itself.
+
 **Deleting** is by hand: an execution, every execution of a flow but one still going (both from the
-Executions page), or a flow with all of its executions (`ExecutionDeleteService`). The steps go in
-one statement before the rows they hang off, the screenshots folders after, and then the database
-hands the space back to the disk. It is in incremental auto-vacuum since 2026-11-12, switched on at
-start, a VACUUM done once (16 s on a 1 GB database); after that a delete moves only what sits past
-its holes. On a copy of a 1 GB database, deleting a 17-hour execution took 2.2 s and its space back
-0.1 s; a full VACUUM after it would have taken 13 s, and grows with everything kept. Deleting a flow
-executed for three weeks, four million steps, took 16 s and 8.5 s, and half as long again when the
-cascades did it, which is why calls that delete wait ten minutes before giving up, not thirty
-seconds. Nothing is deleted on its own, and there is no limit on the steps an execution keeps.
+Executions page), or a flow with all of its executions. A delete only marks the rows, at once however
+many steps they have (`ExecutionDataService`, `FlowDataService.DeleteAsync`), and they are gone from
+every page at once. There is no EF Core query filter: each read that shows executions says
+`!x.IsDeleted` itself, `!x.Execution.IsDeleted` for steps read across executions, so the cleanup and the
+migrations see every row as it is. `DeletedExecutionReadsTests` and `DbQueryToolsTests` check every
+page's read and the model's tools for it, since a read that forgets would show a deleted one. A
+deleted flow is hidden for good as well, its name free, and its callers' Sub Flow steps cleared, as
+deleting the row would have done. A branch that still has it, or its script imported again, brings it
+back as a new flow, since the unique index on `PublicId` counts only the live flows.
+
+The rows, the screenshots folders and the space go in the **cleanup**, which the person starts from
+the Disk space card on Home (`CleanupService`, which calls `ExecutionCleaner`, `FlowCleaner` and
+`DatabaseFileCleaner` in `Business/Cleanup/Cleaners` in turn). It goes in the background in chunks of 5,000 rows,
+each its own short write, so a save, or an execution writing its history, waits for one chunk rather
+than for all of it, and reads never wait. A deleted flow's row goes last, once the links to its steps
+are cleared, in chunks, from every execution step that executed one, a sub-flow's callers' too:
+deleting the row first would have cleared them in one statement. Closing the app part way loses
+nothing, since what is done is done and Home shows the rest. The database is in incremental
+auto-vacuum since 2026-11-12, switched on at start, a VACUUM done once (16 s on a 1 GB database); after
+that the cleanup moves only what sits past the holes, 2,000 pages at a time. On a copy of a 1 GB
+database, deleting a 17-hour execution took 2.2 s and its space back 0.1 s; a full VACUUM after it would
+have taken 13 s, and grows with everything kept. Deleting a flow executed for three weeks, four million
+steps, took 16 s and 8.5 s, as one write that held every other back, which is why a delete became a
+mark on 2026-11-27. Nothing is deleted on its own, and there is no limit on the steps an execution
+keeps.
+
+Last, the cleanup empties the `-wal` into the database file and cuts it to nothing
+(`AppDbContextInitialize.EmptyWALAsync`). That checkpoint needs no write going on and every read done
+with the `-wal`, and the connection has no busy timeout, so it answers busy at once rather than wait:
+it is tried again every 100 ms for about 30 s. A busy timeout would have held the write lock while it
+waited, and every save behind it. Until 2026-11-28 it was tried once, and a read open at that moment
+left the `-wal` as big as the cleanup had made it.
 
 **Planned - phase 15.** Every check that can fail an execution is a thing worth counting. A flow
 that ran a hundred times — fifty at one viewport, fifty at another — with four failures is a
@@ -2720,8 +2775,8 @@ its Edit menu.
 what it shows for itself, so none waits for another. Which cards there are depends on whether any flow
 exists, so Home shows placeholders until the executions list's summaries say. It used to guess there
 were flows: a new install showed Needs attention, then took it away once the summaries came back
-empty, and the cards it mounted on the guess put their requests ahead of the summaries on the request
-pipe, which answers one at a time.
+empty, and the cards it mounted on the guess put their requests ahead of the summaries, back when the
+request pipe answered one at a time.
 
 - The hero is the flow last executed, from the executions list's summaries, which leave out a flow
   the branch hid. Execute opens `/execution/:flowId` and stops there, since starting is that page's
@@ -2740,6 +2795,12 @@ pipe, which answers one at a time.
   columns end together; with no flows it goes under Local model. Its last check is `lastCheckedAt`,
   set only by a check that got an answer, so an offline day shows the morning's time. It lives in the
   main process's memory, since a check runs as the app starts. §"Building and releasing" has the rest.
+- Disk space is there only once the deletes have left 50 MB or more to win back, or while a cleanup
+  is going: how much - the deleted steps' share of the database, their screenshots, and the pages
+  already free - and how many executions and flows. Clean up starts the cleanup (§"Deleting") and
+  returns; `CLEANUP_PROGRESS` says how far, and the card asks for the status again once it is done.
+  The cleanup goes on with Home closed, so the card reads how far it is from the status when it opens.
+  It goes last in the right-hand column, with flows or without.
 
 **The script view** is CodeMirror 6, read-only (`shared/components/script-view/`). A
 `StreamLanguage` tokenizer colours a line the way the scanner reads one - the step's keyword where
@@ -2887,7 +2948,7 @@ flow open on its first steps.
 
 **Node keys are namespaced.** Flow ids and FlowStep ids are separate sequences, so a raw id would make
 Flow 5 and FlowStep 5 the same node as far as selection and expansion are concerned. Keys are
-`flow-{id}` / `step-{id}`, built by `TreeNodeDto.BuildKey` in C# and `buildTreeNodeKey` in TypeScript
+`flow-{id}` / `step-{id}`, built by `TreeNodeDto.BuildKey` in C# and `TreeNodeKeys.buildTreeNodeKey` in TypeScript
 — **these two must stay in sync.** `TreeNodeDto.entityId` carries the real id; nothing parses the key.
 
 For the same reason `FlowStep.getTreeNodes` takes `{ id, isFlow }` rather than a bare id.
@@ -2923,7 +2984,7 @@ except a Success, a Failure or a stage marker. It saves at once through `FlowSte
 rather than the form's Save, so it works with the form in VIEW and leaves what is being typed in
 EDIT alone. `FlowStepDataService.UpdateAsync` keeps the saved value for the same reason: a form open
 since before the click holds the old answer. The row is dimmed with a Disabled chip, and
-`keysUnderDisabled` dims the rows under it, in the editor, the execution page and the read-only
+`TreeNodeKeys.keysUnderDisabled` dims the rows under it, in the editor, the execution page and the read-only
 trees. Dimmed rather than greyed, because a Wait or a Loop is blue-grey already. A disabled step's
 form says so in one line with Enable, and the script view greys its line as it does a comment.
 
@@ -3103,7 +3164,7 @@ folder in `Business`.
 - **As thin as the second caller makes it.** Logic with one caller stays in its handler; a second
   caller, or one that is not a handler, and it moves into its `Business` feature.
 - **Every write to a flow goes through its data service**, in `Business/Flows/DataService/`. A
-  handler is given `DataService`, which groups `Flow`, `FlowStep`, `FlowArea` and `FlowPoint`, so a
+  handler is given `DataService`, which groups `Flow`, `FlowStep`, `FlowArea`, `FlowPoint` and the rest, `Execution` among them, so a
   call names the table it changes: `_dataService.FlowPoint.UpdateAsync(dto, ct)`. The handler maps the dto,
   calls it and maps the result. The rules live there once - names unique across steps, areas and
   points, a check's branch rows, a step's templates, the references a move breaks, validation after
@@ -3121,6 +3182,10 @@ folder in `Business`.
 - **A check that needs only the request belongs to the handler** - nothing to save, no name given.
   A check that protects stored data stays in the data service even when it needs no database,
   because every caller has to obey it: a step cannot be dropped into itself.
+- **A data service does not know the engine.** A check against what is executing now - deleting the
+  execution going, or a flow it uses - is the handler's, made before it calls the data service
+  (`DeleteExecutionHandler`, `DeleteFlowExecutionsHandler`, `DeleteFlowHandler`). Those requests and a
+  start wait their turn in the request queue, so nothing starts between the check and the delete.
 - **Reads stay in the handlers**, which take `IDbContextFactory<AppDbContext>` and own their
   `DbContext`. **There is no generic repository**: EF's `DbSet` *is* the repository, and a layer over
   it would add indirection and remove LINQ. An earlier `IDataService` was removed because it rented a
@@ -3149,6 +3214,26 @@ folder in `Business`.
 - `//===` section banners inside long P/Invoke files.
 - A regular expression goes through `RegexHelper`, a clock through the injected `TimeProvider`, and
   neither is a convention: both are build errors (§2).
+
+### Frontend style
+
+- **One value exported per file**, with the types that belong to it (below), so a call names where it
+  comes from, as a C# static class does:
+  `Clock.toElapsed(ms)`, `HomeFormat.diskSize(bytes)`, `BackendApiService.Flow.get(id)`. A file
+  that offers several things exports one PascalCase object holding them; its functions keep their
+  names, camelCase, and its constants their ALL_CAPS. A group inside it is PascalCase too
+  (`ElectronApiService.Overlay`). What only its own file uses is not exported.
+- **A component is one per file, exported directly.** React's hot reload needs that, and
+  `react-refresh/only-export-components` holds it.
+- **A file of hooks exports `XxxHooks`** (`RepositoryHooks.useRepositoryStatus()`), its query keys
+  as the member `keys`. The name has to be PascalCase: the rules-of-hooks lint checks
+  `Namespace.useX()` only then, as it does `React.useState`. Plain helpers live in a module of their
+  own (`FlowValidation`), not in a hooks file. A store exports its one `useXStore` hook.
+- **A type stays in the file of what it belongs to**, exported beside it: `AiChatPage` with
+  `useAiChatPage`, a component's props with the component, a store's state with the store. One only
+  its own file uses is not exported. A DTO, with no code of its own, is one per file, and a file that
+  held several became a folder of them (`shared/models/repository/`). An enum's `const` and `type`
+  share one name and count as one export.
 
 ### Rules a person has to remember are rules already broken
 

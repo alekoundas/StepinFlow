@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DataAccess.Tests
 {
     /// <summary>
-    /// What a delete hands back to the disk. It needs a file, since that is where the space is: a
+    /// What the cleanup hands back to the disk. It needs a file, since that is where the space is: a
     /// database switched to incremental vacuum, an execution's steps deleted, the file measured.
     /// </summary>
     public sealed class IncrementalVacuumTests : IDisposable
@@ -35,9 +35,9 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = new AppDbContext(_options);
             db.Database.Migrate();
-            db.Database.UseWriteAheadLog();
+            AppDbContextInitialize.SetWALMode(db);
 
-            return db.Database.UseIncrementalVacuum();
+            return AppDbContextInitialize.SetVacuumMode(db);
         }
 
         private long Pragma(string name)
@@ -92,11 +92,41 @@ namespace DataAccess.Tests
             await using (AppDbContext db = new AppDbContext(_options))
             {
                 await db.ExecutionSteps.ExecuteDeleteAsync(Ct);
-                await db.ReclaimFreeSpaceAsync(Ct);
+
+                // In steps, as the cleanup does, each a short write.
+                while (await AppDbContextInitialize.FreePageCountAsync(db, Ct) > 0)
+                    await AppDbContextInitialize.ReclaimFreePagesAsync(db, 50, Ct);
+
+                await AppDbContextInitialize.EmptyWALAsync(db, Ct);
             }
 
             Pragma("freelist_count").ShouldBe(0);
             new FileInfo(_file).Length.ShouldBeLessThan(full / 4);
+        }
+
+        [Fact]
+        public async Task A_step_hands_back_no_more_pages_than_it_is_given()
+        {
+            Prepare();
+
+            await using AppDbContext db = new AppDbContext(_options);
+            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
+            db.Flows.Add(flow);
+            await db.SaveChangesAsync(Ct);
+
+            Execution execution = new Execution { FlowId = flow.Id };
+            db.Executions.Add(execution);
+            await db.SaveChangesAsync(Ct);
+
+            db.ExecutionSteps.AddRange(Enumerable.Range(0, 5_000).Select(i => new ExecutionStep { ExecutionId = execution.Id, Sequence = i, Message = new string('x', 200) }));
+            await db.SaveChangesAsync(Ct);
+            await db.ExecutionSteps.ExecuteDeleteAsync(Ct);
+
+            long free = await AppDbContextInitialize.FreePageCountAsync(db, Ct);
+            await AppDbContextInitialize.ReclaimFreePagesAsync(db, 10, Ct);
+
+            free.ShouldBeGreaterThan(10);
+            (await AppDbContextInitialize.FreePageCountAsync(db, Ct)).ShouldBe(free - 10);
         }
     }
 }

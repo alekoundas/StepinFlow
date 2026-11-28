@@ -7,8 +7,25 @@ the history.
 
 ## Execution
 
+- [ ] **Not tried by hand: requests side by side, and the cleanup on Home.** Built 2026-11-27
+      (PROJECT.md §4, Requests take turns only where they have to; §"Deleting"), checked by the
+      tests, the type checks, and the queue's own tests over a real pipe. From the installed app, or
+      `npm run dev:spawn`:
+      - Explain an execution, Push, or Test command with `timeout /t 20`, and meanwhile open other
+        pages: they load;
+      - an area's preview and Screenshot one straight after the other: both answer, the backend stays up;
+      - execute Firestone and press Pause then Continue quickly: it goes on executing;
+      - delete a flow executed for days: it leaves the list at once, and Home shows Disk space once
+        50 MB or more waits;
+      - Clean up: the card shows each stage counting while the other pages work and a flow still saves,
+        then goes; the database file and the Execution History folder are smaller, and
+        `StepinFlowSQLite.db-wal` is 0 bytes;
+      - close the app part way through a cleanup: Home shows the rest, and Clean up finishes it;
+      - after deleting a flow, switch to a branch that still has it: it comes back, its old executions not;
+      - a switch or a pull of many flows: the dialog stays until it ends, even past 30 seconds.
 - [ ] **Not tried by hand: opening and closing the app.** Built 2026-11-25, moved into
-      `HostedStartupService` and `HostedShutdownService` 2026-11-26 (PROJECT.md §4, Starting up and
+      `HostedStartupService` and `HostedShutdownService` 2026-11-26 and merged into
+      `HostedLifecycleService` 2026-11-28 (PROJECT.md §4, Starting up and
       Closing), checked by the tests, the type checks, and the close and quit handlers copied into a
       small Electron app with a stand-in backend. From the installed app, or `npm run dev:spawn`:
       - opening it: the pages show as before, and `main.log` has no error from the backend;
@@ -38,9 +55,9 @@ the history.
       minutes and stop it: the camera opens a folder of its last 50 screenshots, the step that
       stopped among them, and a step from its first minute says newer ones took its place. While it
       goes, pause on a breakpoint after a search: the step shows its screenshot. On the Executions
-      page delete one execution: the dialog stays until it is gone, its folder is gone, and the
-      database file is smaller. Delete a flow's executions while one of them is going: that one
-      stays. Delete a flow, or a sub-flow, an execution is using: the dialog says to stop it first.
+      page delete one execution: it goes at once, and its folder and its space wait for Clean up on
+      Home. Delete a flow's executions while one of them is going: that one stays. Delete a flow, or
+      a sub-flow, an execution is using: the dialog says to stop it first.
 
 - [ ] **Not tried by hand: Test now's Details.** Verified by the type check, the lint and the
       build, 2026-11-01. Test a step with several templates, one found and one not: the used row,
@@ -306,10 +323,6 @@ the history.
       14.2). Deleting one is safe for the database - no flow is hidden by a branch that is not
       checked out - but wants a confirmation naming the commits only it holds. Each pull that drops
       commits adds a `backup/` branch, so these pile up until they can be deleted.
-- [ ] **A push or a pull holds the backend's request pipe while it waits on the network.** Requests
-      are answered one at a time on one pipe, so every other request waits for the fetch or the
-      push - a second or two, but up to libgit2's timeout for a remote that does not answer.
-      Starting it and reporting by broadcast, as the recording's draft does, would free the pipe.
 - [ ] **On macOS and Linux the system's proxy is not used.** libgit2 reaches HTTPS through WinHTTP
       on Windows, which follows the system's proxy, but through its own TLS elsewhere, which
       follows only git's `http.proxy` setting and the proxy environment variables.

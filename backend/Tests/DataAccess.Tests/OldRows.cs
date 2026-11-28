@@ -9,6 +9,16 @@ namespace DataAccess.Tests
     /// </summary>
     internal static class OldRows
     {
+        /// <summary>A flow as every table since the hidden ones has it, before the deleted mark.</summary>
+        public static int Flow(AppDbContext db, string name, bool isSubFlow = false)
+        {
+            db.Database.ExecuteSqlRaw(@"
+                INSERT INTO Flows (Name, Description, IsSubFlow, IsQaTest, IsHidden, PublicId, CreatedOn)
+                VALUES ({0}, '', {1}, 0, 0, {2}, '2026-11-01');", name, isSubFlow, Guid.NewGuid().ToString().ToUpperInvariant());
+
+            return db.Flows.Max(x => x.Id);
+        }
+
         public static int Area(AppDbContext db, int flowId, string name)
         {
             db.Database.ExecuteSqlRaw(@"

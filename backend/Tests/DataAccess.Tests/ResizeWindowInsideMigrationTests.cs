@@ -104,11 +104,7 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
+            return OldRows.Flow(db, "Firestone");
         }
 
         private int SavedArea(int flowId, string name, FlowAreaTypeEnum type, bool ignoreWindowBorders)

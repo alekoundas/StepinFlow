@@ -25,7 +25,7 @@ namespace Business.Tests.Executions.Workers
         }
 
         // What an earlier step left behind, as the walker would have recorded it.
-        public static void Ran(this ExecutionCacheService cache, FlowStep step, string? value = null, Point? location = null)
+        public static void Ran(ExecutionCacheService cache, FlowStep step, string? value = null, Point? location = null)
         {
             ExecutionStep result = ExecutionStep.Success(location);
             result.Value = value;

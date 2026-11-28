@@ -31,7 +31,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = Read();
             FlowStep check = Check(ConditionTypeEnum.GREATER_THAN, "100");
             ExecutionCacheService cache = await WorkerCache.ForAsync(read, check);
-            cache.Ran(read, value: "142", location: new Point(5, 6));
+            WorkerCache.Ran(cache, read, value: "142", location: new Point(5, 6));
 
             ExecutionStep result = await new CheckValueStepWorker().ExecuteAsync(check, cache, Ct);
 
@@ -46,7 +46,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = Read();
             FlowStep check = Check(ConditionTypeEnum.GREATER_THAN, "100");
             ExecutionCacheService cache = await WorkerCache.ForAsync(read, check);
-            cache.Ran(read, value: "42");
+            WorkerCache.Ran(cache, read, value: "42");
 
             ExecutionStep result = await new CheckValueStepWorker().ExecuteAsync(check, cache, Ct);
 
@@ -62,8 +62,8 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = Read();
             FlowStep check = Check(ConditionTypeEnum.LESS_THAN, "{{Read the limit}}");
             ExecutionCacheService cache = await WorkerCache.ForAsync(read, check, limit);
-            cache.Ran(read, value: "42");
-            cache.Ran(limit, value: "50");
+            WorkerCache.Ran(cache, read, value: "42");
+            WorkerCache.Ran(cache, limit, value: "50");
 
             ExecutionStep result = await new CheckValueStepWorker().ExecuteAsync(check, cache, Ct);
 
@@ -76,7 +76,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = Read();
             FlowStep check = Check(ConditionTypeEnum.EQUALS, "{{expected}}");
             ExecutionCacheService cache = await WorkerCache.ForAsync(read, check);
-            cache.Ran(read, value: "42");
+            WorkerCache.Ran(cache, read, value: "42");
 
             ExecutionStep result = await new CheckValueStepWorker().ExecuteAsync(check, cache, Ct);
 

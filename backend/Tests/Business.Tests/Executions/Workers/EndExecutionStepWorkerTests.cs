@@ -31,7 +31,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = new FlowStep { Id = 1, Name = "Read the total", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep end = new FlowStep { Id = 2, FlowStepType = FlowStepTypeEnum.END_EXECUTION, Message = "Total was {{Read the total}}" };
             ExecutionCacheService cache = await WorkerCache.ForAsync(read, end);
-            cache.Ran(read, value: "42");
+            WorkerCache.Ran(cache, read, value: "42");
 
             ExecutionStep result = await new EndExecutionStepWorker().ExecuteAsync(end, cache, Ct);
 

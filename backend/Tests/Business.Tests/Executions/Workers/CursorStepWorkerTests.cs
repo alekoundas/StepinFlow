@@ -45,7 +45,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep search = new FlowStep { Id = 2, Name = "Find", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE };
             FlowStep move = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.CURSOR_RELOCATE, FlowStepReferenceId = 2 };
             ExecutionCacheService cache = await WorkerCache.ForAsync(move, search);
-            cache.Ran(search, location: new Point(300, 400));
+            WorkerCache.Ran(cache, search, location: new Point(300, 400));
 
             await new CursorStepWorker(_input, _resolver).ExecuteAsync(move, cache, Ct);
 

@@ -75,11 +75,7 @@ namespace DataAccess.Tests
         {
             using AppDbContext db = _database.Open();
 
-            Flow flow = new Flow { Name = "Sign up", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
+            return OldRows.Flow(db, "Sign up");
         }
 
         // The table is older than the model, so written as SQL.

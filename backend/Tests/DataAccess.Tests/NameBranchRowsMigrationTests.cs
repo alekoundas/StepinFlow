@@ -1,5 +1,3 @@
-using Core.Models.Database;
-
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -49,13 +47,11 @@ namespace DataAccess.Tests
             int searchId;
             using (AppDbContext db = _database.Open())
             {
-                Flow flow = new Flow { Name = "Login", PublicId = Guid.NewGuid() };
-                db.Flows.Add(flow);
-                db.SaveChanges();
+                int flowId = OldRows.Flow(db, "Login");
 
-                searchId = OldRows.Step(db, flow.Id, null, "SEARCH_IMAGE", "Find", 0);
-                OldRows.Step(db, flow.Id, searchId, "SUCCESS", successName, 0);
-                OldRows.Step(db, flow.Id, searchId, "FAILURE", failureName, 1);
+                searchId = OldRows.Step(db, flowId, null, "SEARCH_IMAGE", "Find", 0);
+                OldRows.Step(db, flowId, searchId, "SUCCESS", successName, 0);
+                OldRows.Step(db, flowId, searchId, "FAILURE", failureName, 1);
             }
 
             MigrateTo(AFTER);

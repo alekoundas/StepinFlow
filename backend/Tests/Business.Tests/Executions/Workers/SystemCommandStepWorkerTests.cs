@@ -113,7 +113,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = new FlowStep { Id = 2, Name = "port", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep command = Command("serve --port {{port}}");
             ExecutionCacheService cache = await WorkerCache.ForAsync(command, read);
-            cache.Ran(read, value: "8080");
+            WorkerCache.Ran(cache, read, value: "8080");
 
             await Run(command, cache);
 
@@ -155,7 +155,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = new FlowStep { Id = 2, Name = "port", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep command = Command("serve --port {{port}}");
             ExecutionCacheService cache = await WorkerCache.ForAsync(command, read);
-            cache.Ran(read, value: "8080");
+            WorkerCache.Ran(cache, read, value: "8080");
 
             await Run(command, cache);
 
@@ -265,7 +265,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep launch = Launch(flowAreaId: APP_WINDOW_AREA);
             launch.ShellArguments = "--port {{port}}";
             ExecutionCacheService cache = await WorkerCache.ForAsync(launch, read);
-            cache.Ran(read, value: "8080");
+            WorkerCache.Ran(cache, read, value: "8080");
             _processes.OnLaunch = () => _resolver.Areas[APP_WINDOW_AREA] = OPEN;
 
             await Run(launch, cache);
