@@ -2,7 +2,7 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 
-namespace Business.Executions
+namespace Business.Engine.History
 {
     /// <summary>
     /// What an execution leaves behind. Every method does nothing when history is off, so turning it
@@ -12,7 +12,7 @@ namespace Business.Executions
     {
         int ExecutionId { get; }
 
-        Task<int> StartAsync(ExecutionStartDto dto, IReadOnlyDictionary<int, FlowStep> stepsById, CancellationToken ct);
+        Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct);
         Task RecordAsync(ExecutionStep executionStep);
 
         /// <summary>Writes the steps still waiting for their batch, so a paused execution shows every step it executed.</summary>

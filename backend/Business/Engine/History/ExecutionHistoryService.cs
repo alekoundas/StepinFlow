@@ -14,14 +14,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 
-namespace Business.Executions
+namespace Business.Engine.History
 {
     /// <summary>
     /// What an execution leaves behind: the Execution it hangs off, a step per thing that happened,
     /// and its last few screenshots.
     ///
     /// With history off nothing past the Execution row is kept, and the walk never notices - what a
-    /// step reads comes from the cache, which is filled either way.
+    /// step reads comes from the memory, which is filled either way.
     ///
     /// Steps go down in batches, a failure with the rest: in a loop that looks for several buttons a
     /// pass, a search that finds nothing is most of the steps. A batch waits a second at most, so a
@@ -43,7 +43,7 @@ namespace Business.Executions
         private readonly ILogger<ExecutionHistoryService> _logger;
         private readonly string _historyFolder;
 
-        private readonly List<ExecutionStep> _unwrittenExecutionSteps = new List<ExecutionStep>();//Every one that has run and not gone down yet. A loop of fifty passes is fifty of these
+        private readonly List<ExecutionStep> _unwrittenExecutionSteps = new List<ExecutionStep>();// Every one executed and not written yet. A loop of fifty passes is fifty of these
 
         // Oldest first. The walk adds to it while the screenshot handler reads it, hence the lock.
         private readonly Lock _keptLock = new Lock();
@@ -84,7 +84,7 @@ namespace Business.Executions
         /// Opens an execution. The Execution row is written whatever the history level says, so an
         /// execution that kept nothing is still something the user can see happened.
         /// </summary>
-        public async Task<int> StartAsync(ExecutionStartDto dto, IReadOnlyDictionary<int, FlowStep> stepsById, CancellationToken ct)
+        public async Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct)
         {
             Reset(dto);
 
@@ -104,7 +104,6 @@ namespace Business.Executions
                 FlowId = dto.FlowId,
                 Status = ExecutionStatusEnum.RUNNING,
                 HistoryLevel = dto.HistoryLevel,
-                FlowStructureHash = FlowStructureHasher.Hash(stepsById.Values),
             };
 
             await RecordVersionAsync(execution, ct);
@@ -256,7 +255,7 @@ namespace Business.Executions
             }
         }
 
-        // The newest goes in and, past the limit, the oldest lets go of its picture: the cache can
+        // The newest goes in and, past the limit, the oldest lets go of its picture: the memory can
         // hold its step for the rest of the execution.
         private void Keep(ExecutionStep executionStep)
         {
