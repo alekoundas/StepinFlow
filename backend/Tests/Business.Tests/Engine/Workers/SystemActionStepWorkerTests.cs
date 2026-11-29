@@ -1,10 +1,10 @@
-using Business.Executions.Workers;
+using Business.Engine.Workers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Twenty-one lines that hand an action to the machine and report whether it went. There is one
@@ -19,7 +19,7 @@ namespace Business.Tests.Executions.Workers
             FakeSystemActionService system = new FakeSystemActionService();
             FlowStep step = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.SYSTEM_ACTION, SystemActionType = SystemActionTypeEnum.LOCK_WORKSTATION };
 
-            await new SystemActionStepWorker(system).ExecuteAsync(step, await WorkerCache.ForAsync(step), Ct);
+            await new SystemActionStepWorker(system).ExecuteAsync(step, WorkerMemory.For(step), Ct);
 
             system.Ran.ShouldBe([SystemActionTypeEnum.LOCK_WORKSTATION]);
         }

@@ -1,7 +1,7 @@
 using System.Drawing;
 
-using Business.Executions;
-using Business.Executions.Workers;
+using Business.Engine.Memory;
+using Business.Engine.Workers;
 using Business.Searching;
 using Business.Tests.Fakes;
 using Core.Enums;
@@ -12,7 +12,7 @@ using Core.Models.Database;
 using Microsoft.Extensions.Time.Testing;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// The worker around <see cref="ImageSearcher"/>: the poll loop, the click point in screen
@@ -47,11 +47,11 @@ namespace Business.Tests.Executions.Workers
             return new FlowStep { Id = 1, Name = "Find play", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, SearchMode = mode, FlowAreaId = 7, MaxMatches = 10, FlowStepTemplates = templates.ToList() };
         }
 
-        private async Task<(ExecutionStep Result, ExecutionCacheService Cache)> SearchImage(FlowStep step)
+        private async Task<(ExecutionStep Result, EngineMemory Memory)> SearchImage(FlowStep step)
         {
-            ExecutionCacheService cache = await WorkerCache.ForAsync(step);
+            EngineMemory memory = WorkerMemory.For(step);
             SearchImageStepWorker worker = new SearchImageStepWorker(new ImageSearcher(_screenshots, _matcher), _resolver, _clock);
-            return (await worker.ExecuteAsync(step, cache, Ct), cache);
+            return (await worker.ExecuteAsync(step, memory, Ct), memory);
         }
 
         [Fact]
@@ -128,11 +128,11 @@ namespace Business.Tests.Executions.Workers
                 ],
             });
 
-            (ExecutionStep result, ExecutionCacheService cache) = await SearchImage(ImageSearch(SearchModeEnum.FIND_ALL, Template(1, "add", 0.8f)));
+            (ExecutionStep result, EngineMemory memory) = await SearchImage(ImageSearch(SearchModeEnum.FIND_ALL, Template(1, "add", 0.8f)));
 
             result.MatchCount.ShouldBe(2);
             result.Location.ShouldBe(new Point(110, 210));
-            cache.GetMatchesFrom(1).ShouldBe([new Point(110, 210), new Point(150, 210)]);
+            memory.GetMatchesFrom(1).ShouldBe([new Point(110, 210), new Point(150, 210)]);
         }
 
         [Fact]
@@ -147,6 +147,36 @@ namespace Business.Tests.Executions.Workers
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
             result.Message!.ShouldStartWith("gave up waiting, closest play at 0.60");
             _matcher.Requests.Count.ShouldBeGreaterThan(1);
+        }
+
+        // A wait looks many times and keeps the one screenshot it ends on, so only that one is encoded.
+        [Fact]
+        public async Task A_wait_encodes_only_the_screenshot_it_gives_up_on()
+        {
+            _matcher.NotFound(1, 0.6f);
+            FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_FOUND, Template(1, "play", 0.8f));
+            step.TimeoutMilliseconds = 3000;
+            SearchImageStepWorker worker = new SearchImageStepWorker(new ImageSearcher(_screenshots, _matcher), _resolver, _clock);
+
+            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_screenshots, step), Ct);
+
+            _matcher.Requests.Count.ShouldBeGreaterThan(1);
+            _screenshots.Encoded.Count.ShouldBe(1);
+            result.Screenshot.ShouldNotBeNull();
+        }
+
+        [Fact]
+        public async Task A_wait_encodes_only_the_screenshot_it_found_on()
+        {
+            _matcher.AnswerInTurn(1, FakeOpenCvService.Unseen(), FakeOpenCvService.Unseen(), FakeOpenCvService.Seen(5, 5));
+            FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_FOUND, Template(1, "play", 0.8f));
+            SearchImageStepWorker worker = new SearchImageStepWorker(new ImageSearcher(_screenshots, _matcher), _resolver, _clock);
+
+            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_screenshots, step), Ct);
+
+            result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
+            _screenshots.Captured.Count.ShouldBe(3);
+            _screenshots.Encoded.Count.ShouldBe(1);
         }
 
         [Fact]

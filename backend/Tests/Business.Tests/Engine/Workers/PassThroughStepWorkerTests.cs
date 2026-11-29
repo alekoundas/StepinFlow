@@ -1,17 +1,16 @@
-using Business.Executions.Workers;
+using Business.Engine.Workers;
 using Core.Enums;
 using Core.Models.Database;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// The worker for the step types the walker handles itself - LOOP, BREAK, SUB_FLOW, SUCCESS,
     /// FAILURE, STAGE_MARKER. It exists so those types have something to execute, and it does nothing.
     ///
-    /// It is also the fallback for a type nobody mapped, which is the hazard: a new step type with a
-    /// forgotten registration runs as a no-op that reports success. The startup check for that is in
-    /// TODO.md, and it belongs here when it lands.
+    /// It is no fallback: the factory's switch names every type, so a new one nobody mapped is a
+    /// build error rather than a step that quietly passes.
     /// </summary>
     public sealed class PassThroughStepWorkerTests
     {
@@ -20,7 +19,7 @@ namespace Business.Tests.Executions.Workers
         {
             FlowStep loop = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.LOOP };
 
-            ExecutionStep result = await new PassThroughStepWorker().ExecuteAsync(loop, await WorkerCache.ForAsync(loop), Ct);
+            ExecutionStep result = await new PassThroughStepWorker().ExecuteAsync(loop, WorkerMemory.For(loop), Ct);
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
         }
@@ -31,7 +30,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep loop = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.LOOP, Name = "Retry login" };
             FlowStep leave = new FlowStep { Id = 2, FlowStepType = FlowStepTypeEnum.BREAK, ParentFlowStepId = 1, FlowStepReferenceId = 1 };
 
-            ExecutionStep result = await new PassThroughStepWorker().ExecuteAsync(leave, await WorkerCache.ForAsync(loop, leave), Ct);
+            ExecutionStep result = await new PassThroughStepWorker().ExecuteAsync(leave, WorkerMemory.For(loop, leave), Ct);
 
             result.Message.ShouldBe(@"Broke out of ""Retry login"".");
         }

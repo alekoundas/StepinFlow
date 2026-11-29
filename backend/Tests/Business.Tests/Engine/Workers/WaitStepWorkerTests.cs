@@ -1,11 +1,11 @@
-using Business.Executions.Workers;
+using Business.Engine.Workers;
 using Core.Enums;
 using Core.Models.Database;
 
 using Microsoft.Extensions.Time.Testing;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Twenty-six lines, and the reason the worker takes a <see cref="TimeProvider"/> at all: with
@@ -20,7 +20,7 @@ namespace Business.Tests.Executions.Workers
             FakeTimeProvider clock = new FakeTimeProvider();
             FlowStep wait = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 5000 };
 
-            Task<ExecutionStep> waiting = new WaitStepWorker(clock).ExecuteAsync(wait, await WorkerCache.ForAsync(wait), Ct);
+            Task<ExecutionStep> waiting = new WaitStepWorker(clock).ExecuteAsync(wait, WorkerMemory.For(wait), Ct);
 
             clock.Advance(TimeSpan.FromMilliseconds(4999));
             waiting.IsCompleted.ShouldBeFalse();
@@ -35,7 +35,7 @@ namespace Business.Tests.Executions.Workers
             FakeTimeProvider clock = new FakeTimeProvider();
             FlowStep wait = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 800, WaitForMillisecondsMax = 1200 };
 
-            Task<ExecutionStep> waiting = new WaitStepWorker(clock).ExecuteAsync(wait, await WorkerCache.ForAsync(wait), Ct);
+            Task<ExecutionStep> waiting = new WaitStepWorker(clock).ExecuteAsync(wait, WorkerMemory.For(wait), Ct);
 
             clock.Advance(TimeSpan.FromMilliseconds(799));
             waiting.IsCompleted.ShouldBeFalse();
@@ -50,7 +50,7 @@ namespace Business.Tests.Executions.Workers
             using CancellationTokenSource stop = new CancellationTokenSource();
             FlowStep wait = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 60_000 };
 
-            Task<ExecutionStep> waiting = new WaitStepWorker(new FakeTimeProvider()).ExecuteAsync(wait, await WorkerCache.ForAsync(wait), stop.Token);
+            Task<ExecutionStep> waiting = new WaitStepWorker(new FakeTimeProvider()).ExecuteAsync(wait, WorkerMemory.For(wait), stop.Token);
             await stop.CancelAsync();
 
             await Should.ThrowAsync<TaskCanceledException>(waiting);

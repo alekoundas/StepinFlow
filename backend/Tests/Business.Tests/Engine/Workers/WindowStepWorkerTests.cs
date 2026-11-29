@@ -1,7 +1,7 @@
 using System.Drawing;
 
 using Business.AreaPoint;
-using Business.Executions.Workers;
+using Business.Engine.Workers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
@@ -9,7 +9,7 @@ using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Focusing, resizing, moving and closing a window. One worker for all four, and the window is the
@@ -38,7 +38,7 @@ namespace Business.Tests.Executions.Workers
         {
             BrowserTabFinder tabs = new BrowserTabFinder(_windows, _tabs, TimeProvider.System);
             WindowStepWorker worker = new WindowStepWorker(_resolver, _windows, tabs, _processes, _input, TimeProvider.System);
-            return await worker.ExecuteAsync(step, await WorkerCache.ForAsync(step), Ct);
+            return await worker.ExecuteAsync(step, WorkerMemory.For(step), Ct);
         }
 
         private static FlowStep Step(FlowStepTypeEnum type, FlowArea? area)

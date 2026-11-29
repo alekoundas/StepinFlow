@@ -1,14 +1,14 @@
 using System.Drawing;
 
-using Business.Executions;
-using Business.Executions.Workers;
+using Business.Engine.Memory;
+using Business.Engine.Workers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Clicks, drags, scrolls and moves. The fake input service records what it was told as readable
@@ -24,8 +24,8 @@ namespace Business.Tests.Executions.Workers
 
         private async Task<ExecutionStep> Cursor(FlowStep step, params FlowStep[] others)
         {
-            ExecutionCacheService cache = await WorkerCache.ForAsync([step, .. others]);
-            return await new CursorStepWorker(_input, _resolver).ExecuteAsync(step, cache, Ct);
+            EngineMemory memory = WorkerMemory.For([step, .. others]);
+            return await new CursorStepWorker(_input, _resolver).ExecuteAsync(step, memory, Ct);
         }
 
         [Fact]
@@ -44,10 +44,10 @@ namespace Business.Tests.Executions.Workers
         {
             FlowStep search = new FlowStep { Id = 2, Name = "Find", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE };
             FlowStep move = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.CURSOR_RELOCATE, FlowStepReferenceId = 2 };
-            ExecutionCacheService cache = await WorkerCache.ForAsync(move, search);
-            WorkerCache.Ran(cache, search, location: new Point(300, 400));
+            EngineMemory memory = WorkerMemory.For(move, search);
+            WorkerMemory.Executed(memory, search, location: new Point(300, 400));
 
-            await new CursorStepWorker(_input, _resolver).ExecuteAsync(move, cache, Ct);
+            await new CursorStepWorker(_input, _resolver).ExecuteAsync(move, memory, Ct);
 
             _input.Actions.ShouldBe(["move 300,400"]);
         }

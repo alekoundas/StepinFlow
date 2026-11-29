@@ -1,6 +1,6 @@
 using System.Drawing;
 
-using Business.Executions.Workers;
+using Business.Engine.Workers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
@@ -9,7 +9,7 @@ using Core.Models.Database;
 using Microsoft.Extensions.Time.Testing;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Capture the area, read it with OCR, narrow it with a pattern, judge it against the condition.
@@ -41,7 +41,7 @@ namespace Business.Tests.Executions.Workers
         private async Task<ExecutionStep> SearchText(FlowStep step)
         {
             SearchTextStepWorker worker = new SearchTextStepWorker(_screenshots, _ocr, _resolver, _clock);
-            return await worker.ExecuteAsync(step, await WorkerCache.ForAsync(step), Ct);
+            return await worker.ExecuteAsync(step, WorkerMemory.For(step), Ct);
         }
 
         [Fact]
@@ -79,6 +79,22 @@ namespace Business.Tests.Executions.Workers
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             _ocr.ReadCount.ShouldBe(3);
+        }
+
+        // Three reads, one screenshot kept, so one encoded.
+        [Fact]
+        public async Task A_wait_encodes_only_the_read_it_ends_on()
+        {
+            _ocr.Reads("Loading", "Loading", "Products");
+            FlowStep step = TextSearch(SearchModeEnum.WAIT_UNTIL_FOUND, ConditionTypeEnum.CONTAINS, "Products");
+            step.TimeoutMilliseconds = 0;
+            SearchTextStepWorker worker = new SearchTextStepWorker(_screenshots, _ocr, _resolver, _clock);
+
+            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_screenshots, step), Ct);
+
+            _ocr.ReadCount.ShouldBe(3);
+            _screenshots.Encoded.Count.ShouldBe(1);
+            result.Screenshot.ShouldNotBeNull();
         }
 
         [Fact]

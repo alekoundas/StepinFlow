@@ -1,5 +1,5 @@
-using Business.Executions;
-using Business.Executions.Workers;
+using Business.Engine.Memory;
+using Business.Engine.Workers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
@@ -7,7 +7,7 @@ using Core.Models.Database;
 using DataAccess;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// The one worker that reads the database itself, so it is tested against a real one. Twelve
@@ -38,8 +38,8 @@ namespace Business.Tests.Executions.Workers
 
         private async Task<ExecutionStep> Notify(FlowStep notify, params FlowStep[] others)
         {
-            ExecutionCacheService cache = await WorkerCache.ForAsync([notify, .. others]);
-            return await new NotifyStepWorker(_database, _queue).ExecuteAsync(notify, cache, Ct);
+            EngineMemory memory = WorkerMemory.For([notify, .. others]);
+            return await new NotifyStepWorker(_database, _queue).ExecuteAsync(notify, memory, Ct);
         }
 
         [Fact]
@@ -63,9 +63,9 @@ namespace Business.Tests.Executions.Workers
             (int flowId, int botId) = Seed();
             FlowStep notify = new FlowStep { Id = 1, RootId = flowId, FlowStepType = FlowStepTypeEnum.NOTIFY, DiscordBotId = botId, FlowStepReferenceId = reported.Id, Message = message };
 
-            ExecutionCacheService cache = await WorkerCache.ForAsync([notify, reported]);
-            cache.RecordExecutionStep(reported.Id, reportedResult);
-            await new NotifyStepWorker(_database, _queue).ExecuteAsync(notify, cache, Ct);
+            EngineMemory memory = WorkerMemory.For([notify, reported]);
+            memory.RecordExecutionStep(reported.Id, reportedResult);
+            await new NotifyStepWorker(_database, _queue).ExecuteAsync(notify, memory, Ct);
 
             return _queue.Queued.Single().Message.Content;
         }
@@ -124,11 +124,11 @@ namespace Business.Tests.Executions.Workers
         public async Task A_command_gives_its_exit_code_and_what_it_printed()
         {
             FlowStep command = new FlowStep { Id = 2, Name = "Disk space", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND };
-            ExecutionStep ran = ExecutionStep.Success();
-            ran.ExitCode = 0;
-            ran.Value = "C: 41 GB free";
+            ExecutionStep executed = ExecutionStep.Success();
+            executed.ExitCode = 0;
+            executed.Value = "C: 41 GB free";
 
-            string content = await NotifyAfter(command, ran);
+            string content = await NotifyAfter(command, executed);
 
             content.ShouldContain("Exit code 0.\n```\nC: 41 GB free\n```");
         }

@@ -1,8 +1,8 @@
 using System.Drawing;
 
 using Business.AreaPoint;
-using Business.Executions;
-using Business.Executions.Workers;
+using Business.Engine.Memory;
+using Business.Engine.Workers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
@@ -11,7 +11,7 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Running a shell command. The worker itself decides three things - what the command says once
@@ -73,11 +73,11 @@ namespace Business.Tests.Executions.Workers
             return step;
         }
 
-        private async Task<ExecutionStep> Run(FlowStep step, ExecutionCacheService? cache = null)
+        private async Task<ExecutionStep> ExecuteAsync(FlowStep step, EngineMemory? memory = null)
         {
             BrowserTabFinder tabs = new BrowserTabFinder(_windows, _tabs, TimeProvider.System);
             SystemCommandStepWorker worker = new SystemCommandStepWorker(_shellCommandExecutor, _processes, _resolver, tabs, TimeProvider.System);
-            return await worker.ExecuteAsync(step, cache ?? await WorkerCache.ForAsync(step), Ct);
+            return await worker.ExecuteAsync(step, memory ?? WorkerMemory.For(step), Ct);
         }
 
         [Fact]
@@ -85,7 +85,7 @@ namespace Business.Tests.Executions.Workers
         {
             _shellCommandExecutor.Answers(new ShellCommandResultDto { IsSuccess = true, ExitCode = 0, ResultValue = "42", ResolvedCommand = "npm start" });
 
-            ExecutionStep result = await Run(Command("npm start"));
+            ExecutionStep result = await ExecuteAsync(Command("npm start"));
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             result.Value.ShouldBe("42");
@@ -99,7 +99,7 @@ namespace Business.Tests.Executions.Workers
         {
             _shellCommandExecutor.Answers(new ShellCommandResultDto { IsSuccess = false, ExitCode = 3, StandardError = "not found" });
 
-            ExecutionStep result = await Run(Command("npm start", successExitCodes: "0,1"));
+            ExecutionStep result = await ExecuteAsync(Command("npm start", successExitCodes: "0,1"));
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
             result.Message.ShouldBe("Exited with 3, expected 0,1.");
@@ -112,10 +112,10 @@ namespace Business.Tests.Executions.Workers
         {
             FlowStep read = new FlowStep { Id = 2, Name = "port", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep command = Command("serve --port {{port}}");
-            ExecutionCacheService cache = await WorkerCache.ForAsync(command, read);
-            WorkerCache.Ran(cache, read, value: "8080");
+            EngineMemory memory = WorkerMemory.For(command, read);
+            WorkerMemory.Executed(memory, read, value: "8080");
 
-            await Run(command, cache);
+            await ExecuteAsync(command, memory);
 
             _shellCommandExecutor.Requests.Single().Value.ShouldBe("serve --port 8080");
         }
@@ -125,7 +125,7 @@ namespace Business.Tests.Executions.Workers
         [Fact]
         public async Task Everything_else_the_executor_needs_travels_with_it()
         {
-            await Run(Command("npm start"));
+            await ExecuteAsync(Command("npm start"));
 
             _shellCommandExecutor.Requests.Single().ShouldSatisfyAllConditions(
                 x => x.ShellType.ShouldBe(ShellTypeEnum.POWERSHELL),
@@ -140,7 +140,7 @@ namespace Business.Tests.Executions.Workers
         [Fact]
         public async Task A_variable_with_no_value_runs_nothing_and_fails_naming_it()
         {
-            ExecutionStep result = await Run(Command("serve --port {{port}}"));
+            ExecutionStep result = await ExecuteAsync(Command("serve --port {{port}}"));
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
             result.Message.ShouldBe("Nothing has a value for {{port}}.");
@@ -154,10 +154,10 @@ namespace Business.Tests.Executions.Workers
         {
             FlowStep read = new FlowStep { Id = 2, Name = "port", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep command = Command("serve --port {{port}}");
-            ExecutionCacheService cache = await WorkerCache.ForAsync(command, read);
-            WorkerCache.Ran(cache, read, value: "8080");
+            EngineMemory memory = WorkerMemory.For(command, read);
+            WorkerMemory.Executed(memory, read, value: "8080");
 
-            await Run(command, cache);
+            await ExecuteAsync(command, memory);
 
             command.ShellCommandValue.ShouldBe("serve --port {{port}}");
         }
@@ -170,7 +170,7 @@ namespace Business.Tests.Executions.Workers
         [Fact]
         public async Task A_launch_starts_the_program_with_its_arguments_rather_than_running_it_as_a_command()
         {
-            ExecutionStep result = await Run(Launch(flowAreaId: null));
+            ExecutionStep result = await ExecuteAsync(Launch(flowAreaId: null));
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             _processes.Launched.ShouldBe([$"{APP} | --profile test"]);
@@ -182,7 +182,7 @@ namespace Business.Tests.Executions.Workers
         {
             _resolver.Areas[APP_WINDOW_AREA] = OPEN;
 
-            ExecutionStep result = await Run(Launch());
+            ExecutionStep result = await ExecuteAsync(Launch());
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             result.Message.ShouldBe("Already open, so not launched again.");
@@ -195,7 +195,7 @@ namespace Business.Tests.Executions.Workers
         {
             _processes.OnLaunch = () => _resolver.Areas[APP_WINDOW_AREA] = OPEN;
 
-            ExecutionStep result = await Run(Launch());
+            ExecutionStep result = await ExecuteAsync(Launch());
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             _processes.Launched.ShouldHaveSingleItem();
@@ -204,7 +204,7 @@ namespace Business.Tests.Executions.Workers
         [Fact]
         public async Task A_window_that_never_appears_fails_once_the_timeout_runs_out()
         {
-            ExecutionStep result = await Run(Launch(timeoutMilliseconds: 1));
+            ExecutionStep result = await ExecuteAsync(Launch(timeoutMilliseconds: 1));
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
             result.Message!.ShouldStartWith("Launched, but its window did not appear within 0s.");
@@ -215,7 +215,7 @@ namespace Business.Tests.Executions.Workers
         {
             _processes.LaunchError = "The system cannot find the file specified.";
 
-            ExecutionStep result = await Run(Launch());
+            ExecutionStep result = await ExecuteAsync(Launch());
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
             result.Message.ShouldBe($"Could not launch {APP}: The system cannot find the file specified.");
@@ -227,7 +227,7 @@ namespace Business.Tests.Executions.Workers
         {
             _resolver.Areas[APP_WINDOW_AREA] = AreaResolution.Ok(new Rectangle(0, 0, 1920, 1080));
 
-            ExecutionStep result = await Run(Launch());
+            ExecutionStep result = await ExecuteAsync(Launch());
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
             _processes.Launched.ShouldBeEmpty();
@@ -240,7 +240,7 @@ namespace Business.Tests.Executions.Workers
             launch.FlowArea!.LaunchCommand = "steam://rungameid/1013320";
             launch.ShellArguments = "";
 
-            await Run(launch);
+            await ExecuteAsync(launch);
 
             _processes.Launched.ShouldBe(["steam://rungameid/1013320 | "]);
         }
@@ -252,7 +252,7 @@ namespace Business.Tests.Executions.Workers
             FlowStep launch = Launch();
             launch.FlowArea!.LaunchCommand = $"\"{APP}\" --safe-mode";
 
-            await Run(launch);
+            await ExecuteAsync(launch);
 
             _processes.Launched.ShouldBe([$"{APP} | --safe-mode --profile test"]);
         }
@@ -264,11 +264,11 @@ namespace Business.Tests.Executions.Workers
             FlowStep read = new FlowStep { Id = 2, Name = "port", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep launch = Launch(flowAreaId: APP_WINDOW_AREA);
             launch.ShellArguments = "--port {{port}}";
-            ExecutionCacheService cache = await WorkerCache.ForAsync(launch, read);
-            WorkerCache.Ran(cache, read, value: "8080");
+            EngineMemory memory = WorkerMemory.For(launch, read);
+            WorkerMemory.Executed(memory, read, value: "8080");
             _processes.OnLaunch = () => _resolver.Areas[APP_WINDOW_AREA] = OPEN;
 
-            await Run(launch, cache);
+            await ExecuteAsync(launch, memory);
 
             _processes.Launched.ShouldBe([$"{APP} | --port 8080"]);
         }
@@ -306,7 +306,7 @@ namespace Business.Tests.Executions.Workers
             _windows.Windows.Add(new WindowHandle(1));
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
 
-            ExecutionStep result = await Run(LaunchOfTab());
+            ExecutionStep result = await ExecuteAsync(LaunchOfTab());
 
             result.Message.ShouldBe("Already open, so not launched again.");
             _processes.Launched.ShouldBeEmpty();
@@ -318,7 +318,7 @@ namespace Business.Tests.Executions.Workers
             _windows.Windows.Add(new WindowHandle(1));
             _tabs.With(new WindowHandle(1), 0, "news.example.com", "shop.example.com/cart");
 
-            ExecutionStep result = await Run(LaunchOfTab());
+            ExecutionStep result = await ExecuteAsync(LaunchOfTab());
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             _tabs.FrontAddress(new WindowHandle(1)).ShouldBe("shop.example.com/cart");
@@ -331,7 +331,7 @@ namespace Business.Tests.Executions.Workers
         {
             _processes.OnLaunch = () => _resolver.Areas[APP_WINDOW_AREA] = OPEN;
 
-            ExecutionStep result = await Run(LaunchOfTab());
+            ExecutionStep result = await ExecuteAsync(LaunchOfTab());
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             _processes.Launched.ShouldBe(["chrome.exe | --new-window https://shop.example.com/cart"]);

@@ -1,11 +1,11 @@
-using Business.Executions;
-using Business.Executions.Workers;
+using Business.Engine.Memory;
+using Business.Engine.Workers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions.Workers
+namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Typing text and sending key combinations. Both refuse rather than type something wrong: a
@@ -15,9 +15,9 @@ namespace Business.Tests.Executions.Workers
     {
         private readonly FakeInputSimulatorService _input = new FakeInputSimulatorService();
 
-        private async Task<ExecutionStep> Keyboard(FlowStep step, ExecutionCacheService? cache = null)
+        private async Task<ExecutionStep> Keyboard(FlowStep step, EngineMemory? memory = null)
         {
-            return await new KeyboardStepWorker(_input).ExecuteAsync(step, cache ?? await WorkerCache.ForAsync(step), Ct);
+            return await new KeyboardStepWorker(_input).ExecuteAsync(step, memory ?? WorkerMemory.For(step), Ct);
         }
 
         [Fact]
@@ -25,10 +25,10 @@ namespace Business.Tests.Executions.Workers
         {
             FlowStep read = new FlowStep { Id = 2, Name = "username", FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
             FlowStep type = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.TEXT, KeyboardInputText = "hello {{username}}" };
-            ExecutionCacheService cache = await WorkerCache.ForAsync(type, read);
-            WorkerCache.Ran(cache, read, value: "alex");
+            EngineMemory memory = WorkerMemory.For(type, read);
+            WorkerMemory.Executed(memory, read, value: "alex");
 
-            await Keyboard(type, cache);
+            await Keyboard(type, memory);
 
             _input.Actions.ShouldBe(["type hello alex"]);
         }
@@ -38,9 +38,9 @@ namespace Business.Tests.Executions.Workers
         public async Task Text_is_typed_with_the_flows_inputs_filled_in()
         {
             FlowStep type = new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.TEXT, KeyboardInputText = "{{email}}" };
-            ExecutionCacheService cache = await WorkerCache.WithInputsAsync(new Dictionary<string, string> { ["email"] = "ops@example.com" }, type);
+            EngineMemory memory = WorkerMemory.WithInputs(new Dictionary<string, string> { ["email"] = "ops@example.com" }, type);
 
-            await Keyboard(type, cache);
+            await Keyboard(type, memory);
 
             _input.Actions.ShouldBe(["type ops@example.com"]);
         }
@@ -63,7 +63,7 @@ namespace Business.Tests.Executions.Workers
             _input.Actions.ShouldBe(["press LeftCtrl+LeftShift+T"]);
         }
 
-        // Two halves of one gesture: what runs between them runs with the keys down.
+        // Two halves of one gesture: what executes between them does so with the keys down.
         [Theory]
         [InlineData(KeyboardKeyActionTypeEnum.HOLD, "hold LeftCtrl+LeftShift")]
         [InlineData(KeyboardKeyActionTypeEnum.RELEASE, "release LeftCtrl+LeftShift")]
