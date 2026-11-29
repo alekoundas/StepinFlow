@@ -62,7 +62,7 @@ It reads the same on Windows, macOS and Linux.
 ## Keep only — narrowing before deciding
 
 **Keep only** is a regular expression applied to what was read, keeping the first capture group.
-It runs **before** the condition is checked.
+It is applied **before** the condition is checked.
 
 That ordering is what lets a screen be asked a numeric question. Keep `total: (\d+)` and the
 condition is tested against `42`, not against the whole paragraph the OCR returned — so

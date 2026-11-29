@@ -101,7 +101,7 @@ export default function FlowStepSystemCommandFormComponent({
       confirmSeverity: "warning",
       children: (
         <LabelComponent
-          text={`Testing "${activeMode.label}" actually runs it on this machine.`}
+          text={`Testing "${activeMode.label}" actually executes it on this machine.`}
           size="sm"
         />
       ),

@@ -57,7 +57,7 @@ recorded. Capture it again, or use percent.
 **The click offset is wrong.** Each template stores where inside it to click. Open the template in
 the image editor and check the point.
 
-**The step reads a search that did not run.** If a cursor step reads a search result and the search
+**The step reads a search that failed.** If a cursor step reads a search result and the search
 took its Failure branch, there is no result. Check the cursor step is inside the search's Success
 branch.
 
@@ -106,7 +106,7 @@ thing was never on. Only the last few are kept, so in a loop that searches sever
 they cover its last seconds; raise **Screenshots kept per execution** in Settings, Execution to see
 further back.
 
-If AI is on, the **Explain** tab reads the execution and says what it thinks went wrong.
+If AI is on, **Explain this execution** asks the assistant what went wrong and what to change.
 
 ## The execution will not start
 

@@ -32,7 +32,7 @@ once.
 
 ## Which mode to use, and why it matters for speed
 
-`WAIT_UNTIL_STILL` costs little when the image is already there: the first search runs before any
+`WAIT_UNTIL_STILL` costs little when the image is already there: the first search comes before any
 delay, and one more look 100 ms later shows it standing still. Prefer it wherever the flow is
 waiting for something that ought to appear.
 
@@ -192,7 +192,7 @@ Each template records where inside it to click, and the size and DPI of the area
 in. A template cannot be captured until the step has a search area, and the capture is confined to
 that area.
 
-When the search runs, the template is scaled once, by a ratio its **area** decides - the area's
+When the step searches, the template is scaled once, by a ratio its **area** decides - the area's
 "Contents scale with" setting:
 
 | The area scales with | Ratio | For |

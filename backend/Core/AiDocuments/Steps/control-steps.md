@@ -49,11 +49,11 @@ indented under the loop. Every loop a Break leaves counts from its first pass th
 execution reaches it.
 
 `BREAK` is a leaf and is named by its settings, always "Break". Anything after it in the same branch
-never runs.
+never executes.
 
 ## Sub-Flow
 
-`SUB_FLOW` runs another flow and then carries on with the next step beside it. It is a leaf with no
+`SUB_FLOW` calls another flow and then carries on with the next step beside it. It is a leaf with no
 branches of its own.
 
 The form shows the invoked flow's tree read-only under **What this executes**, which expands and
@@ -61,18 +61,18 @@ collapses, and clicking a step opens a view-only dialog. The sub-flow's steps ar
 the calling flow's tree — they belong to a different flow and moving them from here would not mean
 anything.
 
-Nesting is allowed and so is a flow calling itself. The runner stops at a nesting depth of 50.
+Nesting is allowed and so is a flow calling itself. The engine stops at a nesting depth of 50.
 
 ## End Execution
 
 `END_EXECUTION` stops the flow where it stands and stamps the verdict. It is a leaf with no
-branches, and nothing after it runs.
+branches, and nothing after it executes.
 
 It carries **as success** — false by default, because a step added and left half configured should
 not quietly turn a broken execution green — and a **message**, which is the sentence a report and a
 failure notification show. A failure needs one; a pass does not.
 
-Without any `END_EXECUTION`, a flow ends when it runs out of steps and reports that it completed.
+Without any `END_EXECUTION`, a flow ends after its last step and reports that it completed.
 That is not the same as passing: a flow whose every check failed but whose failure branches all
 carried on will still report COMPLETED. If a check failing should fail the execution, its Failure
 branch has to reach one of these.

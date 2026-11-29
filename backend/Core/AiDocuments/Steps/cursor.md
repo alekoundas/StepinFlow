@@ -32,7 +32,7 @@ Relocate and drag take their position from one of two sources:
 Drag has both sources twice: one for where the drag starts and one for where it ends.
 
 Only steps above the cursor step, reached through a **Success** branch, are offered. Anything else
-might not have run.
+might not have executed.
 
 ## Click options
 

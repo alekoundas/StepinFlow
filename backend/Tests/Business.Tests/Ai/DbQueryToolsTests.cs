@@ -49,24 +49,24 @@ namespace Business.Tests.Ai
         }
 
         [Fact]
-        public async Task The_runs_leave_a_deleted_one_out()
+        public async Task The_executions_leave_a_deleted_one_out()
         {
-            IReadOnlyList<DbQueryTools.ExecutionSummary> runs = await _tools.GetExecutions(0);
-            IReadOnlyList<DbQueryTools.ExecutionSummary> flowRuns = await _tools.GetExecutions(_flowId);
+            IReadOnlyList<DbQueryTools.ExecutionSummary> executions = await _tools.GetExecutions(0);
+            IReadOnlyList<DbQueryTools.ExecutionSummary> flowExecutions = await _tools.GetExecutions(_flowId);
 
-            runs.Select(x => x.Id).ShouldBe([_keptId]);
-            flowRuns.Select(x => x.Id).ShouldBe([_keptId]);
+            executions.Select(x => x.Id).ShouldBe([_keptId]);
+            flowExecutions.Select(x => x.Id).ShouldBe([_keptId]);
         }
 
         [Fact]
-        public async Task A_deleted_runs_steps_are_not_read()
+        public async Task A_deleted_executions_steps_are_not_read()
         {
             (await _tools.GetExecutionSteps(_deletedId)).ShouldBeEmpty();
             (await _tools.GetExecutionSteps(_keptId)).Count.ShouldBe(1);
         }
 
         [Fact]
-        public async Task The_outcomes_do_not_count_a_deleted_run()
+        public async Task The_outcomes_do_not_count_a_deleted_execution()
         {
             IReadOnlyList<DbQueryTools.ExecutionOutcomeCount> outcomes = await _tools.CountExecutionOutcomes(0);
 

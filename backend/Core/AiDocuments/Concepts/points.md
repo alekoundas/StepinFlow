@@ -2,7 +2,7 @@
 
 ## What a point is
 
-A point is a single screen position, worked out fresh every time a flow runs. Cursor steps that
+A point is a single screen position, worked out fresh every time a flow executes. Cursor steps that
 carry a position use one, and so does moving a window.
 
 ## Anchored and absolute points
@@ -10,9 +10,9 @@ carry a position use one, and so does moving a window.
 A point is either anchored to an area or absolute.
 
 An anchored point is stored as an offset from the area's top-left corner, in pixels or as a
-percentage. When the flow runs, the area is resolved first and the point is placed relative to it.
-Pixels are stored with the DPI they were captured at, so inside an area that scales with DPI the
-point moves with the monitor's scaling.
+percentage. When the flow executes, the area is resolved first and the point is placed relative
+to it. Pixels are stored with the DPI they were captured at, so inside an area that scales with
+DPI the point moves with the monitor's scaling.
 
 What a point is measured in follows the area it is measured from. Inside an area whose contents
 scale with its size, such as a game that stretches with its window, pixels are not scaled at all,
@@ -54,4 +54,4 @@ A cursor step that carries a position takes it from one of two places:
   becomes the cursor's target.
 
 Only steps reachable through a **Success** branch above the cursor step are offered as a source.
-Anything else might not have run by the time the cursor step executes.
+Anything else might not have executed by the time the cursor step does.

@@ -1,8 +1,8 @@
 # Task guides
 
-> **These are stubs.** Each needs writing from a real flow that has actually been built and run.
-> The headings mark what is worth covering; the content should come from doing it, not from
-> describing it in the abstract.
+> **These are stubs.** Each needs writing from a real flow that has actually been built and
+> executed. The headings mark what is worth covering; the content should come from doing it, not
+> from describing it in the abstract.
 
 ## Automating a desktop application
 

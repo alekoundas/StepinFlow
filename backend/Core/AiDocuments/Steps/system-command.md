@@ -2,8 +2,8 @@
 
 ## What System Command does
 
-`SYSTEM_COMMAND` runs a command and branches on whether it ran. It has **Success** and **Failure**
-branches, and its output is available to a `CHECK_VALUE` step below it.
+`SYSTEM_COMMAND` executes a command and branches on whether it succeeded. It has **Success** and
+**Failure** branches, and its output is available to a `CHECK_VALUE` step below it.
 
 The shell is either `CMD` or PowerShell 5.1.
 
@@ -26,7 +26,7 @@ The step stores the preset and its parameter, never the finished command text. I
 later therefore fixes every flow that uses it.
 
 Every preset returns a meaningful exit code. Some standard tools do not — `tasklist` and `ping`
-report success even when the answer is no — so those presets run through PowerShell instead.
+report success even when the answer is no — so those presets go through PowerShell instead.
 
 `KILL_PROCESS` ends every program of that name at once, nothing saved. To close one window and let
 its application save first, use `Close Window` instead.
@@ -59,8 +59,8 @@ it, `{{Read it}}`.
 
 ## What success means
 
-Success means the command **ran** and its exit code was one of the accepted ones. It does not mean
-the output said what you wanted.
+Success means the command **executed** and its exit code was one of the accepted ones. It does not
+mean the output said what you wanted.
 
 Checking the content is a separate job: put a `CHECK_VALUE` step in the Success branch and point it
 at this step.
@@ -77,7 +77,7 @@ a `CHECK_VALUE` step below reads.
 
 ## Testing a command
 
-The **Test** button runs the command for real and shows the resolved command text, the exit code,
-how long it took, and both output streams.
+The **Test** button executes the command for real and shows the resolved command text, the exit
+code, how long it took, and both output streams.
 
-It runs for real, so a destructive preset asks for confirmation first.
+It executes for real, so a destructive preset asks for confirmation first.

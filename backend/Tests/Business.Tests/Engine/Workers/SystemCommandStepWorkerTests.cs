@@ -14,7 +14,7 @@ using static Business.Tests.TestToken;
 namespace Business.Tests.Engine.Workers
 {
     /// <summary>
-    /// Running a shell command. The worker itself decides three things - what the command says once
+    /// Executing a shell command. The worker itself decides three things - what the command says once
     /// its variables are filled in, whether the exit code counts as a pass, and what travels out for
     /// a later step to read - and launching the process is the executor's job behind the port.
     /// </summary>
@@ -136,9 +136,9 @@ namespace Business.Tests.Engine.Workers
                 x => x.ResultExtractPattern.ShouldBe(@"(\d+)"));
         }
 
-        // Running "serve --port {{port}}" literally would start the wrong thing rather than fail.
+        // Executing "serve --port {{port}}" literally would start the wrong thing rather than fail.
         [Fact]
-        public async Task A_variable_with_no_value_runs_nothing_and_fails_naming_it()
+        public async Task A_variable_with_no_value_executes_nothing_and_fails_naming_it()
         {
             ExecutionStep result = await ExecuteAsync(Command("serve --port {{port}}"));
 
@@ -166,9 +166,9 @@ namespace Business.Tests.Engine.Workers
         // Launch
         // ================================================================
 
-        // A run waits for the program to close, which an application never does on its own.
+        // A command waits for its program to close, which an application never does on its own.
         [Fact]
-        public async Task A_launch_starts_the_program_with_its_arguments_rather_than_running_it_as_a_command()
+        public async Task A_launch_starts_the_program_with_its_arguments_rather_than_executing_it_as_a_command()
         {
             ExecutionStep result = await ExecuteAsync(Launch(flowAreaId: null));
 

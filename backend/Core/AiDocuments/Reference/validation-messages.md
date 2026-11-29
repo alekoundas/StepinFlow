@@ -88,7 +88,7 @@ Ctrl+W closes it, or stays open: take `then force` off.
 
 **WAIT_RANGE_INVALID** — the upper bound of a wait is below its lower bound.
 
-**SUB_FLOW_MISSING** — the flow this step ran has been deleted, or was never picked.
+**SUB_FLOW_MISSING** — the flow this step calls has been deleted, or was never picked.
 
 **BREAK_TARGET_MISSING** — a Break has no step picked to break out of. A Break goes inside a loop
 or a check; at the top of a flow there is nothing to leave.
@@ -110,9 +110,9 @@ another.
 **BRANCHES_EMPTY** — a step has Success and Failure branches and both are empty, so the step's
 result changes nothing.
 
-**NAME_MISSING** — the step has no name. It still runs; it is just hard to find in an execution.
-A cursor, wait, keyboard, window or system action step never has this: the app names it from its
-settings.
+**NAME_MISSING** — the step has no name. It still executes; it is just hard to find in an
+execution. A cursor, wait, keyboard, window or system action step never has this: the app names it
+from its settings.
 
 **SCREEN_COORDINATES** — the step uses an area or a point in screen coordinates: a region drawn
 with nothing around it, a point measured from nothing, or anything inside such a region. It works

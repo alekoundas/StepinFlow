@@ -159,18 +159,18 @@ namespace Business.Ai
         }
 
         // Only the steps that captured anything are in the list, so the one before the failure in it
-        // is not the step before the failure in the run - the screenshot limit can leave dozens of
-        // steps and a whole sub-flow between the two. Calling that "just before" invites the one
-        // reading two distant pictures cannot support: that nothing happened in between, so the
-        // flow was waiting on something.
+        // is not the step before the failure in the execution - the screenshot limit can leave
+        // dozens of steps and a whole sub-flow between the two. Calling that "just before" invites
+        // the one reading two distant pictures cannot support: that nothing happened in between, so
+        // the flow was waiting on something.
         private static string EarlierLabel(StepScreenshot earlier, StepScreenshot failed)
         {
             int stepsApart = failed.Sequence - earlier.Sequence;
 
             if (stepsApart == 1)
-                return "The screen just BEFORE the step that failed. Nothing ran in between these two.";
+                return "The screen just BEFORE the step that failed. Nothing executed in between these two.";
 
-            return $"The screen at an earlier step, \"{earlier.Name}\", {stepsApart} steps before the one that failed. Steps ran in between that captured nothing, so what changed between this and the next picture does not say what caused it.";
+            return $"The screen at an earlier step, \"{earlier.Name}\", {stepsApart} steps before the one that failed. Steps executed in between that captured nothing, so what changed between this and the next picture does not say what caused it.";
         }
 
         private void AddScreenshot(List<AiImage> images, string folderName, string fileName, string label, string name)

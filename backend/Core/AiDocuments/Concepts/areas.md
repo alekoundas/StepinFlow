@@ -2,9 +2,9 @@
 
 ## What an area is
 
-An area is a rectangle on screen, worked out fresh every time a flow runs. Steps that look at the
-screen — image search and read text — search inside an area rather than the whole desktop, and the
-window steps — focus, resize and move — act on the window an `APPLICATION` area finds.
+An area is a rectangle on screen, worked out fresh every time a flow executes. Steps that look at
+the screen — image search and read text — search inside an area rather than the whole desktop, and
+the window steps — focus, resize and move — act on the window an `APPLICATION` area finds.
 
 An area is not fixed coordinates. It is a rule for finding a rectangle, which is why a flow built
 on one machine can work on another.
@@ -20,8 +20,8 @@ on one machine can work on another.
 
 ## Application areas
 
-An `APPLICATION` area finds a window at runtime by process name plus a title pattern. The pattern
-is matched with one of `CONTAINS`, `EQUALS`, `STARTS_WITH` or `REGEX`.
+An `APPLICATION` area finds a window when it is resolved, by process name plus a title pattern.
+The pattern is matched with one of `CONTAINS`, `EQUALS`, `STARTS_WITH` or `REGEX`.
 
 When several windows match, the frontmost one is used. There is no instance index.
 
@@ -79,8 +79,8 @@ inside another. The form only offers areas that sit inside nothing, and hides **
 that has regions inside it. A save or an import that breaks this is refused.
 
 The child is stored as an offset from the parent, either in pixels or as a percentage. When the
-flow runs, the parent is resolved first and the child is placed relative to wherever the parent
-turned out to be.
+flow executes, the parent is resolved first and the child is placed relative to wherever the
+parent turned out to be.
 
 Pixels are stored with the DPI they were captured at, so inside a parent that scales with DPI they
 grow with the monitor's scaling. Inside a parent that scales with its size, percent is the form
@@ -132,7 +132,7 @@ Choose capture, and a transparent overlay covers the screen. Drag a box.
 
 If the area has a parent, the overlay dims everything outside the parent, outlines it, names it,
 and stops the drag from leaving it — so you cannot draw a region that would be cropped away when
-the flow runs.
+the flow executes.
 
 The parent is resolved before the overlay opens. An application that is not running stops you
 before you draw rather than after.

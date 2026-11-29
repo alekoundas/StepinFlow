@@ -17,7 +17,7 @@ user name when it has none.
 
 ## AI
 
-Every AI feature runs on a model on this machine, through Ollama, and is off without it: install
+Every AI feature uses a model on this machine, through Ollama, and is off without it: install
 Ollama from ollama.com, start it, and choose a model it has downloaded. Each feature checks first
 and stays disabled rather than failing when clicked, and so does "This flow is a QA test" when
 recording. The top of the panel says whether AI is on, and if not, what is in the way.

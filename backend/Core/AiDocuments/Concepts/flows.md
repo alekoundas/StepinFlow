@@ -2,7 +2,7 @@
 
 ## What a flow is
 
-A flow is a named tree of steps, plus the areas and points those steps refer to. Running a flow
+A flow is a named tree of steps, plus the areas and points those steps refer to. Executing a flow
 walks the tree from the top and does what each step says.
 
 Everything a flow needs travels with it: its steps, its areas, its points, and the template images
@@ -61,12 +61,12 @@ called.
 
 ## Calling a sub-flow
 
-A `SUB_FLOW` step runs another flow and then carries on with the next step beside it. It is a leaf:
+A `SUB_FLOW` step calls another flow and then carries on with the next step beside it. It is a leaf:
 it has no Success or Failure branches of its own.
 
 Nesting is allowed, and so are cycles — a flow may call itself. There is no cycle detection,
 because a self-call with an exit condition is recursion rather than a mistake, and an infinite loop
-is already something you can build on purpose. Instead the runner stops at a nesting depth of 50.
+is already something you can build on purpose. Instead the engine stops at a nesting depth of 50.
 
 ## What a sub-flow cannot see
 

@@ -57,9 +57,9 @@ search again, it is being served from the screenshot the first search took.
 
 `pass 4` is a loop on its fourth time round. A Break's row says which step it broke out of.
 
-**Passes that found nothing are folded.** A loop pass that ran at least one check, and none of them
-succeeded, is quiet; two or more in a row become one row, such as "224 passes that found nothing".
-Show opens it. The pass still executing, and the one that ended the execution, never fold.
+**Passes that found nothing are folded.** A loop pass that executed at least one check, and none
+of them succeeded, is quiet; two or more in a row become one row, such as "224 passes that found
+nothing". Show opens it. The pass still executing, and the one that ended the execution, never fold.
 
 All, Found and Failed narrow the rows, and Find a step finds them by name or number. Neither folds.
 

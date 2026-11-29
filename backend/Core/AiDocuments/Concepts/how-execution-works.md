@@ -2,27 +2,27 @@
 
 ## One execution at a time
 
-There is one mouse, one keyboard and one screen, so only one flow runs at a time. Starting a second
-execution while one is going is refused rather than queued.
+There is one mouse, one keyboard and one screen, so only one flow executes at a time. Starting a
+second execution while one is going is refused rather than queued.
 
-## How the runner decides what is next
+## How the engine decides what is next
 
-The runner keeps a stack of pending steps rather than calling itself recursively. For each step it
+The engine keeps a stack of pending steps rather than calling itself recursively. For each step it
 pops the top of the stack, pushes what should happen after that step, then pushes the step's first
-child. Running continues until the stack is empty.
+child. The execution goes on until the stack is empty.
 
-`SUCCESS` and `FAILURE` nodes are never executed. The runner reaches past them into whichever
+`SUCCESS` and `FAILURE` nodes are never executed. The engine reaches past them into whichever
 branch the result calls for.
 
-A disabled step and everything under it are not loaded, so the runner goes on to the next step as
+A disabled step and everything under it are not loaded, so the engine goes on to the next step as
 if the line were not there.
 
-## How loops run
+## How loops repeat
 
 A loop's continuation is the loop itself, so nothing special is needed to repeat it. When the last
 step inside a loop finishes, the loop is back on top of the stack and starts its next pass.
 
-## How BREAK runs
+## How BREAK leaves a step
 
 `BREAK` leaves the step it names as if that step had just finished with nothing left inside it.
 Everything still pending inside it is dropped from the stack, a loop does no more passes and a
@@ -85,7 +85,7 @@ hit and the steps under it, then stops at the next hit.
 ## Reading the execution
 
 The execution list is ordered by sequence and indented by depth, so it reads like a stack trace. Each row
-shows what ran, whether it succeeded, and how long it took.
+shows what executed, whether it succeeded, and how long it took.
 
-A row with `match 2 of 3` is a `FIND_ALL` search working through its hits. A row like that with 0 ms
-did not search again — it is being served from the screenshot the first search took.
+A row with `hit 2 of 3` is a `FIND_ALL` search working through its hits. A row like that shows no
+time — it did not search again, it is being served from the screenshot the first search took.

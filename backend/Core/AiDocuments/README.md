@@ -1,8 +1,8 @@
 
 # StepinFlow help
 
-StepinFlow builds and runs GUI automation. A **flow** is a list of **steps** that click, type,
-search the screen for an image, read text off it, run commands, and call other flows.
+StepinFlow builds and executes GUI automation. A **flow** is a list of **steps** that click, type,
+search the screen for an image, read text off it, execute commands, and call other flows.
 
 ## Where to start
 

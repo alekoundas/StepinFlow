@@ -8,7 +8,7 @@ and so a model can read and write flows as easily as it reads code — which is 
 keyword language and not JSON. JSON has nowhere to put a comment, and intent is the one thing a
 screenshot cannot carry.
 
-The database stays the runtime store. This file is the interchange format: importing it replaces
+The app still works from its database. This file is the interchange format: importing it replaces
 every step of the flow, and the file wins.
 
 ---
@@ -671,8 +671,8 @@ End Execution  failed   <[ did not reach the products page ]>
 End Execution  passed
 ```
 
-Stops the flow and stamps the verdict. Without it a flow ends when it runs out of steps: an
-automation has completed, and a QA test is inconclusive, because nothing in it said (below).
+Stops the flow and stamps the verdict. Without it a flow ends after its last step: an automation
+has completed, and a QA test is inconclusive, because nothing in it said (below).
 
 Cleanup belongs above it, which is why it is a step and not a flag:
 
@@ -834,8 +834,8 @@ Errors and warnings come back as two lists, each with its line and column, and a
 still returns its warnings.
 
 **Names correlate history.** Execution history is keyed on step name, and an execution step keeps
-the name it ran under while its foreign key is set null rather than cascaded — so a re-import keeps
-the trend for every step whose name did not change. Renaming a step starts its history over —
+the name it executed under while its foreign key is set null rather than cascaded — so a re-import
+keeps the trend for every step whose name did not change. Renaming a step starts its history over —
 accepted, because renames should be rare. A step named by its settings is renamed when they change,
 which starts its history over the same way.
 
@@ -848,7 +848,7 @@ with template bytes written to disk and read back. A file written by hand is che
 template names come back out as they went in, extension included.
 
 What the parser checks is structural — is that a keyword, is that a condition, does that name exist
-above, does every word belong. The semantic validator runs on the saved flow, as it does after a
+above, does every word belong. The semantic validator checks the saved flow, as it does after a
 save from a form, so a flow it finds errors in is imported and shows them.
 
 A `Sub Flow` step links to the sub-flow already in the app with its `Id`, else its name; one that
