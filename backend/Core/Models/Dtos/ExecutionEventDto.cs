@@ -3,7 +3,7 @@ using Core.Models.Database;
 
 namespace Core.Models.Dtos
 {
-    /// <summary>What the runner reports as it walks. The only thing a page needs to follow a run.</summary>
+    /// <summary>What the engine reports as it walks. The only thing a page needs to follow an execution.</summary>
     public class ExecutionEventDto
     {
         public ExecutionEventTypeEnum Type { get; set; }
@@ -76,11 +76,20 @@ namespace Core.Models.Dtos
             };
         }
 
+        public static ExecutionEventDto Stopping(int executionId)
+        {
+            return new ExecutionEventDto
+            {
+                Type = ExecutionEventTypeEnum.STOPPING,
+                ExecutionId = executionId,
+            };
+        }
+
         public static ExecutionEventDto Ended(int executionId, ExecutionStatusEnum status, string error)
         {
             return new ExecutionEventDto
             {
-                Type = ExecutionEventTypeEnum.RUN_ENDED,
+                Type = ExecutionEventTypeEnum.EXECUTION_ENDED,
                 ExecutionId = executionId,
                 Status = status,
                 ErrorMessage = error,

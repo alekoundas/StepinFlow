@@ -1,4 +1,4 @@
-namespace Business.Executions
+namespace Business.Engine.Debugging
 {
     public interface IDebuggerHotkeyService
     {
