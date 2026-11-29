@@ -20,7 +20,6 @@ namespace Core.Models.Dtos
 
         public string? ScreenshotFolderName { get; set; } //The run folder under the history path, shared by everything this run wrote
 
-        public string FlowStructureHash { get; set; } = string.Empty; //The shape of the flow at the time - a run stops being replayable once this stops matching
 
         public string? CommitSha { get; set; } //The repository's last commit as it started; null when there was none or it could not be read
         public bool? HasUncommittedChanges { get; set; } //The flow or a sub-flow had changes not committed yet; null when unknown

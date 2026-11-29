@@ -95,10 +95,6 @@ namespace DataAccess.Migrations
                     b.Property<int>("FlowId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("FlowStructureHash")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
                     b.Property<bool?>("HasUncommittedChanges")
                         .HasColumnType("INTEGER");
 

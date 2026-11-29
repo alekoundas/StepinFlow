@@ -16,7 +16,6 @@ namespace Core.Models.Database
 
         public string ErrorMessage { get; set; } = string.Empty;
         public string? ScreenshotFolderName { get; set; }
-        public string FlowStructureHash { get; set; } = string.Empty;
 
         /// <summary>Set only when Status is ERRORED: the step that threw, and what it said.</summary>
         public int? ErrorFlowStepId { get; set; }
