@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Business.Engine.Memory;
 using Business.AreaPoint;
 using Business.Shell;
 using Core.Enums;
@@ -10,7 +11,7 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Ports;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     /// <summary>
     /// Executes the step's command. A non zero exit is a Failure result rather than an error
@@ -50,7 +51,7 @@ namespace Business.Executions.Workers
             _timeProvider = timeProvider;
         }
 
-        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             // A launch of an area starts what the area is started by, its own arguments after.
             string commandLine = step.ShellCommandValue;
@@ -62,14 +63,14 @@ namespace Business.Executions.Workers
             if (step.ShellCommandMode == ShellCommandModeEnum.LAUNCH_APP && step.FlowArea?.Type == FlowAreaTypeEnum.BROWSER_TAB)
                 commandLine = $"{commandLine} --new-window {TabAddressHelper.ToOpen(step.FlowArea.TabAddress)}";
 
-            VariableTranslationResult command = cache.TranslateVariables(commandLine);
+            VariableTranslationResult command = memory.TranslateVariables(commandLine);
             if (!command.IsTranslated)
                 return ExecutionStep.Failure(VariableTranslator.DescribeUntranslated(command.Untranslated));
 
             if (step.ShellCommandMode == ShellCommandModeEnum.LAUNCH_APP)
                 return await LaunchAsync(step, command.Text, ct);
 
-            // The request is a copy, so resolving into it cannot change the step the cache holds.
+            // The request is a copy, so resolving into it cannot change the step the memory holds.
             ShellCommandRequest request = ShellCommandRequest.From(step, command.Text);
 
             ShellCommandResultDto commandResult = await _shellCommandExecutor.ExecuteAsync(request, ct);

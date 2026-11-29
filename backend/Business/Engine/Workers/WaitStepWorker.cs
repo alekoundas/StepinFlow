@@ -1,6 +1,7 @@
+using Business.Engine.Memory;
 using Core.Models.Database;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     public class WaitStepWorker : IStepWorker
     {
@@ -11,7 +12,7 @@ namespace Business.Executions.Workers
             _timeProvider = timeProvider;
         }
 
-        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             int milliseconds = step.WaitForMilliseconds;
             if (step.WaitForMillisecondsMax > step.WaitForMilliseconds)

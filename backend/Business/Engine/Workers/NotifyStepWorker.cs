@@ -1,10 +1,11 @@
+using Business.Engine.Memory;
 using Business.Notification;
 using Core.Models.Business;
 using Core.Models.Database;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     /// <summary>
     /// Always succeeds. A notification that could not be delivered is not a reason to stop execution.
@@ -20,7 +21,7 @@ namespace Business.Executions.Workers
             _sendQueue = sendQueue;
         }
 
-        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             if (step.DiscordBotId == null)
                 return ExecutionStep.Success(message: "No bot selected, so nothing was sent.");
@@ -41,10 +42,10 @@ namespace Business.Executions.Workers
             // A step's result is kept for everything under it, and this one sits under it.
             FlowStep? reportedStep = null;
             ExecutionStep? reportedResult = null;
-            if (step.FlowStepReferenceId is int reportedId && cache.StepsById.TryGetValue(reportedId, out reportedStep))
-                reportedResult = cache.GetExecutionStepFrom(reportedId);
+            if (step.FlowStepReferenceId is int reportedId && memory.StepsById.TryGetValue(reportedId, out reportedStep))
+                reportedResult = memory.GetExecutionStepFrom(reportedId);
 
-            VariableTranslationResult notifyMessage = cache.TranslateVariables(step.Message);
+            VariableTranslationResult notifyMessage = memory.TranslateVariables(step.Message);
 
             string flowName = await FlowNameAsync(dbContext, step, ct);
 

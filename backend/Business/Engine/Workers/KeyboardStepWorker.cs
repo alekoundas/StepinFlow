@@ -1,4 +1,5 @@
-﻿using Core.Catalogs;
+﻿using Business.Engine.Memory;
+using Core.Catalogs;
 using Core.Ports;
 using Core.Enums;
 using Core.Enums.Business;
@@ -7,7 +8,7 @@ using Core.Models.Database;
 
 using Core.Helpers;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     /// <summary>
     /// Typing, and shortcuts.
@@ -24,12 +25,12 @@ namespace Business.Executions.Workers
             _inputSimulatorService = inputSimulatorService;
         }
 
-        public Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             if (string.IsNullOrEmpty(step.KeyboardInputText))
                 return Task.FromResult(ExecutionStep.Success());
 
-            VariableTranslationResult text = cache.TranslateVariables(step.KeyboardInputText);
+            VariableTranslationResult text = memory.TranslateVariables(step.KeyboardInputText);
             if (!text.IsTranslated)
                 return Task.FromResult(ExecutionStep.Failure(VariableTranslator.DescribeUntranslated(text.Untranslated)));
 
@@ -57,8 +58,8 @@ namespace Business.Executions.Workers
         // Private methods
         // ================================================================
 
-        // Two halves of one gesture, as a held click is: whatever runs between them runs with the
-        // keys down. The engine lets go of anything still held when the execution ends.
+        // Two halves of one gesture, as a held click is: whatever executes between them does so with
+        // the keys down. The engine lets go of anything still held when the execution ends.
         private ExecutionStep HoldOrRelease(KeyboardKeyActionTypeEnum keyAction, string combination)
         {
             if (!KeyCatalog.TryParseKeys(combination, out List<KeyCodeEnum> keys))

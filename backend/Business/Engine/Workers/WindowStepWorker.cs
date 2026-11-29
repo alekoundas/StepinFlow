@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Business.Engine.Memory;
 using Business.AreaPoint;
 using Core.Helpers;
 using Core.Ports;
@@ -9,7 +10,7 @@ using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Business.AreaPointResolution;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     /// <summary>
     /// Focus, resize, move and close the window of the step's area. A browser tab's window is the
@@ -48,7 +49,7 @@ namespace Business.Executions.Workers
             _timeProvider = timeProvider;
         }
 
-        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             FlowArea? area = step.FlowArea;
             if (area == null)

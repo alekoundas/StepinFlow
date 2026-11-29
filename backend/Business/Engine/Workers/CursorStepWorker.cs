@@ -1,4 +1,5 @@
 ﻿using System.Drawing;
+using Business.Engine.Memory;
 using Business.AreaPoint;
 using Core.Ports;
 using Core.Enums;
@@ -6,7 +7,7 @@ using Core.Models.Database;
 using Core.Models.Business.AreaPointResolution;
 
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     /// <summary>
     /// Move, click, drag and scroll. 
@@ -23,12 +24,12 @@ namespace Business.Executions.Workers
             _areaPointResolver = areaPointResolver;
         }
 
-        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             switch (step.FlowStepType)
             {
                 case FlowStepTypeEnum.CURSOR_RELOCATE:
-                    return await MoveAsync(step, cache, ct);
+                    return await MoveAsync(step, memory, ct);
 
                 case FlowStepTypeEnum.CURSOR_CLICK:
                     return Click(step);
@@ -37,7 +38,7 @@ namespace Business.Executions.Workers
                     return Scroll(step, ct);
 
                 case FlowStepTypeEnum.CURSOR_DRAG:
-                    return await DragAsync(step, cache, ct);
+                    return await DragAsync(step, memory, ct);
 
                 default:
                     return ExecutionStep.Failure($"{step.FlowStepType} is not a cursor step.");
@@ -49,9 +50,9 @@ namespace Business.Executions.Workers
         // Private methods
         // ================================================================
 
-        private async Task<ExecutionStep> MoveAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        private async Task<ExecutionStep> MoveAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
-            Point? target = await ResolvePointAsync(step.FlowPointId, step.FlowStepReferenceId, cache, ct);
+            Point? target = await ResolvePointAsync(step.FlowPointId, step.FlowStepReferenceId, memory, ct);
             if (target == null)
                 return ExecutionStep.Failure("There is nowhere to move to.");
 
@@ -73,7 +74,7 @@ namespace Business.Executions.Workers
                     break;
 
                 // Held and released are two halves of one gesture, so each is a step of its own and
-                // whatever runs between them happens with the button down.
+                // whatever executes between them happens with the button down.
                 case CursorButtonActionTypeEnum.HOLD_CLICK:
                     _inputSimulatorService.SimulateMouseDown(at.X, at.Y, button);
                     break;
@@ -102,13 +103,13 @@ namespace Business.Executions.Workers
             return ExecutionStep.Success(at);
         }
 
-        private async Task<ExecutionStep> DragAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        private async Task<ExecutionStep> DragAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
-            Point? from = await ResolvePointAsync(step.FlowPointId, step.FlowStepReferenceId, cache, ct);
+            Point? from = await ResolvePointAsync(step.FlowPointId, step.FlowStepReferenceId, memory, ct);
             if (from == null)
                 return ExecutionStep.Failure("There is nowhere to drag from.");
 
-            Point? to = await ResolvePointAsync(step.FlowPointEndId, step.FlowStepReferenceEndId, cache, ct);
+            Point? to = await ResolvePointAsync(step.FlowPointEndId, step.FlowStepReferenceEndId, memory, ct);
             if (to == null)
                 return ExecutionStep.Failure("There is nowhere to drag to.");
 
@@ -121,10 +122,10 @@ namespace Business.Executions.Workers
         }
 
         // A saved point, or the result of an earlier search.
-        private async Task<Point?> ResolvePointAsync(int? flowPointId, int? flowStepReferenceId, IExecutionCacheService cache, CancellationToken ct)
+        private async Task<Point?> ResolvePointAsync(int? flowPointId, int? flowStepReferenceId, IEngineMemory memory, CancellationToken ct)
         {
             if (flowPointId == null)
-                return cache.GetStepLocationFrom(flowStepReferenceId);
+                return memory.GetStepLocationFrom(flowStepReferenceId);
 
             PointResolution resolution = await _areaPointResolver.ResolvePointAsync(flowPointId.Value, ct);
             if (!resolution.IsResolved)

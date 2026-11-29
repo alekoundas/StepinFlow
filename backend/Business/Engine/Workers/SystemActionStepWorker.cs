@@ -1,7 +1,8 @@
+using Business.Engine.Memory;
 using Core.Ports;
 using Core.Models.Database;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     public class SystemActionStepWorker : IStepWorker
     {
@@ -12,7 +13,7 @@ namespace Business.Executions.Workers
             _systemActionService = systemActionService;
         }
 
-        public Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             _systemActionService.Run(step.SystemActionType);
             return Task.FromResult(ExecutionStep.Success());

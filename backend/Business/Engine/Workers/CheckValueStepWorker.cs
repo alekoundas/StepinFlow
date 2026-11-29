@@ -1,29 +1,29 @@
-
+using Business.Engine.Memory;
 using Core.Helpers;
 using Core.Models.Business;
 using Core.Models.Database;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     /// <summary>
     /// Tests what an earlier step produced.
     /// </summary>
     public class CheckValueStepWorker : IStepWorker
     {
-        public Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             // Validate.
             if (step.FlowStepReferenceId == null)
                 return Task.FromResult(ExecutionStep.Failure("There is no step to read a value from."));
 
-            ExecutionStep? source = cache.GetExecutionStepFrom(step.FlowStepReferenceId.Value);
+            ExecutionStep? source = memory.GetExecutionStepFrom(step.FlowStepReferenceId.Value);
             if (source == null)
-                return Task.FromResult(ExecutionStep.Failure("The step this reads from has not run."));
+                return Task.FromResult(ExecutionStep.Failure("The step this reads from has not executed."));
 
             // Execute.
             string value = source.Value ?? string.Empty;
-            VariableTranslationResult expected = cache.TranslateVariables(step.ConditionText);
-            VariableTranslationResult expectedEnd = cache.TranslateVariables(step.ConditionTextEnd);
+            VariableTranslationResult expected = memory.TranslateVariables(step.ConditionText);
+            VariableTranslationResult expectedEnd = memory.TranslateVariables(step.ConditionTextEnd);
 
             if (!expected.IsTranslated || !expectedEnd.IsTranslated)
                 return Task.FromResult(ExecutionStep.Failure(VariableTranslator.DescribeUntranslated([.. expected.Untranslated, .. expectedEnd.Untranslated])));

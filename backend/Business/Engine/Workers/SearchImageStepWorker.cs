@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Globalization;
 
+using Business.Engine.Memory;
 using Business.Searching;
 using Business.AreaPoint;
 using Core.Enums;
@@ -9,7 +10,7 @@ using Core.Models.Database;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Business.OpenCV;
 
-namespace Business.Executions.Workers
+namespace Business.Engine.Workers
 {
     /// <summary>
     /// Looks for the step's templates in its search area.
@@ -36,7 +37,7 @@ namespace Business.Executions.Workers
             _timeProvider = timeProvider;
         }
 
-        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+        public async Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {
             if (step.FlowAreaId == null)
                 return ExecutionStep.Failure("This step has no search area.");
@@ -45,7 +46,7 @@ namespace Business.Executions.Workers
                 || step.SearchMode == SearchModeEnum.WAIT_UNTIL_STILL
                 || step.SearchMode == SearchModeEnum.WAIT_UNTIL_NOT_FOUND;
             if (isWaiting)
-                return await LoopSearchAsync(step, step.FlowAreaId.Value, cache, ct);
+                return await LoopSearchAsync(step, step.FlowAreaId.Value, memory, ct);
 
             AreaResolution area = await _areaPointResolver.ResolveAreaAsync(step.FlowAreaId.Value, ct);
             if (!area.IsResolved)
@@ -55,7 +56,10 @@ namespace Business.Executions.Workers
             if (search.Error != null)
                 return ExecutionStep.Failure(search.Error);
 
-            return ToExecutionStep(step, area, search, cache);
+            ExecutionStep result = ToExecutionStep(step, area, search, memory);
+            result.Screenshot = memory.EncodeForHistory(search.Haystack, step);
+
+            return result;
         }
 
 
@@ -69,14 +73,17 @@ namespace Business.Executions.Workers
         //
         // Waiting until still, a find is looked at again a moment later and counts only in the same
         // place. One that moved is held to where it went at the next poll.
-        private async Task<ExecutionStep> LoopSearchAsync(FlowStep step, int flowAreaId, IExecutionCacheService cache, CancellationToken ct)
+        //
+        // Only the look it returns on is encoded: a wait of a minute looks hundreds of times, and
+        // encoding each one kept one picture for the cost of all of them.
+        private async Task<ExecutionStep> LoopSearchAsync(FlowStep step, int flowAreaId, IEngineMemory memory, CancellationToken ct)
         {
             bool wantFound = step.SearchMode != SearchModeEnum.WAIT_UNTIL_NOT_FOUND;
             bool waitsUntilStill = step.SearchMode == SearchModeEnum.WAIT_UNTIL_STILL;
             DateTime giveUpAt = _timeProvider.GetUtcNow().UtcDateTime.AddMilliseconds(step.TimeoutMilliseconds);
             float? bestOverPolls = null;
             int? bestTemplateOverPolls = null;
-            ExecutionScreenshot? lastScreenshot = null;
+            RawImage? lastHaystack = null;
             Sighting? lastSighting = null;
             string? stillMoving = null;
             string? lastRefusal = null;
@@ -102,7 +109,7 @@ namespace Business.Executions.Workers
                     cannotLook = look.Error;
 
                     if (look.Error == null)
-                        search = ToExecutionStep(step, area, look, cache);
+                        search = ToExecutionStep(step, area, look, memory);
                 }
 
                 Sighting? sighting = null;
@@ -113,14 +120,20 @@ namespace Business.Executions.Workers
                     if (found && wantFound)
                     {
                         if (!waitsUntilStill)
+                        {
+                            search.Screenshot = memory.EncodeForHistory(look.Haystack, step);
                             return search;
+                        }
 
                         sighting = new Sighting(search.Location!.Value, look.FirstHitTemplateIndex, look.FirstHitScale);
                         if (lastSighting != null)
                         {
                             stillMoving = HowItMoved(lastSighting, sighting);
                             if (stillMoving == null)
+                            {
+                                search.Screenshot = memory.EncodeForHistory(look.Haystack, step);
                                 return search;
+                            }
                         }
                     }
 
@@ -135,7 +148,7 @@ namespace Business.Executions.Workers
                             goneMessage = $"No longer on screen as it was: {lastRefusal}.";
 
                         ExecutionStep gone = ExecutionStep.Success(message: goneMessage);
-                        gone.Screenshot = search.Screenshot;
+                        gone.Screenshot = memory.EncodeForHistory(look.Haystack, step);
                         gone.BestScore = search.BestScore;
                         gone.BestTemplateId = search.BestTemplateId;
 
@@ -151,7 +164,7 @@ namespace Business.Executions.Workers
                         bestTemplateOverPolls = search.BestTemplateId;
                     }
 
-                    lastScreenshot = search.Screenshot;
+                    lastHaystack = look.Haystack;
                 }
 
                 // Found in time, so the look that tells whether it was still is taken whatever the time.
@@ -168,7 +181,8 @@ namespace Business.Executions.Workers
                         message += $". The last try could not look: {cannotLook}";
 
                     ExecutionStep gaveUp = ExecutionStep.Failure(message);
-                    gaveUp.Screenshot = lastScreenshot;
+                    if (lastHaystack != null)
+                        gaveUp.Screenshot = memory.EncodeForHistory(lastHaystack, step);
                     gaveUp.BestScore = bestOverPolls;
                     gaveUp.BestTemplateId = bestTemplateOverPolls;
 
@@ -206,21 +220,19 @@ namespace Business.Executions.Workers
             return _imageSearcher.Search(area, SearchSettings.From(step), templates, stopAtFirstHit: !findAll);
         }
 
-        private static ExecutionStep ToExecutionStep(FlowStep step, AreaResolution area, ImageSearchResult search, IExecutionCacheService cache)
+        // Without its screenshot, which is the one that was actually matched against, not one taken
+        // a moment later that could show something else. Whether it is worth keeping is the memory's
+        // business, and the caller hands it over only for the look it returns on.
+        private static ExecutionStep ToExecutionStep(FlowStep step, AreaResolution area, ImageSearchResult search, IEngineMemory memory)
         {
             bool findAll = step.SearchMode == SearchModeEnum.FIND_ALL;
             List<FlowStepTemplate> images = step.FlowStepTemplates.ToList();
-
-            // The screenshot that was actually matched against, not one taken a moment later that
-            // could show something else. Whether it is worth keeping is the cache's business.
-            ExecutionScreenshot? screenshot = cache.EncodeForHistory(search.Haystack, step);
 
             int? bestTemplateId = null;
             if (search.BestTemplateIndex is int best)
                 bestTemplateId = images[best].Id;
 
-            ExecutionStep result = Result(step, area.Bounds, search, bestTemplateId, cache, findAll);
-            result.Screenshot = screenshot;
+            ExecutionStep result = Result(step, area.Bounds, search, bestTemplateId, memory, findAll);
             result.BestTemplateId = bestTemplateId;
 
             return result;
@@ -228,7 +240,7 @@ namespace Business.Executions.Workers
 
         // What was found, said as an execution step. The points arrive relative to the search
         // area, and a click needs them on the screen.
-        private static ExecutionStep Result(FlowStep step, Rectangle bounds, ImageSearchResult search, int? bestTemplateId, IExecutionCacheService cache, bool findAll)
+        private static ExecutionStep Result(FlowStep step, Rectangle bounds, ImageSearchResult search, int? bestTemplateId, IEngineMemory memory, bool findAll)
         {
             if (search.Hits.Count == 0)
             {
@@ -248,9 +260,9 @@ namespace Business.Executions.Workers
                 return hit;
             }
 
-            // Every hit came from this one screenshot. The walk takes them one at a time from here,
-            // and each gets its own execution step rather than the search running again.
-            cache.RecordMatches(step.Id, hits);
+            // Every hit came from this one screenshot. The walker hands the search back once for each
+            // hit after the first, and the engine serves it rather than searching again.
+            memory.RecordMatches(step.Id, hits);
 
             ExecutionStep found = ExecutionStep.Success(hits[0]);
             found.MatchIndex = 0;
