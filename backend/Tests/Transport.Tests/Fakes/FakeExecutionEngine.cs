@@ -9,21 +9,30 @@ namespace Transport.Tests.Fakes
     {
         public bool WasStarted { get; private set; }
 
-        public EngineStateEnum State { get; } = EngineStateEnum.FINISHED;
         public int ExecutionId { get; set; } = 1;
-        public int FlowId { get; private set; }
+        public int StartedFlowId { get; private set; }
         public bool IsExecuting { get; set; }
 
         /// <summary>The flows the execution going now uses, its own among them.</summary>
         public HashSet<int> ExecutingFlowIds { get; } = new HashSet<int>();
-        public int StepCount { get; }
         public Task Completion { get; } = Task.CompletedTask;
 
         public Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct)
         {
             WasStarted = true;
-            FlowId = dto.FlowId;
+            StartedFlowId = dto.FlowId;
             return Task.FromResult(ExecutionId);
+        }
+
+        public ExecutionStateDto GetState()
+        {
+            return new ExecutionStateDto
+            {
+                State = IsExecuting ? EngineStateEnum.EXECUTING : EngineStateEnum.FINISHED,
+                IsExecuting = IsExecuting,
+                ExecutionId = ExecutionId,
+                FlowId = StartedFlowId,
+            };
         }
 
         public bool Stop()

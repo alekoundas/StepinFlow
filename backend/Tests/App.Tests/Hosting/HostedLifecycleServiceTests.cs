@@ -237,10 +237,6 @@ namespace App.Tests.Hosting
             private readonly TaskCompletionSource _finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
             public bool IsExecuting { get; set; }
-            public EngineStateEnum State { get; } = EngineStateEnum.FINISHED;
-            public int ExecutionId { get; }
-            public int FlowId { get; }
-            public int StepCount { get; }
 
             public Task StopAsked
             {
@@ -273,6 +269,15 @@ namespace App.Tests.Hosting
             public Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct)
             {
                 throw new NotSupportedException();
+            }
+
+            public ExecutionStateDto GetState()
+            {
+                return new ExecutionStateDto
+                {
+                    State = IsExecuting ? EngineStateEnum.EXECUTING : EngineStateEnum.FINISHED,
+                    IsExecuting = IsExecuting,
+                };
             }
 
             public bool Pause()

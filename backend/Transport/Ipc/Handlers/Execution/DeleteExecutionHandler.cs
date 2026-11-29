@@ -18,7 +18,8 @@ namespace Transport.Ipc.Handlers
 
         public Task<ResultDto<bool>> HandleAsync(int executionId, CancellationToken ct)
         {
-            if (_executionEngine.IsExecuting && _executionEngine.ExecutionId == executionId)
+            ExecutionStateDto state = _executionEngine.GetState();
+            if (state.IsExecuting && state.ExecutionId == executionId)
                 return Task.FromResult(ResultDto<bool>.Failure("This execution is still going. Stop it, then delete it."));
 
             return _dataService.Execution.DeleteAsync(executionId, ct);

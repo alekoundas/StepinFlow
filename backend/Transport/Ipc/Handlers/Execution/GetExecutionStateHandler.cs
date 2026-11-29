@@ -19,16 +19,7 @@ namespace Transport.Ipc.Handlers.Execution
 
         public Task<ResultDto<ExecutionStateDto>> HandleAsync(CancellationToken ct)
         {
-            ExecutionStateDto dto = new ExecutionStateDto
-            {
-                State = _executionEngine.State,
-                IsExecuting = _executionEngine.IsExecuting,
-                ExecutionId = _executionEngine.ExecutionId,
-                FlowId = _executionEngine.FlowId,
-                StepCount = _executionEngine.StepCount,
-            };
-
-            return Task.FromResult(ResultDto<ExecutionStateDto>.Success(dto));
+            return Task.FromResult(ResultDto<ExecutionStateDto>.Success(_executionEngine.GetState()));
         }
     }
 }

@@ -9,21 +9,10 @@ namespace Business.Tests.Fakes
     {
         public bool IsExecuting { get; set; }
 
-        public EngineStateEnum State { get; set; } = EngineStateEnum.FINISHED;
-
         public List<string> Commands { get; } = new List<string>();
-
-        public int ExecutionId { get; set; }
-
-        public int FlowId { get; set; }
 
         /// <summary>The flows the execution going now uses, its own among them.</summary>
         public HashSet<int> ExecutingFlowIds { get; } = new HashSet<int>();
-
-        public int StepCount
-        {
-            get { return 0; }
-        }
 
         public Task Completion
         {
@@ -33,6 +22,15 @@ namespace Business.Tests.Fakes
         public Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct)
         {
             throw new NotImplementedException();
+        }
+
+        public ExecutionStateDto GetState()
+        {
+            return new ExecutionStateDto
+            {
+                State = IsExecuting ? EngineStateEnum.EXECUTING : EngineStateEnum.FINISHED,
+                IsExecuting = IsExecuting,
+            };
         }
 
         public bool Stop()

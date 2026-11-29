@@ -86,7 +86,7 @@ Feature folders, each named for what it does rather than for what its classes ar
 
 ```
 Business/
-  Executions/    engine, walker, cache, history, Workers/
+  Engine/        ExecutionEngine, and Memory/ FlowWalker/ History/ Workers/ Debugging/ - the hotkeys
   Searching/     ImageSearcher - shared by the engine and the editor's Test now
   FlowScript/    Scanner/ Lexing/ Parsers/ Models/ Printer/ Catalogs/ Diagnostics/, importer and exporter
   Flows/         DataService/ - every write to a flow - FlowValidationService/ with its Rules/ -
@@ -96,9 +96,11 @@ Business/
 ```
 
 There is no `Services/` level: it claimed everything below it was a service, and most of it was an
-engine, a parser or a worker. `Executions` and `AppSettings` are plural because the singular is an
-entity, and a namespace named `Business.Execution` would hide the `Execution` class from every file
-under `Business`.
+engine, a parser or a worker. **A namespace is never named like a type it holds or an entity.** C#
+looks a name up in the enclosing namespaces before the usings, so under `Business` a namespace
+`Business.Execution` would hide the `Execution` entity and `Business.ExecutionEngine` the engine.
+That is why `AppSettings` is plural and the engine's folder is `Engine`, and why its classes keep
+their prefix: `EngineFlowWalker` sits in `FlowWalker/`, `EngineMemory` in `Memory/`.
 
 **A helper lives with its only consumer.** Used by two or more features, it is shared vocabulary
 and goes in `Core/Helpers`; used by one, it sits in that feature's folder. A `Helpers/` subfolder
@@ -1665,9 +1667,15 @@ step: a retry is now a loop with a count and a Break on success, so it gives up 
 the part that repeats is indented under the loop. Going back from inside a branch also left the
 step after the target pending once per jump, which ran it again for every retry.
 
-`ExecutionFlowWalker` decides which step runs next and executes nothing - it is handed each step's
+`EngineFlowWalker` decides which step executes next and executes nothing - it is handed each step's
 result - which is what makes the most intricate code in the repository the cheapest to test.
-`ExecutionEngine` drives it: run the worker, place the result, ask for the next step.
+`ExecutionEngine` drives it: execute the worker, place the result, ask for the next step. **A
+`FIND_ALL` search comes back from the walker once for each hit after the first**, the way a loop
+comes back for each pass, with `MatchIndex` saying which hit is due. The engine serves that hit from
+the search's one screenshot instead of searching again, so to the debugger, the history and the
+page a hit is a step like any other: a breakpoint on the search stops before every hit, and Step
+over covers one. Until 2026-11-29 the walker built the hits' rows itself and the engine had to
+collect them after every step.
 
 Everything an execution needs sits in memory rather than in the database. History is written in
 batches, a failed step with the rest, and only if it was asked for — turning history off changes
@@ -1678,10 +1686,21 @@ to the same rule as a step picked from a dropdown. Until then the walker dropped
 in the wrong order - and every result stayed readable until its step executed again, a stale value
 from an earlier loop pass included.
 
-`StepWorkerFactory` maps `FlowStepTypeEnum` to an `IStepWorker`. The map is built in
-`App/DependencyInjection/ExecutionServiceRegistration.cs` rather than inside the factory, so the
-factory needs no container and the whole type-to-worker relationship is on one screen. Workers are
-singletons because they hold no state.
+`StepWorkerFactory` maps `FlowStepTypeEnum` to an `IStepWorker` in one switch that names every
+type and has no default, so a type added to the enum and not mapped is a build error (CS8509) rather
+than a step that quietly passes, which an unmapped type did until 2026-11-29. The workers are
+injected into it, so it needs no container, and the whole type-to-worker relationship is on one
+screen. Workers are singletons because they hold no state.
+
+**Every change of the engine's state takes one lock**: claiming it, the debugger's commands, and
+letting go. A command is refused, false, in a state its button is off in, so a Pause landing as an
+execution ends cannot write over the end and leave the engine claimed. **It lets go only once the
+history is written**, then sends the end, and a start is refused until that end has gone out - a
+start let in earlier reset the history under the execution still closing. Stop is broadcast as it
+is accepted, from the key as from the button. **A start reads the flow before it claims the engine**
+and resets the memory inside the claim, after the checks, so a refused one changes nothing of the
+execution going. `GetState()` reads under the same lock, so the page never gets a state that mixes
+two executions.
 
 ### The step types
 
@@ -2077,7 +2096,7 @@ Two kinds of name translate through one helper, `VariableTranslator`:
 {{Login error}}"` mixes literal and variable and that mixing is the point. A Type step's form puts
 an input in at the end of its text, or adds a new one, but the text stays free. `ExecutionEngine`
 loads the value of every input of the flows the execution reaches - the flow started first, so its
-value wins over a sub-flow's input of the same name - and `ExecutionCacheService` fills them in
+value wins over a sub-flow's input of the same name - and `EngineMemory` fills them in
 before the steps' results. An empty value is none, and the step says which name has nothing. The
 validator catches, at save rather than at execution, a variable that names nothing, a step that
 keeps no value, a step this one does not sit under, and an input a step types with no value
@@ -3024,7 +3043,7 @@ pick before anything shows.
   the executions that ended with one - completed, failed or errored - so a loop always stopped by hand
   has no verdict rather than 0%.
 
-The step count is counted as the walk goes (`ExecutionEngine.StepCount`), so a stopped or errored
+The step count is counted as the walk goes (`ExecutionEngine.GetState()`), so a stopped or errored
 execution keeps it. It used to be written only when the walk reached its end, so every stopped one
 said 0; `CountStoppedExecutionSteps` counted those from the steps their history kept, and an
 execution abandoned at start-up is counted the same way. The two endpoints mark their times as UTC:
@@ -3041,9 +3060,9 @@ few passes that did:
 - **The debugger:** Continue, Pause, Step into, Step over and Stop, each with its key from
   Settings. The keys work whatever window is in front: from an execution's start to its end, and
   only then, the hook raises every key a person presses (`IInputRecordService.PersonKeyChanged`,
-  turned on by `StartListeningForKeys`), and `DebuggerHotkeyService` acts on the engine in the
-  states the buttons are live in, so the page follows from the engine's events like any other
-  change - nothing in the page listens for keys. A flow's own presses never arrive: SharpHook marks
+  turned on by `StartListeningForKeys`), and `DebuggerHotkeyService` calls the engine as the
+  buttons do. The engine refuses what does not apply, and the page follows from its events like
+  any other change - nothing in the page listens for keys. A flow's own presses never arrive: SharpHook marks
   what SendInput injected as simulated, so a flow that presses F9 cannot pause itself. Start reads
   the keys from Settings for each execution. They still reach the window in front, as the Settings
   page says, and on macOS the F-keys are media keys unless Fn is held.
@@ -3148,7 +3167,7 @@ is the case that went wrong once: `AppWindowHelper` and `Direct3D11Helper` were 
 surface wearing the name, and they moved to `Platform.Windows` in the split.
 
 A few classes keep an agent noun where it says more than the suffix would — `VariableTranslator`,
-`FlowStructureHasher`, `FlowStepTreeNodeProjection`. They follow the same ownership rule.
+`FlowStepTreeNodeProjection`. They follow the same ownership rule.
 
 ### Catalogs and constants
 
@@ -3326,7 +3345,7 @@ the test opens one, holds it, and hands EF the connection rather than a connecti
 
 **Names are sentences** - `A_missing_required_template_fails_the_search_even_when_others_match` -
 and the class names the subject. One class per subject, so
-`Executions/Workers/` holds one file per worker rather than four files grouping them by kind. A
+`Engine/Workers/` holds one file per worker rather than four files grouping them by kind. A
 class called `SimpleWorkerTests` or `InputWorkerTests` names a bucket, and the `// ====` banners
 inside it were doing the work a class name should do - the same mistake as `Parser.Steps.cs`, where
 the dot was the symptom and the partial was the thing. It also means a missing file is a visible

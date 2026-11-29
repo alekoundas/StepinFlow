@@ -204,6 +204,20 @@ namespace Business.Tests.Engine
             _workers.Typed.ShouldBe(["standard_user secret_sauce"]);
         }
 
+        [Fact]
+        public async Task The_started_flows_input_wins_over_a_sub_flows_of_the_same_name()
+        {
+            int subFlowId = SeedFlow(false, new FlowStep { Name = "Open the site", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
+            SeedInputs(subFlowId, new FlowInput { Name = "site", DefaultValue = "sub.example.com" });
+
+            int flowId = SeedFlow(false, new FlowStep { Name = "Open it", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId });
+            SeedInputs(flowId, new FlowInput { Name = "site", DefaultValue = "main.example.com" });
+
+            await ExecuteAsync(flowId);
+
+            _workers.Typed.ShouldBe(["main.example.com"]);
+        }
+
 
         // ================================================================
         // How it ends
@@ -341,7 +355,7 @@ namespace Business.Tests.Engine
             ExecutionEngine engine = Engine();
             await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
             await started.Task.WaitAsync(TIMEOUT, Ct);
-            engine.StepCount.ShouldBe(2);
+            engine.GetState().StepCount.ShouldBe(2);
 
             engine.Stop();
             await engine.Completion.WaitAsync(TIMEOUT, Ct);
@@ -364,6 +378,38 @@ namespace Business.Tests.Engine
 
 
         // ================================================================
+        // The state
+        // ================================================================
+
+        [Fact]
+        public async Task The_state_says_which_execution_it_is_and_how_far_it_got_and_keeps_it_after_the_end()
+        {
+            FlowStep second = Wait("Second");
+            int flowId = SeedFlow(false, Wait("First"), second);
+
+            ExecutionEngine engine = Engine();
+            int executionId = await engine.StartAsync(new ExecutionStartDto { FlowId = flowId, Breakpoints = [second.Id] }, Ct);
+            await _broadcast.SentAsync(PausedAt(second)).WaitAsync(TIMEOUT, Ct);
+
+            ExecutionStateDto held = engine.GetState();
+            held.State.ShouldBe(EngineStateEnum.PAUSED);
+            held.IsExecuting.ShouldBeTrue();
+            held.ExecutionId.ShouldBe(executionId);
+            held.FlowId.ShouldBe(flowId);
+            held.StepCount.ShouldBe(1);
+
+            engine.Stop();
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            ExecutionStateDto ended = engine.GetState();
+            ended.State.ShouldBe(EngineStateEnum.FINISHED);
+            ended.IsExecuting.ShouldBeFalse();
+            ended.ExecutionId.ShouldBe(executionId);
+            ended.StepCount.ShouldBe(1);
+        }
+
+
+        // ================================================================
         // One at a time
         // ================================================================
 
@@ -380,6 +426,48 @@ namespace Business.Tests.Engine
             await engine.Completion.WaitAsync(TIMEOUT, Ct);
 
             ExecutionRows().ShouldHaveSingleItem().Status.ShouldBe(ExecutionStatusEnum.STOPPED);
+        }
+
+        // The flow is read before the claim, so a refused one has its steps and inputs read too, and
+        // must not put them where the execution going keeps its own.
+        [Fact]
+        public async Task A_refused_start_leaves_the_steps_and_inputs_of_the_execution_going_alone()
+        {
+            FlowStep first = Wait("First");
+            int flowId = SeedFlow(false, first, new FlowStep { Name = "Type", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
+            SeedInputs(flowId, new FlowInput { Name = "site", DefaultValue = "going.example.com" });
+
+            int otherFlowId = SeedFlow(false, new FlowStep { Name = "Type", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
+            SeedInputs(otherFlowId, new FlowInput { Name = "site", DefaultValue = "refused.example.com" });
+
+            ExecutionEngine engine = await HeldAtAsync(flowId, first);
+
+            await Should.ThrowAsync<InvalidOperationException>(() => engine.StartAsync(new ExecutionStartDto { FlowId = otherFlowId }, Ct));
+            engine.IsExecutingFlow(otherFlowId).ShouldBeFalse();
+            engine.IsExecutingFlow(flowId).ShouldBeTrue();
+
+            engine.Continue();
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            _workers.Typed.ShouldBe(["going.example.com"]);
+        }
+
+        // Once the engine is claimed, it is given back if the Execution row cannot be written.
+        [Fact]
+        public async Task A_start_whose_history_cannot_be_written_leaves_the_engine_free()
+        {
+            ExecutionEngine engine = Engine();
+
+            Exception? thrown = await Record.ExceptionAsync(() => engine.StartAsync(new ExecutionStartDto { FlowId = 999 }, Ct));
+
+            thrown.ShouldNotBeNull();
+            engine.IsExecuting.ShouldBeFalse();
+
+            int flowId = SeedFlow(false, Wait());
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            Ended()!.Status.ShouldBe(ExecutionStatusEnum.COMPLETED);
         }
 
         [Fact]

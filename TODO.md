@@ -7,6 +7,20 @@ the history.
 
 ## Execution
 
+- [ ] **Not tried by hand: the engine's refactor.** Built 2026-11-29 (PROJECT.md §8, the walker and
+      the factory), checked by the tests and the type checks. From the installed app, or
+      `npm run dev:spawn`:
+      - execute Firestone start to end: the same steps, hits and screenshots as before;
+      - a breakpoint on a Find all search: it stops before each hit, and Step over stops at the next;
+      - F8 while a step waits: the header says Stopping at once, then Stopped;
+      - Pause or F9 pressed just as an execution ends: the next Execute still starts;
+      - leave the execution page while a flow executes and come back: it picks the execution up;
+      - Settings, Execution: Screenshots kept per execution goes no lower than 5.
+- [ ] **One memory and one history per execution.** The engine resets singletons at each start. An
+      end racing a start is handled by the order the engine lets go in and by refusing a start until
+      the end is sent (2026-11-29). Made at Start, as the walker already is, two executions could
+      share nothing at all. The screenshot handler reads the kept screenshots through the history,
+      so it would ask the engine for the current one.
 - [ ] **Not tried by hand: requests side by side, and the cleanup on Home.** Built 2026-11-27
       (PROJECT.md §4, Requests take turns only where they have to; §"Deleting"), checked by the
       tests, the type checks, and the queue's own tests over a real pipe. From the installed app, or
@@ -155,15 +169,11 @@ the history.
       `<error>`, and a dashboard that counts a missing window as a product regression will be
       ignored within a week. Decide it when the JUnit writer is built, not before.
 
-- [ ] **Clear the execution cache when the walk ends.** `ForgetFrom` only runs inside `Pop()`, and
+- [ ] **Clear the engine's memory when the walk ends.** `ForgetFrom` only runs inside `Pop()`, and
       when the stack empties `Pop()` returns `null` without calling it — so the last path's values
-      sit in the cache until the next run resets it. Clear on end of walk, and log if anything was
+      sit in `EngineMemory` until the next execution resets it. Clear on end of walk, and log if anything was
       still there, so "a finished flow leaves no cached values" is a property you find out about
       when it breaks rather than one you hope for.
-- [ ] **Startup check that every `FlowStepTypeEnum` has a worker** or is on an explicit structural
-      list (SUCCESS, FAILURE, LOOP, GO_BACK, SUB_FLOW). Today an unmapped type silently falls through
-      to `PassThroughStepWorker`, so a new step type with a forgotten registration runs as a no-op
-      that reports success.
 - [ ] **Shape and colour on macOS and Linux.** A Mac captures in the display's colour space, often
       Display P3, so the macOS capture has to convert the screenshot to sRGB before the colour
       check, or a flow made on a PC is refused on a Mac: `ColourCheckLimits` were sized on sRGB.
@@ -446,9 +456,6 @@ the history.
       `PROJECT.md` section 11 settles for input secrets - key derivation plus `AesGcm`,
       not DPAPI, which is Windows only and would become a porting blocker. One mechanism for every
       secret the app holds, or there will be two half-solutions.
-- [ ] **Remove what the old Explain left behind.** Explain is a question in the chat now, and the page
-      no longer calls `Ai.explainExecution`. `ExplainExecutionHandler`, `ExecutionRunExplainService`,
-      `ExecutionRunPromptHelper`, `AiPromptHelper.ExplainExecution` and `AiAnswerDto` can go together.
 - [ ] **Anthropic as a native provider.** Only OpenAI-compatible endpoints work today, which
       covers OpenAI, Ollama and gateways like OpenRouter, but not Anthropic directly.
 - [ ] **Redact what tool results send to a cloud provider.** Typed text is covered:
@@ -924,17 +931,14 @@ the history.
 
 ## Documentation
 
-- [ ] **The AI tools still speak in runs.** Rename in `DbQueryTools`, and the registration in
-      `FlowQuestionService.BuildDbTools`:
-      `GetRuns` -> `GetExecutions`, `GetRunSteps` -> `GetExecutionSteps`,
-      `CountRunOutcomes` -> `CountExecutionOutcomes`, and the records `RunSummary` ->
-      `ExecutionSummary`, `RunStepSummary` -> `ExecutionStepSummary`, `RunOutcomeCount` ->
-      `ExecutionOutcomeCount`. The `[Description]` text goes with them - "Recent runs, newest
-      first", "whether it ended the run", "how reliable is this flow instead of listing runs".
-      The AI documents were moved to `execution`; these were not, and a tool name plus its
-      description is what teaches the model which word to use when it answers. It changes the
-      function names the model calls, so it wants doing on its own rather than folded into
-      something else.
+- [ ] **"Run" for an execution in PROJECT.md and the code's comments.** The rule since 2026-11-29:
+      a flow, a step or a command executes, and an execution is never "a run"; "run" stays for
+      programs StepinFlow does not drive and for plain English ("the time ran out"). The app's
+      messages, the execution page and all the model reads follow it: the AI tools, the prompt
+      and the AI documents. Still to do: PROJECT.md, which says "run" on 77 lines, not all of
+      them about executions; a few dozen comments, such as "One run of a flow" on `ExecutionDto`
+      and "the runner" in `execution-event-dto.ts`; and a few names, such as `ImageSearchTestRun`
+      in the image search form and `runTest` in the cursor form.
 
 ## Codebase sweep
 
@@ -943,7 +947,7 @@ the history.
 - [ ] **Constants in capitals.** House style since 2026-10-08 is `ALL_CAPS_WITH_UNDERSCORES`; only
       the printer's four `*_GAP_UNTIL` columns and the Win32 ones (`WM_CLOSE`, `SWP_NOSIZE`) follow
       it. The rest are `PascalCase` (`ScoreCeiling`, `MoveSettleMilliseconds`) or `_camelCase`
-      (`_maxEdge`, `_maxRows`). Rename them, then make it a build error with a naming rule for
+      (`_maxEdge`). Rename them, then make it a build error with a naming rule for
       `const` in `backend/.editorconfig`, so the rule stops depending on anyone remembering it.
 
 ## Dependencies

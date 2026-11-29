@@ -18,9 +18,10 @@ namespace Transport.Ipc.Handlers
 
         public Task<ResultDto<int>> HandleAsync(int flowId, CancellationToken ct)
         {
+            ExecutionStateDto state = _executionEngine.GetState();
             int exceptExecutionId = 0;
-            if (_executionEngine.IsExecuting)
-                exceptExecutionId = _executionEngine.ExecutionId;
+            if (state.IsExecuting)
+                exceptExecutionId = state.ExecutionId;
 
             return _dataService.Execution.DeleteForFlowAsync(flowId, exceptExecutionId, ct);
         }

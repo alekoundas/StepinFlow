@@ -1,19 +1,17 @@
-using System.Diagnostics.CodeAnalysis;
-using System.Drawing;
-
 using Business.Engine.FlowWalker;
 using Business.Engine.History;
 using Business.Engine.Memory;
 using Business.Engine.Workers;
-using Core.Ports;
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Database;
 using Core.Models.Dtos;
-
+using Core.Ports;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics.CodeAnalysis;
+using System.Drawing;
 
 namespace Business.Engine
 {
@@ -40,9 +38,7 @@ namespace Business.Engine
         private EngineFlowWalker _walker = null!;
 
 
-        // Every change of state goes through it. Two starts arriving together would otherwise both
-        // get past the check - two walks, one mouse - and a command landing as an execution ends
-        // could write over FINISHED and leave the engine claimed until the app restarts.
+        // Thread safe. Every change of state goes through it. 
         private readonly Lock _lockObj = new Lock();
         private CancellationTokenSource _cancellation = new CancellationTokenSource();
         private Task _completion = Task.CompletedTask;
@@ -51,14 +47,17 @@ namespace Business.Engine
         private int? _debuggerStepOverDepth;// Set while stepping over, so the walk goes on until it is back at or above this depth
         private readonly SemaphoreSlim _debuggerWake = new SemaphoreSlim(0);// Released by Continue, Step Into and Step Over, waited on by a parked walk
 
-        // Written by whichever thread the IPC call arrives on, read by the walk. Volatile rather
-        // than locked: the pause gate reads them each time it wakes and must see the write that woke it.
+        // Volatile ensures all threads see the latest value immediately(no stale cache).
         private volatile bool _debuggerSignalNextStep;// Step into and step over stay paused but let one step through
         private volatile EngineStateEnum _state = EngineStateEnum.FINISHED;
+        private volatile int _stepCount;// Counted as it goes, so a stopped or errored execution still says how many steps it executed
+
+
         private HashSet<int> _debuggerBreakpoints = new HashSet<int>();
+        private int _flowId;
+        private int _executionId;
         private int _currentDepth;
         private int? _currentStepId;
-        private volatile int _stepCount;// Counted as it goes, so a stopped or errored execution still says how many steps it executed
 
         public ExecutionEngine(
             IDbContextFactory<AppDbContext> dbContextFactory,
@@ -80,28 +79,12 @@ namespace Business.Engine
             _logger = logger;
         }
 
-        public int FlowId { get; private set; }
-        public int ExecutionId { get; private set; }
         public bool IsExecuting
         {
-            get { return State != EngineStateEnum.FINISHED; }
-        }
-        public EngineStateEnum State
-        {
-            get { return _state; }
-            private set { _state = value; }
+            get { return _state != EngineStateEnum.FINISHED; }
         }
 
-        /// <summary>The steps the current execution, or the last one, has executed so far.</summary>
-        public int StepCount
-        {
-            get { return _stepCount; }
-        }
-
-        /// <summary>
-        /// The current execution, or the last one. Done once its history is written and its end is
-        /// broadcast.
-        /// </summary>
+        /// <summary> The current execution, or the last one. Taks completes once its history is written and its end is broadcasted. </summary>
         public Task Completion
         {
             get { return _completion; }
@@ -116,6 +99,17 @@ namespace Business.Engine
             Justification = "The walk outlives this call. ct is honoured inside through the linked source; handing it to Task.Run as well would let an already cancelled token stop the delegate before it starts, so nothing writes the history and the execution stays RUNNING.")]
         public async Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct)
         {
+            // Read before the claim: the memory is reset with it, and a lock cannot wait on the database.
+            bool isQaTest;
+            ReachedSteps reached;
+            Dictionary<string, string> stepInputs;
+            await using (AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync(ct))
+            {
+                isQaTest = await dbContext.Flows.Where(x => x.Id == dto.FlowId).Select(x => x.IsQaTest).FirstOrDefaultAsync(ct);
+                reached = await LoadExecutionStepsAsync(dbContext, dto.FlowId, ct);
+                stepInputs = await LoadStepInputsAsync(dbContext, reached.FlowIds, ct);
+            }
+
             CancellationToken executionToken;
             lock (_lockObj)
             {
@@ -127,26 +121,16 @@ namespace Business.Engine
                 if (!_completion.IsCompleted)
                     throw new InvalidOperationException("The last execution is still finishing. Try again in a moment.");
 
+                // After the checks, so a refused start never wipes the memory of the execution going.
                 Reset(dto);
+                _memory.Reset(reached.StepsById, stepInputs, dto.HistoryLevel == ExecutionHistoryLevelEnum.STEPS_AND_IMAGES);
                 executionToken = _cancellation.Token;
             }
 
-            ExecutionStatusEnum status = ExecutionStatusEnum.COMPLETED;
-            string error = string.Empty;
-            int? errorStepId = null;
-
-            // Load. The engine is claimed already, and a throw from here would leave it claimed for
-            // good - every later start refused - so it lets go before passing the exception on.
-            bool isQaTest;
+            int executionId;
             try
             {
-                await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
-
-                isQaTest = await dbContext.Flows.Where(x => x.Id == dto.FlowId).Select(x => x.IsQaTest).FirstOrDefaultAsync(ct);
-                Dictionary<int, FlowStep> stepsById = await LoadReachableStepsAsync(dbContext, dto.FlowId, ct);
-                Dictionary<string, string> inputValues = await LoadInputValuesAsync(dbContext, dto.FlowId, stepsById, ct);
-                _memory.Reset(stepsById, inputValues, dto.HistoryLevel == ExecutionHistoryLevelEnum.STEPS_AND_IMAGES);
-                ExecutionId = await _history.StartAsync(dto, ct); // History creates the Execution db row.
+                executionId = await _history.StartAsync(dto, ct); // History creates the Execution db row.
             }
             catch
             {
@@ -155,13 +139,17 @@ namespace Business.Engine
             }
 
             _walker = new EngineFlowWalker(_memory);
-            int executionId = ExecutionId;
+
+            ExecutionStatusEnum status = ExecutionStatusEnum.COMPLETED;
+            string error = string.Empty;
+            int? errorStepId = null;
 
             // Not awaited: the caller gets the execution's id while the walk goes on. Kept so shutdown
             // and the tests can wait for the history to be written. Assigned under the lock, so the
             // walk cannot let go before a start can see it is still finishing.
             lock (_lockObj)
             {
+                _executionId = executionId;
                 _completion = Task.Run(async () =>
                 {
                     try
@@ -198,7 +186,9 @@ namespace Business.Engine
 
                     try
                     {
-                        await FinishAsync(executionId, status, error, errorStepId, _stepCount);
+                        await _history.CompleteAsync(status, error, errorStepId, _stepCount);
+                        LetGo();
+                        await BroadcastAsync(ExecutionEventDto.Ended(executionId, status, error));
                     }
                     catch (Exception ex)
                     {
@@ -211,18 +201,54 @@ namespace Business.Engine
             return executionId;
         }
 
+        /// <summary> Set the flow steps with breakpoints untill the next execution starts. </summary>
+        public void SetBreakpoints(IEnumerable<int> flowStepIds)
+        {
+            _debuggerBreakpoints = flowStepIds.ToHashSet();
+        }
+
+        /// <summary>What the engine is doing, read under the lock so the fields come from one moment.</summary>
+        public ExecutionStateDto GetState()
+        {
+            lock (_lockObj)
+            {
+                return new ExecutionStateDto
+                {
+                    State = _state,
+                    IsExecuting = _state != EngineStateEnum.FINISHED,
+                    ExecutionId = _executionId,
+                    FlowId = _flowId,
+                    StepCount = _stepCount,
+                };
+            }
+        }
+
+        /// <summary> Whether the execution going now started from that flow, or calls it as a sub-flow.</summary>
+        public bool IsExecutingFlow(int flowId)
+        {
+            lock (_lockObj)
+            {
+                if (_state == EngineStateEnum.FINISHED)
+                    return false;
+
+                return _flowId == flowId || _memory.StepsById.Values.Any(x => x.RootId == flowId);
+            }
+        }
+
+
+
         public bool Stop()
         {
             CancellationTokenSource cancellation;
             int executionId;
             lock (_lockObj)
             {
-                if (State == EngineStateEnum.FINISHED || State == EngineStateEnum.STOPPING)
+                if (_state == EngineStateEnum.FINISHED || _state == EngineStateEnum.STOPPING)
                     return false;
 
-                State = EngineStateEnum.STOPPING;
+                _state = EngineStateEnum.STOPPING;
                 cancellation = _cancellation;
-                executionId = ExecutionId;
+                executionId = _executionId;
             }
 
             // A parked walk waits on the wake with this token, so cancelling is what ends the wait.
@@ -237,10 +263,10 @@ namespace Business.Engine
         {
             lock (_lockObj)
             {
-                if (State != EngineStateEnum.EXECUTING)
+                if (_state != EngineStateEnum.EXECUTING)
                     return false;
 
-                State = EngineStateEnum.PAUSED;
+                _state = EngineStateEnum.PAUSED;
                 return true;
             }
         }
@@ -249,11 +275,11 @@ namespace Business.Engine
         {
             lock (_lockObj)
             {
-                if (State != EngineStateEnum.PAUSED)
+                if (_state != EngineStateEnum.PAUSED)
                     return false;
 
                 _debuggerStepOverDepth = null;
-                State = EngineStateEnum.EXECUTING;
+                _state = EngineStateEnum.EXECUTING;
             }
 
             _debuggerWake.Release();
@@ -264,7 +290,7 @@ namespace Business.Engine
         {
             lock (_lockObj)
             {
-                if (State != EngineStateEnum.PAUSED)
+                if (_state != EngineStateEnum.PAUSED)
                     return false;
 
                 _debuggerStepOverDepth = null;
@@ -279,7 +305,7 @@ namespace Business.Engine
         {
             lock (_lockObj)
             {
-                if (State != EngineStateEnum.PAUSED)
+                if (_state != EngineStateEnum.PAUSED)
                     return false;
 
                 _debuggerStepOverDepth = _currentDepth;
@@ -290,30 +316,18 @@ namespace Business.Engine
             return true;
         }
 
-        public void SetBreakpoints(IEnumerable<int> flowStepIds)
-        {
-            _debuggerBreakpoints = flowStepIds.ToHashSet();
-        }
-
-        /// <summary>Whether the execution going now started from that flow, or calls it as a sub-flow.</summary>
-        public bool IsExecutingFlow(int flowId)
-        {
-            if (!IsExecuting)
-                return false;
-
-            return FlowId == flowId || _memory.StepsById.Values.Any(x => x.RootId == flowId);
-        }
-
+     
 
         // ================================================================
         // Private methods
         // ================================================================
 
+        // Reset/Clear the engine.
         private void Reset(ExecutionStartDto dto)
         {
-            State = EngineStateEnum.EXECUTING;
-            FlowId = dto.FlowId;
-            ExecutionId = 0;
+            _state = EngineStateEnum.EXECUTING;
+            _flowId = dto.FlowId;
+            _executionId = 0;
 
             _debuggerStepOverDepth = null;
             _currentDepth = 0;
@@ -333,28 +347,27 @@ namespace Business.Engine
         {
             lock (_lockObj)
             {
-                State = EngineStateEnum.FINISHED;
+                _state = EngineStateEnum.FINISHED;
             }
         }
 
 
-        /// <summary>
-        /// Every step of the flow and of every sub-flow it can reach, in one pass. RootId is what
-        /// makes that a handful of queries instead of one per descent.
-        /// </summary>
-        private static async Task<Dictionary<int, FlowStep>> LoadReachableStepsAsync(AppDbContext dbContext, int flowId, CancellationToken ct)
+        // Load every step of the flow and of every sub-flow it can reach. Via RootId is what
+        private static async Task<ReachedSteps> LoadExecutionStepsAsync(AppDbContext dbContext, int flowId, CancellationToken ct)
         {
             Dictionary<int, FlowStep> stepsById = new Dictionary<int, FlowStep>();
-            HashSet<int> loadedFlowIds = new HashSet<int>();
-            Queue<int> pending = new Queue<int>();
+            List<int> flowIds = new List<int>();
+            Queue<int> pendingFlowIds = new Queue<int>();
 
-            pending.Enqueue(flowId);
+            pendingFlowIds.Enqueue(flowId);
 
-            while (pending.Count > 0)
+            while (pendingFlowIds.Count > 0)
             {
-                int currentFlowId = pending.Dequeue();
-                if (!loadedFlowIds.Add(currentFlowId))
+                int currentFlowId = pendingFlowIds.Dequeue();
+                if (flowIds.Contains(currentFlowId))
                     continue;
+
+                flowIds.Add(currentFlowId);
 
                 List<FlowStep> steps = await dbContext.FlowSteps
                     .AsNoTracking()
@@ -369,28 +382,25 @@ namespace Business.Engine
                     stepsById[step.Id] = step;
 
                     if (step.SubFlowId != null)
-                        pending.Enqueue(step.SubFlowId.Value);
+                        pendingFlowIds.Enqueue(step.SubFlowId.Value);
                 }
             }
 
-            return stepsById;
+            return new ReachedSteps(stepsById, flowIds);
         }
 
-        // The value of every input the reached flows have, a secret's from the database. The flow
-        // started comes first, so its value wins over a sub-flow's input of the same name. An empty
-        // value is none, and the step that types it says so.
-        private static async Task<Dictionary<string, string>> LoadInputValuesAsync(AppDbContext dbContext, int flowId, IReadOnlyDictionary<int, FlowStep> stepsById, CancellationToken ct)
+        // The value of every input the reached flows have, a secret's from the database. A flow
+        // reached sooner wins over a later one's input of the same name, so the flow started wins
+        // over its sub-flows. An empty value is none, and the step that types it says so.
+        private static async Task<Dictionary<string, string>> LoadStepInputsAsync(AppDbContext dbContext, List<int> flowIds, CancellationToken ct)
         {
-            HashSet<int> flowIds = stepsById.Values.Select(x => x.RootId).ToHashSet();
-            flowIds.Add(flowId);
-
             List<FlowInput> inputs = await dbContext.FlowInputs
                 .AsNoTracking()
                 .Where(x => flowIds.Contains(x.FlowId))
                 .ToListAsync(ct);
 
             Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (FlowInput input in inputs.OrderBy(x => x.FlowId == flowId ? 0 : 1))
+            foreach (FlowInput input in inputs.OrderBy(x => flowIds.IndexOf(x.FlowId)))
             {
                 string value = input.DefaultValue;
                 if (input.IsSecret)
@@ -406,7 +416,7 @@ namespace Business.Engine
 
         private async Task<WalkOutcome> WalkAsync(bool isQaTest, CancellationToken ct)
         {
-            FlowStep? step = _walker.Start(FlowId);
+            FlowStep? step = _walker.Start(_flowId);
             WalkOutcome? verdict = null;
 
             while (step != null)
@@ -456,7 +466,7 @@ namespace Business.Engine
             long startedAt = _timeProvider.GetTimestamp(); 
             
             // Broadcast to Electron.
-            await BroadcastAsync(ExecutionEventDto.Started(ExecutionId, step));
+            await BroadcastAsync(ExecutionEventDto.Started(_executionId, step));
 
             ExecutionStep executionStep;
             if (matchIndex == null)
@@ -472,7 +482,7 @@ namespace Business.Engine
 
             _memory.RecordExecutionStep(step.Id, executionStep);
             await _history.RecordAsync(executionStep);
-            await BroadcastAsync(ExecutionEventDto.Finished(ExecutionId, executionStep));
+            await BroadcastAsync(ExecutionEventDto.Finished(_executionId, executionStep));
 
             return executionStep;
         }
@@ -504,8 +514,8 @@ namespace Business.Engine
             {
                 lock (_lockObj)
                 {
-                    if (State == EngineStateEnum.EXECUTING)
-                        State = EngineStateEnum.PAUSED;
+                    if (_state == EngineStateEnum.EXECUTING)
+                        _state = EngineStateEnum.PAUSED;
                 }
 
                 _debuggerStepOverDepth = null;
@@ -517,7 +527,7 @@ namespace Business.Engine
 
             _debuggerStepOverDepth = null;
 
-            if (State != EngineStateEnum.PAUSED)
+            if (_state != EngineStateEnum.PAUSED)
                 return;
 
             // Cleared before parking, wakes and all, so a press that landed while a slow step was
@@ -529,21 +539,13 @@ namespace Business.Engine
             }
 
             await _history.FlushAsync();
-            await BroadcastAsync(ExecutionEventDto.Paused(ExecutionId, step));
+            await BroadcastAsync(ExecutionEventDto.Paused(_executionId, step));
 
             // Woken by Continue, Step Into or Step Over, and ended by Stop cancelling.
-            while (State == EngineStateEnum.PAUSED && !_debuggerSignalNextStep)
+            while (_state == EngineStateEnum.PAUSED && !_debuggerSignalNextStep)
                 await _debuggerWake.WaitAsync(ct);
         }
 
-        // The history first, then the engine lets go, then the page hears. A start let in before the
-        // history was written would reset it under the execution still closing.
-        private async Task FinishAsync(int executionId, ExecutionStatusEnum status, string error, int? errorStepId, int stepCount)
-        {
-            await _history.CompleteAsync(status, error, errorStepId, stepCount);
-            LetGo();
-            await BroadcastAsync(ExecutionEventDto.Ended(executionId, status, error));
-        }
 
         private async Task BroadcastAsync(ExecutionEventDto payload)
         {
@@ -557,5 +559,8 @@ namespace Business.Engine
 
         // How the walk ended, when it reached its end.
         private sealed record WalkOutcome(ExecutionStatusEnum Status, string Reason);
+
+        // The steps an execution can reach, and the flows they are in, the started one first.
+        private sealed record ReachedSteps(Dictionary<int, FlowStep> StepsById, List<int> FlowIds);
     }
 }

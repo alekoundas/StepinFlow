@@ -53,7 +53,7 @@ namespace Transport.Tests.Execution
             ResultDto<int> started = await StartAsync(flowId);
 
             started.IsSuccess.ShouldBeTrue();
-            _engine.FlowId.ShouldBe(flowId);
+            _engine.StartedFlowId.ShouldBe(flowId);
         }
 
         // Settings may have changed them since the last execution, and nothing listens between two.
