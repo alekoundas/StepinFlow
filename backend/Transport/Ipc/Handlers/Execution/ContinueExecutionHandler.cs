@@ -3,13 +3,21 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class ContinueExecutionHandler : ExecutionCommandHandler
+    public class ContinueExecutionHandler
     {
-        public ContinueExecutionHandler(IExecutionEngine executionEngine) : base(executionEngine) { }
+        private readonly IExecutionEngine _executionEngine;
+
+        public ContinueExecutionHandler(IExecutionEngine executionEngine)
+        {
+            _executionEngine = executionEngine;
+        }
 
         public Task<ResultDto<bool>> HandleAsync(CancellationToken ct)
         {
-            return Apply(engine => engine.Continue());
+            if (!_executionEngine.IsExecuting)
+                return Task.FromResult(ResultDto<bool>.Failure("Nothing is executing."));
+
+            return Task.FromResult(ResultDto<bool>.Success(_executionEngine.Continue()));
         }
     }
 }

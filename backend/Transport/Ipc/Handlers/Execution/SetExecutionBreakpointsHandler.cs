@@ -3,17 +3,22 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SetExecutionBreakpointsHandler : ExecutionCommandHandler
+    public class SetExecutionBreakpointsHandler
     {
-        public SetExecutionBreakpointsHandler(IExecutionEngine executionEngine) : base(executionEngine) { }
+        private readonly IExecutionEngine _executionEngine;
+
+        public SetExecutionBreakpointsHandler(IExecutionEngine executionEngine)
+        {
+            _executionEngine = executionEngine;
+        }
 
         public Task<ResultDto<bool>> HandleAsync(List<int> flowStepIds, CancellationToken ct)
         {
-            return Apply(engine =>
-            {
-                engine.SetBreakpoints(flowStepIds);
-                return true;
-            });
+            if (!_executionEngine.IsExecuting)
+                return Task.FromResult(ResultDto<bool>.Failure("Nothing is executing."));
+
+            _executionEngine.SetBreakpoints(flowStepIds);
+            return Task.FromResult(ResultDto<bool>.Success(true));
         }
     }
 }

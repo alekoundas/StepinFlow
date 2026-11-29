@@ -3,13 +3,21 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class StepIntoExecutionHandler : ExecutionCommandHandler
+    public class StepIntoExecutionHandler
     {
-        public StepIntoExecutionHandler(IExecutionEngine executionEngine) : base(executionEngine) { }
+        private readonly IExecutionEngine _executionEngine;
+
+        public StepIntoExecutionHandler(IExecutionEngine executionEngine)
+        {
+            _executionEngine = executionEngine;
+        }
 
         public Task<ResultDto<bool>> HandleAsync(CancellationToken ct)
         {
-            return Apply(engine => engine.StepInto());
+            if (!_executionEngine.IsExecuting)
+                return Task.FromResult(ResultDto<bool>.Failure("Nothing is executing."));
+
+            return Task.FromResult(ResultDto<bool>.Success(_executionEngine.StepInto()));
         }
     }
 }
