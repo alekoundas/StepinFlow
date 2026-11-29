@@ -164,7 +164,6 @@ namespace App
             builder.Services.AddSingleton<IAiClientFactory, AiClientFactory>();
             builder.Services.AddSingleton<IScriptRevisionService, ScriptRevisionService>();
             builder.Services.AddSingleton<IAiModelService, AiModelService>();
-            builder.Services.AddScoped<IExecutionRunExplainService, ExecutionRunExplainService>();
             builder.Services.AddSingleton<IFlowQuestionService, FlowQuestionService>();
             builder.Services.AddSingleton<IExecutionScreenshotReader, ExecutionScreenshotReader>();
             builder.Services.AddSingleton<IAiChatSessionService, AiChatSessionService>();
@@ -356,7 +355,6 @@ namespace App
             builder.Services.AddTransient<DeleteFlowExecutionsHandler>();
             builder.Services.AddTransient<GetCleanupStatusHandler>();
             builder.Services.AddTransient<StartCleanupHandler>();
-            builder.Services.AddTransient<ExplainExecutionHandler>();
             builder.Services.AddTransient<GetAiStatusHandler>();
             builder.Services.AddTransient<GetAiLocalModelStatusHandler>();
             builder.Services.AddTransient<FreeAiLocalModelHandler>();

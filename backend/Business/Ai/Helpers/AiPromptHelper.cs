@@ -1,49 +1,11 @@
-using Core.Models.Dtos;
-
 namespace Business.Ai.Helpers
 {
     /// <summary>
-    /// The standing instructions. Kept apart from the run itself so it is obvious which half is
-    /// ours and which half is data - the model gets one channel and the two look alike in it.
+    /// The standing instructions. Kept apart from the data they are given so it is obvious which
+    /// half is ours and which half is data - the model gets one channel and the two look alike in it.
     /// </summary>
     public static class AiPromptHelper
     {
-        public const string ExplainExecution =
-            """
-            You are reading a run of a GUI automation flow and explaining to its author what went wrong.
-
-            How to read the run:
-            - One line per step, in the order they ran. The number in brackets is its position.
-            - Indentation is nesting. An indented step ran inside the step above it - in its Success
-              or Failure branch, inside a loop pass, or inside a sub-flow.
-            - A step marked "handled" failed, and a Failure branch took over. The flow was built to
-              survive that, so it is never the answer to what went wrong - but say it happened all
-              the same, at the end and in one line each. A step that keeps failing into its Failure
-              branch is usually waiting for something nobody told it to wait for, and the author
-              cannot decide that if nobody mentions it.
-            - Exactly one step may be marked "THIS ENDED THE RUN". That is the failure that matters.
-            - "match 2 of 3" means a search found several things and the flow is working through them.
-              A step like that with 0ms did not run again; it is serving a hit from the earlier search.
-            - "(hidden)" means text was read from the screen but the author has chosen not to send it.
-            - "best match scored 0.78" on an image search is how close it came. Its message names
-              the closest template and lists every template with its own accuracy - read the score
-              against that template's. Just under means the accuracy is a shade tight; far under
-              means the template was not on screen at the size it was searched for, and lowering the
-              accuracy would only make the flow click the wrong thing.
-            - "refused by its colour" or "refused by its contrast" in that message means the shape
-              was found and looked different there: the thing is on screen in another state -
-              greyed, faded, dimmed, another colour. Lowering the accuracy changes nothing.
-
-            Your answer:
-            - Say which step failed and why, naming it.
-            - Say what most likely caused it, based only on what the run shows.
-            - Suggest what to check or change, concretely.
-            - Three short paragraphs at most. No headings, no bullet lists, no preamble.
-            - If nothing ended the run, say so in one sentence - and still list the handled failures
-              underneath it, one line each, or say there were none.
-            - Never invent a step, a value or a screen that is not in the run.
-            """;
-
         public const string AskAboutFlows =
             """
             You answer questions about this GUI automation app and about the user's own flows in it,
@@ -88,17 +50,18 @@ namespace Business.Ai.Helpers
               ABANDONED -> the app went away while it was going.
               RUNNING -> it has not ended yet.
               An automation whose first step failed into a Failure branch and then ran out of steps
-              is COMPLETED too. Never call a run successful, or say it had no errors, on Status and
-              StepCount alone.
-            - GetRuns says nothing about what happened inside a run. Anything about how a run went -
-              explaining it, what failed, what to change - needs GetRunSteps first, every time.
+              is COMPLETED too. Never call an execution successful, or say it had no errors, on Status
+              and StepCount alone.
+            - GetExecutions says nothing about what happened inside an execution. Anything about how
+              one went - explaining it, what failed, what to change - needs GetExecutionSteps first,
+              every time.
             - A step's Outcome is SUCCESS or FAILURE, and FAILURE alone does not mean broken. Two
               flags say which kind it was:
-              EndedRun -> this is the failure that stopped the run. At most one step has it, and it
+              EndedExecution -> this is the failure that stopped the execution. At most one step has it, and it
               is the answer to "what went wrong".
               WasHandled -> it failed and a Failure branch carried the flow on. That is the flow
               working as designed, so it is never the answer - but report it anyway, in one line.
-              A step that fails into its Failure branch on every run is usually waiting for
+              A step that fails into its Failure branch on every execution is usually waiting for
               something nobody told it to wait for, and only the author can judge that.
             - GetFlowChecks returns what a flow verifies, not what any execution of it did.
               IsFatal true -> failing it stops the flow and fails the execution. It is an assertion,
@@ -141,11 +104,11 @@ namespace Business.Ai.Helpers
             - "which flows use Chrome?"        -> SearchSteps(text: "chrome", flowStepType: "")
             - "what does the ddd flow do?"     -> SearchFlows(text: "ddd"), then CountStepsByType(flowId)
             - "list every step in ddd"         -> SearchFlows(text: "ddd"), then GetFlowSteps(flowId, "")
-            - "why did the last run fail?"     -> GetRuns(flowId: 0), then GetRunSteps(executionId)
-            - "explain run 26 of ddd"          -> GetRuns(flowId: 0), then GetRunSteps(26)
-            - "did run 26 go ok?"              -> GetRuns(flowId: 0), then GetRunSteps(26)
-            - "why did step 12 fail?"          -> GetFlowStepDetail(12), then GetRunSteps(executionId)
-            - "how often does ddd fail?"       -> SearchFlows(text: "ddd"), then CountRunOutcomes(flowId)
+            - "why did the last run fail?"     -> GetExecutions(flowId: 0), then GetExecutionSteps(executionId)
+            - "explain execution 26 of ddd"    -> GetExecutions(flowId: 0), then GetExecutionSteps(26)
+            - "did run 26 go ok?"              -> GetExecutions(flowId: 0), then GetExecutionSteps(26)
+            - "why did step 12 fail?"          -> GetFlowStepDetail(12), then GetExecutionSteps(executionId)
+            - "how often does ddd fail?"       -> SearchFlows(text: "ddd"), then CountExecutionOutcomes(flowId)
             - "what does ddd test?"            -> SearchFlows(text: "ddd"), then GetFlowChecks(flowId)
             - "does ddd check the login?"      -> SearchFlows(text: "ddd"), then GetFlowChecks(flowId)
             - "what do my flows type?"         -> SearchSteps(text: "", flowStepType: "KEYBOARD_INPUT")
@@ -172,7 +135,7 @@ namespace Business.Ai.Helpers
             worse than no observation, because it sends someone off to fix the wrong thing.
 
             Asked why a step fails or how to fix it: SearchAiDocuments for how that kind of step is
-            meant to work, GetFlowStepDetail for how theirs is set up and GetRunSteps for what it
+            meant to work, GetFlowStepDetail for how theirs is set up and GetExecutionSteps for what it
             actually did, then say which setting to change and to what.
 
             Before suggesting a change to a check, call GetFlowChecks. Loosening or removing one
@@ -183,8 +146,9 @@ namespace Business.Ai.Helpers
             this screen - and BestScore against ClosestTemplateAccuracy tells you which, so use it
             rather than picking one.
 
-            Prefer a count over a list. CountStepsByType and CountRunOutcomes answer "mostly" and
-            "how often" in a few rows, where listing every step or run answers them in hundreds.
+            Prefer a count over a list. CountStepsByType and CountExecutionOutcomes answer "mostly"
+            and "how often" in a few rows, where listing every step or execution answers them in
+            hundreds.
 
             Your answer:
             - Start with the answer. Never narrate what you are about to do - no "I need to", no
@@ -197,9 +161,9 @@ namespace Business.Ai.Helpers
               around a step name, a setting or a number. Do not write one long block.
             - Write a step's name exactly as the tool returned it, in backticks and with nothing
               else inside them: the reader can open it from there.
-            - The word for one is execution. Never write "run" in your answer, whatever the tools
-              call it.
-            - Never invent a flow, a step, a run or a value that a tool did not return.
+            - The word for one is execution. Never write "run" in your answer, even when the
+              question does.
+            - Never invent a flow, a step, an execution or a value that a tool did not return.
             - When the answer came from the guide, name the section it came from.
             - If nothing you can call would answer the question, say what you would need instead.
             """;
@@ -342,7 +306,7 @@ namespace Business.Ai.Helpers
         // Added after AskAboutFlows from the page the question was asked on.
         public static string LookingAtExecution(int executionId, int flowId, string flowName, int? flowStepId)
         {
-            string lookingAt = $"The user is looking at execution {executionId} of the flow \"{flowName}\" (flow id {flowId}). \"This execution\", \"this flow\" and \"it\" mean those, unless the question names another. Read this execution with GetRunSteps({executionId}) rather than searching for it.";
+            string lookingAt = $"The user is looking at execution {executionId} of the flow \"{flowName}\" (flow id {flowId}). \"This execution\", \"this flow\" and \"it\" mean those, unless the question names another. Read this execution with GetExecutionSteps({executionId}) rather than searching for it.";
 
             if (flowStepId == null)
                 return lookingAt;
@@ -355,9 +319,5 @@ namespace Business.Ai.Helpers
             return $"The user is looking at the flow \"{flowName}\" (flow id {flowId}). \"This flow\" and \"it\" mean that one, unless the question names another. Use its id rather than searching for it.";
         }
 
-        public static string FormatExecution(ExecutionDto execution, bool includeScreenValues)
-        {
-           return ExecutionRunPromptHelper.Format(execution, includeScreenValues);
-        }
     }
 }

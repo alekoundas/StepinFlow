@@ -34,12 +34,12 @@ namespace Business.Ai.Helpers
                         return "Searched your steps";
                     return $"Searched your steps for \"{text}\"";
 
-                case nameof(DbQueryTools.GetRuns):
+                case nameof(DbQueryTools.GetExecutions):
                     if (flow.Length == 0)
                         return "Listed your latest executions";
                     return $"Listed the executions of {flow}";
 
-                case nameof(DbQueryTools.GetRunSteps):
+                case nameof(DbQueryTools.GetExecutionSteps):
                     return $"Read the steps of execution {ArgumentOf(arguments, "executionId")}";
 
                 case nameof(DbQueryTools.CountStepsByType):
@@ -48,7 +48,7 @@ namespace Business.Ai.Helpers
                 case nameof(DbQueryTools.GetFlowChecks):
                     return $"Read what {flow} checks";
 
-                case nameof(DbQueryTools.CountRunOutcomes):
+                case nameof(DbQueryTools.CountExecutionOutcomes):
                     if (flow.Length == 0)
                         return "Counted how your executions ended";
                     return $"Counted how the executions of {flow} ended";

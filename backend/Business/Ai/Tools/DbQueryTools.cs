@@ -1,6 +1,5 @@
 using Core.Catalogs;
 using System.ComponentModel;
-using Business.Ai.Helpers;
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Business;
@@ -26,7 +25,7 @@ namespace Business.Ai.Tools
     /// </summary>
     public sealed class DbQueryTools
     {
-        private const int _maxRows = 50;
+        private const int MAX_ROWS = 50;
         private const string _redacted = "(hidden)";
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
@@ -69,7 +68,7 @@ namespace Business.Ai.Tools
                 .Where(x => !x.IsHidden)
                 .Where(x => isListAll || tokens.Any(t => EF.Functions.Like(x.Name, t) || EF.Functions.Like(x.Description, t)))
                 .OrderBy(x => x.Name)
-                .Take(_maxRows)
+                .Take(MAX_ROWS)
                 .Select(x => new FlowSummary(
                     x.Id,
                     x.Name,
@@ -131,7 +130,7 @@ namespace Business.Ai.Tools
                 .Where(x => flowStepType == "" || x.FlowStepType.ToString() == flowStepType)
                 .OrderBy(x => x.ParentFlowStepId)
                 .ThenBy(x => x.OrderNumber)
-                .Take(_maxRows * 4)
+                .Take(MAX_ROWS * 4)
                 .Select(Projection())
                 .ToListAsync();
 
@@ -165,7 +164,7 @@ namespace Business.Ai.Tools
                     EF.Functions.Like(x.ShellCommandValue, t) ||
                     EF.Functions.Like(x.ShellArguments, t) ||
                     EF.Functions.Like(x.ConditionText, t)))
-                .Take(_maxRows)
+                .Take(MAX_ROWS)
                 .Select(Projection())
                 .ToListAsync();
 
@@ -236,8 +235,8 @@ namespace Business.Ai.Tools
                 templates);
         }
 
-        [Description("Recent runs, newest first. Says whether each finished, was stopped, or ended with an error.")]
-        public async Task<IReadOnlyList<RunSummary>> GetRuns([Description("Optional flow id to narrow to. Zero returns runs of every flow.")] int flowId)
+        [Description("Recent executions, newest first. Says whether each finished, was stopped, or ended with an error.")]
+        public async Task<IReadOnlyList<ExecutionSummary>> GetExecutions([Description("Optional flow id to narrow to. Zero returns executions of every flow.")] int flowId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
@@ -245,8 +244,8 @@ namespace Business.Ai.Tools
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted && (flowId == 0 || x.FlowId == flowId))
                 .OrderByDescending(x => x.Id)
-                .Take(_maxRows)
-                .Select(x => new RunSummary(
+                .Take(MAX_ROWS)
+                .Select(x => new ExecutionSummary(
                     x.Id,
                     x.FlowId,
                     x.Flow.Name,
@@ -257,25 +256,25 @@ namespace Business.Ai.Tools
                 .ToListAsync();
         }
 
-        [Description("The steps of one run, in the order they happened. Indent by depth to read it as a tree. Says of each failure whether it ended the run or was caught by a Failure branch. An image search's BestScore comes with the template that scored it and that template's own accuracy - read one against the other.")]
-        public async Task<IReadOnlyList<RunStepSummary>> GetRunSteps([Description("The run id, from GetRuns.")] int executionId)
+        [Description("The steps of one execution, in the order they happened. Indent by depth to read it as a tree. Says of each failure whether it ended the execution or was caught by a Failure branch. An image search's BestScore comes with the template that scored it and that template's own accuracy - read one against the other.")]
+        public async Task<IReadOnlyList<ExecutionStepSummary>> GetExecutionSteps([Description("The execution id, from GetExecutions.")] int executionId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
-            // Which failure ended the run is a fact about the run, not about any step, so it has to
-            // be read before the steps can say what kind of failure they were.
+            // Which failure ended the execution is a fact about the execution, not about any step,
+            // so it has to be read before the steps can say what kind of failure they were.
             int? errorFlowStepId = await dbContext.Executions
                 .AsNoTracking()
                 .Where(x => x.Id == executionId && !x.IsDeleted)
                 .Select(x => x.ErrorFlowStepId)
                 .FirstOrDefaultAsync();
 
-            List<RunStep> steps = await dbContext.ExecutionSteps
+            List<ExecutedStep> steps = await dbContext.ExecutionSteps
                 .AsNoTracking()
                 .Where(x => x.ExecutionId == executionId && !x.Execution.IsDeleted)
                 .OrderBy(x => x.Sequence)
-                .Take(_maxRows * 4)
-                .Select(x => new RunStep(
+                .Take(MAX_ROWS * 4)
+                .Select(x => new ExecutedStep(
                     x.Sequence,
                     x.Depth,
                     x.Name,
@@ -307,14 +306,14 @@ namespace Business.Ai.Tools
             await RememberExecutedStepsAsync(dbContext, steps);
 
             return steps
-                .Select(x => new RunStepSummary(
+                .Select(x => new ExecutionStepSummary(
                     x.Sequence,
                     x.Depth,
                     x.Name,
                     x.Type,
                     x.Outcome.ToString(),
-                    StepFailureHelper.EndedRun(x.FlowStepId, errorFlowStepId),
-                    StepFailureHelper.WasHandled(x.Outcome, x.FlowStepId, errorFlowStepId),
+                    EndedExecution(x.FlowStepId, errorFlowStepId),
+                    WasHandled(x.Outcome, x.FlowStepId, errorFlowStepId),
                     x.DurationMilliseconds,
                     x.Value,
                     x.Message,
@@ -383,7 +382,7 @@ namespace Business.Ai.Tools
                 .ToList();
 
             List<FlowCheckSummary> checks = FlowCheckListHelper.Build(nodes)
-                .Take(_maxRows)
+                .Take(MAX_ROWS)
                 .Select(x => new FlowCheckSummary(
                     x.FlowStepId,
                     x.Name,
@@ -400,8 +399,8 @@ namespace Business.Ai.Tools
             return checks;
         }
 
-        [Description("How many runs finished, were stopped, or ended with an error. Use this for \"how reliable is this flow\" instead of listing runs.")]
-        public async Task<IReadOnlyList<RunOutcomeCount>> CountRunOutcomes([Description("Optional flow id. Zero counts runs of every flow.")] int flowId)
+        [Description("How many executions finished, were stopped, or ended with an error. Use this for \"how reliable is this flow\" instead of listing executions.")]
+        public async Task<IReadOnlyList<ExecutionOutcomeCount>> CountExecutionOutcomes([Description("Optional flow id. Zero counts executions of every flow.")] int flowId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
@@ -409,7 +408,7 @@ namespace Business.Ai.Tools
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted && (flowId == 0 || x.FlowId == flowId))
                 .GroupBy(x => x.Status)
-                .Select(g => new RunOutcomeCount(g.Key.ToString(), g.Count()))
+                .Select(g => new ExecutionOutcomeCount(g.Key.ToString(), g.Count()))
                 .ToListAsync();
         }
 
@@ -440,7 +439,7 @@ namespace Business.Ai.Tools
 
             return await dbContext.DiscordBots
                 .AsNoTracking()
-                .Take(_maxRows)
+                .Take(MAX_ROWS)
                 .Select(x => new BotSummary(x.Id, x.Name, x.BotName, x.RateLimitSeconds))
                 .ToListAsync();
         }
@@ -456,9 +455,23 @@ namespace Business.Ai.Tools
                 _seenSteps.Add(new AiChatStepReferenceDto { FlowStepId = flowStepId, FlowId = flowId, Name = name });
         }
 
+        // The one failure that stopped the execution, when one did. Outcome alone says a step failed,
+        // not whether that mattered: every other failure was caught by a Failure branch the author
+        // wrote on purpose, and an execution can read COMPLETED and still be full of them.
+        private static bool EndedExecution(int? flowStepId, int? errorFlowStepId)
+        {
+            return errorFlowStepId != null && flowStepId == errorFlowStepId;
+        }
+
+        // Failed, and a Failure branch carried the flow on from there.
+        private static bool WasHandled(StepOutcomeEnum outcome, int? flowStepId, int? errorFlowStepId)
+        {
+            return outcome == StepOutcomeEnum.FAILURE && !EndedExecution(flowStepId, errorFlowStepId);
+        }
+
         // Under the name it had when it executed, which is the one the model read. A step deleted
         // since has nothing left to open.
-        private async Task RememberExecutedStepsAsync(AppDbContext dbContext, List<RunStep> steps)
+        private async Task RememberExecutedStepsAsync(AppDbContext dbContext, List<ExecutedStep> steps)
         {
             List<int> flowStepIds = steps
                 .Where(x => x.FlowStepId != null)
@@ -471,7 +484,7 @@ namespace Business.Ai.Tools
                 .Where(x => flowStepIds.Contains(x.Id))
                 .ToDictionaryAsync(x => x.Id, x => x.RootId);
 
-            foreach (RunStep step in steps.DistinctBy(x => (x.FlowStepId, x.Name)))
+            foreach (ExecutedStep step in steps.DistinctBy(x => (x.FlowStepId, x.Name)))
             {
                 if (step.FlowStepId != null && flowIds.TryGetValue(step.FlowStepId.Value, out int flowId))
                     RememberStep(step.FlowStepId.Value, flowId, step.Name);
@@ -633,11 +646,11 @@ namespace Business.Ai.Tools
 
         public record TemplateSummary(int Id, string Name, float Accuracy, int ClickOffsetX, int ClickOffsetY, int AuthoredFlowAreaWidth, int AuthoredFlowAreaHeight, int AuthoredDpi);
 
-        public record RunSummary(int Id, int FlowId, string FlowName, string Status, DateTime StartedOn, int StepCount, string ErrorMessage);
+        public record ExecutionSummary(int Id, int FlowId, string FlowName, string Status, DateTime StartedOn, int StepCount, string ErrorMessage);
 
-        public record RunStepSummary(int Sequence, int Depth, string Name, string Type, string Outcome, bool EndedRun, bool WasHandled, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, string? ClosestTemplate, float? ClosestTemplateAccuracy);
+        public record ExecutionStepSummary(int Sequence, int Depth, string Name, string Type, string Outcome, bool EndedExecution, bool WasHandled, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, string? ClosestTemplate, float? ClosestTemplateAccuracy);
 
-        private sealed record RunStep(int Sequence, int Depth, string Name, string Type, StepOutcomeEnum Outcome, int? FlowStepId, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, int? BestTemplateId);
+        private sealed record ExecutedStep(int Sequence, int Depth, string Name, string Type, StepOutcomeEnum Outcome, int? FlowStepId, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, int? BestTemplateId);
 
         private sealed record ClosestTemplate(int Id, string Name, float Accuracy);
 
@@ -645,7 +658,7 @@ namespace Business.Ai.Tools
 
         public record FlowCheckSummary(int FlowStepId, string Name, string CodeComment, string Type, string? StageName, bool IsFatal, string? FailureMessage);
 
-        public record RunOutcomeCount(string Status, int Count);
+        public record ExecutionOutcomeCount(string Status, int Count);
 
         public record SettingSummary(string Key, string Label, string Description, string Value, bool IsChanged);
 
