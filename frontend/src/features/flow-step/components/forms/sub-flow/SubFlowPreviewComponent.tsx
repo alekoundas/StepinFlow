@@ -88,7 +88,7 @@ export default function SubFlowPreviewComponent({ flowId }: Props) {
 
   return (
     <Panel
-      header="What this runs"
+      header="What this executes"
       toggleable
       className="mt-3"
     >

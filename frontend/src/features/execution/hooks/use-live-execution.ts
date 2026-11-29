@@ -45,7 +45,7 @@ export function useLiveExecution(): LiveExecution | null {
   useEffect(() => {
     return ElectronApiService.BackendApi.onBroadcast((message) => {
       if (message.type !== BroadcastTypeEnum.EXECUTION_EVENT) return;
-      if ((message.payload as ExecutionEventDto).type !== ExecutionEventTypeEnum.RUN_ENDED) return;
+      if ((message.payload as ExecutionEventDto).type !== ExecutionEventTypeEnum.EXECUTION_ENDED) return;
 
       queryClient.invalidateQueries({ queryKey: ExecutionHooks.keys.feeds() });
       queryClient.invalidateQueries({ queryKey: ExecutionHooks.keys.allStats() });

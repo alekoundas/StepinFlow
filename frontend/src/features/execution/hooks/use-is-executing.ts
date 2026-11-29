@@ -15,11 +15,11 @@ export function useIsExecuting(): boolean {
   useEffect(() => {
     return ElectronApiService.BackendApi.onBroadcast((message) => {
       if (message.type !== BroadcastTypeEnum.EXECUTION_EVENT) return;
-      if ((message.payload as ExecutionEventDto).type !== ExecutionEventTypeEnum.RUN_ENDED) return;
+      if ((message.payload as ExecutionEventDto).type !== ExecutionEventTypeEnum.EXECUTION_ENDED) return;
 
       queryClient.invalidateQueries({ queryKey: ExecutionHooks.keys.state() });
     });
   }, [queryClient]);
 
-  return engine?.isRunning === true;
+  return engine?.isExecuting === true;
 }

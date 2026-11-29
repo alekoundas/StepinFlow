@@ -1,4 +1,4 @@
-using Business.Executions;
+using Business.Engine;
 using Business.Flows.DataService;
 using Core.Models.Dtos;
 
@@ -18,7 +18,7 @@ namespace Transport.Ipc.Handlers
 
         public Task<ResultDto<bool>> HandleAsync(int executionId, CancellationToken ct)
         {
-            if (_executionEngine.IsRunning && _executionEngine.ExecutionId == executionId)
+            if (_executionEngine.IsExecuting && _executionEngine.ExecutionId == executionId)
                 return Task.FromResult(ResultDto<bool>.Failure("This execution is still going. Stop it, then delete it."));
 
             return _dataService.Execution.DeleteAsync(executionId, ct);

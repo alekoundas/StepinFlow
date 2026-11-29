@@ -5,6 +5,7 @@ namespace Core.Enums
         STEP_STARTED,
         STEP_FINISHED,
         PAUSED,
-        RUN_ENDED,
+        STOPPING,
+        EXECUTION_ENDED,
     }
 }

@@ -23,14 +23,17 @@ just the visible rows.
 
 ## Stepping
 
-**Continue** runs to the next breakpoint or to the end.
+**Continue** goes on to the next breakpoint or to the end.
 
-**Step into** runs the current step and stops at the first step inside it.
+**Step into** executes the current step and stops at the first step inside it.
 
-**Step over** runs the current step and everything under it, then stops at the next step beside it.
+**Step over** executes the current step and everything under it, then stops at the next step beside it.
 
 A breakpoint always wins over a step over. Stepping over a step that contains a breakpoint stops at
 the breakpoint.
+
+A breakpoint on a `FIND_ALL` search stops before each of its hits, the way one on a loop stops on
+every pass, and stepping over the search covers one hit at a time.
 
 Each button shows its key, set under Settings, Debugger keys: F5 Continue, F11 Step into, F10 Step
 over, F9 Pause and F8 Stop until changed. The keys work whatever window is in front, so a flow can

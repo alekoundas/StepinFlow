@@ -24,7 +24,7 @@ const executionKeys = {
     ["execution", "savedStep", executionId, sequence, isLive] as const,
 } as const;
 
-/** Every flow with the shape of its run history, for the executions list. */
+/** Every flow with the shape of its execution history, for the executions list. */
 function useFlowExecutionSummaries() {
   return useQuery({
     queryKey: executionKeys.flowSummaries(),
@@ -63,7 +63,7 @@ function useLiveExecutionState(isExecuting: boolean) {
   });
 }
 
-/** One past run and every step of it. */
+/** One past execution and every step of it. */
 function useExecution(id: number | null) {
   return useQuery({
     queryKey: id ? executionKeys.detail(id) : ["execution", "detail", "disabled"],
@@ -72,7 +72,7 @@ function useExecution(id: number | null) {
   });
 }
 
-/** One screenshot a run left on disk, base64. Null when it is not there any more. */
+/** One screenshot an execution left on disk, base64. Null when it is not there any more. */
 function useExecutionStepScreenshot(executionStepId: number | null) {
   return useQuery({
     queryKey: executionStepId
@@ -112,7 +112,7 @@ function useSavedExecutionStep(
   });
 }
 
-/** Past runs of one flow, newest first. */
+/** Past executions of one flow, newest first. */
 function useExecutionList(flowId: number | null) {
   return useQuery({
     queryKey: flowId ? executionKeys.list(flowId) : ["execution", "list", "disabled"],
@@ -145,7 +145,7 @@ function useExecutionMutations() {
     },
   });
 
-  // The engine's own state settles it, if the run had already ended and nothing will say so.
+  // The engine's own state settles it, if the execution had already ended and nothing will say so.
   const stopExecutionMutation = useMutation({
     mutationFn: () => BackendApiService.Execution.stop(),
     onSettled: () => queryClient.invalidateQueries({ queryKey: executionKeys.state() }),

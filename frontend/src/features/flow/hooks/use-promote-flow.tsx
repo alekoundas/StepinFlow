@@ -28,7 +28,7 @@ export function usePromoteFlow() {
       confirmLabel: "Make it a sub-flow",
       confirmSeverity: "warning",
       children: (
-        <LabelComponent text="It moves out of Flows and into Sub-Flows, and other flows will be able to run it as a step. This cannot be undone." />
+        <LabelComponent text="It moves out of Flows and into Sub-Flows, and other flows will be able to call it as a step. This cannot be undone." />
       ),
       onConfirm: async () => {
         try {

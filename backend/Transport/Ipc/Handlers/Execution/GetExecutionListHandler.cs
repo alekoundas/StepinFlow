@@ -11,7 +11,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// </summary>
     public class GetExecutionListHandler
     {
-        private const int _maxRuns = 50;
+        private const int MAX_EXECUTIONS = 50;
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 
@@ -28,7 +28,7 @@ namespace Transport.Ipc.Handlers.Execution
                 .AsNoTracking()
                 .Where(x => x.FlowId == flowId && !x.IsDeleted)
                 .OrderByDescending(x => x.Id)
-                .Take(_maxRuns)
+                .Take(MAX_EXECUTIONS)
                 .Select(x => new ExecutionDto
                 {
                     Id = x.Id,
@@ -40,7 +40,6 @@ namespace Transport.Ipc.Handlers.Execution
                     ErrorFlowStepId = x.ErrorFlowStepId,
                     ErrorMessage = x.ErrorMessage,
                     ScreenshotFolderName = x.ScreenshotFolderName,
-                    FlowStructureHash = x.FlowStructureHash,
                     CommitSha = x.CommitSha,
                     HasUncommittedChanges = x.HasUncommittedChanges,
                     FlowId = x.FlowId,

@@ -15,7 +15,7 @@ export const FlowStepSubFlowSchema = z
     if (!data.subFlowId) {
       ctx.addIssue({
         code: "custom",
-        message: "Pick the flow to run",
+        message: "Pick the flow to call",
         path: ["subFlowId"],
       });
     }

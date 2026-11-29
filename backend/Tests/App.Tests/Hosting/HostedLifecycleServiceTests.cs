@@ -1,5 +1,5 @@
 using System.IO.Pipes;
-using Business.Executions;
+using Business.Engine;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
@@ -104,7 +104,7 @@ namespace App.Tests.Hosting
         [Fact]
         public async Task Stopping_stops_the_execution_still_going_and_waits_for_its_history()
         {
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
 
             Task stopping = _lifecycle.StoppingAsync(Ct);
 
@@ -128,7 +128,7 @@ namespace App.Tests.Hosting
         public async Task In_the_host_nothing_stops_before_the_execution_has_written_its_history()
         {
             FakePipes pipes = new FakePipes();
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
 
             HostApplicationBuilder builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
             builder.Services.AddSingleton<IDbContextFactory<AppDbContext>>(new FileContextFactory(_options));
@@ -236,8 +236,8 @@ namespace App.Tests.Hosting
             private readonly TaskCompletionSource _stopAsked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             private readonly TaskCompletionSource _finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            public bool IsRunning { get; set; }
-            public RunStateEnum State { get; } = RunStateEnum.FINISHED;
+            public bool IsExecuting { get; set; }
+            public EngineStateEnum State { get; } = EngineStateEnum.FINISHED;
             public int ExecutionId { get; }
             public int FlowId { get; }
             public int StepCount { get; }
@@ -251,7 +251,7 @@ namespace App.Tests.Hosting
             {
                 get
                 {
-                    if (IsRunning)
+                    if (IsExecuting)
                         return _finished.Task;
 
                     return Task.CompletedTask;
@@ -260,13 +260,14 @@ namespace App.Tests.Hosting
 
             public void Finish()
             {
-                IsRunning = false;
+                IsExecuting = false;
                 _finished.TrySetResult();
             }
 
-            public void Stop()
+            public bool Stop()
             {
                 _stopAsked.TrySetResult();
+                return true;
             }
 
             public Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct)
@@ -274,27 +275,31 @@ namespace App.Tests.Hosting
                 throw new NotSupportedException();
             }
 
-            public void Pause()
+            public bool Pause()
             {
+                return false;
             }
 
-            public void Continue()
+            public bool Continue()
             {
+                return false;
             }
 
-            public void StepInto()
+            public bool StepInto()
             {
+                return false;
             }
 
-            public void StepOver()
+            public bool StepOver()
             {
+                return false;
             }
 
             public void SetBreakpoints(IEnumerable<int> flowStepIds)
             {
             }
 
-            public bool IsExecuting(int flowId)
+            public bool IsExecutingFlow(int flowId)
             {
                 return false;
             }

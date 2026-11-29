@@ -24,7 +24,7 @@ namespace Transport.Ipc.Handlers
                 return ResultDto<bool>.Success(true);
             }
 
-            return ResultDto<bool>.Failure("You cant run more than 1 recondings at the same time Broski");
+            return ResultDto<bool>.Failure("A recording is already running.");
         }
     }
 }

@@ -43,14 +43,14 @@ export default function FlowStepSubFlowFormFieldsComponent({ isDisabled = false 
 
       <FormDropdownComponent<SubFlowForm, FlowOption>
         fieldName="subFlowId"
-        labelText="Flow to run"
+        labelText="Flow to call"
         mode="remote"
         queryKey={["lookup", "subFlow"]}
         queryFn={loadSubFlows}
         optionLabel="label"
         optionValue="value"
         placeholderText="Select a sub-flow..."
-        hintText="Only flows promoted to sub-flows can be run this way."
+        hintText="Only flows promoted to sub-flows can be called this way."
         isRequired={true}
         isDisabled={isDisabled}
       />

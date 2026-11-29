@@ -1,11 +1,11 @@
-using Business.Executions;
+using Business.Engine;
 using Core.Models.Dtos;
 
 
 namespace Transport.Ipc.Handlers.Execution
 {
     /// <summary>
-    /// Read on mount. The engine outlives the page, so a run started before you navigated away is
+    /// Read on mount. The engine outlives the page, so an execution started before you navigated away is
     /// still going, and the page has to find that out rather than assume it is idle.
     /// </summary>
     public class GetExecutionStateHandler
@@ -22,7 +22,7 @@ namespace Transport.Ipc.Handlers.Execution
             ExecutionStateDto dto = new ExecutionStateDto
             {
                 State = _executionEngine.State,
-                IsRunning = _executionEngine.IsRunning,
+                IsExecuting = _executionEngine.IsExecuting,
                 ExecutionId = _executionEngine.ExecutionId,
                 FlowId = _executionEngine.FlowId,
                 StepCount = _executionEngine.StepCount,

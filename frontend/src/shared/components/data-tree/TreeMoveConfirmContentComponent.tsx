@@ -59,7 +59,7 @@ export function TreeMoveConfirmContentComponent({ preview }: Props) {
           <LabelComponent
             size="sm"
             color="secondary"
-            text="A cursor step can only use the result of a step it runs under. After this move that is no longer true for:"
+            text="A cursor step can only use the result of a step it executes under. After this move that is no longer true for:"
           />
 
           <ul className="m-0 pl-4">
@@ -81,7 +81,7 @@ export function TreeMoveConfirmContentComponent({ preview }: Props) {
           <LabelComponent
             size="sm"
             color="secondary"
-            text="You can still move it, but those steps need a new location before the flow runs correctly."
+            text="You can still move it, but those steps need a new location before the flow executes correctly."
           />
         </div>
       )}

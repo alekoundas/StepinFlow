@@ -203,7 +203,7 @@ function LastExecutionComponent({ flow, summary }: LastExecutionProps) {
   let pill = <StatusPillComponent text="Never executed" />;
   let when = `Edited ${editedWhen(flow.updatedOn ?? flow.createdOn)}`;
 
-  if (summary?.lastStatus && summary.lastRunOn) {
+  if (summary?.lastStatus && summary.lastExecutedOn) {
     pill = (
       <StatusPillComponent
         text={ExecutionStatus.executionStatusText(summary.lastStatus)}
@@ -211,7 +211,7 @@ function LastExecutionComponent({ flow, summary }: LastExecutionProps) {
         pulse={summary.lastStatus === ExecutionStatusEnum.RUNNING}
       />
     );
-    when = DayAndTime.dayAndTime(summary.lastRunOn);
+    when = DayAndTime.dayAndTime(summary.lastExecutedOn);
   }
 
   return (

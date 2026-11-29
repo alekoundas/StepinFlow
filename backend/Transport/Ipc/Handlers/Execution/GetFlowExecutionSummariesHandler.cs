@@ -8,17 +8,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Transport.Ipc.Handlers.Execution
 {
     /// <summary>
-    /// Every flow with the shape of its run history, for the executions list.
+    /// Every flow with the shape of its execution history, for the executions list.
     ///
-    /// Flows that have never run are included: "never run" is an answer, and leaving them out would
+    /// Flows never executed are included: "never executed" is an answer, and leaving them out would
     /// make the list disagree with the flows page about how many flows exist.
     /// </summary>
     public class GetFlowExecutionSummariesHandler
     {
         // Read once and grouped in memory rather than a query per flow. Executions are only deleted
         // by hand, so this is also what stops a year of history being loaded to draw ten bars.
-        private const int _maxRuns = 500;
-        private const int _recentOutcomes = 10;
+        private const int MAX_EXECUTIONS = 500;
+        private const int RECENT_OUTCOMES = 10;
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 
@@ -31,49 +31,62 @@ namespace Transport.Ipc.Handlers.Execution
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
 
-            var flows = await dbContext.Flows
+            List<FlowRow> flows = await dbContext.Flows
                 .AsNoTracking()
                 .Where(x => !x.IsHidden)
                 .OrderBy(x => x.Name)
-                .Select(x => new { x.Id, x.Name, x.IsSubFlow })
+                .Select(x => new FlowRow(x.Id, x.Name, x.IsSubFlow))
                 .ToListAsync(ct);
 
-            var runs = await dbContext.Executions
+            List<ExecutionRow> executions = await dbContext.Executions
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted)
                 .OrderByDescending(x => x.Id)
-                .Take(_maxRuns)
-                .Select(x => new { x.FlowId, x.Status, x.CreatedOn })
+                .Take(MAX_EXECUTIONS)
+                .Select(x => new ExecutionRow(x.FlowId, x.Status, x.CreatedOn))
                 .ToListAsync(ct);
 
             List<FlowExecutionSummaryDto> summaries = new List<FlowExecutionSummaryDto>();
 
-            foreach (var flow in flows)
+            foreach (FlowRow flow in flows)
             {
                 // Newest first, which is how they arrived.
-                var flowRuns = runs.Where(x => x.FlowId == flow.Id).ToList();
+                List<ExecutionRow> flowExecutions = executions.Where(x => x.FlowId == flow.Id).ToList();
 
                 FlowExecutionSummaryDto summary = new FlowExecutionSummaryDto
                 {
                     FlowId = flow.Id,
                     FlowName = flow.Name,
                     IsSubFlow = flow.IsSubFlow,
-                    RunCount = flowRuns.Count,
-                    CompletedCount = flowRuns.Count(x => x.Status == ExecutionStatusEnum.COMPLETED),
-                    FailedCount = flowRuns.Count(x => x.Status == ExecutionStatusEnum.FAILED || x.Status == ExecutionStatusEnum.ERRORED),
-                    LastRunOn = flowRuns.Count > 0 ? flowRuns[0].CreatedOn : null,
-                    LastStatus = flowRuns.Count > 0 ? flowRuns[0].Status : null,
-                    RecentOutcomes = flowRuns
-                        .Take(_recentOutcomes)
+                    ExecutionCount = flowExecutions.Count,
+                    CompletedCount = flowExecutions.Count(x => x.Status == ExecutionStatusEnum.COMPLETED),
+                    FailedCount = flowExecutions.Count(x => x.Status == ExecutionStatusEnum.FAILED || x.Status == ExecutionStatusEnum.ERRORED),
+                    RecentOutcomes = flowExecutions
+                        .Take(RECENT_OUTCOMES)
                         .Select(x => x.Status)
                         .Reverse()
                         .ToList(),
                 };
+
+                if (flowExecutions.Count > 0)
+                {
+                    summary.LastExecutedOn = flowExecutions[0].CreatedOn;
+                    summary.LastStatus = flowExecutions[0].Status;
+                }
 
                 summaries.Add(summary);
             }
 
             return ResultDto<List<FlowExecutionSummaryDto>>.Success(summaries);
         }
+
+
+        // ================================================================
+        // Private types
+        // ================================================================
+
+        private sealed record FlowRow(int Id, string Name, bool IsSubFlow);
+
+        private sealed record ExecutionRow(int FlowId, ExecutionStatusEnum Status, DateTime CreatedOn);
     }
 }

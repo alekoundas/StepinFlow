@@ -308,7 +308,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     FlowStepName = step.Name,
                     Severity = ValidationSeverityEnum.ERROR,
                     Code = FlowValidationCodeEnum.STEP_RESULT_UNREACHABLE,
-                    Message = $"The {label}point reads \"{name}\", which no longer runs above this step on the Success side.",
+                    Message = $"The {label}point reads \"{name}\", which no longer executes above this step on the Success side.",
                 });
                 return;
             }
@@ -354,7 +354,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     FlowStepName = step.Name,
                     Severity = ValidationSeverityEnum.ERROR,
                     Code = FlowValidationCodeEnum.STEP_RESULT_UNREACHABLE,
-                    Message = $"This checks \"{name}\", which no longer runs above this step on the Success side.",
+                    Message = $"This checks \"{name}\", which no longer executes above this step on the Success side.",
                 });
                 return;
             }

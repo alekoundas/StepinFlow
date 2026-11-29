@@ -103,7 +103,7 @@ namespace Transport.Tests.Execution
             ResultDto<List<FlowExecutionSummaryDto>> summaries = await new GetFlowExecutionSummariesHandler(_database).HandleAsync(Ct);
 
             FlowExecutionSummaryDto summary = summaries.Data!.Single(x => x.FlowId == _flowId);
-            summary.RunCount.ShouldBe(1);
+            summary.ExecutionCount.ShouldBe(1);
             summary.LastStatus.ShouldBe(ExecutionStatusEnum.COMPLETED);
         }
     }

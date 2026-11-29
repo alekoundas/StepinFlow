@@ -1,4 +1,4 @@
-using Business.Executions;
+using Business.Engine;
 using Business.Flows.DataService;
 using Core.Models.Dtos;
 
@@ -19,7 +19,7 @@ namespace Transport.Ipc.Handlers
         public Task<ResultDto<int>> HandleAsync(int flowId, CancellationToken ct)
         {
             int exceptExecutionId = 0;
-            if (_executionEngine.IsRunning)
+            if (_executionEngine.IsExecuting)
                 exceptExecutionId = _executionEngine.ExecutionId;
 
             return _dataService.Execution.DeleteForFlowAsync(flowId, exceptExecutionId, ct);

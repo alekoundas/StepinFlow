@@ -235,7 +235,6 @@ namespace Transport.Ipc
                 "Cleanup.start" => InTurn(() => Handler<StartCleanupHandler>().HandleAsync(ct)),
 
                 // Ai
-                "Ai.explainExecution" => SideBySide(() => Handler<ExplainExecutionHandler>().HandleAsync(Payload<int>(request), ct)),
                 "Ai.getStatus" => SideBySide(() => Handler<GetAiStatusHandler>().HandleAsync(ct)),
                 "Ai.getLocalModelStatus" => SideBySide(() => Handler<GetAiLocalModelStatusHandler>().HandleAsync(ct)),
                 "Ai.freeLocalModel" => SideBySide(() => Handler<FreeAiLocalModelHandler>().HandleAsync(ct)),

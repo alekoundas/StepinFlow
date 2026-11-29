@@ -5,7 +5,7 @@ import { Dropdown } from "primereact/dropdown";
 import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import { useDialogStore } from "@/shared/components/modal-component/store/dialog-store";
-import { RunStateEnum } from "@/shared/enums/backend/execution/run-state-enum";
+import { EngineStateEnum } from "@/shared/enums/backend/execution/engine-state-enum";
 import { ExecutionHistoryLevelEnum } from "@/shared/enums/backend/execution/execution-history-level-enum";
 import { toHotkeyDisplay } from "@/shared/utils/hotkey";
 import { ExecutionFormat } from "@/features/execution/execution-format";
@@ -33,13 +33,13 @@ const HISTORY_LEVEL_OPTIONS = [
  * on the engine there; the page follows from its events (DebuggerHotkeyService).
  */
 export default function ExecutionToolbarComponent({ flowId }: Props) {
-  const runState = useExecutionStore((x) => x.runState);
+  const engineState = useExecutionStore((x) => x.engineState);
   const breakpointStepIds = useExecutionStore((x) => x.breakpointStepIds);
   const historyLevel = useExecutionStore((x) => x.historyLevel);
   const setHistoryLevel = useExecutionStore((x) => x.setHistoryLevel);
-  const setRunState = useExecutionStore((x) => x.setRunState);
+  const setEngineState = useExecutionStore((x) => x.setEngineState);
   const setExecutionId = useExecutionStore((x) => x.setExecutionId);
-  const resetRun = useExecutionStore((x) => x.resetRun);
+  const resetExecution = useExecutionStore((x) => x.resetExecution);
 
   const {
     startExecutionMutation,
@@ -58,13 +58,13 @@ export default function ExecutionToolbarComponent({ flowId }: Props) {
   const { data: validation } = useFlowValidation(flowId);
   const hasErrors = validation?.hasErrors ?? false;
 
-  const isIdle = runState === RunStateEnum.FINISHED;
-  const isPaused = runState === RunStateEnum.PAUSED;
-  const canPause = runState === RunStateEnum.RUNNING;
-  const canStop = !isIdle && runState !== RunStateEnum.STOPPING;
+  const isIdle = engineState === EngineStateEnum.FINISHED;
+  const isPaused = engineState === EngineStateEnum.PAUSED;
+  const canPause = engineState === EngineStateEnum.EXECUTING;
+  const canStop = !isIdle && engineState !== EngineStateEnum.STOPPING;
 
   const handleStart = async () => {
-    resetRun();
+    resetExecution();
 
     const dto: ExecutionStartDto = {
       flowId: flowId,
@@ -72,13 +72,13 @@ export default function ExecutionToolbarComponent({ flowId }: Props) {
       breakpoints: breakpointStepIds,
     };
 
-    setRunState(RunStateEnum.RUNNING);
+    setEngineState(EngineStateEnum.EXECUTING);
 
     try {
       const executionId = await startExecutionMutation.mutateAsync(dto);
       setExecutionId(executionId);
     } catch (err) {
-      setRunState(RunStateEnum.FINISHED);
+      setEngineState(EngineStateEnum.FINISHED);
       openConfirm("execution-start-error", {
         headerText: "The flow did not start",
         hideConfirm: true,
@@ -89,13 +89,13 @@ export default function ExecutionToolbarComponent({ flowId }: Props) {
   };
 
   const handleContinue = () => {
-    setRunState(RunStateEnum.RUNNING);
+    setEngineState(EngineStateEnum.EXECUTING);
     continueExecutionMutation.mutate();
   };
 
   const handleStop = () => {
     // Said at once rather than when the engine's last events have arrived.
-    setRunState(RunStateEnum.STOPPING);
+    setEngineState(EngineStateEnum.STOPPING);
     stopExecutionMutation.mutate();
   };
 

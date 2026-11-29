@@ -1,4 +1,4 @@
-using Business.Executions;
+using Business.Engine.History;
 using Core.Helpers;
 using Core.Models.Dtos;
 
@@ -39,7 +39,7 @@ namespace Transport.Ipc.Handlers
 
             string? file = PathHelper.GetExecutionScreenshotPath(PathHelper.GetExecutionHistoryDataPath(), location?.FolderName, location?.FileName);
 
-            // A run whose folder has been cleared out is not an error - the step still says it kept
+            // An execution whose folder has been cleared out is not an error - the step still says it kept
             // one, and the page says it is gone.
             if (file == null || !File.Exists(file))
                 return ResultDto<string?>.Success(null);

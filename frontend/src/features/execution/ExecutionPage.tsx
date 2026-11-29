@@ -14,7 +14,7 @@ import { useExecutionEvents } from "@/features/execution/hooks/use-execution-eve
 import { ExecutionHooks } from "@/features/execution/hooks/use-execution";
 import { ExecutionFormat } from "@/features/execution/execution-format";
 import { FlowHooks } from "@/features/flow/hooks/use-flow";
-import { RunStateEnum } from "@/shared/enums/backend/execution/run-state-enum";
+import { EngineStateEnum } from "@/shared/enums/backend/execution/engine-state-enum";
 import type { ExecutionDto } from "@/shared/models/database/execution-dto";
 import { ExecutionList } from "@/features/execution/execution-list";
 
@@ -40,14 +40,14 @@ export default function ExecutionPage() {
       ? ExecutionList.findKeptStep(x, selectedStep.parentSequence)
       : undefined,
   );
-  const runState = useExecutionStore((x) => x.runState);
+  const engineState = useExecutionStore((x) => x.engineState);
   const liveExecutionId = useExecutionStore((x) => x.executionId);
   const liveHistoryLevel = useExecutionStore((x) => x.historyLevel);
   const setSelectedSequence = useExecutionStore((x) => x.setSelectedSequence);
   const setExecutionSteps = useExecutionStore((x) => x.setExecutionSteps);
-  const setRunState = useExecutionStore((x) => x.setRunState);
+  const setEngineState = useExecutionStore((x) => x.setEngineState);
   const setExecutionId = useExecutionStore((x) => x.setExecutionId);
-  const resetRun = useExecutionStore((x) => x.resetRun);
+  const resetExecution = useExecutionStore((x) => x.resetExecution);
 
   // The execution being read back, when one was opened from the executions list.
   const [openedExecution, setOpenedExecution] = useState<ExecutionDto | undefined>(
@@ -63,31 +63,31 @@ export default function ExecutionPage() {
   } = ExecutionHooks.useExecution(requestedExecutionId ? +requestedExecutionId : null);
 
   const { data: flow } = FlowHooks.useFlow(flowId > 0 ? flowId : null);
-  const { data: engineState, isFetchedAfterMount: isEngineStateFresh } = ExecutionHooks.useExecutionState();
+  const { data: engine, isFetchedAfterMount: isEngineFresh } = ExecutionHooks.useExecutionState();
 
   useExecutionEvents(flowId);
 
   // Opens on the execution going now or on nothing. Read, not subscribed, so one that ends while
   // watched keeps its steps.
   useLayoutEffect(() => {
-    if (!isPastExecution && useExecutionStore.getState().runState === RunStateEnum.FINISHED) resetRun();
-  }, [flowId, isPastExecution, resetRun]);
+    if (!isPastExecution && useExecutionStore.getState().engineState === EngineStateEnum.FINISHED) resetExecution();
+  }, [flowId, isPastExecution, resetExecution]);
 
   // One that ended with this page closed still looks to be going, until the engine says. Once only.
   useEffect(() => {
-    if (!isPastExecution && isEngineStateFresh && !engineState?.isRunning) resetRun();
+    if (!isPastExecution && isEngineFresh && !engine?.isExecuting) resetExecution();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEngineStateFresh]);
+  }, [isEngineFresh]);
 
   // The engine outlives the page, so an execution started before this mounted is still going.
   useEffect(() => {
-    if (!engineState) return;
+    if (!engine) return;
 
-    setRunState(engineState.state);
+    setEngineState(engine.state);
 
-    if (engineState.isRunning) setExecutionId(engineState.executionId);
+    if (engine.isExecuting) setExecutionId(engine.executionId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [engineState]);
+  }, [engine]);
 
   // Taken during render rather than in an effect, so the header never paints one frame with the
   // execution opened before it. A refetch of the same one leaves its rows as they are.
@@ -99,7 +99,7 @@ export default function ExecutionPage() {
       setExecutionSteps(openedExecution.executionSteps ?? [], openedExecution.errorFlowStepId);
   }, [openedExecution, setExecutionSteps]);
 
-  const isLive = !isPastExecution && runState !== RunStateEnum.FINISHED;
+  const isLive = !isPastExecution && engineState !== EngineStateEnum.FINISHED;
 
   // Only a past execution can fail to load: a live one builds its rows from the events as they arrive.
   let emptyReason: "idle" | "loading" | "error" | "noHistory" = "idle";

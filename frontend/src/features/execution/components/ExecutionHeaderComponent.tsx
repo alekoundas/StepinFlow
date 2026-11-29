@@ -10,7 +10,7 @@ import { AiChatHooks } from "@/features/ai/hooks/use-ai-chat";
 import { useAiChatStore } from "@/features/ai/store/ai-chat-store";
 import { useExecutionStore } from "@/features/execution/store/execution-store";
 import { ExecutionFormat } from "@/features/execution/execution-format";
-import { RunStateEnum } from "@/shared/enums/backend/execution/run-state-enum";
+import { EngineStateEnum } from "@/shared/enums/backend/execution/engine-state-enum";
 import { ExecutionStatusEnum } from "@/shared/enums/backend/execution/execution-status-enum";
 import { ExecutionHistoryLevelEnum } from "@/shared/enums/backend/execution/execution-history-level-enum";
 import { ExecutionStatus } from "@/shared/utils/execution-status";
@@ -41,7 +41,7 @@ function ExecutionHeaderComponent({
   execution,
   isPastExecution,
 }: Props) {
-  const runState = useExecutionStore((x) => x.runState);
+  const engineState = useExecutionStore((x) => x.engineState);
   const liveExecutionId = useExecutionStore((x) => x.executionId);
   const endedStatus = useExecutionStore((x) => x.endedStatus);
   const liveHistoryLevel = useExecutionStore((x) => x.historyLevel);
@@ -50,7 +50,7 @@ function ExecutionHeaderComponent({
 
   let pill: Pill | undefined;
   if (isPastExecution) pill = execution ? statusPill(execution.status) : undefined;
-  else pill = livePill(runState, endedStatus);
+  else pill = livePill(engineState, endedStatus);
 
   // Before a start the dropdown says it, so only an execution under way or over.
   let keeps: ExecutionHistoryLevelEnum | undefined;
@@ -145,15 +145,15 @@ function statusPill(status: ExecutionStatusEnum): Pill {
 }
 
 function livePill(
-  runState: RunStateEnum,
+  engineState: EngineStateEnum,
   endedStatus: ExecutionStatusEnum | undefined,
 ): Pill | undefined {
-  switch (runState) {
-    case RunStateEnum.RUNNING:
-      return { text: "Running", severity: "running", pulse: true };
-    case RunStateEnum.PAUSED:
+  switch (engineState) {
+    case EngineStateEnum.EXECUTING:
+      return { text: "Executing", severity: "running", pulse: true };
+    case EngineStateEnum.PAUSED:
       return { text: "Paused", severity: "paused", pulse: false };
-    case RunStateEnum.STOPPING:
+    case EngineStateEnum.STOPPING:
       return { text: "Stopping", severity: "danger", pulse: false };
     default:
       return endedStatus ? statusPill(endedStatus) : undefined;

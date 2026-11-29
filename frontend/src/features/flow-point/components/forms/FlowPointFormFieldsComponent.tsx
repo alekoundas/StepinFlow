@@ -160,7 +160,7 @@ export default function FlowPointFormFieldsComponent({
         optionValue="value"
         placeholderText="Nothing — a point on screen"
         isDisabled={isDisabled}
-        hintText="Anchor it to a window and the click survives being run elsewhere."
+        hintText="Anchor it to a window and the click still lands when the flow executes elsewhere."
       />
 
       {flowAreaId ? (

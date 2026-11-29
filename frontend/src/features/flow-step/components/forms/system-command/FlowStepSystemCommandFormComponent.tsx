@@ -96,8 +96,8 @@ export default function FlowStepSystemCommandFormComponent({
     }
 
     openConfirm(CONFIRM_ID, {
-      headerText: "Run this for real?",
-      confirmLabel: "Run it",
+      headerText: "Execute this for real?",
+      confirmLabel: "Execute it",
       confirmSeverity: "warning",
       children: (
         <LabelComponent

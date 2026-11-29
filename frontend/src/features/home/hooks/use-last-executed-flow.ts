@@ -20,7 +20,7 @@ export function useLastExecutedFlow() {
   useEffect(() => {
     return ElectronApiService.BackendApi.onBroadcast((message) => {
       if (message.type !== BroadcastTypeEnum.EXECUTION_EVENT) return;
-      if ((message.payload as ExecutionEventDto).type !== ExecutionEventTypeEnum.RUN_ENDED) return;
+      if ((message.payload as ExecutionEventDto).type !== ExecutionEventTypeEnum.EXECUTION_ENDED) return;
 
       queryClient.invalidateQueries({ queryKey: ExecutionHooks.keys.state() });
       queryClient.invalidateQueries({ queryKey: ExecutionHooks.keys.flowSummaries() });
@@ -28,11 +28,11 @@ export function useLastExecutedFlow() {
   }, [queryClient]);
 
   const flows = summaries ?? [];
-  const isExecuting = engine?.isRunning === true;
+  const isExecuting = engine?.isExecuting === true;
 
   const executed = flows
-    .filter((x) => x.lastRunOn)
-    .sort((a, b) => (a.lastRunOn! < b.lastRunOn! ? 1 : -1));
+    .filter((x) => x.lastExecutedOn)
+    .sort((a, b) => (a.lastExecutedOn! < b.lastExecutedOn! ? 1 : -1));
 
   let flow = executed.at(0);
   if (isExecuting) flow = flows.find((x) => x.flowId === engine.flowId) ?? flow;

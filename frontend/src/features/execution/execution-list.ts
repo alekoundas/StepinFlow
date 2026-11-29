@@ -8,7 +8,7 @@ import { ExecutionStepKind } from "@/features/execution/execution-step-kind";
 const MIN_FOLDED_PASSES = 2;
 
 /** Loop passes that found nothing, kept as a count once their rows were let go. */
-export interface QuietRun {
+export interface QuietStretch {
   firstSequence: number;
   lastSequence: number;
   passes: number;
@@ -32,7 +32,7 @@ export interface ReleasedRows {
  */
 export interface KeptRows {
   executionSteps: ExecutionStepDto[];
-  quietRuns: QuietRun[];
+  quietStretches: QuietStretch[];
   released: ReleasedRows | undefined;
 }
 
@@ -66,14 +66,14 @@ export type ExecutionListFilter = "all" | "found" | "failed";
 function releaseQuietPasses(kept: KeptRows, keepNewest: number): ReleasedPasses {
   const rows = kept.executionSteps;
   const cut = rows.length - keepNewest;
-  if (cut <= 0) return { kept, rowsByRun: new Map() };
+  if (cut <= 0) return { kept, rowsByStretch: new Map() };
 
   const passes = findPasses(rows, true, undefined)
     .filter((x) => x.isOutermost)
     .sort((a, b) => a.index - b.index);
 
-  const runs = kept.quietRuns.map((x) => ({ ...x }));
-  const runByNextSequence = new Map(runs.map((x) => [x.lastSequence + 1, x]));
+  const stretches = kept.quietStretches.map((x) => ({ ...x }));
+  const stretchByNextSequence = new Map(stretches.map((x) => [x.lastSequence + 1, x]));
   const isBeside = (earlier: Pass, later: Pass) =>
     earlier.end === later.index && follows(rows, later.index) && ExecutionStepKind.isSameLoop(rows[earlier.index], rows[later.index]);
 
@@ -85,19 +85,19 @@ function releaseQuietPasses(kept: KeptRows, keepNewest: number): ReleasedPasses 
 
     const previous = passes[p - 1];
     const next = passes[p + 1];
-    const run = runByNextSequence.get(rows[pass.index].sequence);
+    const stretch = stretchByNextSequence.get(rows[pass.index].sequence);
 
     if (
       (previous?.isQuiet && isBeside(previous, pass)) ||
       (next?.isQuiet && isBeside(pass, next)) ||
-      (run && ExecutionStepKind.isSameLoop(run.loop, rows[pass.index]))
+      (stretch && ExecutionStepKind.isSameLoop(stretch.loop, rows[pass.index]))
     )
       released.push(pass);
   }
 
-  if (released.length === 0) return { kept, rowsByRun: new Map() };
+  if (released.length === 0) return { kept, rowsByStretch: new Map() };
 
-  const rowsByRun = new Map<QuietRun, ExecutionStepDto[]>();
+  const rowsByStretch = new Map<QuietStretch, ExecutionStepDto[]>();
   const isReleased = new Uint8Array(rows.length);
 
   for (const pass of released) {
@@ -105,16 +105,16 @@ function releaseQuietPasses(kept: KeptRows, keepNewest: number): ReleasedPasses 
     const passRows = rows.slice(pass.index, pass.end);
     isReleased.fill(1, pass.index, pass.end);
 
-    let run = runByNextSequence.get(loop.sequence);
-    if (run && !ExecutionStepKind.isSameLoop(run.loop, loop)) run = undefined;
+    let stretch = stretchByNextSequence.get(loop.sequence);
+    if (stretch && !ExecutionStepKind.isSameLoop(stretch.loop, loop)) stretch = undefined;
 
-    if (run) {
-      runByNextSequence.delete(run.lastSequence + 1);
-      run.passes++;
-      run.lastPass = (loop.loopPass ?? 0) + 1;
-      run.stepCount += passRows.length;
+    if (stretch) {
+      stretchByNextSequence.delete(stretch.lastSequence + 1);
+      stretch.passes++;
+      stretch.lastPass = (loop.loopPass ?? 0) + 1;
+      stretch.stepCount += passRows.length;
     } else {
-      run = {
+      stretch = {
         firstSequence: loop.sequence,
         lastSequence: loop.sequence,
         passes: 1,
@@ -123,24 +123,24 @@ function releaseQuietPasses(kept: KeptRows, keepNewest: number): ReleasedPasses 
         stepCount: passRows.length,
         loop,
       };
-      runs.push(run);
+      stretches.push(stretch);
     }
 
-    run.lastSequence = passRows[passRows.length - 1].sequence;
-    runByNextSequence.set(run.lastSequence + 1, run);
+    stretch.lastSequence = passRows[passRows.length - 1].sequence;
+    stretchByNextSequence.set(stretch.lastSequence + 1, stretch);
 
-    const runRows = rowsByRun.get(run) ?? [];
-    runRows.push(...passRows);
-    rowsByRun.set(run, runRows);
+    const stretchRows = rowsByStretch.get(stretch) ?? [];
+    stretchRows.push(...passRows);
+    rowsByStretch.set(stretch, stretchRows);
   }
 
   return {
     kept: {
       executionSteps: rows.filter((_, i) => !isReleased[i]),
-      quietRuns: runs.sort((a, b) => a.firstSequence - b.firstSequence),
+      quietStretches: stretches.sort((a, b) => a.firstSequence - b.firstSequence),
       released: kept.released,
     },
-    rowsByRun,
+    rowsByStretch,
   };
 }
 
@@ -160,21 +160,21 @@ function releaseOldestRows(kept: KeptRows, maxKept: number): KeptRows {
   const cut = passStart ?? least;
 
   const firstKept = rows[cut].sequence;
-  const releasedRuns = kept.quietRuns.filter((x) => x.lastSequence < firstKept);
+  const releasedStretches = kept.quietStretches.filter((x) => x.lastSequence < firstKept);
 
   return {
     executionSteps: rows.slice(cut),
-    quietRuns: kept.quietRuns.filter((x) => x.lastSequence >= firstKept),
+    quietStretches: kept.quietStretches.filter((x) => x.lastSequence >= firstKept),
     released: {
       lastSequence: firstKept - 1,
       stepCount:
-        (kept.released?.stepCount ?? 0) + cut + releasedRuns.reduce((sum, x) => sum + x.stepCount, 0),
+        (kept.released?.stepCount ?? 0) + cut + releasedStretches.reduce((sum, x) => sum + x.stepCount, 0),
     },
   };
 }
 
 /**
- * The rows newest first, each run of quiet passes of one loop as a single row. An open fold keeps
+ * The rows newest first, each stretch of quiet passes of one loop as a single row. An open fold keeps
  * its row, above the passes it holds.
  */
 function foldQuietPasses(
@@ -185,7 +185,7 @@ function foldQuietPasses(
   fatalSequence: number | undefined,
 ): ExecutionListItem[] {
   const rows = kept.executionSteps;
-  const runs = kept.quietRuns;
+  const stretches = kept.quietStretches;
 
   const quietPassEnds = new Map<number, number>();
   for (const pass of findPasses(rows, isLive, fatalSequence))
@@ -219,33 +219,33 @@ function foldQuietPasses(
 
   let r = 0;
   let i = 0;
-  while (i < rows.length || r < runs.length) {
-    // A run let go of, and the quiet passes kept that carry straight on from it, are one fold.
-    if (r < runs.length && (i >= rows.length || runs[r].lastSequence < rows[i].sequence)) {
-      const run = runs[r++];
+  while (i < rows.length || r < stretches.length) {
+    // A stretch let go of, and the quiet passes kept that carry straight on from it, are one fold.
+    if (r < stretches.length && (i >= rows.length || stretches[r].lastSequence < rows[i].sequence)) {
+      const stretch = stretches[r++];
       const carriesOn =
         i < rows.length &&
         quietPassEnds.has(i) &&
-        rows[i].sequence === run.lastSequence + 1 &&
-        ExecutionStepKind.isSameLoop(run.loop, rows[i]);
-      const chain = carriesOn ? chainFrom(i, run.loop) : { end: i, passes: 0, lastPassIndex: i };
+        rows[i].sequence === stretch.lastSequence + 1 &&
+        ExecutionStepKind.isSameLoop(stretch.loop, rows[i]);
+      const chain = carriesOn ? chainFrom(i, stretch.loop) : { end: i, passes: 0, lastPassIndex: i };
 
-      const isOpen = openFolds.has(run.firstSequence);
+      const isOpen = openFolds.has(stretch.firstSequence);
       if (isOpen) {
-        for (const step of foldRows.get(run.firstSequence) ?? []) items.push({ kind: "step", step });
+        for (const step of foldRows.get(stretch.firstSequence) ?? []) items.push({ kind: "step", step });
         pushRows(i, chain.end, items);
       }
 
       items.push({
         kind: "fold",
-        firstSequence: run.firstSequence,
-        lastSequence: chain.end > i ? rows[chain.end - 1].sequence : run.lastSequence,
-        passes: run.passes + chain.passes,
-        firstPass: run.firstPass,
-        lastPass: chain.passes > 0 ? (rows[chain.lastPassIndex].loopPass ?? 0) + 1 : run.lastPass,
-        stepCount: run.stepCount + chain.end - i,
+        firstSequence: stretch.firstSequence,
+        lastSequence: chain.end > i ? rows[chain.end - 1].sequence : stretch.lastSequence,
+        passes: stretch.passes + chain.passes,
+        firstPass: stretch.firstPass,
+        lastPass: chain.passes > 0 ? (rows[chain.lastPassIndex].loopPass ?? 0) + 1 : stretch.lastPass,
+        stepCount: stretch.stepCount + chain.end - i,
         isOpen,
-        releasedThrough: run.lastSequence,
+        releasedThrough: stretch.lastSequence,
       });
 
       i = chain.end;
@@ -339,7 +339,7 @@ function follows(rows: ExecutionStepDto[], index: number): boolean {
 }
 
 /**
- * A pass is quiet when it ran at least one check and none of them succeeded: the passes a bot loop
+ * A pass is quiet when it executed at least one check and none of them succeeded: the passes a bot loop
  * spends looking and finding nothing.
  *
  * The pass still executing is never quiet, it may yet find something; nor the one that ended the
@@ -404,8 +404,8 @@ interface Pass {
 interface ReleasedPasses {
   kept: KeptRows;
 
-  /** The rows each run took in, for a fold already open on it. */
-  rowsByRun: Map<QuietRun, ExecutionStepDto[]>;
+  /** The rows each stretch took in, for a fold already open on it. */
+  rowsByStretch: Map<QuietStretch, ExecutionStepDto[]>;
 }
 
 /** A row kept, or one read back for an open fold. */

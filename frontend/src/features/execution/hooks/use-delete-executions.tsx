@@ -32,7 +32,7 @@ export function useDeleteExecutions() {
 
   // The one going now stays, so it is not counted among those that go.
   const deleteAll = (summary: FlowExecutionSummaryDto, isExecuting: boolean) => {
-    let count = summary.runCount;
+    let count = summary.executionCount;
     if (isExecuting) count -= 1;
 
     const what = `${count.toLocaleString()} execution${count === 1 ? "" : "s"}`;

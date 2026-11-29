@@ -107,7 +107,7 @@ namespace Business.Flows.FlowValidationService.Rules
                                 FlowStepName = step.Name,
                                 Severity = ValidationSeverityEnum.ERROR,
                                 Code = FlowValidationCodeEnum.LOOP_COUNT_MISSING,
-                                Message = "A loop runs at least once, or for ever.",
+                                Message = "A loop executes at least once, or for ever.",
                             });
                         break;
 
@@ -119,7 +119,7 @@ namespace Business.Flows.FlowValidationService.Rules
                                 FlowStepName = step.Name,
                                 Severity = ValidationSeverityEnum.ERROR,
                                 Code = FlowValidationCodeEnum.SUB_FLOW_MISSING,
-                                Message = "Pick the flow to run.",
+                                Message = "Pick the flow to call.",
                             });
                         break;
 
@@ -348,7 +348,7 @@ namespace Business.Flows.FlowValidationService.Rules
                         FlowStepName = step.Name,
                         Severity = ValidationSeverityEnum.ERROR,
                         Code = FlowValidationCodeEnum.COMMAND_MISSING,
-                        Message = "There is no command to run.",
+                        Message = "There is no command to execute.",
                     });
                 return;
             }

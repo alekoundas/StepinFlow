@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-import { RunStateEnum } from "@/shared/enums/backend/execution/run-state-enum";
+import { EngineStateEnum } from "@/shared/enums/backend/execution/engine-state-enum";
 import { ExecutionHistoryLevelEnum } from "@/shared/enums/backend/execution/execution-history-level-enum";
 import type { ExecutionStatusEnum } from "@/shared/enums/backend/execution/execution-status-enum";
 import type { ExecutionStepDto } from "@/shared/models/database/execution-step-dto";
 import { ExecutionTally, type ExecutionOverview } from "@/features/execution/execution-overview";
-import { ExecutionList, type KeptRows, type ReleasedRows, type QuietRun } from "@/features/execution/execution-list";
+import { ExecutionList, type KeptRows, type ReleasedRows, type QuietStretch } from "@/features/execution/execution-list";
 
 // The newest rows stay whole, so a pass that just ended opens without asking the history.
 const KEEP_NEWEST_ROWS = 2_000;
@@ -18,23 +18,23 @@ const RELEASE_EVERY_ROWS = 1_000;
 const MAX_KEPT_ROWS = 20_000;
 
 interface Props {
-  /** Steps the run should park on. Sent once at start, and again whenever they change mid run. */
+  /** Steps the execution should park on. Sent once at start, and again whenever they change mid execution. */
   breakpointStepIds: number[];
   historyLevel: ExecutionHistoryLevelEnum;
 
-  runState: RunStateEnum;
+  engineState: EngineStateEnum;
   executionId: number | undefined;
 
   /** How the live execution ended, once it has. */
   endedStatus: ExecutionStatusEnum | undefined;
 
   /**
-   * Filled live from broadcasts while running, and from the database when a past run is opened. A
-   * past run keeps every row; a live one keeps its newest and the passes that found something, and
-   * counts the rest in quietRuns and released.
+   * Filled live from broadcasts while executing, and from the database when a past execution is opened. A
+   * past execution keeps every row; a live one keeps its newest and the passes that found something, and
+   * counts the rest in quietStretches and released.
    */
   executionSteps: ExecutionStepDto[];
-  quietRuns: QuietRun[];
+  quietStretches: QuietStretch[];
   released: ReleasedRows | undefined;
 
   /** Over every row that arrived, kept or not. */
@@ -46,7 +46,7 @@ interface Props {
 
   selectedSequence: number | undefined;
 
-  /** The step the run is sat on. Null once nothing is running. */
+  /** The step the execution is sat on. Null once nothing is executing. */
   currentFlowStepId: number | undefined;
   currentStepName: string | undefined;
 
@@ -54,7 +54,7 @@ interface Props {
   toggleBreakpoint: (flowStepId: number) => void;
   setHistoryLevel: (level: ExecutionHistoryLevelEnum) => void;
 
-  setRunState: (state: RunStateEnum) => void;
+  setEngineState: (state: EngineStateEnum) => void;
   setExecutionId: (id: number | undefined) => void;
   setEndedStatus: (status: ExecutionStatusEnum | undefined) => void;
 
@@ -67,7 +67,7 @@ interface Props {
 
   setCurrentStep: (flowStepId: number | undefined, name: string | undefined) => void;
 
-  resetRun: () => void;
+  resetExecution: () => void;
 }
 
 // Not state: nothing draws them, and the tally changes in place.
@@ -79,12 +79,12 @@ export const useExecutionStore = create<Props>()(
     breakpointStepIds: [],
     historyLevel: ExecutionHistoryLevelEnum.STEPS_AND_IMAGES,
 
-    runState: RunStateEnum.FINISHED,
+    engineState: EngineStateEnum.FINISHED,
     executionId: undefined,
     endedStatus: undefined,
 
     executionSteps: [],
-    quietRuns: [],
+    quietStretches: [],
     released: undefined,
     overview: tally.toOverview(),
 
@@ -106,7 +106,7 @@ export const useExecutionStore = create<Props>()(
     setHistoryLevel: (level: ExecutionHistoryLevelEnum): void =>
       set({ historyLevel: level }),
 
-    setRunState: (state: RunStateEnum): void => set({ runState: state }),
+    setEngineState: (state: EngineStateEnum): void => set({ engineState: state }),
 
     setExecutionId: (id: number | undefined): void => set({ executionId: id }),
 
@@ -121,15 +121,15 @@ export const useExecutionStore = create<Props>()(
 
         let kept: KeptRows = {
           executionSteps: [...state.executionSteps, ...steps],
-          quietRuns: state.quietRuns,
+          quietStretches: state.quietStretches,
           released: state.released,
         };
         let foldRows = state.foldRows;
 
         if (kept.executionSteps.length - rowsAtLastRelease >= RELEASE_EVERY_ROWS) {
-          const { kept: afterQuiet, rowsByRun } = ExecutionList.releaseQuietPasses(kept, KEEP_NEWEST_ROWS);
+          const { kept: afterQuiet, rowsByStretch } = ExecutionList.releaseQuietPasses(kept, KEEP_NEWEST_ROWS);
           kept = ExecutionList.releaseOldestRows(afterQuiet, MAX_KEPT_ROWS);
-          foldRows = keepOpenFoldRows(foldRows, state.openFolds, rowsByRun, kept.quietRuns);
+          foldRows = keepOpenFoldRows(foldRows, state.openFolds, rowsByStretch, kept.quietStretches);
           rowsAtLastRelease = kept.executionSteps.length;
         }
 
@@ -144,7 +144,7 @@ export const useExecutionStore = create<Props>()(
 
       set({
         executionSteps: steps,
-        quietRuns: [],
+        quietStretches: [],
         released: undefined,
         overview: tally.toOverview(),
         openFolds: new Set(),
@@ -189,7 +189,7 @@ export const useExecutionStore = create<Props>()(
       set({ currentFlowStepId: flowStepId, currentStepName: name }),
 
     // Breakpoints and the history level survive: they are what you set up, not what happened.
-    resetRun: (): void => {
+    resetExecution: (): void => {
       tally = new ExecutionTally();
       rowsAtLastRelease = 0;
 
@@ -197,7 +197,7 @@ export const useExecutionStore = create<Props>()(
         executionId: undefined,
         endedStatus: undefined,
         executionSteps: [],
-        quietRuns: [],
+        quietStretches: [],
         released: undefined,
         overview: tally.toOverview(),
         openFolds: new Set(),
@@ -214,15 +214,15 @@ export const useExecutionStore = create<Props>()(
 function keepOpenFoldRows(
   foldRows: ReadonlyMap<number, ExecutionStepDto[]>,
   openFolds: ReadonlySet<number>,
-  rowsByRun: Map<QuietRun, ExecutionStepDto[]>,
-  quietRuns: QuietRun[],
+  rowsByStretch: Map<QuietStretch, ExecutionStepDto[]>,
+  quietStretches: QuietStretch[],
 ): ReadonlyMap<number, ExecutionStepDto[]> {
-  const runFirsts = new Set(quietRuns.map((x) => x.firstSequence));
-  const next = new Map([...foldRows].filter(([firstSequence]) => runFirsts.has(firstSequence)));
+  const stretchFirsts = new Set(quietStretches.map((x) => x.firstSequence));
+  const next = new Map([...foldRows].filter(([firstSequence]) => stretchFirsts.has(firstSequence)));
 
-  for (const [run, rows] of rowsByRun)
-    if (openFolds.has(run.firstSequence) && runFirsts.has(run.firstSequence))
-      next.set(run.firstSequence, [...(next.get(run.firstSequence) ?? []), ...rows]);
+  for (const [stretch, rows] of rowsByStretch)
+    if (openFolds.has(stretch.firstSequence) && stretchFirsts.has(stretch.firstSequence))
+      next.set(stretch.firstSequence, [...(next.get(stretch.firstSequence) ?? []), ...rows]);
 
   return next;
 }

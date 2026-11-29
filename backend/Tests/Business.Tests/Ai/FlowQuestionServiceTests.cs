@@ -116,7 +116,7 @@ namespace Business.Tests.Ai
         public async Task What_it_wrote_on_the_way_to_a_tool_is_not_the_answer()
         {
             UseModel(
-                [new TextContent("Let me check the executions. "), ToolCall("call-1", nameof(DbQueryTools.GetRuns), ("flowId", 0))],
+                [new TextContent("Let me check the executions. "), ToolCall("call-1", nameof(DbQueryTools.GetExecutions), ("flowId", 0))],
                 [new TextContent("It failed.")]);
 
             await AskAsync();
@@ -183,7 +183,7 @@ namespace Business.Tests.Ai
                 flowId = db.Executions.Single(x => x.Id == executionId).FlowId;
 
             UseModel(
-                [ToolCall("call-1", nameof(DbQueryTools.GetRuns), ("flowId", flowId))],
+                [ToolCall("call-1", nameof(DbQueryTools.GetExecutions), ("flowId", flowId))],
                 [new TextContent("Done.")]);
 
             await AskAsync();
@@ -206,7 +206,7 @@ namespace Business.Tests.Ai
             }
 
             UseModel(
-                [ToolCall("call-1", nameof(DbQueryTools.GetRunSteps), ("executionId", executionId))],
+                [ToolCall("call-1", nameof(DbQueryTools.GetExecutionSteps), ("executionId", executionId))],
                 [new TextContent("`Check number` failed.")]);
 
             await AskAsync();
@@ -231,7 +231,7 @@ namespace Business.Tests.Ai
             }
 
             UseModel(
-                [ToolCall("call-1", nameof(DbQueryTools.GetRunSteps), ("executionId", executionId))],
+                [ToolCall("call-1", nameof(DbQueryTools.GetExecutionSteps), ("executionId", executionId))],
                 [new TextContent("It failed.")]);
 
             await AskAsync();

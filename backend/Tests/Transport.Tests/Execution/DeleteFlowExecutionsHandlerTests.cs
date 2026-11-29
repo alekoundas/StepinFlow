@@ -63,7 +63,7 @@ namespace Transport.Tests.Execution
             int flowId = SeedFlow();
             SeedExecution(flowId);
             int going = SeedExecution(flowId);
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
             _engine.ExecutionId = going;
 
             ResultDto<int> result = await DeleteAsync(flowId);

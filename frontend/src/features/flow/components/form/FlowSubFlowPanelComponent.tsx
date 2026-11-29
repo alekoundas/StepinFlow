@@ -34,7 +34,7 @@ export default function FlowSubFlowPanelComponent({ flowId, isSubFlow }: Props) 
     >
       {callers.length === 0 ? (
         <LabelComponent
-          text="Nothing runs this yet. Add a Sub-Flow step to a flow to use it."
+          text="Nothing calls this yet. Add a Sub-Flow step to a flow to use it."
           size="sm"
           color="secondary"
         />

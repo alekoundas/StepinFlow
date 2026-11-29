@@ -56,7 +56,7 @@ never runs.
 `SUB_FLOW` runs another flow and then carries on with the next step beside it. It is a leaf with no
 branches of its own.
 
-The form shows the invoked flow's tree read-only under **What this runs**, which expands and
+The form shows the invoked flow's tree read-only under **What this executes**, which expands and
 collapses, and clicking a step opens a view-only dialog. The sub-flow's steps are not merged into
 the calling flow's tree — they belong to a different flow and moving them from here would not mean
 anything.

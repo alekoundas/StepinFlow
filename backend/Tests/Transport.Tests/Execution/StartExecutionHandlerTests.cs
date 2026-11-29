@@ -96,7 +96,7 @@ namespace Transport.Tests.Execution
             ResultDto<int> started = await StartAsync(flowId);
 
             started.IsSuccess.ShouldBeFalse();
-            started.ErrorMessage.ShouldBe("\"Broken\" has errors to fix before it can run. \"Move\": There is no point to act on. Pick a saved point, or a search whose result gives one.");
+            started.ErrorMessage.ShouldBe("\"Broken\" has errors to fix before it can execute. \"Move\": There is no point to act on. Pick a saved point, or a search whose result gives one.");
             _engine.WasStarted.ShouldBeFalse();
         }
 
@@ -152,7 +152,7 @@ namespace Transport.Tests.Execution
 
             ResultDto<int> started = await StartAsync(callerId);
 
-            started.ErrorMessage.ShouldBe("\"Empty\" has errors to fix before it can run. This flow has no steps yet.");
+            started.ErrorMessage.ShouldBe("\"Empty\" has errors to fix before it can execute. This flow has no steps yet.");
             _engine.WasStarted.ShouldBeFalse();
         }
     }

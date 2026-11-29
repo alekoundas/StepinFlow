@@ -1,8 +1,8 @@
 namespace Core.Enums
 {
-    public enum RunStateEnum
+    public enum EngineStateEnum
     {
-        RUNNING,
+        EXECUTING,
         PAUSED,
         STOPPING,
         FINISHED,

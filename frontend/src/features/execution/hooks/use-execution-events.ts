@@ -4,7 +4,7 @@ import { BroadcastTypeEnum } from "../../../../../electron/shared/types";
 
 import { ElectronApiService } from "@/shared/services/electron-api-service";
 import { ExecutionEventTypeEnum } from "@/shared/enums/backend/execution/execution-event-type-enum";
-import { RunStateEnum } from "@/shared/enums/backend/execution/run-state-enum";
+import { EngineStateEnum } from "@/shared/enums/backend/execution/engine-state-enum";
 import type { ExecutionStatusEnum } from "@/shared/enums/backend/execution/execution-status-enum";
 import { StepOutcomeEnum } from "@/shared/enums/backend/execution/step-outcome-enum";
 import { useExecutionStore } from "@/features/execution/store/execution-store";
@@ -17,11 +17,10 @@ import type { ExecutionStepDto } from "@/shared/models/database/execution-step-d
 const APPLY_INTERVAL_MILLISECONDS = 100;
 
 /**
- * Follows a run as it happens.
+ * Follows an execution as it happens.
  *
- * Every row the page shows while running arrives here, including the hits a Find all search hands
- * out without executing anything - the engine reports those the same way, so nothing here has to
- * know they are special.
+ * Every row the page shows while executing arrives here, the hits a Find all search serves included:
+ * the engine reports each one as a step of its own, so nothing here has to know they are special.
  *
  * Events are collected and applied together on a screen refresh, so a window nobody can see draws
  * nothing and catches up in one go when it is shown.
@@ -32,28 +31,36 @@ export function useExecutionEvents(flowId: number) {
   const apply = (events: ExecutionEventDto[]) => {
     const finished: ExecutionStepDto[] = [];
     let current: { flowStepId: number | undefined; name: string | undefined } | null = null;
-    let runState: RunStateEnum | null = null;
+    let engineState: EngineStateEnum | null = null;
     let endedExecutionId: number | null = null;
     let endedStatus: ExecutionStatusEnum | null = null;
+    let isStopping = false;
 
     for (const event of events) {
       // Going again, from a Continue pressed here or its key pressed in another window.
       if (event.type === ExecutionEventTypeEnum.STEP_STARTED) {
         current = { flowStepId: event.flowStepId ?? undefined, name: event.name };
-        runState = RunStateEnum.RUNNING;
+        if (!isStopping) engineState = EngineStateEnum.EXECUTING;
       }
 
       if (event.type === ExecutionEventTypeEnum.STEP_FINISHED) finished.push(toExecutionStep(event));
 
-      // Parked before a step, so the step has not run and there is no row for it yet. The tree
-      // marks where the run is sitting instead.
+      // Parked before a step, so the step has not executed and there is no row for it yet. The
+      // tree marks where the execution is sitting instead.
       if (event.type === ExecutionEventTypeEnum.PAUSED) {
-        runState = RunStateEnum.PAUSED;
+        if (!isStopping) engineState = EngineStateEnum.PAUSED;
         current = { flowStepId: event.flowStepId ?? undefined, name: event.name };
       }
 
-      if (event.type === ExecutionEventTypeEnum.RUN_ENDED) {
-        runState = RunStateEnum.FINISHED;
+      // From its key as from the button here, which said so already.
+      if (event.type === ExecutionEventTypeEnum.STOPPING) {
+        isStopping = true;
+        engineState = EngineStateEnum.STOPPING;
+      }
+
+      if (event.type === ExecutionEventTypeEnum.EXECUTION_ENDED) {
+        isStopping = false;
+        engineState = EngineStateEnum.FINISHED;
         current = { flowStepId: undefined, name: undefined };
         endedExecutionId = event.executionId;
         endedStatus = event.status ?? null;
@@ -62,15 +69,18 @@ export function useExecutionEvents(flowId: number) {
 
     const store = useExecutionStore.getState();
 
-    // A step under way when Stop was pressed still reports, and the page keeps saying it stops.
-    if (runState === RunStateEnum.RUNNING && store.runState === RunStateEnum.STOPPING) runState = null;
+    // A step under way when Stop was pressed still reports, and the page keeps saying it stops. A
+    // Stop for an execution the page has seen end already changes nothing.
+    const isGoing = engineState === EngineStateEnum.EXECUTING || engineState === EngineStateEnum.PAUSED;
+    if (isGoing && store.engineState === EngineStateEnum.STOPPING) engineState = null;
+    if (engineState === EngineStateEnum.STOPPING && store.engineState === EngineStateEnum.FINISHED) engineState = null;
 
     if (finished.length > 0) store.addExecutionSteps(finished);
     if (current) store.setCurrentStep(current.flowStepId, current.name);
-    if (runState) store.setRunState(runState);
+    if (engineState) store.setEngineState(engineState);
     if (endedStatus) store.setEndedStatus(endedStatus);
 
-    // The run is only in the history list once it has ended.
+    // The execution is only in the history list once it has ended.
     if (endedExecutionId !== null) {
       queryClient.invalidateQueries({ queryKey: ExecutionHooks.keys.list(flowId) });
       queryClient.invalidateQueries({ queryKey: ExecutionHooks.keys.flowSummaries() });

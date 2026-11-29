@@ -1,4 +1,5 @@
-using Business.Executions;
+using Business.Engine;
+using Business.Engine.Debugging;
 using Business.Flows.FlowValidationService;
 using Core.Enums;
 using Core.Helpers;
@@ -11,7 +12,7 @@ namespace Transport.Ipc.Handlers
 {
     /// <summary>
     /// Starts an execution, unless the flow or a sub-flow it calls has a validation error. Refused
-    /// here, with the reason, before the engine is asked - the engine runs whatever it is given.
+    /// here, with the reason, before the engine is asked - the engine executes whatever it is given.
     /// </summary>
     public class StartExecutionHandler
     {
@@ -39,7 +40,7 @@ namespace Transport.Ipc.Handlers
 
             try
             {
-                // Not the request's token: the run outlives the call that asked for it.
+                // Not the request's token: the execution outlives the call that asked for it.
                 int executionId = await _executionEngine.StartAsync(dto, CancellationToken.None);
 
                 // Not awaited: it listens for as long as the execution goes on.
@@ -105,7 +106,7 @@ namespace Transport.Ipc.Handlers
             if (!string.IsNullOrWhiteSpace(first.FlowStepName))
                 where = $" \"{first.FlowStepName}\":";
 
-            return $"\"{name}\" has errors to fix before it can run.{where} {first.Message}";
+            return $"\"{name}\" has errors to fix before it can execute.{where} {first.Message}";
         }
     }
 }

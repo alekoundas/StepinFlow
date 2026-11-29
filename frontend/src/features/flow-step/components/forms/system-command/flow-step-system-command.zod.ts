@@ -51,7 +51,7 @@ export const FlowStepSystemCommandSchema = z
       if (data.shellCommandValue.trim().length === 0) {
         ctx.addIssue({
           code: "custom",
-          message: "Type the command to run",
+          message: "Type the command to execute",
           path: ["shellCommandValue"],
         });
       }

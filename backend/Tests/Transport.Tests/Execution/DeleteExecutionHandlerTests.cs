@@ -54,7 +54,7 @@ namespace Transport.Tests.Execution
         public async Task The_execution_going_now_is_not_deleted()
         {
             int executionId = SeedExecution();
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
             _engine.ExecutionId = executionId;
 
             ResultDto<bool> result = await DeleteAsync(executionId);
@@ -67,7 +67,7 @@ namespace Transport.Tests.Execution
         public async Task An_execution_is_deleted_while_another_one_goes()
         {
             int executionId = SeedExecution();
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
             _engine.ExecutionId = executionId + 1;
 
             ResultDto<bool> result = await DeleteAsync(executionId);

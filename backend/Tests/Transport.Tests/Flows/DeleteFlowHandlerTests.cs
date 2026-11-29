@@ -49,7 +49,7 @@ namespace Transport.Tests.Flows
         public async Task A_flow_an_execution_is_using_is_not_deleted()
         {
             int flowId = SeedFlow();
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
             _engine.ExecutingFlowIds.Add(flowId);
 
             ResultDto<bool> result = await DeleteAsync(flowId);
@@ -62,7 +62,7 @@ namespace Transport.Tests.Flows
         public async Task A_flow_no_execution_is_using_is_deleted()
         {
             int flowId = SeedFlow();
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
             _engine.ExecutingFlowIds.Add(flowId + 1);
 
             ResultDto<bool> result = await DeleteAsync(flowId);

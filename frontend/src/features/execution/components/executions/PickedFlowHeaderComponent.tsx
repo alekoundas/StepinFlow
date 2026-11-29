@@ -18,7 +18,7 @@ interface Props {
 export default function PickedFlowHeaderComponent({ summary, isExecuting, isAnotherExecuting, onDeleteExecutions }: Props) {
   const navigate = useNavigate();
 
-  let deletable = summary.runCount;
+  let deletable = summary.executionCount;
   if (isExecuting) deletable -= 1;
 
   return (

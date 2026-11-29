@@ -29,14 +29,14 @@ namespace Business.Tests.Ai
         [Fact]
         public void Flow_zero_means_every_flow()
         {
-            Describe(nameof(DbQueryTools.GetRuns), ("flowId", 0)).ShouldBe("Listed your latest executions");
-            Describe(nameof(DbQueryTools.CountRunOutcomes), ("flowId", 0)).ShouldBe("Counted how your executions ended");
+            Describe(nameof(DbQueryTools.GetExecutions), ("flowId", 0)).ShouldBe("Listed your latest executions");
+            Describe(nameof(DbQueryTools.CountExecutionOutcomes), ("flowId", 0)).ShouldBe("Counted how your executions ended");
         }
 
         [Fact]
         public void An_execution_is_said_by_its_id()
         {
-            Describe(nameof(DbQueryTools.GetRunSteps), ("executionId", 102)).ShouldBe("Read the steps of execution 102");
+            Describe(nameof(DbQueryTools.GetExecutionSteps), ("executionId", 102)).ShouldBe("Read the steps of execution 102");
         }
 
         [Fact]

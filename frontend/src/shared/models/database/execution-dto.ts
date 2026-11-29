@@ -16,11 +16,8 @@ export interface ExecutionDto {
   errorFlowStepId?: number | null;
   errorMessage: string;
 
-  /** The run folder under the history path, shared by everything this run wrote. */
+  /** The execution's folder under the history path, shared by everything it wrote. */
   screenshotFolderName?: string | null;
-
-  /** The shape of the flow at the time - a run stops being replayable once this stops matching. */
-  flowStructureHash: string;
 
   /** The repository's last commit as it started. Null when there was none or it could not be read. */
   commitSha?: string | null;

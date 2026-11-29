@@ -221,7 +221,7 @@ export default function FlowStepSystemCommandFormFieldsComponent({
               isRequired={true}
               isDisabled={isDisabled}
               className="flex-1"
-              hintText="Anything else runs the Failure children."
+              hintText="Anything else executes the Failure children."
             />
 
             <FormInputNumberComponent

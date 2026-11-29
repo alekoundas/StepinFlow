@@ -21,7 +21,7 @@ interface Props {
   onToggle: () => void;
 }
 
-/** A run of loop passes that found nothing, as one row. Opening it puts them back under it. */
+/** A stretch of loop passes that found nothing, as one row. Opening it puts them back under it. */
 export default function ExecutionFoldRowComponent({
   passes,
   firstPass,

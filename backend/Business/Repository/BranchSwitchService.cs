@@ -1,4 +1,4 @@
-using Business.Executions;
+using Business.Engine;
 using Business.Flows.DataService;
 using Business.Flows.DataService.DataHandlers;
 using Business.FlowScript;
@@ -60,7 +60,7 @@ namespace Business.Repository
 
         public async Task<ResultDto<RepositoryBranchSwitchDto>> SwitchAsync(string branch, CancellationToken ct)
         {
-            if (_executionEngine.IsRunning)
+            if (_executionEngine.IsExecuting)
                 return ResultDto<RepositoryBranchSwitchDto>.Failure(EXECUTING);
 
             RepositoryBranchSwitchDto progress = new RepositoryBranchSwitchDto { Branch = branch };
@@ -72,7 +72,7 @@ namespace Business.Repository
 
         public async Task<ResultDto<RepositoryBranchSwitchDto>> PullAsync(string remoteSha, CancellationToken ct)
         {
-            if (_executionEngine.IsRunning)
+            if (_executionEngine.IsExecuting)
                 return ResultDto<RepositoryBranchSwitchDto>.Failure(EXECUTING);
 
             RepositoryBranchSwitchDto progress = new RepositoryBranchSwitchDto();

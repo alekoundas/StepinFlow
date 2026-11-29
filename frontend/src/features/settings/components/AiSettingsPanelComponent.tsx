@@ -141,7 +141,7 @@ export default function AiSettingsPanelComponent() {
 
         <Row
           label="Cloud model"
-          description="Optional. Once it has a model and a key it answers in the local model's place: faster and better, but it sends the run away."
+          description="Optional. Once it has a model and a key it answers in the local model's place: faster and better, but what it reads leaves this machine."
         >
           <Dropdown
             value={cloudProvider}
@@ -170,7 +170,7 @@ export default function AiSettingsPanelComponent() {
 
             <Row
               label="Model"
-              description="Which model to ask. The cheaper ones are enough to read a run."
+              description="Which model to ask. The cheaper ones are enough to read an execution."
             >
               <Dropdown
                 value={cloudModel}

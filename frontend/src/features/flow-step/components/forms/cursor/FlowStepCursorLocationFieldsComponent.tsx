@@ -227,7 +227,7 @@ export default function FlowStepCursorLocationFieldsComponent({
             optionLabel="label"
             optionValue="value"
             placeholderText="Select a step..."
-            hintText="Only Image Search / Read Text steps this step runs under on the Success side can be used."
+            hintText="Only Image Search / Read Text steps this step executes under on the Success side can be used."
             isRequired={true}
             isDisabled={isDisabled}
           />

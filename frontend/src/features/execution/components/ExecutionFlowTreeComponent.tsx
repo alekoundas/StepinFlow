@@ -5,7 +5,7 @@ import { classNames } from "primereact/utils";
 
 import ReadOnlyFlowTreeComponent from "@/shared/components/data-tree/ReadOnlyFlowTreeComponent";
 import { BackendApiService } from "@/shared/services/backend-api-service";
-import { RunStateEnum } from "@/shared/enums/backend/execution/run-state-enum";
+import { EngineStateEnum } from "@/shared/enums/backend/execution/engine-state-enum";
 import { FlowStepTypeEnum } from "@/shared/enums/backend/flow-step-types-enum";
 import { FlowStepCatalog } from "@/shared/models/flow-step-catalog";
 import { ExecutionFormat } from "@/features/execution/execution-format";
@@ -32,7 +32,7 @@ interface Props {
 function ExecutionFlowTreeComponent({ flowId, countsByFlowStepId }: Props) {
   const breakpointStepIds = useExecutionStore((x) => x.breakpointStepIds);
   const currentFlowStepId = useExecutionStore((x) => x.currentFlowStepId);
-  const runState = useExecutionStore((x) => x.runState);
+  const engineState = useExecutionStore((x) => x.engineState);
   const toggleBreakpoint = useExecutionStore((x) => x.toggleBreakpoint);
 
   const { setBreakpointsMutation } = ExecutionHooks.useExecutionMutations();
@@ -47,7 +47,7 @@ function ExecutionFlowTreeComponent({ flowId, countsByFlowStepId }: Props) {
 
   // A breakpoint added mid execution has to reach the engine, or it only takes effect next time.
   useEffect(() => {
-    if (runState === RunStateEnum.FINISHED) return;
+    if (engineState === EngineStateEnum.FINISHED) return;
 
     setBreakpointsMutation.mutate(breakpointStepIds);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,7 +93,7 @@ function ExecutionFlowTreeComponent({ flowId, countsByFlowStepId }: Props) {
     if (!isPointerOverRef.current) centerIfOutOfView(currentRowRef.current, scrollerRef.current);
   }, [currentFlowStepId, expandedKeys]);
 
-  const ringColor = runState === RunStateEnum.PAUSED ? ExecutionFormat.HANDLED_COLOR : ExecutionFormat.FOUND_COLOR;
+  const ringColor = engineState === EngineStateEnum.PAUSED ? ExecutionFormat.HANDLED_COLOR : ExecutionFormat.FOUND_COLOR;
 
   return (
     // Its own scroll rather than the panel's, so the pointer on the scrollbar counts as over it.

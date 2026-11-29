@@ -14,7 +14,7 @@ namespace Business.Shell
         {
             // A command is waited for until its program closes, which an application never does on its own.
             if (request.Mode == ShellCommandModeEnum.LAUNCH_APP)
-                return new ShellCommandResultDto { ErrorMessage = "A launch is started by its step, not run as a command." };
+                return new ShellCommandResultDto { ErrorMessage = "A launch is started by its step, not executed as a command." };
 
             // Find command.
             string command = ShellCommandModeCatalog.Resolve(request.Mode, request.Value);
@@ -23,7 +23,7 @@ namespace Business.Shell
 
             if (string.IsNullOrWhiteSpace(command))
             {
-                result.ErrorMessage = "There is no command to run.";
+                result.ErrorMessage = "There is no command to execute.";
                 return result;
             }
 

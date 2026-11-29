@@ -32,7 +32,7 @@ export default function LastExecutedCardComponent({ flow, isExecuting }: Props) 
     );
 
   let eyebrow = <>Last executed</>;
-  if (flow.lastRunOn) eyebrow = <>Last executed · {DayAndTime.dayAndTime(flow.lastRunOn)}</>;
+  if (flow.lastExecutedOn) eyebrow = <>Last executed · {DayAndTime.dayAndTime(flow.lastExecutedOn)}</>;
   if (isExecuting)
     eyebrow = (
       <StatusPillComponent

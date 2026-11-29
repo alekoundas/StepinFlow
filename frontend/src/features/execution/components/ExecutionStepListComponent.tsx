@@ -10,7 +10,7 @@ import LabelComponent from "@/shared/components/LabelComponent";
 import ExecutionPanelComponent from "@/features/execution/components/templates/ExecutionPanelComponent";
 import ExecutionStepRowComponent from "@/features/execution/components/templates/ExecutionStepRowComponent";
 import ExecutionFoldRowComponent from "@/features/execution/components/templates/ExecutionFoldRowComponent";
-import { RunStateEnum } from "@/shared/enums/backend/execution/run-state-enum";
+import { EngineStateEnum } from "@/shared/enums/backend/execution/engine-state-enum";
 import { ExecutionHistoryLevelEnum } from "@/shared/enums/backend/execution/execution-history-level-enum";
 import { FlowStepCatalog } from "@/shared/models/flow-step-catalog";
 import { BackendApiService } from "@/shared/services/backend-api-service";
@@ -81,7 +81,7 @@ interface Props {
 
 /**
  * The execution, one row per thing that happened, newest first: the step that just executed is the
- * top row. A run of loop passes that found nothing is one row, so the passes that did are not
+ * top row. A stretch of loop passes that found nothing is one row, so the passes that did are not
  * buried under hours of looking.
  *
  * Indented by depth, which is why it is stored: no joins and no walking a parent chain to draw a
@@ -94,14 +94,14 @@ function ExecutionStepListComponent({
   emptyMessage,
 }: Props) {
   const executionSteps = useExecutionStore((x) => x.executionSteps);
-  const quietRuns = useExecutionStore((x) => x.quietRuns);
+  const quietStretches = useExecutionStore((x) => x.quietStretches);
   const released = useExecutionStore((x) => x.released);
   const openFolds = useExecutionStore((x) => x.openFolds);
   const foldRows = useExecutionStore((x) => x.foldRows);
   const executionId = useExecutionStore((x) => x.executionId);
   const historyLevel = useExecutionStore((x) => x.historyLevel);
   const selectedSequence = useExecutionStore((x) => x.selectedSequence);
-  const runState = useExecutionStore((x) => x.runState);
+  const engineState = useExecutionStore((x) => x.engineState);
   const currentStepName = useExecutionStore((x) => x.currentStepName);
   const setSelectedSequence = useExecutionStore((x) => x.setSelectedSequence);
   const toggleFold = useExecutionStore((x) => x.toggleFold);
@@ -120,13 +120,13 @@ function ExecutionStepListComponent({
 
   const isEmpty = overview.stepCount === 0;
   const isFiltered = filter !== "all" || query.trim() !== "";
-  const isAnyLetGo = quietRuns.length > 0 || released !== undefined;
+  const isAnyLetGo = quietStretches.length > 0 || released !== undefined;
   const isHistoryKept = historyLevel !== ExecutionHistoryLevelEnum.NONE;
 
   const items = useMemo(() => {
     if (isFiltered) return ExecutionList.filterSteps(executionSteps, filter, query);
     return ExecutionList.foldQuietPasses(
-      { executionSteps, quietRuns, released },
+      { executionSteps, quietStretches, released },
       openFolds,
       foldRows,
       isLive,
@@ -134,7 +134,7 @@ function ExecutionStepListComponent({
     );
   }, [
     executionSteps,
-    quietRuns,
+    quietStretches,
     released,
     openFolds,
     foldRows,
@@ -233,7 +233,7 @@ function ExecutionStepListComponent({
 
   const isAtTop = scrollTop === 0;
   const newCount = isAtTop ? 0 : overview.stepCount - stepCountAtLeaving;
-  const isPaused = runState === RunStateEnum.PAUSED;
+  const isPaused = engineState === EngineStateEnum.PAUSED;
 
   let actions: ReactNode = null;
   if (!isEmpty && !isAtTop)

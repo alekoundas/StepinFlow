@@ -1,5 +1,9 @@
-using Business.Executions;
-using Business.Executions.Workers;
+using System.Drawing;
+
+using Business.Engine;
+using Business.Engine.History;
+using Business.Engine.Memory;
+using Business.Engine.Workers;
 using Business.FlowScript;
 using Business.FlowScript.Text;
 using Business.Tests.Fakes;
@@ -10,7 +14,7 @@ using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Business.Tests.TestToken;
 
-namespace Business.Tests.Executions
+namespace Business.Tests.Engine
 {
     /// <summary>
     /// The engine end to end on SQLite: what it broadcasts, the Execution row it leaves, how it ends,
@@ -37,11 +41,11 @@ namespace Business.Tests.Executions
         private ExecutionEngine Engine()
         {
             FakeAppSettingService settings = new FakeAppSettingService();
-            ExecutionCacheService cache = new ExecutionCacheService(settings, new FakeScreenshotService(), TimeProvider.System);
+            EngineMemory memory = new EngineMemory(new FakeScreenshotService(), TimeProvider.System);
             FlowScriptExporter exporter = new FlowScriptExporter(_database, new Printer());
             ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), exporter, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
 
-            return new ExecutionEngine(_database, _workers, cache, history, _broadcast, new FakeInputSimulatorService(), TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
+            return new ExecutionEngine(_database, _workers, memory, history, _broadcast, new FakeInputSimulatorService(), TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
         }
 
         // Steps in script order; a step with a ParentFlowStep sits under it.
@@ -103,6 +107,17 @@ namespace Business.Tests.Executions
             return x => x is ExecutionEventDto e && e.Type == ExecutionEventTypeEnum.PAUSED && e.FlowStepId == step.Id;
         }
 
+        private static bool IsEnd(object? payload)
+        {
+            return payload is ExecutionEventDto e && e.Type == ExecutionEventTypeEnum.EXECUTION_ENDED;
+        }
+
+        // Done once the walk has parked before that step so many times.
+        private Task PausedAtAsync(FlowStep step, int times)
+        {
+            return _broadcast.SentAsync(x => Events().Count(e => e.Type == ExecutionEventTypeEnum.PAUSED && e.FlowStepId == step.Id) >= times);
+        }
+
         private List<ExecutionEventDto> Events()
         {
             lock (_broadcast.Sent)
@@ -116,7 +131,7 @@ namespace Business.Tests.Executions
 
         private ExecutionEventDto? Ended()
         {
-            return Events().FirstOrDefault(x => x.Type == ExecutionEventTypeEnum.RUN_ENDED);
+            return Events().FirstOrDefault(x => x.Type == ExecutionEventTypeEnum.EXECUTION_ENDED);
         }
 
         private List<string> Started()
@@ -142,6 +157,31 @@ namespace Business.Tests.Executions
         {
             child.ParentFlowStep = parent;
             return child;
+        }
+
+        private static FlowStep FindAll(string name)
+        {
+            return new FlowStep { Name = name, FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, SearchMode = SearchModeEnum.FIND_ALL };
+        }
+
+        private static FlowStep SuccessOf(FlowStep step)
+        {
+            return Under(step, new FlowStep { Name = step.Name + " succeeded", FlowStepType = FlowStepTypeEnum.SUCCESS });
+        }
+
+        // An engine whose step named Slow executes until it is cancelled.
+        private ExecutionEngine Slow(out TaskCompletionSource started)
+        {
+            TaskCompletionSource executing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _workers.Does("Slow", async ct =>
+            {
+                executing.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return ExecutionStep.Success();
+            });
+
+            started = executing;
+            return Engine();
         }
 
 
@@ -234,7 +274,7 @@ namespace Business.Tests.Executions
                 (ExecutionEventTypeEnum.STEP_FINISHED, "First"),
                 (ExecutionEventTypeEnum.STEP_STARTED, "Second"),
                 (ExecutionEventTypeEnum.STEP_FINISHED, "Second"),
-                (ExecutionEventTypeEnum.RUN_ENDED, string.Empty),
+                (ExecutionEventTypeEnum.EXECUTION_ENDED, string.Empty),
             ]);
 
             Execution row = ExecutionRows().ShouldHaveSingleItem();
@@ -283,7 +323,7 @@ namespace Business.Tests.Executions
             Execution row = ExecutionRows().ShouldHaveSingleItem();
             row.Status.ShouldBe(ExecutionStatusEnum.STOPPED);
             row.ErrorFlowStepId.ShouldBeNull();
-            engine.IsRunning.ShouldBeFalse();
+            engine.IsExecuting.ShouldBeFalse();
         }
 
         [Fact]
@@ -353,12 +393,156 @@ namespace Business.Tests.Executions
             Exception? thrown = await Record.ExceptionAsync(() => engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, cancelled.Token));
 
             thrown.ShouldBeAssignableTo<OperationCanceledException>();
-            engine.IsRunning.ShouldBeFalse();
+            engine.IsExecuting.ShouldBeFalse();
 
             await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
             await engine.Completion.WaitAsync(TIMEOUT, Ct);
 
             Ended()!.Status.ShouldBe(ExecutionStatusEnum.COMPLETED);
+        }
+
+
+        // The engine lets go only once the history is written, so a start can no longer reset it under
+        // the execution still closing. Until the end has reached the page, a start is refused.
+        [Fact]
+        public async Task The_engine_lets_go_once_the_history_is_written_and_takes_a_start_once_the_end_is_sent()
+        {
+            int flowId = SeedFlow(false, Wait());
+            _broadcast.HoldAt(IsEnd);
+
+            ExecutionEngine engine = Engine();
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await _broadcast.SentAsync(IsEnd).WaitAsync(TIMEOUT, Ct);
+
+            engine.IsExecuting.ShouldBeFalse();
+            ExecutionRows().ShouldHaveSingleItem().Status.ShouldBe(ExecutionStatusEnum.COMPLETED);
+
+            InvalidOperationException refused = await Should.ThrowAsync<InvalidOperationException>(() => engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct));
+            refused.Message.ShouldContain("still finishing");
+
+            _broadcast.Release();
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            ExecutionRows().Count.ShouldBe(2);
+            ExecutionRows().ShouldAllBe(x => x.Status == ExecutionStatusEnum.COMPLETED);
+        }
+
+
+        // ================================================================
+        // The commands
+        // ================================================================
+
+        // A Pause landing as an execution ended used to write over FINISHED, and every later start
+        // was refused until the app restarted.
+        [Fact]
+        public async Task A_command_after_the_end_is_refused_and_leaves_the_engine_free()
+        {
+            int flowId = SeedFlow(false, Wait());
+            ExecutionEngine engine = Engine();
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            engine.Pause().ShouldBeFalse();
+            engine.Continue().ShouldBeFalse();
+            engine.StepInto().ShouldBeFalse();
+            engine.StepOver().ShouldBeFalse();
+            engine.Stop().ShouldBeFalse();
+            engine.IsExecuting.ShouldBeFalse();
+
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            ExecutionRows().Count.ShouldBe(2);
+        }
+
+        [Fact]
+        public async Task Each_command_applies_only_in_the_states_its_button_is_on_in()
+        {
+            int flowId = SeedFlow(false, Wait("Slow"));
+            ExecutionEngine engine = Slow(out TaskCompletionSource started);
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await started.Task.WaitAsync(TIMEOUT, Ct);
+
+            engine.Continue().ShouldBeFalse();
+            engine.StepInto().ShouldBeFalse();
+            engine.StepOver().ShouldBeFalse();
+
+            engine.Pause().ShouldBeTrue();
+            engine.Pause().ShouldBeFalse();
+
+            engine.Stop().ShouldBeTrue();
+            engine.Stop().ShouldBeFalse();
+
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+            Ended()!.Status.ShouldBe(ExecutionStatusEnum.STOPPED);
+        }
+
+        // From the key as from the button, so the page can say so while the history is written.
+        [Fact]
+        public async Task Stop_is_broadcast_at_once_and_ahead_of_the_end()
+        {
+            int flowId = SeedFlow(false, Wait("Slow"));
+            ExecutionEngine engine = Slow(out TaskCompletionSource started);
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await started.Task.WaitAsync(TIMEOUT, Ct);
+
+            engine.Stop();
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            Events().Select(x => x.Type).ShouldBe([ExecutionEventTypeEnum.STEP_STARTED, ExecutionEventTypeEnum.STOPPING, ExecutionEventTypeEnum.EXECUTION_ENDED]);
+        }
+
+
+        // ================================================================
+        // FIND_ALL
+        // ================================================================
+
+        [Fact]
+        public async Task A_find_all_search_executes_once_and_serves_each_further_hit_as_a_step_of_its_own()
+        {
+            FlowStep find = FindAll("Find all");
+            FlowStep found = SuccessOf(find);
+            int flowId = SeedFlow(false, find, found, Under(found, Wait("Click")), Wait("After"));
+            _workers.Finds("Find all", new Point(10, 10), new Point(20, 10), new Point(30, 10));
+            _workers.ReadsLocationOf("Click", "Find all");
+
+            (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.COMPLETED);
+
+            _workers.Executed.ShouldBe(["Find all", "Click", "Click", "Click", "After"]);
+            _workers.Locations.ShouldBe([new Point(10, 10), new Point(20, 10), new Point(30, 10)]);
+            Events()
+                .Where(x => x.Type == ExecutionEventTypeEnum.STEP_FINISHED && x.Name == "Find all")
+                .Select(x => x.MatchIndex)
+                .ShouldBe([0, 1, 2]);
+            ExecutionRows().ShouldHaveSingleItem().StepCount.ShouldBe(7);
+        }
+
+        // As a breakpoint on a loop holds on every pass.
+        [Fact]
+        public async Task A_breakpoint_on_a_find_all_search_holds_before_each_of_its_hits()
+        {
+            FlowStep find = FindAll("Find all");
+            FlowStep found = SuccessOf(find);
+            int flowId = SeedFlow(false, find, found, Under(found, Wait("Click")));
+            _workers.Finds("Find all", new Point(10, 10), new Point(20, 10), new Point(30, 10));
+
+            ExecutionEngine engine = await HeldAtAsync(flowId, find);
+
+            engine.Continue();
+            await PausedAtAsync(find, 2).WaitAsync(TIMEOUT, Ct);
+            Started().ShouldBe(["Find all", "Click"]);
+
+            engine.Continue();
+            await PausedAtAsync(find, 3).WaitAsync(TIMEOUT, Ct);
+
+            engine.Continue();
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            Started().ShouldBe(["Find all", "Click", "Find all", "Click", "Find all", "Click"]);
+            _workers.Executed.ShouldBe(["Find all", "Click", "Click", "Click"]);
         }
 
 
@@ -464,12 +648,32 @@ namespace Business.Tests.Executions
         {
             private readonly Dictionary<string, Func<CancellationToken, Task<ExecutionStep>>> _byName = new Dictionary<string, Func<CancellationToken, Task<ExecutionStep>>>();
 
+            private readonly Dictionary<string, IReadOnlyList<Point>> _hitsByName = new Dictionary<string, IReadOnlyList<Point>>();
+            private readonly Dictionary<string, string> _readsByName = new Dictionary<string, string>();
+
             /// <summary>What each Type step would have typed, its names filled in.</summary>
             public List<string> Typed { get; } = new List<string>();
+
+            /// <summary>Every step a worker was asked to execute, by name.</summary>
+            public List<string> Executed { get; } = new List<string>();
+
+            /// <summary>Where each step told to read a location found it.</summary>
+            public List<Point?> Locations { get; } = new List<Point?>();
 
             public void Does(string stepName, Func<CancellationToken, Task<ExecutionStep>> work)
             {
                 _byName[stepName] = work;
+            }
+
+            /// <summary>Makes the FIND_ALL search of that name find these, all off one screenshot.</summary>
+            public void Finds(string stepName, params Point[] hits)
+            {
+                _hitsByName[stepName] = hits;
+            }
+
+            public void ReadsLocationOf(string stepName, string sourceName)
+            {
+                _readsByName[stepName] = sourceName;
             }
 
             public IStepWorker GetWorker(FlowStepTypeEnum flowStepType)
@@ -477,10 +681,25 @@ namespace Business.Tests.Executions
                 return this;
             }
 
-            public Task<ExecutionStep> ExecuteAsync(FlowStep step, IExecutionCacheService cache, CancellationToken ct)
+            public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
             {
+                Executed.Add(step.Name);
+
+                if (_readsByName.TryGetValue(step.Name, out string? sourceName))
+                    Locations.Add(memory.GetStepLocationFrom(memory.StepsById.Values.First(x => x.Name == sourceName).Id));
+
+                if (_hitsByName.TryGetValue(step.Name, out IReadOnlyList<Point>? hits))
+                {
+                    memory.RecordMatches(step.Id, hits);
+
+                    ExecutionStep found = ExecutionStep.Success(hits[0]);
+                    found.MatchIndex = 0;
+                    found.MatchCount = hits.Count;
+                    return Task.FromResult(found);
+                }
+
                 if (step.FlowStepType == FlowStepTypeEnum.KEYBOARD_INPUT)
-                    Typed.Add(cache.TranslateVariables(step.KeyboardInputText).Text);
+                    Typed.Add(memory.TranslateVariables(step.KeyboardInputText).Text);
 
                 if (_byName.TryGetValue(step.Name, out Func<CancellationToken, Task<ExecutionStep>>? work))
                     return work(ct);

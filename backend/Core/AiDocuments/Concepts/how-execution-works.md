@@ -74,9 +74,13 @@ How many are kept is the setting **Screenshots kept per execution**: 50 unless c
 
 Breakpoints, pause, continue, step into and step over.
 
-**Step over** remembers the depth it started at and runs until the walk is back at or above that
+**Step over** remembers the depth it started at and goes on until the walk is back at or above that
 depth. A breakpoint always wins over a step over — if you step over a step containing a breakpoint,
 the execution stops at the breakpoint.
+
+A `FIND_ALL` search comes back once for each hit after the first, the way a loop comes back for each
+pass. So a breakpoint on the search stops before every hit, and stepping over the search covers one
+hit and the steps under it, then stops at the next hit.
 
 ## Reading the execution
 

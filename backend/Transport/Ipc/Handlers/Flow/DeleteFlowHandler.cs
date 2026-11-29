@@ -1,4 +1,4 @@
-using Business.Executions;
+using Business.Engine;
 using Business.Flows.DataService;
 using Core.Models.Dtos;
 
@@ -21,7 +21,7 @@ namespace Transport.Ipc.Handlers
 
         public Task<ResultDto<bool>> HandleAsync(int id, CancellationToken ct)
         {
-            if (_executionEngine.IsExecuting(id))
+            if (_executionEngine.IsExecutingFlow(id))
                 return Task.FromResult(ResultDto<bool>.Failure("An execution is using this flow. Stop it, then delete the flow."));
 
             return _dataService.Flow.DeleteAsync(id, ct);

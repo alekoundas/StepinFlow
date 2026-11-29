@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Transport.Ipc.Handlers.Execution
 {
     /// <summary>
-    /// One run and every step of it, in the order they happened.
+    /// One execution and every step of it, in the order they happened.
     /// </summary>
     public class GetExecutionHandler
     {
@@ -35,7 +35,6 @@ namespace Transport.Ipc.Handlers.Execution
                     ErrorFlowStepId = x.ErrorFlowStepId,
                     ErrorMessage = x.ErrorMessage,
                     ScreenshotFolderName = x.ScreenshotFolderName,
-                    FlowStructureHash = x.FlowStructureHash,
                     CommitSha = x.CommitSha,
                     HasUncommittedChanges = x.HasUncommittedChanges,
                     Script = x.Script,
@@ -44,7 +43,7 @@ namespace Transport.Ipc.Handlers.Execution
                 .FirstOrDefaultAsync(ct);
 
             if (execution == null)
-                return ResultDto<ExecutionDto>.Failure("That run no longer exists.");
+                return ResultDto<ExecutionDto>.Failure("That execution no longer exists.");
 
             execution.ExecutionSteps = await dbContext.ExecutionSteps
                 .AsNoTracking()

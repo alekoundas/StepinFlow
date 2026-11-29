@@ -14,7 +14,7 @@ const WINDOW_MODES: WindowMode[] = [
     flowStepType: FlowStepTypeEnum.WINDOW_FOCUS,
     label: "Focus",
     iconName: "window-maximize",
-    description: "Bring the window to the foreground before anything else runs.",
+    description: "Bring the window to the foreground before anything else executes.",
   },
   {
     flowStepType: FlowStepTypeEnum.WINDOW_RESIZE,

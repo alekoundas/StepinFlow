@@ -1,25 +1,26 @@
 using System.Drawing;
 
-using Business.Executions;
-using Business.Tests.Executions.Workers;
+using Business.Engine.FlowWalker;
+using Business.Engine.Memory;
+using Business.Tests.Engine.Workers;
 using Core.Enums;
 using Core.Models.Database;
 
-namespace Business.Tests.Executions
+namespace Business.Tests.Engine.FlowWalker
 {
     /// <summary>
-    /// Which step runs next. The walker executes nothing - it is handed each step's result - so a
+    /// Which step executes next. The walker executes nothing - it is handed each step's result - so a
     /// flow is built in memory, outcomes are decided by name, and the test reads the order the
     /// steps were walked in.
     /// </summary>
-    public sealed class ExecutionFlowWalkerTests
+    public sealed class EngineFlowWalkerTests
     {
         private readonly List<FlowStep> _steps = new List<FlowStep>();
         private readonly HashSet<string> _failing = new HashSet<string>();
         private readonly List<ExecutionStep> _placed = new List<ExecutionStep>();
-        private ExecutionCacheService _cache = null!;
+        private EngineMemory _memory = null!;
 
-        // What a step does when it runs, beyond passing or failing - a search recording its hits.
+        // What a step does when it executes, beyond passing or failing - a search recording its hits.
         private readonly Dictionary<string, Action<FlowStep>> _effects = new Dictionary<string, Action<FlowStep>>();
 
         private FlowStep Add(string name, FlowStepTypeEnum type = FlowStepTypeEnum.WAIT, FlowStep? parent = null, int flowId = 1)
@@ -58,36 +59,43 @@ namespace Business.Tests.Executions
             return Add(step.Name + " failed", FlowStepTypeEnum.FAILURE, step);
         }
 
-        // Walks the way the engine does: place the result, record it, ask for the next step, then
-        // record any FIND_ALL hits the walker handed out without executing anything.
-        private async Task<List<string>> WalkAsync(int maxSteps = 100)
+        // Walks the way the engine does: a step handed back for a FIND_ALL hit is served from the
+        // search's matches instead of executed, then placed and recorded like any other.
+        private List<string> Walk(int maxSteps = 100)
         {
-            _cache = await WorkerCache.ForAsync([.. _steps]);
-            ExecutionFlowWalker walker = new ExecutionFlowWalker(_cache, TimeProvider.System);
+            _memory = WorkerMemory.For([.. _steps]);
+            EngineFlowWalker walker = new EngineFlowWalker(_memory);
             List<string> walked = new List<string>();
 
             FlowStep? step = walker.Start(1);
             while (step != null && walked.Count < maxSteps)
             {
-                if (_effects.TryGetValue(step.Name, out Action<FlowStep>? effect))
-                    effect(step);
+                ExecutionStep result;
+                if (walker.MatchIndex is int matchIndex)
+                {
+                    IReadOnlyList<Point> matches = _memory.GetMatchesFrom(step.Id)!;
+                    result = ExecutionStep.Success(matches[matchIndex]);
+                    result.MatchIndex = matchIndex;
+                    result.MatchCount = matches.Count;
+                    walked.Add($"{step.Name} hit {matchIndex + 1} of {matches.Count}");
+                }
+                else
+                {
+                    if (_effects.TryGetValue(step.Name, out Action<FlowStep>? effect))
+                        effect(step);
 
-                ExecutionStep result = ExecutionStep.Success();
-                if (_failing.Contains(step.Name))
-                    result = ExecutionStep.Failure();
+                    result = ExecutionStep.Success();
+                    if (_failing.Contains(step.Name))
+                        result = ExecutionStep.Failure();
 
-                walker.PlaceInRun(result, step);
-                _cache.RecordExecutionStep(step.Id, result);
+                    walked.Add(step.Name);
+                }
+
+                walker.PlaceInExecution(result, step);
+                _memory.RecordExecutionStep(step.Id, result);
                 _placed.Add(result);
-                walked.Add(step.Name);
 
                 step = walker.Next(step, result);
-
-                foreach (ExecutionStep repeat in walker.TakeMatchRepeats())
-                {
-                    _placed.Add(repeat);
-                    walked.Add($"{repeat.Name} hit {repeat.MatchIndex + 1} of {repeat.MatchCount}");
-                }
             }
 
             return walked;
@@ -98,34 +106,34 @@ namespace Business.Tests.Executions
         // ================================================================
 
         [Fact]
-        public async Task Top_level_steps_run_in_order()
+        public void Top_level_steps_execute_in_order()
         {
             Add("A");
             Add("B");
             Add("C");
 
-            (await WalkAsync()).ShouldBe(["A", "B", "C"]);
+            Walk().ShouldBe(["A", "B", "C"]);
         }
 
         [Fact]
-        public async Task An_empty_flow_walks_nothing()
+        public void An_empty_flow_walks_nothing()
         {
-            (await WalkAsync()).ShouldBeEmpty();
+            Walk().ShouldBeEmpty();
         }
 
         [Fact]
-        public async Task A_step_that_passes_runs_its_success_branch_and_carries_on()
+        public void A_step_that_passes_executes_its_success_branch_and_carries_on()
         {
             FlowStep find = Search("Find");
             Add("Click", parent: Success(find));
             Add("Report", parent: Failure(find));
             Add("After");
 
-            (await WalkAsync()).ShouldBe(["Find", "Click", "After"]);
+            Walk().ShouldBe(["Find", "Click", "After"]);
         }
 
         [Fact]
-        public async Task A_step_that_fails_runs_its_failure_branch_and_carries_on()
+        public void A_step_that_fails_executes_its_failure_branch_and_carries_on()
         {
             FlowStep find = Search("Find");
             Add("Click", parent: Success(find));
@@ -133,11 +141,11 @@ namespace Business.Tests.Executions
             Add("After");
             _failing.Add("Find");
 
-            (await WalkAsync()).ShouldBe(["Find", "Report", "After"]);
+            Walk().ShouldBe(["Find", "Report", "After"]);
         }
 
         [Fact]
-        public async Task Branches_nest_and_the_walk_comes_back_out_to_where_it_was()
+        public void Branches_nest_and_the_walk_comes_back_out_to_where_it_was()
         {
             FlowStep outer = Search("Outer");
             FlowStep found = Success(outer);
@@ -146,16 +154,16 @@ namespace Business.Tests.Executions
             Add("Outer click", parent: found);
             Add("After");
 
-            (await WalkAsync()).ShouldBe(["Outer", "Inner", "Inner click", "Outer click", "After"]);
+            Walk().ShouldBe(["Outer", "Inner", "Inner click", "Outer click", "After"]);
         }
 
         [Fact]
-        public async Task Each_step_knows_how_deep_it_ran_and_under_which_step()
+        public void Each_step_knows_how_deep_it_executed_and_under_which_step()
         {
             FlowStep outer = Search("Outer");
             Add("Inner", parent: Success(outer));
 
-            await WalkAsync();
+            Walk();
 
             _placed.Select(x => (x.Name, x.Depth, x.ParentSequence)).ShouldBe([("Outer", 0, null), ("Inner", 1, 0)]);
         }
@@ -165,29 +173,29 @@ namespace Business.Tests.Executions
         // ================================================================
 
         [Fact]
-        public async Task A_loop_runs_its_body_its_count_and_numbers_each_pass()
+        public void A_loop_executes_its_body_its_count_and_numbers_each_pass()
         {
             FlowStep loop = Add("Loop", FlowStepTypeEnum.LOOP);
             loop.LoopCount = 3;
             Add("Body", parent: loop);
             Add("After");
 
-            (await WalkAsync()).ShouldBe(["Loop", "Body", "Loop", "Body", "Loop", "Body", "After"]);
+            Walk().ShouldBe(["Loop", "Body", "Loop", "Body", "Loop", "Body", "After"]);
             _placed.Where(x => x.Name == "Loop").Select(x => x.LoopPass).ShouldBe([0, 1, 2]);
         }
 
         [Fact]
-        public async Task A_loop_for_ever_does_not_stop_on_its_own()
+        public void A_loop_for_ever_does_not_stop_on_its_own()
         {
             FlowStep loop = Add("Loop", FlowStepTypeEnum.LOOP);
             loop.IsLoopInfinite = true;
             Add("Body", parent: loop);
 
-            (await WalkAsync(maxSteps: 40)).Count.ShouldBe(40);
+            (Walk(maxSteps: 40)).Count.ShouldBe(40);
         }
 
         [Fact]
-        public async Task A_loop_run_again_later_starts_counting_from_the_beginning()
+        public void A_loop_reached_again_later_starts_counting_from_the_beginning()
         {
             FlowStep outer = Add("Outer", FlowStepTypeEnum.LOOP);
             outer.LoopCount = 2;
@@ -195,7 +203,7 @@ namespace Business.Tests.Executions
             inner.LoopCount = 2;
             Add("Body", parent: inner);
 
-            (await WalkAsync()).Count(x => x == "Body").ShouldBe(4);
+            Walk().Count(x => x == "Body").ShouldBe(4);
         }
 
         // ================================================================
@@ -203,7 +211,7 @@ namespace Business.Tests.Executions
         // ================================================================
 
         [Fact]
-        public async Task Break_ends_a_loop_and_the_walk_carries_on_after_it()
+        public void Break_ends_a_loop_and_the_walk_carries_on_after_it()
         {
             FlowStep loop = Add("Loop", FlowStepTypeEnum.LOOP);
             loop.IsLoopInfinite = true;
@@ -213,13 +221,13 @@ namespace Business.Tests.Executions
             Add("Never", parent: loop);
             Add("After");
 
-            (await WalkAsync()).ShouldBe(["Loop", "A", "Break", "After"]);
+            Walk().ShouldBe(["Loop", "A", "Break", "After"]);
         }
 
-        // A retry: what follows the loop runs once, however many tries it took. Going back to the
+        // A retry: what follows the loop executes once, however many tries it took. Going back to the
         // search from its Failure branch used to leave what follows it pending once per try.
         [Fact]
-        public async Task A_retry_loop_left_on_success_runs_what_follows_it_once()
+        public void A_retry_loop_left_on_success_executes_what_follows_it_once()
         {
             FlowStep loop = Add("Retry", FlowStepTypeEnum.LOOP);
             loop.LoopCount = 5;
@@ -238,11 +246,11 @@ namespace Business.Tests.Executions
                     _failing.Remove("Find");
             };
 
-            (await WalkAsync()).ShouldBe(["Retry", "Find", "Fix", "Retry", "Find", "Fix", "Retry", "Find", "Break", "After"]);
+            Walk().ShouldBe(["Retry", "Find", "Fix", "Retry", "Find", "Fix", "Retry", "Find", "Break", "After"]);
         }
 
         [Fact]
-        public async Task Break_out_of_a_check_skips_the_rest_of_its_branch()
+        public void Break_out_of_a_check_skips_the_rest_of_its_branch()
         {
             FlowStep find = Search("Find");
             FlowStep success = Success(find);
@@ -252,11 +260,11 @@ namespace Business.Tests.Executions
             Add("Never", parent: success);
             Add("After");
 
-            (await WalkAsync()).ShouldBe(["Find", "A", "Break", "After"]);
+            Walk().ShouldBe(["Find", "A", "Break", "After"]);
         }
 
         [Fact]
-        public async Task Break_out_of_every_match_skips_the_hits_left()
+        public void Break_out_of_every_match_skips_the_hits_left()
         {
             FlowStep find = Search("Find all", mode: SearchModeEnum.FIND_ALL);
             FlowStep success = Success(find);
@@ -265,15 +273,15 @@ namespace Business.Tests.Executions
             leave.FlowStepReferenceId = find.Id;
             Add("After");
 
-            _effects["Find all"] = x => _cache.RecordMatches(x.Id, [new Point(10, 10), new Point(20, 10), new Point(30, 10)]);
+            _effects["Find all"] = x => _memory.RecordMatches(x.Id, [new Point(10, 10), new Point(20, 10), new Point(30, 10)]);
 
-            (await WalkAsync()).ShouldBe(["Find all", "Click", "Break", "After"]);
+            Walk().ShouldBe(["Find all", "Click", "Break", "After"]);
         }
 
         // The loop it leaves, and every loop it leaves on the way, counts from the first pass when
         // the walk reaches it again.
         [Fact]
-        public async Task Loops_left_by_a_break_start_counting_again_next_time()
+        public void Loops_left_by_a_break_start_counting_again_next_time()
         {
             FlowStep outer = Add("Outer", FlowStepTypeEnum.LOOP);
             outer.LoopCount = 2;
@@ -285,22 +293,22 @@ namespace Business.Tests.Executions
             leave.FlowStepReferenceId = middle.Id;
             Add("After");
 
-            (await WalkAsync()).ShouldBe(["Outer", "Middle", "Inner", "Break", "Outer", "Middle", "Inner", "Break", "After"]);
+            Walk().ShouldBe(["Outer", "Middle", "Inner", "Break", "Outer", "Middle", "Inner", "Break", "After"]);
             _placed.Where(x => x.Name == "Middle").Select(x => x.LoopPass).ShouldBe([0, 0]);
             _placed.Where(x => x.Name == "Inner").Select(x => x.LoopPass).ShouldBe([0, 0]);
         }
 
         [Fact]
-        public async Task Break_with_nothing_to_leave_carries_on_to_the_next_step()
+        public void Break_with_nothing_to_leave_carries_on_to_the_next_step()
         {
             Add("Break", FlowStepTypeEnum.BREAK);
             Add("B");
 
-            (await WalkAsync()).ShouldBe(["Break", "B"]);
+            Walk().ShouldBe(["Break", "B"]);
         }
 
         [Fact]
-        public async Task End_execution_abandons_everything_pending_but_runs_its_own_cleanup()
+        public void End_execution_abandons_everything_pending_but_executes_its_own_cleanup()
         {
             FlowStep find = Search("Find");
             FlowStep end = Add("End", FlowStepTypeEnum.END_EXECUTION, Failure(find));
@@ -308,11 +316,11 @@ namespace Business.Tests.Executions
             Add("After the search");
             _failing.Add("Find");
 
-            (await WalkAsync()).ShouldBe(["Find", "End", "Close the browser"]);
+            Walk().ShouldBe(["Find", "End", "Close the browser"]);
         }
 
         [Fact]
-        public async Task A_sub_flow_runs_its_steps_and_the_walk_comes_back()
+        public void A_sub_flow_executes_its_steps_and_the_walk_comes_back()
         {
             FlowStep call = Add("Call checkout", FlowStepTypeEnum.SUB_FLOW);
             call.SubFlowId = 2;
@@ -320,16 +328,16 @@ namespace Business.Tests.Executions
             Add("Pay", flowId: 2);
             Add("Confirm", flowId: 2);
 
-            (await WalkAsync()).ShouldBe(["Call checkout", "Pay", "Confirm", "After"]);
+            Walk().ShouldBe(["Call checkout", "Pay", "Confirm", "After"]);
         }
 
         [Fact]
-        public async Task A_flow_that_calls_itself_with_no_way_out_is_stopped()
+        public void A_flow_that_calls_itself_with_no_way_out_is_stopped()
         {
             FlowStep call = Add("Call myself", FlowStepTypeEnum.SUB_FLOW);
             call.SubFlowId = 1;
 
-            InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(WalkAsync(maxSteps: 1000));
+            InvalidOperationException error = Should.Throw<InvalidOperationException>(() => Walk(maxSteps: 1000));
 
             error.Message.ShouldContain("nested more than 50 deep");
         }
@@ -339,7 +347,7 @@ namespace Business.Tests.Executions
         // ================================================================
 
         [Fact]
-        public async Task Find_all_runs_its_success_branch_once_per_hit_from_one_screenshot()
+        public void Find_all_executes_its_success_branch_once_per_hit_from_one_screenshot()
         {
             FlowStep find = Search("Find all", mode: SearchModeEnum.FIND_ALL);
             FlowStep click = Add("Click", parent: Success(find));
@@ -347,27 +355,27 @@ namespace Business.Tests.Executions
 
             List<Point> hits = [new Point(10, 10), new Point(20, 10), new Point(30, 10)];
             List<Point?> clickedAt = new List<Point?>();
-            _effects["Find all"] = x => _cache.RecordMatches(x.Id, hits);
-            _effects["Click"] = x => clickedAt.Add(_cache.GetStepLocationFrom(find.Id));
+            _effects["Find all"] = x => _memory.RecordMatches(x.Id, hits);
+            _effects["Click"] = x => clickedAt.Add(_memory.GetStepLocationFrom(find.Id));
 
-            List<string> walked = await WalkAsync();
+            List<string> walked = Walk();
 
             walked.ShouldBe(["Find all", "Click", "Find all hit 2 of 3", "Click", "Find all hit 3 of 3", "Click", "After"]);
             clickedAt.Skip(1).ShouldBe([hits[1], hits[2]]);
         }
 
         [Fact]
-        public async Task Find_all_with_one_hit_is_just_a_search()
+        public void Find_all_with_one_hit_is_just_a_search()
         {
             FlowStep find = Search("Find all", mode: SearchModeEnum.FIND_ALL);
             Add("Click", parent: Success(find));
-            _effects["Find all"] = x => _cache.RecordMatches(x.Id, [new Point(10, 10)]);
+            _effects["Find all"] = x => _memory.RecordMatches(x.Id, [new Point(10, 10)]);
 
-            (await WalkAsync()).ShouldBe(["Find all", "Click"]);
+            Walk().ShouldBe(["Find all", "Click"]);
         }
 
         [Fact]
-        public async Task A_result_is_readable_below_its_step_and_forgotten_once_the_walk_leaves_it()
+        public void A_result_is_readable_below_its_step_and_forgotten_once_the_walk_leaves_it()
         {
             FlowStep find = Search("Find");
             Add("Inside", parent: Success(find));
@@ -375,10 +383,10 @@ namespace Business.Tests.Executions
 
             bool readableInside = false;
             bool readableAfter = true;
-            _effects["Inside"] = x => readableInside = _cache.GetExecutionStepFrom(find.Id) != null;
-            _effects["After"] = x => readableAfter = _cache.GetExecutionStepFrom(find.Id) != null;
+            _effects["Inside"] = x => readableInside = _memory.GetExecutionStepFrom(find.Id) != null;
+            _effects["After"] = x => readableAfter = _memory.GetExecutionStepFrom(find.Id) != null;
 
-            (await WalkAsync()).ShouldBe(["Find", "Inside", "After"]);
+            Walk().ShouldBe(["Find", "Inside", "After"]);
 
             readableInside.ShouldBeTrue();
             readableAfter.ShouldBeFalse();
@@ -386,7 +394,7 @@ namespace Business.Tests.Executions
 
         // A Read Text keeps what it read when it fails, so its Failure side can still say it.
         [Fact]
-        public async Task A_result_is_readable_on_its_Failure_side_and_further_down()
+        public void A_result_is_readable_on_its_Failure_side_and_further_down()
         {
             FlowStep find = Search("Find");
             _failing.Add("Find");
@@ -395,9 +403,9 @@ namespace Business.Tests.Executions
             Add("Report", parent: loop);
 
             bool readable = false;
-            _effects["Report"] = x => readable = _cache.GetExecutionStepFrom(find.Id) != null;
+            _effects["Report"] = x => readable = _memory.GetExecutionStepFrom(find.Id) != null;
 
-            (await WalkAsync()).ShouldBe(["Find", "Loop", "Report"]);
+            Walk().ShouldBe(["Find", "Loop", "Report"]);
 
             readable.ShouldBeTrue();
         }

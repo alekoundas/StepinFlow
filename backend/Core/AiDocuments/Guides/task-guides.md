@@ -105,9 +105,9 @@ message filled in from what changed, and records exactly the ticked files. **His
 tab lists the commits that changed the flow, newest first, each shown against the one before it.
 The Flows page marks a flow with changes not committed yet.
 
-Each run records the commit it executed at, shown in the run's header and in the list of runs, and
-marked "uncommitted" when the flow or a sub-flow it calls had changes not committed yet. A run like
-that also keeps the script it executed, since no commit holds it.
+Each execution records the commit it executed at, shown in its header and in the list of executions,
+and marked "uncommitted" when the flow or a sub-flow it calls had changes not committed yet. An
+execution like that also keeps the script it executed, since no commit holds it.
 
 **Settings › Repository** shows the folder, with Open folder. Commits are made as the name and email
 in the computer's git configuration, or as the computer's user name when it has none. The folder

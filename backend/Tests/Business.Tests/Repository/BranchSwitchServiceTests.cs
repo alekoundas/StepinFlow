@@ -389,7 +389,7 @@ namespace Business.Tests.Repository
         public async Task A_switch_is_refused_while_a_flow_executes()
         {
             _git.CreateBranch(_path, "feature", _git.ShaOf("main"));
-            _engine.IsRunning = true;
+            _engine.IsExecuting = true;
 
             ResultDto<RepositoryBranchSwitchDto> switched = await SwitchAsync("feature");
 

@@ -23,7 +23,7 @@ export default function ExecutedVersionComponent({ commitSha, hasUncommittedChan
 
       {hasUncommittedChanges ? (
         <span
-          title="The flow, or a sub-flow it calls, had changes not committed yet. The script it executed is kept with the run."
+          title="The flow, or a sub-flow it calls, had changes not committed yet. The script it executed is kept with the execution."
           className="inline-flex align-items-center gap-1"
           style={{ color: RepositoryFormat.UNCOMMITTED_COLOR }}
         >

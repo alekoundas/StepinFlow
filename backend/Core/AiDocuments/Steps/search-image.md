@@ -86,9 +86,9 @@ When the window of the area closes, what it waited to see go went with it, so th
 It is a condition and nothing more: there is no position to give, so no Move or Drag can go to
 it. The dropdown does not offer it, and the validator reports a step still pointing at it.
 
-## How FIND_ALL runs
+## How FIND_ALL works
 
-`FIND_ALL` takes **one** screenshot and works through every hit found in it. The search never runs
+`FIND_ALL` takes **one** screenshot and works through every hit found in it. The search never executes
 a second time. Hits after the first appear in the execution as their own steps with a duration of 0 ms,
 because they are served from the screenshot the first search already took.
 

@@ -17,7 +17,7 @@ const SEARCH_IMAGE_MODES: SearchMode[] = [
     value: SearchModeEnum.FIND_ALL,
     label: "Every match",
     description:
-      "Look once and run the Success steps for each match. For acting on a whole list at once.",
+      "Look once and execute the Success steps for each match. For acting on a whole list at once.",
   },
   {
     value: SearchModeEnum.WAIT_UNTIL_FOUND,

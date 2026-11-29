@@ -1,4 +1,4 @@
-using Business.Executions;
+using Business.Engine;
 using Core.Enums;
 using Core.Models.Dtos;
 
@@ -9,10 +9,10 @@ namespace Transport.Tests.Fakes
     {
         public bool WasStarted { get; private set; }
 
-        public RunStateEnum State { get; } = RunStateEnum.FINISHED;
+        public EngineStateEnum State { get; } = EngineStateEnum.FINISHED;
         public int ExecutionId { get; set; } = 1;
         public int FlowId { get; private set; }
-        public bool IsRunning { get; set; }
+        public bool IsExecuting { get; set; }
 
         /// <summary>The flows the execution going now uses, its own among them.</summary>
         public HashSet<int> ExecutingFlowIds { get; } = new HashSet<int>();
@@ -26,33 +26,38 @@ namespace Transport.Tests.Fakes
             return Task.FromResult(ExecutionId);
         }
 
-        public void Stop()
+        public bool Stop()
         {
+            return false;
         }
 
-        public void Pause()
+        public bool Pause()
         {
+            return false;
         }
 
-        public void Continue()
+        public bool Continue()
         {
+            return false;
         }
 
-        public void StepInto()
+        public bool StepInto()
         {
+            return false;
         }
 
-        public void StepOver()
+        public bool StepOver()
         {
+            return false;
         }
 
         public void SetBreakpoints(IEnumerable<int> flowStepIds)
         {
         }
 
-        public bool IsExecuting(int flowId)
+        public bool IsExecutingFlow(int flowId)
         {
-            return IsRunning && ExecutingFlowIds.Contains(flowId);
+            return IsExecuting && ExecutingFlowIds.Contains(flowId);
         }
     }
 }

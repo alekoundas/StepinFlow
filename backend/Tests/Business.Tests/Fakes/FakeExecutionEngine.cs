@@ -1,15 +1,15 @@
-using Business.Executions;
+using Business.Engine;
 using Core.Enums;
 using Core.Models.Dtos;
 
 namespace Business.Tests.Fakes
 {
-    /// <summary>Whether a flow is executing, in what state, and which debugger commands it was given.</summary>
+    /// <summary>Whether a flow is executing, and which debugger commands it was given.</summary>
     public sealed class FakeExecutionEngine : IExecutionEngine
     {
-        public bool IsRunning { get; set; }
+        public bool IsExecuting { get; set; }
 
-        public RunStateEnum State { get; set; } = RunStateEnum.FINISHED;
+        public EngineStateEnum State { get; set; } = EngineStateEnum.FINISHED;
 
         public List<string> Commands { get; } = new List<string>();
 
@@ -35,29 +35,34 @@ namespace Business.Tests.Fakes
             throw new NotImplementedException();
         }
 
-        public void Stop()
+        public bool Stop()
         {
             Commands.Add(nameof(Stop));
+            return true;
         }
 
-        public void Pause()
+        public bool Pause()
         {
             Commands.Add(nameof(Pause));
+            return true;
         }
 
-        public void Continue()
+        public bool Continue()
         {
             Commands.Add(nameof(Continue));
+            return true;
         }
 
-        public void StepInto()
+        public bool StepInto()
         {
             Commands.Add(nameof(StepInto));
+            return true;
         }
 
-        public void StepOver()
+        public bool StepOver()
         {
             Commands.Add(nameof(StepOver));
+            return true;
         }
 
         public void SetBreakpoints(IEnumerable<int> flowStepIds)
@@ -65,9 +70,9 @@ namespace Business.Tests.Fakes
             throw new NotImplementedException();
         }
 
-        public bool IsExecuting(int flowId)
+        public bool IsExecutingFlow(int flowId)
         {
-            return IsRunning && ExecutingFlowIds.Contains(flowId);
+            return IsExecuting && ExecutingFlowIds.Contains(flowId);
         }
     }
 }

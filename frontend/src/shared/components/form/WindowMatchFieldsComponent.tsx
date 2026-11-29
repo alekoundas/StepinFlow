@@ -350,7 +350,7 @@ function MatchResult({ matches }: { matches: WindowMatchDto[] }) {
       ))}
 
       <LabelComponent
-        text="Tested against this machine. It catches typos and patterns that are too broad, not whether the app exists wherever the flow finally runs."
+        text="Tested against this machine. It catches typos and patterns that are too broad, not whether the app exists wherever the flow finally executes."
         size="xs"
         color="secondary"
       />

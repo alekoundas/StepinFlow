@@ -1,4 +1,4 @@
-using Business.Executions;
+using Business.Engine;
 using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
@@ -9,7 +9,11 @@ namespace Transport.Ipc.Handlers
 
         public Task<ResultDto<bool>> HandleAsync(List<int> flowStepIds, CancellationToken ct)
         {
-            return Apply(engine => engine.SetBreakpoints(flowStepIds));
+            return Apply(engine =>
+            {
+                engine.SetBreakpoints(flowStepIds);
+                return true;
+            });
         }
     }
 }

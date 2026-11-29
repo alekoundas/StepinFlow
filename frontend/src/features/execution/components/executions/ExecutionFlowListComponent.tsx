@@ -27,8 +27,8 @@ export default function ExecutionFlowListComponent({
   onSelect,
 }: Props) {
   const flows = (summaries ?? [])
-    .filter((x) => !x.isSubFlow || x.runCount > 0)
-    .sort((a, b) => (b.lastRunOn ?? "").localeCompare(a.lastRunOn ?? ""));
+    .filter((x) => !x.isSubFlow || x.executionCount > 0)
+    .sort((a, b) => (b.lastExecutedOn ?? "").localeCompare(a.lastExecutedOn ?? ""));
 
   return (
     <nav
@@ -72,7 +72,7 @@ export default function ExecutionFlowListComponent({
           onClick={() => onSelect(flow.flowId)}
           dot={<DotComponent color={dotColorOf(flow, executingFlowId)} />}
           name={flow.flowName}
-          count={flow.runCount}
+          count={flow.executionCount}
         >
           <span className="flex align-items-center justify-content-between gap-2">
             <OutcomeStripComponent outcomes={flow.recentOutcomes} />
@@ -104,7 +104,7 @@ const dotColorOf = (flow: FlowExecutionSummaryDto, executingFlowId: number | nul
 };
 
 const rateText = (flow: FlowExecutionSummaryDto): string => {
-  if (flow.runCount === 0) return "Not executed yet";
+  if (flow.executionCount === 0) return "Not executed yet";
 
   const percent = ExecutionsFormat.completedPercentOf(flow.completedCount, flow.failedCount);
   if (percent === null) return "no verdict";
