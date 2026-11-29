@@ -14,7 +14,7 @@ using Transport.Ipc.Handlers.Execution;
 using Transport.Ipc.Handlers.Lookup;
 
 using Business.Shell;
-using Business.Executions;
+using Business.Engine;
 using Business.Searching;
 using Business.AreaPoint;
 using Business.Flows.DataService;
@@ -535,7 +535,7 @@ namespace App
         // Before any hosted service stops, so the execution writes its history while the pipes and the database are still there.
         public async Task StoppingAsync(CancellationToken cancellationToken)
         {
-            if (_executionEngine.IsRunning)
+            if (_executionEngine.IsExecuting)
                 _executionEngine.Stop();
 
             await _executionEngine.Completion.WaitAsync(cancellationToken);

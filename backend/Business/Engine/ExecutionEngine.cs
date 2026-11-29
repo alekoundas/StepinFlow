@@ -185,9 +185,8 @@ namespace Business.Engine
                         _logger.LogWarning(ex, "Execution {ExecutionId} stopped at step {FlowStepId}.", executionId, _currentStepId);
                     }
 
-                    // A step can leave a key or a mouse button down - a Hold whose Release never came,
-                    // because the flow failed or was stopped between them. Nothing stays held on the
-                    // machine once the execution is over.
+                    // Release heald keys (if any).
+                    // A step can leave a key or a mouse button down if the flow failed or was stopped between them.
                     try
                     {
                         _inputSimulatorService.ReleaseHeld();
@@ -424,10 +423,9 @@ namespace Business.Engine
                 ExecutionStep result = await ExecuteAsync(step, matchIndex, ct);
                 _stepCount++;
 
-                // The one step that ends an execution on purpose, and says how it ended. It does
-                // not stop the walk - the walker drops everything pending and pushes this step's
-                // children, so the cleanup written under it still executes. The verdict is latched
-                // because that cleanup must not be able to change what the flow already said.
+                // The one step that ends an execution on purpose, and says how it ended.
+                // It does not stop the walk! The walker drops everything pending and pushes this step's children,
+                // so the cleanup written under it still executes
                 if (step.FlowStepType == FlowStepTypeEnum.END_EXECUTION && verdict == null)
                 {
                     verdict = new WalkOutcome(
@@ -435,6 +433,7 @@ namespace Business.Engine
                         step.Message);
                 }
 
+                // Get next step to be executed.
                 step = _walker.Next(step, result);
             }
 
@@ -454,7 +453,9 @@ namespace Business.Engine
         private async Task<ExecutionStep> ExecuteAsync(FlowStep step, int? matchIndex, CancellationToken ct)
         {
             DateTime startedOn = _timeProvider.GetUtcNow().UtcDateTime;
-            long startedAt = _timeProvider.GetTimestamp();
+            long startedAt = _timeProvider.GetTimestamp(); 
+            
+            // Broadcast to Electron.
             await BroadcastAsync(ExecutionEventDto.Started(ExecutionId, step));
 
             ExecutionStep executionStep;

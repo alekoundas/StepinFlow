@@ -1,26 +1,27 @@
 using Core.Enums;
 using Core.Models.Dtos;
 
-namespace Business.Executions
+namespace Business.Engine
 {
     public interface IExecutionEngine
     {
-        RunStateEnum State { get; }
+        EngineStateEnum State { get; }
         int ExecutionId { get; }
         int FlowId { get; }
-        bool IsRunning { get; }
+        bool IsExecuting { get; }
         int StepCount { get; }
         Task Completion { get; }
 
         Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct);
 
-        void Stop();
-        void Pause();
-        void Continue();
-        void StepInto();
-        void StepOver();
+        // Each is refused, false, in a state its button on the execution page is off in.
+        bool Stop();
+        bool Pause();
+        bool Continue();
+        bool StepInto();
+        bool StepOver();
         void SetBreakpoints(IEnumerable<int> flowStepIds);
 
-        bool IsExecuting(int flowId);
+        bool IsExecutingFlow(int flowId);
     }
 }

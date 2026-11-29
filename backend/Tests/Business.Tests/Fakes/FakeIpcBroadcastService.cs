@@ -6,6 +6,8 @@ namespace Business.Tests.Fakes
     public sealed class FakeIpcBroadcastService : IIpcBroadcastService
     {
         private readonly List<Waiter> _waiters = new List<Waiter>();
+        private readonly TaskCompletionSource _released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Func<object?, bool>? _holdAt;
 
         public List<(BroadcastTypeEnum Type, object? Payload)> Sent { get; } = new List<(BroadcastTypeEnum Type, object? Payload)>();
 
@@ -22,6 +24,9 @@ namespace Business.Tests.Fakes
                 }
             }
 
+            if (_holdAt != null && _holdAt(payload))
+                return new ValueTask(_released.Task);
+
             return ValueTask.CompletedTask;
         }
 
@@ -37,6 +42,17 @@ namespace Business.Tests.Fakes
                 _waiters.Add(new Waiter(match, seen));
                 return seen.Task;
             }
+        }
+
+        /// <summary>Keeps the sender of a payload that matches waiting until Release. It is still counted as sent.</summary>
+        public void HoldAt(Func<object?, bool> match)
+        {
+            _holdAt = match;
+        }
+
+        public void Release()
+        {
+            _released.TrySetResult();
         }
 
         private sealed record Waiter(Func<object?, bool> Match, TaskCompletionSource Seen);
