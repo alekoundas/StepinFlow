@@ -3,18 +3,18 @@ using System.Drawing;
 using Core.Models.Business;
 using Core.Models.Database;
 
-namespace Business.Executions
+namespace Business.Engine.Memory
 {
     /// <summary>
-    /// What a running flow holds in memory, and nothing else. No database, no writing, no history -
+    /// What an executing flow holds in memory, and nothing else. No database, no writing, no history -
     /// that is IExecutionHistoryService. Everything in here is dropped as the walk leaves it behind.
     /// </summary>
-    public interface IExecutionCacheService
+    public interface IEngineMemory
     {
         IReadOnlyDictionary<int, FlowStep> StepsById { get; }
 
         /// <summary>A new execution: its steps, and the value of each input by name.</summary>
-        Task ResetAsync(IReadOnlyDictionary<int, FlowStep> stepsById, IReadOnlyDictionary<string, string> inputValues, bool keepsScreenshots, CancellationToken ct);
+        void Reset(IReadOnlyDictionary<int, FlowStep> stepsById, IReadOnlyDictionary<string, string> inputValues, bool keepsScreenshots);
 
 
         // Execution steps a step below can still read
