@@ -1,6 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Drawing;
 
-using Business.Executions.Workers;
+using Business.Engine.FlowWalker;
+using Business.Engine.History;
+using Business.Engine.Memory;
+using Business.Engine.Workers;
 using Core.Ports;
 using Core.Enums;
 using Core.Helpers;
@@ -11,15 +15,14 @@ using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace Business.Executions
+namespace Business.Engine
 {
     /// <summary>
-    /// Runs a flow.
+    /// Executes a flow.
     ///
-    /// A singleton holding the one run that is allowed to be going
-    /// A second start is refused.
+    /// A singleton holding the one execution that is allowed to be going. A second start is refused.
     ///
-    /// What each step does belongs to a worker and what runs next belongs to the navigator, so the
+    /// What each step does belongs to a worker and what executes next belongs to the walker, so the
     /// only thing in here is the walking, the pause gate and cancellation.
     /// </summary>
     [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
@@ -28,30 +31,30 @@ namespace Business.Executions
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IStepWorkerFactory _workerFactory;
-        private readonly IExecutionCacheService _cache;
+        private readonly IEngineMemory _memory;
         private readonly IExecutionHistoryService _history;
         private readonly IIpcBroadcastService _broadcastService;
         private readonly IInputSimulatorService _inputSimulatorService;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<ExecutionEngine> _logger;
-        private ExecutionFlowWalker _walker = null!;
+        private EngineFlowWalker _walker = null!;
 
 
-        // Held for one thing: checking whether an execution is going and claiming it are two
-        // steps, and two IPC messages arriving together would otherwise both get past the check
-        // and start a walk. Two walks, one mouse.
+        // Every change of state goes through it. Two starts arriving together would otherwise both
+        // get past the check - two walks, one mouse - and a command landing as an execution ends
+        // could write over FINISHED and leave the engine claimed until the app restarts.
         private readonly Lock _lockObj = new Lock();
         private CancellationTokenSource _cancellation = new CancellationTokenSource();
         private Task _completion = Task.CompletedTask;
 
 
-        private int? _debuggerStepOverDepth;// Set while stepping over, so the walk runs until it is back at or above this depth
+        private int? _debuggerStepOverDepth;// Set while stepping over, so the walk goes on until it is back at or above this depth
         private readonly SemaphoreSlim _debuggerWake = new SemaphoreSlim(0);// Released by Continue, Step Into and Step Over, waited on by a parked walk
 
         // Written by whichever thread the IPC call arrives on, read by the walk. Volatile rather
         // than locked: the pause gate reads them each time it wakes and must see the write that woke it.
         private volatile bool _debuggerSignalNextStep;// Step into and step over stay paused but let one step through
-        private volatile RunStateEnum _state = RunStateEnum.FINISHED;
+        private volatile EngineStateEnum _state = EngineStateEnum.FINISHED;
         private HashSet<int> _debuggerBreakpoints = new HashSet<int>();
         private int _currentDepth;
         private int? _currentStepId;
@@ -60,7 +63,7 @@ namespace Business.Executions
         public ExecutionEngine(
             IDbContextFactory<AppDbContext> dbContextFactory,
             IStepWorkerFactory workerFactory,
-            IExecutionCacheService cache,
+            IEngineMemory memory,
             IExecutionHistoryService history,
             IIpcBroadcastService broadcastService,
             IInputSimulatorService inputSimulatorService,
@@ -69,7 +72,7 @@ namespace Business.Executions
         {
             _dbContextFactory = dbContextFactory;
             _workerFactory = workerFactory;
-            _cache = cache;
+            _memory = memory;
             _history = history;
             _broadcastService = broadcastService;
             _inputSimulatorService = inputSimulatorService;
@@ -79,11 +82,11 @@ namespace Business.Executions
 
         public int FlowId { get; private set; }
         public int ExecutionId { get; private set; }
-        public bool IsRunning
+        public bool IsExecuting
         {
-            get { return State != RunStateEnum.FINISHED; }
+            get { return State != EngineStateEnum.FINISHED; }
         }
-        public RunStateEnum State
+        public EngineStateEnum State
         {
             get { return _state; }
             private set { _state = value; }
@@ -113,18 +116,21 @@ namespace Business.Executions
             Justification = "The walk outlives this call. ct is honoured inside through the linked source; handing it to Task.Run as well would let an already cancelled token stop the delegate before it starts, so nothing writes the history and the execution stays RUNNING.")]
         public async Task<int> StartAsync(ExecutionStartDto dto, CancellationToken ct)
         {
-            // Thread safe.
-            CancellationToken runToken;
+            CancellationToken executionToken;
             lock (_lockObj)
             {
-                if (IsRunning)
-                    throw new InvalidOperationException("A flow is already running. Stop it first - two flows cannot share the mouse.");
+                if (IsExecuting)
+                    throw new InvalidOperationException("A flow is already executing. Stop it first - two flows cannot share the mouse.");
+
+                // The last one has let go but its end is still on the way to the page, which would
+                // take it for this one's.
+                if (!_completion.IsCompleted)
+                    throw new InvalidOperationException("The last execution is still finishing. Try again in a moment.");
 
                 Reset(dto);
-                runToken = _cancellation.Token;
+                executionToken = _cancellation.Token;
             }
 
-            // Initialize.
             ExecutionStatusEnum status = ExecutionStatusEnum.COMPLETED;
             string error = string.Empty;
             int? errorStepId = null;
@@ -139,105 +145,150 @@ namespace Business.Executions
                 isQaTest = await dbContext.Flows.Where(x => x.Id == dto.FlowId).Select(x => x.IsQaTest).FirstOrDefaultAsync(ct);
                 Dictionary<int, FlowStep> stepsById = await LoadReachableStepsAsync(dbContext, dto.FlowId, ct);
                 Dictionary<string, string> inputValues = await LoadInputValuesAsync(dbContext, dto.FlowId, stepsById, ct);
-                await _cache.ResetAsync(stepsById, inputValues, dto.HistoryLevel == ExecutionHistoryLevelEnum.STEPS_AND_IMAGES, ct);
-                ExecutionId = await _history.StartAsync(dto, stepsById, ct); // History creates the Execution db row.
+                _memory.Reset(stepsById, inputValues, dto.HistoryLevel == ExecutionHistoryLevelEnum.STEPS_AND_IMAGES);
+                ExecutionId = await _history.StartAsync(dto, ct); // History creates the Execution db row.
             }
             catch
             {
-                State = RunStateEnum.FINISHED;
+                LetGo();
                 throw;
             }
 
-            _walker = new ExecutionFlowWalker(_cache, _timeProvider);
-
+            _walker = new EngineFlowWalker(_memory);
+            int executionId = ExecutionId;
 
             // Not awaited: the caller gets the execution's id while the walk goes on. Kept so shutdown
-            // and the tests can wait for the history to be written.
-            _completion = Task.Run(async () =>
+            // and the tests can wait for the history to be written. Assigned under the lock, so the
+            // walk cannot let go before a start can see it is still finishing.
+            lock (_lockObj)
             {
-                // Start execution
-                try
+                _completion = Task.Run(async () =>
                 {
-                    using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, runToken);
-                    WalkOutcome outcome = await WalkAsync(isQaTest, linked.Token);
+                    try
+                    {
+                        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, executionToken);
+                        WalkOutcome outcome = await WalkAsync(isQaTest, linked.Token);
 
-                    status = outcome.Status;
-                    error = outcome.Reason;
-                }
-                catch (OperationCanceledException)  // Cancellation is how a run is stopped, not a fault.
-                {
-                    status = ExecutionStatusEnum.STOPPED;
-                }
-                catch (Exception ex) // Actual exception.
-                {
-                    status = ExecutionStatusEnum.ERRORED;
-                    error = ex.Message;
-                    errorStepId = _currentStepId;
+                        status = outcome.Status;
+                        error = outcome.Reason;
+                    }
+                    catch (OperationCanceledException)  // Cancellation is how an execution is stopped, not a fault.
+                    {
+                        status = ExecutionStatusEnum.STOPPED;
+                    }
+                    catch (Exception ex)
+                    {
+                        status = ExecutionStatusEnum.ERRORED;
+                        error = ex.Message;
+                        errorStepId = _currentStepId;
 
-                    _logger.LogWarning(ex, "Execution {ExecutionId} stopped at step {FlowStepId}.", ExecutionId, _currentStepId);
-                }
+                        _logger.LogWarning(ex, "Execution {ExecutionId} stopped at step {FlowStepId}.", executionId, _currentStepId);
+                    }
 
-                // A step can leave a key or a mouse button down - a Hold whose Release never came,
-                // because the flow failed or was stopped between them. Nothing stays held on the
-                // machine once the execution is over.
-                try
-                {
-                    _inputSimulatorService.ReleaseHeld();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Execution {ExecutionId} could not let go of what it held.", ExecutionId);
-                }
+                    // A step can leave a key or a mouse button down - a Hold whose Release never came,
+                    // because the flow failed or was stopped between them. Nothing stays held on the
+                    // machine once the execution is over.
+                    try
+                    {
+                        _inputSimulatorService.ReleaseHeld();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Execution {ExecutionId} could not let go of what it held.", executionId);
+                    }
 
-                // Complete execution
-                try
-                {
-                    await FinishAsync(status, error, errorStepId, _stepCount);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Execution {ExecutionId} could not be closed off.", ExecutionId);
-                    State = RunStateEnum.FINISHED;
-                }
-            });
+                    try
+                    {
+                        await FinishAsync(executionId, status, error, errorStepId, _stepCount);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Execution {ExecutionId} could not be closed off.", executionId);
+                        LetGo();
+                    }
+                });
+            }
 
-            return ExecutionId;
+            return executionId;
         }
 
-        public void Stop()
+        public bool Stop()
         {
-            State = RunStateEnum.STOPPING;
+            CancellationTokenSource cancellation;
+            int executionId;
+            lock (_lockObj)
+            {
+                if (State == EngineStateEnum.FINISHED || State == EngineStateEnum.STOPPING)
+                    return false;
+
+                State = EngineStateEnum.STOPPING;
+                cancellation = _cancellation;
+                executionId = ExecutionId;
+            }
 
             // A parked walk waits on the wake with this token, so cancelling is what ends the wait.
-            _cancellation.Cancel();
+            cancellation.Cancel();
+
+            // Said now, from the key as from the button: writing the history can take a moment.
+            _ = BroadcastAsync(ExecutionEventDto.Stopping(executionId));
+            return true;
         }
 
-        public void Pause()
+        public bool Pause()
         {
-            State = RunStateEnum.PAUSED;
+            lock (_lockObj)
+            {
+                if (State != EngineStateEnum.EXECUTING)
+                    return false;
+
+                State = EngineStateEnum.PAUSED;
+                return true;
+            }
         }
 
-        public void Continue()
+        public bool Continue()
         {
-            _debuggerStepOverDepth = null;
-            State = RunStateEnum.RUNNING;
+            lock (_lockObj)
+            {
+                if (State != EngineStateEnum.PAUSED)
+                    return false;
+
+                _debuggerStepOverDepth = null;
+                State = EngineStateEnum.EXECUTING;
+            }
+
             _debuggerWake.Release();
+            return true;
         }
 
-        public void StepInto()
+        public bool StepInto()
         {
-            _debuggerStepOverDepth = null;
-            State = RunStateEnum.PAUSED;
-            _debuggerSignalNextStep = true;
+            lock (_lockObj)
+            {
+                if (State != EngineStateEnum.PAUSED)
+                    return false;
+
+                _debuggerStepOverDepth = null;
+                _debuggerSignalNextStep = true;
+            }
+
             _debuggerWake.Release();
+            return true;
         }
 
-        public void StepOver()
+        public bool StepOver()
         {
-            _debuggerStepOverDepth = _currentDepth;
-            State = RunStateEnum.PAUSED;
-            _debuggerSignalNextStep = true;
+            lock (_lockObj)
+            {
+                if (State != EngineStateEnum.PAUSED)
+                    return false;
+
+                _debuggerStepOverDepth = _currentDepth;
+                _debuggerSignalNextStep = true;
+            }
+
             _debuggerWake.Release();
+            return true;
         }
 
         public void SetBreakpoints(IEnumerable<int> flowStepIds)
@@ -246,12 +297,12 @@ namespace Business.Executions
         }
 
         /// <summary>Whether the execution going now started from that flow, or calls it as a sub-flow.</summary>
-        public bool IsExecuting(int flowId)
+        public bool IsExecutingFlow(int flowId)
         {
-            if (!IsRunning)
+            if (!IsExecuting)
                 return false;
 
-            return FlowId == flowId || _cache.StepsById.Values.Any(x => x.RootId == flowId);
+            return FlowId == flowId || _memory.StepsById.Values.Any(x => x.RootId == flowId);
         }
 
 
@@ -261,7 +312,7 @@ namespace Business.Executions
 
         private void Reset(ExecutionStartDto dto)
         {
-            State = RunStateEnum.RUNNING;
+            State = EngineStateEnum.EXECUTING;
             FlowId = dto.FlowId;
             ExecutionId = 0;
 
@@ -273,9 +324,18 @@ namespace Business.Executions
             _debuggerSignalNextStep = false;
             _debuggerBreakpoints = dto.Breakpoints.ToHashSet();
 
-            // A cancelled source stays cancelled, so the last run's cannot be reused. Dropped
+            // A cancelled source stays cancelled, so the last execution's cannot be reused. Dropped
             // rather than disposed - see the suppression on the class.
             _cancellation = new CancellationTokenSource();
+        }
+
+        // FINISHED goes in under the lock the commands take, so none of them can write over it.
+        private void LetGo()
+        {
+            lock (_lockObj)
+            {
+                State = EngineStateEnum.FINISHED;
+            }
         }
 
 
@@ -356,16 +416,17 @@ namespace Business.Executions
 
                 _currentDepth = _walker.Depth;
                 _currentStepId = step.Id;
+                int? matchIndex = _walker.MatchIndex;
 
                 await DebugWaitAsync(step, ct);
                 ct.ThrowIfCancellationRequested();
 
-                ExecutionStep result = await ExecuteAsync(step, ct);
+                ExecutionStep result = await ExecuteAsync(step, matchIndex, ct);
                 _stepCount++;
 
                 // The one step that ends an execution on purpose, and says how it ended. It does
                 // not stop the walk - the walker drops everything pending and pushes this step's
-                // children, so the cleanup written under it still runs. The verdict is latched
+                // children, so the cleanup written under it still executes. The verdict is latched
                 // because that cleanup must not be able to change what the flow already said.
                 if (step.FlowStepType == FlowStepTypeEnum.END_EXECUTION && verdict == null)
                 {
@@ -375,15 +436,6 @@ namespace Business.Executions
                 }
 
                 step = _walker.Next(step, result);
-
-                // Working out what runs next can hand out a FIND_ALL search's remaining hits. Nobody
-                // executed those, so they come back here to be recorded like everything else.
-                foreach (ExecutionStep repeat in _walker.TakeMatchRepeats())
-                {
-                    await _history.RecordAsync(repeat);
-                    await BroadcastAsync(ExecutionEventDto.Finished(ExecutionId, repeat));
-                    _stepCount++;
-                }
             }
 
             // Nobody said how it went. An automation that reached its end did what it was written to
@@ -397,32 +449,51 @@ namespace Business.Executions
             return verdict;
         }
 
-        private async Task<ExecutionStep> ExecuteAsync(FlowStep step, CancellationToken ct)
+        // A FIND_ALL search's later hits are served rather than searched for: the walker hands the
+        // search back with the hit that is due.
+        private async Task<ExecutionStep> ExecuteAsync(FlowStep step, int? matchIndex, CancellationToken ct)
         {
-            IStepWorker worker = _workerFactory.GetWorker(step.FlowStepType);
-
             DateTime startedOn = _timeProvider.GetUtcNow().UtcDateTime;
             long startedAt = _timeProvider.GetTimestamp();
             await BroadcastAsync(ExecutionEventDto.Started(ExecutionId, step));
 
-            ExecutionStep executionStep = await worker.ExecuteAsync(step, _cache, ct);
+            ExecutionStep executionStep;
+            if (matchIndex == null)
+                executionStep = await _workerFactory.GetWorker(step.FlowStepType).ExecuteAsync(step, _memory, ct);
+            else
+                executionStep = HitOf(step, matchIndex.Value);
 
-            // A worker reports what happened; where it happened in the run is not its business.
+            // A worker reports what happened; where it happened in the execution is not its business.
             executionStep.StartedOn = startedOn;
             executionStep.DurationMilliseconds = (int)_timeProvider.GetElapsedTime(startedAt).TotalMilliseconds;
 
-            _walker.PlaceInRun(executionStep, step);
+            _walker.PlaceInExecution(executionStep, step);
 
-            _cache.RecordExecutionStep(step.Id, executionStep);
+            _memory.RecordExecutionStep(step.Id, executionStep);
             await _history.RecordAsync(executionStep);
             await BroadcastAsync(ExecutionEventDto.Finished(ExecutionId, executionStep));
 
             return executionStep;
         }
 
+        // Every hit came off the one screenshot the search took, so they share it.
+        private ExecutionStep HitOf(FlowStep step, int matchIndex)
+        {
+            IReadOnlyList<Point>? matches = _memory.GetMatchesFrom(step.Id);
+            if (matches == null || matchIndex >= matches.Count)
+                throw new InvalidOperationException($"\"{step.Name}\" has no hit {matchIndex + 1} to serve.");
+
+            ExecutionStep hit = ExecutionStep.Success(matches[matchIndex]);
+            hit.MatchIndex = matchIndex;
+            hit.MatchCount = matches.Count;
+            hit.Screenshot = _memory.GetExecutionStepFrom(step.Id)?.Screenshot;
+
+            return hit;
+        }
+
         /// <summary>
-        /// Parks before a step when the run is paused, on a breakpoint, or back at the depth a step
-        /// over started from.
+        /// Parks before a step when the execution is paused, on a breakpoint, or back at the depth a
+        /// step over started from.
         /// </summary>
         private async Task DebugWaitAsync(FlowStep step, CancellationToken ct)
         {
@@ -430,7 +501,12 @@ namespace Business.Executions
             // past abandons the step and parks here, which is what every debugger does.
             if (_debuggerBreakpoints.Contains(step.Id))
             {
-                State = RunStateEnum.PAUSED;
+                lock (_lockObj)
+                {
+                    if (State == EngineStateEnum.EXECUTING)
+                        State = EngineStateEnum.PAUSED;
+                }
+
                 _debuggerStepOverDepth = null;
             }
 
@@ -440,7 +516,7 @@ namespace Business.Executions
 
             _debuggerStepOverDepth = null;
 
-            if (State != RunStateEnum.PAUSED)
+            if (State != EngineStateEnum.PAUSED)
                 return;
 
             // Cleared before parking, wakes and all, so a press that landed while a slow step was
@@ -455,16 +531,17 @@ namespace Business.Executions
             await BroadcastAsync(ExecutionEventDto.Paused(ExecutionId, step));
 
             // Woken by Continue, Step Into or Step Over, and ended by Stop cancelling.
-            while (State == RunStateEnum.PAUSED && !_debuggerSignalNextStep)
+            while (State == EngineStateEnum.PAUSED && !_debuggerSignalNextStep)
                 await _debuggerWake.WaitAsync(ct);
         }
 
-        private async Task FinishAsync(ExecutionStatusEnum status, string error, int? errorStepId, int stepCount)
+        // The history first, then the engine lets go, then the page hears. A start let in before the
+        // history was written would reset it under the execution still closing.
+        private async Task FinishAsync(int executionId, ExecutionStatusEnum status, string error, int? errorStepId, int stepCount)
         {
-            State = RunStateEnum.FINISHED;
-
             await _history.CompleteAsync(status, error, errorStepId, stepCount);
-            await BroadcastAsync(ExecutionEventDto.Ended(ExecutionId, status, error));
+            LetGo();
+            await BroadcastAsync(ExecutionEventDto.Ended(executionId, status, error));
         }
 
         private async Task BroadcastAsync(ExecutionEventDto payload)
@@ -477,9 +554,7 @@ namespace Business.Executions
         // Private types
         // ================================================================
 
-        /// <summary>How the walk ended, when it reached its end.</summary>
+        // How the walk ended, when it reached its end.
         private sealed record WalkOutcome(ExecutionStatusEnum Status, string Reason);
-
-
     }
 }
