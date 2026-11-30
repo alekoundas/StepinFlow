@@ -1,5 +1,5 @@
-using Business.FlowScript.Catalogs;
-using Business.FlowScript.Import.Lexing;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Models;
 
 namespace Business.FlowScript.Import.Parsers.Header
 {

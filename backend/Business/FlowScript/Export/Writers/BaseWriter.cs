@@ -1,4 +1,5 @@
 using Business.FlowScript.Catalogs;
+using Business.FlowScript.Enums;
 using System.Globalization;
 using System.Text;
 

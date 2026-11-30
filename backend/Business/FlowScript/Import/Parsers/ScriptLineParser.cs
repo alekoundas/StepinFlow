@@ -1,6 +1,6 @@
 using Business.FlowScript.Catalogs;
 using Business.FlowScript.Diagnostics;
-using Business.FlowScript.Import.Lexing;
+using Business.FlowScript.Enums;
 using Business.FlowScript.Import.Parsers.Header;
 using Business.FlowScript.Import.Parsers.Steps;
 using Business.FlowScript.Import.Parsers.Structure;

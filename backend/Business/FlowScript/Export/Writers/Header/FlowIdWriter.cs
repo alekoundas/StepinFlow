@@ -1,4 +1,4 @@
-using Business.FlowScript.Catalogs;
+using Business.FlowScript.Enums;
 using Core.Models.Database;
 
 namespace Business.FlowScript.Export.Writers.Header
