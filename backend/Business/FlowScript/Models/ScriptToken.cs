@@ -1,4 +1,6 @@
-namespace Business.FlowScript.Models.Text
+using Business.FlowScript.Enums;
+
+namespace Business.FlowScript.Models
 {
     /// <summary>
     /// One piece of a line, and where it starts. A keyword's value is its catalog text, so the

@@ -1,4 +1,4 @@
-namespace Business.FlowScript.Models.Text
+namespace Business.FlowScript.Models
 {
     /// <summary>
     /// One keyword mapped to multiple Enums.
