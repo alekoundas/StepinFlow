@@ -4,20 +4,26 @@ using Core.Enums;
 using Core.Helpers;
 using Core.Models.Database;
 using Business.FlowScript.Catalogs;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Export.Writers;
+using Business.FlowScript.Export.Writers.Header;
+using Business.FlowScript.Export.Writers.Steps;
+using Business.FlowScript.Export.Writers.Structure;
 using Business.FlowScript.Models;
-using Business.FlowScript.Text.Header;
-using Business.FlowScript.Text.Steps;
-using Business.FlowScript.Text.Structure;
 
-namespace Business.FlowScript.Text
+namespace Business.FlowScript.Export
 {
     /// <summary>
     /// A flow converted to text. Uses a different writer per line. 
     /// The mirror of Scanner.cs 
     /// </summary>
-    public sealed class Printer : IPrinter
+    internal static class Printer
     {
-        public string Write(FlowScriptSchema schema)
+        /// <summary>
+        /// A flow as the text that goes in a repository. Deterministic: the same flow writes the
+        /// same bytes, which is what makes a round trip testable.
+        /// </summary>
+        public static string Write(FlowScriptSchema schema)
         {
             StringBuilder builder = new StringBuilder();
 
@@ -38,7 +44,11 @@ namespace Business.FlowScript.Text
             return builder.ToString();
         }
 
-        public string WriteStep(FlowStep step, SubFlowReference? subFlow, DiscordBotReference? discordBot)
+        /// <summary>
+        /// One step as a flow's script prints it, its comment above its line, with no indent. A
+        /// sub-flow step names the flow given, by name and Id, and a Notify the bot given.
+        /// </summary>
+        public static string WriteStep(FlowStep step, SubFlowReference? subFlow, DiscordBotReference? discordBot)
         {
             FlowScriptSchema schema = new FlowScriptSchema();
             if (subFlow != null)
