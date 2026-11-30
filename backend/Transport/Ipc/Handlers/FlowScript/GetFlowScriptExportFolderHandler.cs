@@ -8,11 +8,11 @@ namespace Transport.Ipc.Handlers
     /// <summary>Where an export goes unless told otherwise, and the scripts already there.</summary>
     public class GetFlowScriptExportFolderHandler
     {
-        private readonly IFlowScriptExporter _exporter;
+        private readonly IFlowScriptService _flowScriptService;
 
-        public GetFlowScriptExportFolderHandler(IFlowScriptExporter exporter)
+        public GetFlowScriptExportFolderHandler(IFlowScriptService flowScriptService)
         {
-            _exporter = exporter;
+            _flowScriptService = flowScriptService;
         }
 
         public Task<ResultDto<FlowScriptExportFolderDto>> HandleAsync(CancellationToken ct)
@@ -22,7 +22,7 @@ namespace Transport.Ipc.Handlers
             FlowScriptExportFolderDto folder = new FlowScriptExportFolderDto
             {
                 FolderPath = folderPath,
-                Scripts = _exporter.ListScripts(folderPath),
+                Scripts = _flowScriptService.ListScripts(folderPath),
             };
 
             return Task.FromResult(ResultDto<FlowScriptExportFolderDto>.Success(folder));

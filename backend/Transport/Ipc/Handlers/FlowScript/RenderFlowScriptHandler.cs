@@ -6,16 +6,16 @@ namespace Transport.Ipc.Handlers
     /// <summary>The flow as Export writes it, for the editor's Script tab. Nothing is written to disk.</summary>
     public class RenderFlowScriptHandler
     {
-        private readonly IFlowScriptExporter _exporter;
+        private readonly IFlowScriptService _flowScriptService;
 
-        public RenderFlowScriptHandler(IFlowScriptExporter exporter)
+        public RenderFlowScriptHandler(IFlowScriptService flowScriptService)
         {
-            _exporter = exporter;
+            _flowScriptService = flowScriptService;
         }
 
         public async Task<ResultDto<string>> HandleAsync(int flowId, CancellationToken ct)
         {
-            string script = await _exporter.RenderAsync(flowId, ct);
+            string script = await _flowScriptService.RenderAsync(flowId, ct);
             return ResultDto<string>.Success(script);
         }
     }

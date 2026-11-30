@@ -4,10 +4,10 @@ using Business.Ai.AiDocuments;
 using Business.Ai.Helpers;
 using Business.Ai.Providers;
 using Business.Ai.ScriptRevision.Models;
+using Business.FlowScript;
 using Business.FlowScript.Diagnostics;
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
+using Core.Enums;
 using Core.Models.Database;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -37,15 +37,13 @@ namespace Business.Ai.ScriptRevision
         private static readonly Lazy<string> SYSTEM_PROMPT = new Lazy<string>(ReadSystemPrompt);
 
         private readonly IAiClientFactory _clientFactory;
-        private readonly IScanner _scanner;
-        private readonly IPrinter _printer;
+        private readonly IFlowScriptService _flowScriptService;
         private readonly ILogger<ScriptRevisionService> _logger;
 
-        public ScriptRevisionService(IAiClientFactory clientFactory, IScanner scanner, IPrinter printer, ILogger<ScriptRevisionService> logger)
+        public ScriptRevisionService(IAiClientFactory clientFactory, IFlowScriptService flowScriptService, ILogger<ScriptRevisionService> logger)
         {
             _clientFactory = clientFactory;
-            _scanner = scanner;
-            _printer = printer;
+            _flowScriptService = flowScriptService;
             _logger = logger;
         }
 
@@ -63,7 +61,7 @@ namespace Business.Ai.ScriptRevision
         {
             ScriptRevisionResult result = new ScriptRevisionResult();
 
-            FlowScriptSchema original = _scanner.Read(script);
+            FlowScriptSchema original = _flowScriptService.Read(script);
             if (!original.IsValid)
             {
                 result.ErrorMessage = "The script to revise does not read cleanly itself.";
@@ -109,7 +107,7 @@ namespace Business.Ai.ScriptRevision
                 if (response.TryGetResult(out ScriptAnswer? answer))
                 {
                     Dictionary<string, string> renames = RenamesOf(answer);
-                    FlowScriptSchema revised = _scanner.Read(answer.Script ?? string.Empty);
+                    FlowScriptSchema revised = _flowScriptService.Read(answer.Script ?? string.Empty);
 
                     result.Refused = Check(original, revised, renames);
                     if (checkAnswer != null && revised.IsValid)
@@ -119,7 +117,7 @@ namespace Business.Ai.ScriptRevision
                     {
                         PutBack(original, revised, renames);
 
-                        result.Script = _printer.Write(revised);
+                        result.Script = _flowScriptService.Write(revised);
                         result.Notes = NotesOf(answer);
                         result.InputRenames = renames;
                         return result;
@@ -140,11 +138,11 @@ namespace Business.Ai.ScriptRevision
         // The model needs an input's name, never its value: an email, an account number.
         public string RequestOf(string script, string instruction)
         {
-            FlowScriptSchema sent = _scanner.Read(script);
+            FlowScriptSchema sent = _flowScriptService.Read(script);
             foreach (FlowInput input in sent.Inputs)
                 input.DefaultValue = string.Empty;
 
-            string printed = _printer.Write(sent);
+            string printed = _flowScriptService.Write(sent);
             return $"{instruction}\n\nThe script:\n\n{printed}";
         }
 

@@ -7,18 +7,18 @@ namespace Transport.Ipc.Handlers
     /// <summary>What importing a file would do. A file that does not read cleanly says so in its errors.</summary>
     public class PreviewFlowScriptHandler
     {
-        private readonly IFlowScriptPreviewService _previewService;
+        private readonly IFlowScriptService _flowScriptService;
 
-        public PreviewFlowScriptHandler(IFlowScriptPreviewService previewService)
+        public PreviewFlowScriptHandler(IFlowScriptService flowScriptService)
         {
-            _previewService = previewService;
+            _flowScriptService = flowScriptService;
         }
 
         public async Task<ResultDto<FlowScriptPreviewDto>> HandleAsync(FlowScriptImportRequestDto dto, CancellationToken ct)
         {
             try
             {
-                FlowScriptPreviewDto preview = await _previewService.PreviewAsync(dto.ScriptPath, ct);
+                FlowScriptPreviewDto preview = await _flowScriptService.PreviewImportAsync(dto.ScriptPath, ct);
 
                 return ResultDto<FlowScriptPreviewDto>.Success(preview);
             }

@@ -38,7 +38,7 @@ namespace Business.Engine.History
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IAppSettingService _appSettingService;
         private readonly IGitRepositoryService _gitRepositoryService;
-        private readonly IFlowScriptExporter _exporter;
+        private readonly IFlowScriptService _flowScriptService;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<ExecutionHistoryService> _logger;
         private readonly string _historyFolder;
@@ -59,7 +59,7 @@ namespace Business.Engine.History
             IDbContextFactory<AppDbContext> dbContextFactory,
             IAppSettingService appSettingService,
             IGitRepositoryService gitRepositoryService,
-            IFlowScriptExporter exporter,
+            IFlowScriptService flowScriptService,
             TimeProvider timeProvider,
             ILogger<ExecutionHistoryService> logger,
             string historyFolder)
@@ -67,7 +67,7 @@ namespace Business.Engine.History
             _dbContextFactory = dbContextFactory;
             _appSettingService = appSettingService;
             _gitRepositoryService = gitRepositoryService;
-            _exporter = exporter;
+            _flowScriptService = flowScriptService;
             _timeProvider = timeProvider;
             _logger = logger;
             _historyFolder = historyFolder;
@@ -225,7 +225,7 @@ namespace Business.Engine.History
 
             try
             {
-                execution.Script = await _exporter.RenderAsync(execution.FlowId, ct);
+                execution.Script = await _flowScriptService.RenderAsync(execution.FlowId, ct);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

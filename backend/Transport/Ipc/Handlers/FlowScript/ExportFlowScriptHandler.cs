@@ -6,18 +6,18 @@ namespace Transport.Ipc.Handlers
 {
     public class ExportFlowScriptHandler
     {
-        private readonly IFlowScriptExporter _exporter;
+        private readonly IFlowScriptService _flowScriptService;
 
-        public ExportFlowScriptHandler(IFlowScriptExporter exporter)
+        public ExportFlowScriptHandler(IFlowScriptService flowScriptService)
         {
-            _exporter = exporter;
+            _flowScriptService = flowScriptService;
         }
 
         public async Task<ResultDto<FlowScriptExportResultDto>> HandleAsync(FlowScriptExportRequestDto dto, CancellationToken ct)
         {
             try
             {
-                FlowScriptExportResultDto result = await _exporter.ExportAsync(dto.FlowId, dto.FolderPath, ct);
+                FlowScriptExportResultDto result = await _flowScriptService.ExportAsync(dto.FlowId, dto.FolderPath, ct);
 
                 return ResultDto<FlowScriptExportResultDto>.Success(result);
             }

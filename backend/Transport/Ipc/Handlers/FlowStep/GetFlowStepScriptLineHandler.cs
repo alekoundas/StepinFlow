@@ -10,12 +10,12 @@ namespace Transport.Ipc.Handlers
     public class GetFlowStepScriptLineHandler
     {
         private readonly IMapper _mapper;
-        private readonly IFlowStepScriptLineService _scriptLineService;
+        private readonly IFlowScriptService _flowScriptService;
 
-        public GetFlowStepScriptLineHandler(IMapper mapper, IFlowStepScriptLineService scriptLineService)
+        public GetFlowStepScriptLineHandler(IMapper mapper, IFlowScriptService flowScriptService)
         {
             _mapper = mapper;
-            _scriptLineService = scriptLineService;
+            _flowScriptService = flowScriptService;
         }
 
         public async Task<ResultDto<FlowStepScriptLineDto>> HandleAsync(FlowStepDto dto, CancellationToken ct)
@@ -26,7 +26,7 @@ namespace Transport.Ipc.Handlers
 
             try
             {
-                FlowStepScriptLineDto line = await _scriptLineService.WriteAsync(step, ct);
+                FlowStepScriptLineDto line = await _flowScriptService.PreviewStepLineAsync(step, ct);
 
                 return ResultDto<FlowStepScriptLineDto>.Success(line);
             }

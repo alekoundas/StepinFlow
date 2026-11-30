@@ -6,18 +6,18 @@ namespace Transport.Ipc.Handlers
 {
     public class ImportFlowScriptHandler
     {
-        private readonly IFlowScriptImporter _importer;
+        private readonly IFlowScriptService _flowScriptService;
 
-        public ImportFlowScriptHandler(IFlowScriptImporter importer)
+        public ImportFlowScriptHandler(IFlowScriptService flowScriptService)
         {
-            _importer = importer;
+            _flowScriptService = flowScriptService;
         }
 
         public async Task<ResultDto<FlowScriptImportResultDto>> HandleAsync(FlowScriptImportRequestDto dto, CancellationToken ct)
         {
             try
             {
-                FlowScriptImportResultDto result = await _importer.ImportAsync(dto.ScriptPath, ct);
+                FlowScriptImportResultDto result = await _flowScriptService.ImportAsync(dto.ScriptPath, ct);
 
                 // A file that will not parse is not a failure of the call: the errors carry lines
                 // and the editor puts them next to the text, so the result comes back as success.
