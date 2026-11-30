@@ -1,4 +1,4 @@
-namespace Business.FlowScript.Models.Text
+namespace Business.FlowScript.Enums
 {
     internal enum ScriptTokenKindEnum
     {

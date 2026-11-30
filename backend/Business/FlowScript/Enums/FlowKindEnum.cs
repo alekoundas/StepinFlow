@@ -1,4 +1,4 @@
-namespace Business.FlowScript.Catalogs
+namespace Business.FlowScript.Enums
 {
     /// <summary>
     /// The words of a flow's <c>Kind:</c> line. An automation or a QA test, either of which can also

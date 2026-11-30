@@ -1,4 +1,4 @@
-namespace Business.FlowScript.Catalogs
+namespace Business.FlowScript.Enums
 {
     internal enum ScriptSymbolEnum
     {
