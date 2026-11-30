@@ -1,11 +1,12 @@
 using Business.FlowScript.Catalogs;
 using Business.FlowScript.Diagnostics;
-using Business.FlowScript.Lexing;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Import.Lexing;
+using Business.FlowScript.Import.Parsers;
 using Business.FlowScript.Models;
-using Business.FlowScript.Models.Text;
-using Business.FlowScript.Parsers;
+using Core.Enums;
 
-namespace Business.FlowScript.Scanner
+namespace Business.FlowScript.Import
 {
     /// <summary>
     /// Read the .sflw and extract the schema a Flow needs.
@@ -14,13 +15,13 @@ namespace Business.FlowScript.Scanner
     ///
     /// An unreadable line is recorded and skipped. A line error shouldnt hide any errors bellow.
     /// </summary>
-    public sealed class Scanner : IScanner
+    internal static class Scanner
     {
         // ================================================================
         // Public methods
         // ================================================================
 
-        public FlowScriptSchema Read(string script)
+        public static FlowScriptSchema Read(string script)
         {
             FlowScriptSchema flowScriptSchema = new FlowScriptSchema();
             ScriptLineParser parser = new ScriptLineParser(flowScriptSchema);
