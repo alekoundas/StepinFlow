@@ -1,6 +1,6 @@
-using Business.FlowScript.Models.Text;
+using Business.FlowScript.Models;
 
-namespace Business.FlowScript.Lexing
+namespace Business.FlowScript.Import.Lexing
 {
     /// <summary>
     /// The script as numbered lines, each with its leading spaces.

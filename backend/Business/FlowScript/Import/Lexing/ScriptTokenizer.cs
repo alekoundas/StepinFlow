@@ -1,7 +1,8 @@
 using Business.FlowScript.Catalogs;
-using Business.FlowScript.Models.Text;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Models;
 
-namespace Business.FlowScript.Lexing
+namespace Business.FlowScript.Import.Lexing
 {
     /// <summary>
     /// A ScriptLine to tokens. It never fails! 
