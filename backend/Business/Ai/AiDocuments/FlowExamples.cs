@@ -1,5 +1,4 @@
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
 using Core.Enums;
 using Core.Models.Database;
 
@@ -71,12 +70,10 @@ namespace Business.Ai.AiDocuments
         /// says: what a recording's words are written like, which a small model copies better than
         /// it follows a description of it. Another flow's, so the model is told to take nothing of it.
         /// </summary>
-        public static string WordsOf(string document)
+        public static string WordsOf(FlowScriptSchema example)
         {
-            FlowScriptSchema schema = new Scanner().Read(ScriptOf(AiDocumentsReader.ReadDocument(document), FINISHED));
-
             List<string> lines = [];
-            foreach (FlowStep search in schema.Steps.Where(x => x.FlowStepType == FlowStepTypeEnum.SEARCH_IMAGE || x.FlowStepType == FlowStepTypeEnum.SEARCH_TEXT).Take(MAXIMUM_EXAMPLE_SEARCHES))
+            foreach (FlowStep search in example.Steps.Where(x => x.FlowStepType == FlowStepTypeEnum.SEARCH_IMAGE || x.FlowStepType == FlowStepTypeEnum.SEARCH_TEXT).Take(MAXIMUM_EXAMPLE_SEARCHES))
             {
                 string line = $"- {search.Name}";
 
@@ -84,8 +81,8 @@ namespace Business.Ai.AiDocuments
                 if (comment.Length > 0)
                     line += $": {comment}";
 
-                FlowStep? failure = schema.Steps.FirstOrDefault(x => x.ParentFlowStep == search && x.FlowStepType == FlowStepTypeEnum.FAILURE);
-                FlowStep? end = schema.Steps.FirstOrDefault(x => failure != null && x.ParentFlowStep == failure && x.FlowStepType == FlowStepTypeEnum.END_EXECUTION);
+                FlowStep? failure = example.Steps.FirstOrDefault(x => x.ParentFlowStep == search && x.FlowStepType == FlowStepTypeEnum.FAILURE);
+                FlowStep? end = example.Steps.FirstOrDefault(x => failure != null && x.ParentFlowStep == failure && x.FlowStepType == FlowStepTypeEnum.END_EXECUTION);
                 if (end != null && end.Message.Length > 0)
                     line += $" Not found: {end.Message}";
 

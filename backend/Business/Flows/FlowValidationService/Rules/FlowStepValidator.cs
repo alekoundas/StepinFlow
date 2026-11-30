@@ -1,4 +1,3 @@
-using Business.FlowScript.Catalogs;
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Database;
@@ -200,9 +199,6 @@ namespace Business.Flows.FlowValidationService.Rules
         // A FlowStep column cant contain <[ and ]>
         private static void ValidateQuotes(FlowValidationResultDto result, FlowStep step)
         {
-            string quoteOpen = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.QUOTE_OPEN);
-            string quoteClose = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.QUOTE_CLOSE);
-
             // A line each, so the end of one field and the start of the next never make a quote between them.
             string text = string.Join("\n",
                 step.Name,
@@ -215,7 +211,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 step.ConditionText,
                 step.ConditionTextEnd);
 
-            if (!text.Contains(quoteOpen, StringComparison.Ordinal) && !text.Contains(quoteClose, StringComparison.Ordinal))
+            if (!text.Contains("<[", StringComparison.Ordinal) && !text.Contains("]>", StringComparison.Ordinal))
                 return;
 
             result.Issues.Add(new FlowValidationIssueDto
@@ -224,7 +220,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 FlowStepName = step.Name,
                 Severity = ValidationSeverityEnum.ERROR,
                 Code = FlowValidationCodeEnum.QUOTE_INSIDE,
-                Message = $"Text in this step can't contain \"{quoteOpen}\" or \"{quoteClose}\".",
+                Message = "Text in this step can't contain \"<[\" or \"]>\".",
             });
         }
 

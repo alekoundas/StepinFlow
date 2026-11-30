@@ -1,5 +1,6 @@
-using Business.FlowScript.Models.Text;
 using Core.Enums;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Models;
 
 namespace Business.FlowScript.Catalogs
 {
