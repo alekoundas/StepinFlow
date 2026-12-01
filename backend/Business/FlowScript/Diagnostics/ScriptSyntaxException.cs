@@ -1,4 +1,6 @@
-using Business.FlowScript.Models.Text;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Models;
+using Core.Enums;
 
 namespace Business.FlowScript.Diagnostics
 {
