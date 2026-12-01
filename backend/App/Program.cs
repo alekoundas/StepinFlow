@@ -20,8 +20,6 @@ using Business.AreaPoint;
 using Business.Flows.DataService;
 using Business.Flows.DataService.DataHandlers;
 using Business.FlowScript;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Flows.FlowValidationService;
 using Business.Ai;
 using Business.AppSettings;
@@ -135,12 +133,7 @@ namespace App
             builder.Services.AddSingleton<DataService>();
 
             // Flow script
-            builder.Services.AddSingleton<IPrinter, Printer>();
-            builder.Services.AddSingleton<IScanner, Scanner>();
-            builder.Services.AddSingleton<IFlowScriptExporter, FlowScriptExporter>();
-            builder.Services.AddSingleton<IFlowScriptImporter, FlowScriptImporter>();
-            builder.Services.AddSingleton<IFlowScriptPreviewService, FlowScriptPreviewService>();
-            builder.Services.AddSingleton<IFlowStepScriptLineService, FlowStepScriptLineService>();
+            builder.Services.AddSingleton<IFlowScriptService, FlowScriptService>();
 
             // Repository.
             builder.Services.AddSingleton<IGitService, GitService>();
