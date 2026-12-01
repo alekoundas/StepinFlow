@@ -3,6 +3,9 @@ using System.Reflection;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
 
+using Business.FlowScript.Diagnostics;
+using Business.FlowScript.Models;
+
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 using SolutionArchitecture = ArchUnitNET.Domain.Architecture;
@@ -13,9 +16,15 @@ namespace Architecture.Tests
     /// Test:
     /// 1) Project references are correct between them.
     /// 2) Certain core libraries are used only by a specific project
+    /// 3) Other features reach the flow script through FlowScriptService, and its scanner and printer touch no database
     /// </summary>
     public sealed class LayerTests
     {
+        private const string FLOW_SCRIPT = @"^Business\.FlowScript(\..+)?$";
+        private const string INSIDE_FLOW_SCRIPT = @"^Business\.FlowScript\..+$";
+        private const string SCANNER_AND_PRINTER = @"^Business\.FlowScript\.(Import|Export)(\..+)?$";
+        private const string DATA_SERVICES = @"^Business\.Flows\.DataService(\..+)?$";
+
         private static readonly Assembly Core = Assembly.Load("Core");
         private static readonly Assembly DataAccess = Assembly.Load("DataAccess");
         private static readonly Assembly Business = Assembly.Load("Business");
@@ -117,6 +126,26 @@ namespace Architecture.Tests
                 .ToList();
 
             outside.ShouldBeEmpty();
+        }
+
+
+        // 3) The flow script
+        // The five other features still share move to Core with Diagnostic (TODO.md, Flow script).
+        [Fact]
+        public void Outside_the_flow_script_only_its_service_and_its_shared_types_are_used()
+        {
+            Types().That().DoNotResideInNamespaceMatching(FLOW_SCRIPT)
+                .Should().NotDependOnAny(Types().That().ResideInNamespaceMatching(INSIDE_FLOW_SCRIPT)
+                    .And().AreNot(typeof(FlowScriptSchema), typeof(SubFlowReference), typeof(DiscordBotReference), typeof(Diagnostic), typeof(DiagnosticMapper)))
+                .Check(Solution);
+        }
+
+        [Fact]
+        public void The_scanner_and_the_printer_never_touch_the_database()
+        {
+            Types().That().ResideInNamespaceMatching(SCANNER_AND_PRINTER)
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess).Or().ResideInNamespaceMatching(DATA_SERVICES))
+                .Check(Solution);
         }
     }
 }

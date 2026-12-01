@@ -10,12 +10,6 @@ namespace Business.Repository
     /// </summary>
     public interface IGitRepositoryService
     {
-        /// <summary>
-        /// A save changed this flow, so its files are written again once the saves go quiet. Never
-        /// waits and never throws, so a save cannot fail over it.
-        /// </summary>
-        void Changed(int flowId);
-
         /// <summary>Starts the repository, then writes each flow a save changes, until the app stops.</summary>
         Task StartBackgroundService(CancellationToken ct);
 

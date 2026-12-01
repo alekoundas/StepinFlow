@@ -137,6 +137,7 @@ namespace App
 
             // Repository.
             builder.Services.AddSingleton<IGitService, GitService>();
+            builder.Services.AddSingleton<FlowChangeQueue>();
             builder.Services.AddSingleton<IGitRepositoryService>(x => ActivatorUtilities.CreateInstance<GitRepositoryService>(x, PathHelper.GetRepositoryPath()));
             builder.Services.AddSingleton<IFlowRestoreService, FlowRestoreService>();
             builder.Services.AddSingleton<IBranchSwitchService, BranchSwitchService>();

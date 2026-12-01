@@ -5,7 +5,6 @@ using Business.Engine.History;
 using Business.Engine.Memory;
 using Business.Engine.Workers;
 using Business.FlowScript;
-using Business.FlowScript.Text;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
@@ -42,8 +41,8 @@ namespace Business.Tests.Engine
         {
             FakeAppSettingService settings = new FakeAppSettingService();
             EngineMemory memory = new EngineMemory(new FakeScreenshotService(), TimeProvider.System);
-            FlowScriptExporter exporter = new FlowScriptExporter(_database, new Printer());
-            ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), exporter, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
 
             return new ExecutionEngine(_database, _workers, memory, history, _broadcast, new FakeInputSimulatorService(), TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
         }

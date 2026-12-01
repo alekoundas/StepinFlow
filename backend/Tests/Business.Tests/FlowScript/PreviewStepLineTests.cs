@@ -1,6 +1,5 @@
 using Business.Flows.DataService;
 using Business.FlowScript;
-using Business.FlowScript.Text;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
@@ -13,16 +12,16 @@ namespace Business.Tests.FlowScript
     /// <summary>
     /// A step's form shows the line its step will be in the script, before the step is saved.
     /// </summary>
-    public sealed class FlowStepScriptLineServiceTests : IDisposable
+    public sealed class PreviewStepLineTests : IDisposable
     {
         private readonly TestDatabase _database = new TestDatabase();
         private readonly DataService _dataService;
-        private readonly FlowStepScriptLineService _service;
+        private readonly FlowScriptService _service;
 
-        public FlowStepScriptLineServiceTests()
+        public PreviewStepLineTests()
         {
             _dataService = TestDataService.For(_database);
-            _service = new FlowStepScriptLineService(_database, new Printer());
+            _service = new FlowScriptService(_database, _dataService);
         }
 
         public void Dispose()
@@ -44,7 +43,7 @@ namespace Business.Tests.FlowScript
 
             FlowStep move = new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_RELOCATE, Name = "Move", FlowStepReferenceId = findId, CodeComment = "Into the field\nbefore typing" };
 
-            FlowStepScriptLineDto line = await _service.WriteAsync(move, Ct);
+            FlowStepScriptLineDto line = await _service.PreviewStepLineAsync(move, Ct);
 
             Lines(line).ShouldBe(["# Into the field", "# before typing", "Move            to <[ Find the field ]>"]);
             line.ReferenceName.ShouldBe("Find the field");
@@ -55,7 +54,7 @@ namespace Business.Tests.FlowScript
         {
             FlowStep failure = new FlowStep { FlowStepType = FlowStepTypeEnum.FAILURE, Name = "Failure", CodeComment = "Behind the menu on a narrow window." };
 
-            FlowStepScriptLineDto line = await _service.WriteAsync(failure, Ct);
+            FlowStepScriptLineDto line = await _service.PreviewStepLineAsync(failure, Ct);
 
             Lines(line).ShouldBe(["# Behind the menu on a narrow window.", "Failure:"]);
         }
@@ -67,7 +66,7 @@ namespace Business.Tests.FlowScript
             using AppDbContext db = _database.CreateDbContext();
             Guid publicId = db.Flows.Single(x => x.Id == subFlowId).PublicId;
 
-            FlowStepScriptLineDto line = await _service.WriteAsync(new FlowStep { FlowStepType = FlowStepTypeEnum.SUB_FLOW, Name = "Sign in", SubFlowId = subFlowId }, Ct);
+            FlowStepScriptLineDto line = await _service.PreviewStepLineAsync(new FlowStep { FlowStepType = FlowStepTypeEnum.SUB_FLOW, Name = "Sign in", SubFlowId = subFlowId }, Ct);
 
             line.Script.ShouldEndWith($"<[ Sign in ]>   id <[ {publicId} ]>");
             line.SubFlowName.ShouldBe("Sign in");

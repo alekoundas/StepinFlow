@@ -14,12 +14,12 @@ namespace Business.Flows.DataService.DataHandlers
     /// </summary>
     public sealed class FlowTemplateDataService : BaseDataService
     {
-        private readonly IGitRepositoryService _gitRepositoryService;
+        private readonly FlowChangeQueue _flowChangeQueue;
 
-        public FlowTemplateDataService(IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, IGitRepositoryService gitRepositoryService)
+        public FlowTemplateDataService(IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, FlowChangeQueue flowChangeQueue)
             : base(dbContextFactory, flowValidationService)
         {
-            _gitRepositoryService = gitRepositoryService;
+            _flowChangeQueue = flowChangeQueue;
         }
 
 
@@ -41,7 +41,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             CopyPicture(dto, template);
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(template.FlowId);
+            _flowChangeQueue.Changed(template.FlowId);
 
             return ResultDto<FlowTemplate>.Success(template);
         }

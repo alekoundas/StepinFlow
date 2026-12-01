@@ -1,6 +1,7 @@
 using Business.Flows.DataService;
 using Business.Flows.DataService.DataHandlers;
 using Business.Flows.FlowValidationService;
+using Business.Repository;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,15 +13,15 @@ namespace Transport.Tests.Fakes
         public static DataService For(IDbContextFactory<AppDbContext> database)
         {
             FlowValidationService validation = new FlowValidationService(new FakeOcrService());
-            FakeGitRepositoryService repository = new FakeGitRepositoryService();
+            FlowChangeQueue changes = new FlowChangeQueue();
 
             return new DataService(
-                new FlowDataService(database, validation, repository),
-                new FlowStepDataService(database, validation, repository),
-                new FlowAreaDataService(database, validation, repository),
-                new FlowPointDataService(database, validation, repository),
-                new FlowInputDataService(database, validation, repository),
-                new FlowTemplateDataService(database, validation, repository),
+                new FlowDataService(database, validation, changes),
+                new FlowStepDataService(database, validation, changes),
+                new FlowAreaDataService(database, validation, changes),
+                new FlowPointDataService(database, validation, changes),
+                new FlowInputDataService(database, validation, changes),
+                new FlowTemplateDataService(database, validation, changes),
                 new DiscordBotDataService(database),
                 new ExecutionDataService(database));
         }

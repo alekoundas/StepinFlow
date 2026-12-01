@@ -5,18 +5,11 @@ using Core.Models.Dtos.Repository;
 
 namespace Business.Tests.Fakes
 {
-    /// <summary>Remembers which flows a save said it changed, and writes nothing.</summary>
+    /// <summary>Answers what a flow's version reads as, and writes nothing.</summary>
     public sealed class FakeGitRepositoryService : IGitRepositoryService
     {
-        public List<int> Changes { get; } = [];
-
         /// <summary>What a flow's version reads as. Null for a repository that cannot be read.</summary>
         public GitFlowVersion? Version { get; set; } = new GitFlowVersion { CommitSha = new string('a', 40) };
-
-        public void Changed(int flowId)
-        {
-            Changes.Add(flowId);
-        }
 
         public Task StartBackgroundService(CancellationToken ct)
         {

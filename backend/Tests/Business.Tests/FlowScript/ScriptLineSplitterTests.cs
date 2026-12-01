@@ -1,5 +1,5 @@
-using Business.FlowScript.Lexing;
-using Business.FlowScript.Models.Text;
+using Business.FlowScript.Import.Lexing;
+using Business.FlowScript.Models;
 
 namespace Business.Tests.FlowScript
 {

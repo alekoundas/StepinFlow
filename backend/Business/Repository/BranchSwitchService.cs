@@ -23,7 +23,8 @@ namespace Business.Repository
     /// executions.
     ///
     /// One transaction, so a flow that does not import leaves every flow, and the folder, as they
-    /// were. Apart from <see cref="GitRepositoryService"/> for the reason <see cref="FlowRestoreService"/> is.
+    /// were. Apart from <see cref="GitRepositoryService"/> because it asks the engine whether a flow is
+    /// executing, and the engine's history asks that service for each execution's commit.
     /// </summary>
     public sealed class BranchSwitchService : IBranchSwitchService
     {
@@ -32,23 +33,26 @@ namespace Business.Repository
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly DataService _dataService;
-        private readonly IFlowScriptImporter _importer;
+        private readonly IFlowScriptService _flowScriptService;
         private readonly IGitRepositoryService _gitRepositoryService;
+        private readonly FlowChangeQueue _flowChangeQueue;
         private readonly IExecutionEngine _executionEngine;
         private readonly IIpcBroadcastService _broadcast;
 
         public BranchSwitchService(
             IDbContextFactory<AppDbContext> dbContextFactory,
             DataService dataService,
-            IFlowScriptImporter importer,
+            IFlowScriptService flowScriptService,
             IGitRepositoryService gitRepositoryService,
+            FlowChangeQueue flowChangeQueue,
             IExecutionEngine executionEngine,
             IIpcBroadcastService broadcast)
         {
             _dbContextFactory = dbContextFactory;
             _dataService = dataService;
-            _importer = importer;
+            _flowScriptService = flowScriptService;
             _gitRepositoryService = gitRepositoryService;
+            _flowChangeQueue = flowChangeQueue;
             _executionEngine = executionEngine;
             _broadcast = broadcast;
         }
@@ -110,7 +114,7 @@ namespace Business.Repository
             List<FlowScriptSchema> schemas = new List<FlowScriptSchema>();
             foreach (GitFlowFiles flow in branchSwitch.Flows)
             {
-                FlowScriptSchema schema = _importer.Read(flow.Script, flow.Templates);
+                FlowScriptSchema schema = _flowScriptService.Read(flow.Script, flow.Templates);
 
                 Diagnostic? error = schema.Diagnostics.FirstOrDefault(x => x.Severity == DiagnosticSeverityEnum.ERROR);
                 if (error != null)
@@ -155,7 +159,7 @@ namespace Business.Repository
 
             // Written once the folder is let go. Each is already as the branch has it, so nothing changes.
             foreach (RepositoryBranchSwitchFlowDto imported in imports)
-                _gitRepositoryService.Changed(imported.FlowId!.Value);
+                _flowChangeQueue.Changed(imported.FlowId!.Value);
 
             return ResultDto<bool>.Success(true);
         }

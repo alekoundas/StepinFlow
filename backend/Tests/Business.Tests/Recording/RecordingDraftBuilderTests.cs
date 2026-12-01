@@ -1,8 +1,8 @@
 using System.Drawing;
 using Business.FlowScript;
+using Business.FlowScript.Export;
+using Business.FlowScript.Import;
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Recording.Draft;
 using Business.Recording.Draft.Actions;
 using Business.Tests.Fakes;
@@ -745,14 +745,14 @@ namespace Business.Tests.Recording
             foreach (FlowStep notify in draft.Steps.Where(x => x.DiscordBotId != null))
                 draft.DiscordBots[notify] = new DiscordBotReference { Name = "Alerts" };
 
-            string script = new Printer().Write(draft);
+            string script = Printer.Write(draft);
             Dictionary<string, byte[]> pictures = draft.Steps
                 .SelectMany(x => x.FlowStepTemplates)
                 .Select(x => x.FlowTemplate)
                 .ToDictionary(x => x.Name, x => x.TemplateImage ?? [1]);
 
             using TestDatabase database = new TestDatabase();
-            FlowScriptImportResultDto imported = await new FlowScriptImporter(new Scanner(), TestDataService.For(database)).ImportTextAsync(script, pictures, Ct);
+            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database)).ImportTextAsync(script, pictures, Ct);
 
             imported.IsSuccess.ShouldBeTrue(script);
             imported.Validation.ShouldNotBeNull().Issues
@@ -947,8 +947,8 @@ namespace Business.Tests.Recording
             foreach (FlowStep notify in draft.Steps.Where(x => x.DiscordBotId != null))
                 draft.DiscordBots[notify] = new DiscordBotReference { Name = "Alerts" };
 
-            string script = new Printer().Write(draft);
-            FlowScriptSchema read = new Scanner().Read(script);
+            string script = Printer.Write(draft);
+            FlowScriptSchema read = Scanner.Read(script);
 
             // A check followed straight by a search leaves its Success branch empty, and a read its
             // Failure branch, which a script does not write and an import adds back
@@ -963,7 +963,7 @@ namespace Business.Tests.Recording
             read.DiscordBots.Values.Select(x => x.Name).ShouldBe(["Alerts", "Alerts", "Alerts", "Alerts"], script);
             script.ShouldContain("through <[ Alerts ]>   with result of <[ Check Total 120 ]>");
             script.ShouldContain("through <[ Alerts ]>   with result of <[ Read Gold ]>");
-            new Printer().Write(read).ShouldBe(script);
+            Printer.Write(read).ShouldBe(script);
         }
     }
 }

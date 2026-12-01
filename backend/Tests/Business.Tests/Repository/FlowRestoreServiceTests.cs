@@ -1,6 +1,4 @@
 using Business.FlowScript;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Repository;
 using Business.Tests.Fakes;
 using Core.Enums;
@@ -30,9 +28,8 @@ namespace Business.Tests.Repository
         {
             Directory.CreateDirectory(_path);
 
-            Printer printer = new Printer();
-            FlowScriptExporter exporter = new FlowScriptExporter(_database, printer);
-            _repository = new GitRepositoryService(_database, exporter, _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
         }
 
         public void Dispose()
@@ -46,9 +43,9 @@ namespace Business.Tests.Repository
 
         private FlowRestoreService Restore()
         {
-            FlowScriptImporter importer = new FlowScriptImporter(new Scanner(), TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
 
-            return new FlowRestoreService(_repository, importer, new FakeIpcBroadcastService());
+            return new FlowRestoreService(_repository, flowScriptService, new FakeIpcBroadcastService());
         }
 
         private string PathOf(params string[] parts)

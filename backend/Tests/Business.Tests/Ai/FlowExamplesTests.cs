@@ -1,7 +1,7 @@
 using Business.Ai.AiDocuments;
 using Business.FlowScript;
+using Business.FlowScript.Import;
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
@@ -44,7 +44,7 @@ namespace Business.Tests.Ai
 
             foreach (string fence in fences)
             {
-                FlowScriptSchema schema = new Scanner().Read(FlowExamples.ScriptOf(text, fence));
+                FlowScriptSchema schema = Scanner.Read(FlowExamples.ScriptOf(text, fence));
 
                 List<string> said = schema.Diagnostics.Select(x => $"{fence} line {x.Line}: {x.Severity} {x.Code} {x.Message}").ToList();
                 said.ShouldBeEmpty();
@@ -61,13 +61,13 @@ namespace Business.Tests.Ai
             using TestDatabase database = new TestDatabase();
             string script = FlowExamples.ScriptOf(AiDocumentsReader.ReadDocument(document), FlowExamples.FINISHED);
 
-            Dictionary<string, byte[]> pictures = new Scanner().Read(script).Steps
+            Dictionary<string, byte[]> pictures = Scanner.Read(script).Steps
                 .SelectMany(x => x.FlowStepTemplates)
                 .Select(x => x.FlowTemplate.Name)
                 .Distinct()
                 .ToDictionary(x => x, x => new byte[] { 1 });
 
-            FlowScriptImportResultDto imported = await new FlowScriptImporter(new Scanner(), TestDataService.For(database)).ImportTextAsync(script, pictures, Ct);
+            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database)).ImportTextAsync(script, pictures, Ct);
 
             imported.IsSuccess.ShouldBeTrue();
             imported.Warnings.ShouldBeEmpty();
@@ -100,7 +100,8 @@ namespace Business.Tests.Ai
         [Fact]
         public void A_recording_s_words_are_shown_how_a_finished_flow_names_its_searches()
         {
-            string words = FlowExamples.WordsOf(FlowExamples.WEBSITE);
+            FlowScriptSchema example = Scanner.Read(FlowExamples.ScriptOf(AiDocumentsReader.ReadDocument(FlowExamples.WEBSITE), FlowExamples.FINISHED));
+            string words = FlowExamples.WordsOf(example);
 
             words.ShouldContain("- Read the price: The price changes from one execution to the next");
             words.ShouldContain("Not found: no crude oil price was shown within 10 seconds");

@@ -1,12 +1,11 @@
 using Business.FlowScript.Catalogs;
-using Business.FlowScript.Diagnostics;
-using Business.FlowScript.Lexing;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Export;
+using Business.FlowScript.Export.Writers.Header;
+using Business.FlowScript.Export.Writers.Steps;
+using Business.FlowScript.Import;
+using Business.FlowScript.Import.Lexing;
 using Business.FlowScript.Models;
-using Business.FlowScript.Models.Text;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
-using Business.FlowScript.Text.Header;
-using Business.FlowScript.Text.Steps;
 using Core.Enums;
 using Core.Models.Database;
 
@@ -20,7 +19,7 @@ namespace Business.Tests.FlowScript
     {
         private static FlowScriptSchema Read(string body)
         {
-            return new Scanner().Read("Flow: Test\n" + body);
+            return Scanner.Read("Flow: Test\n" + body);
         }
 
         [Fact]
@@ -32,23 +31,19 @@ namespace Business.Tests.FlowScript
             {
                 // The catalogue also holds the smaller vocabularies - a title match, a scroll
                 // direction - which are not steps and have their own tests below.
-                FlowStepTypeEnum? type = keyword.As<FlowStepTypeEnum>();
-                if (type == null)
+                if (keyword.Type is not FlowStepTypeEnum type)
                     continue;
 
-                FlowStep step = new FlowStep { FlowStepType = type.Value };
+                FlowStep step = new FlowStep { FlowStepType = type };
 
-                SearchModeEnum? searchMode = keyword.As<SearchModeEnum>();
-                if (searchMode != null)
-                    step.SearchMode = searchMode.Value;
+                if (keyword.Modifier is SearchModeEnum searchMode)
+                    step.SearchMode = searchMode;
 
-                KeyboardInputTypeEnum? keyboardInputType = keyword.As<KeyboardInputTypeEnum>();
-                if (keyboardInputType != null)
-                    step.KeyboardInputType = keyboardInputType.Value;
+                if (keyword.Modifier is KeyboardInputTypeEnum keyboardInputType)
+                    step.KeyboardInputType = keyboardInputType;
 
-                ShellCommandModeEnum? shellCommandMode = keyword.As<ShellCommandModeEnum>();
-                if (shellCommandMode != null)
-                    step.ShellCommandMode = shellCommandMode.Value;
+                if (keyword.Modifier is ShellCommandModeEnum shellCommandMode)
+                    step.ShellCommandMode = shellCommandMode;
 
                 string line = Printer.StepWriter(step, new FlowScriptSchema()).Write();
                 ScriptToken first = ScriptTokenizer.Tokenize(ScriptLineSplitter.Split(line).Single())[0];

@@ -1,5 +1,4 @@
 using Business.FlowScript;
-using Business.FlowScript.Text;
 using Business.Repository;
 using Business.Tests.Fakes;
 using Core.Enums;
@@ -20,6 +19,7 @@ namespace Business.Tests.Repository
         private readonly string _path = Path.Combine(Path.GetTempPath(), "stepinflow-repository-" + Guid.NewGuid().ToString("N")[..8]);
         private readonly FakeGitService _git = new FakeGitService();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
+        private readonly FlowChangeQueue _changes = new FlowChangeQueue();
 
         public GitRepositoryServiceWriteTests()
         {
@@ -36,10 +36,9 @@ namespace Business.Tests.Repository
 
         private GitRepositoryService Service()
         {
-            Printer printer = new Printer();
-            FlowScriptExporter exporter = new FlowScriptExporter(_database, printer);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
 
-            return new GitRepositoryService(_database, exporter, _git, new FakeAppSettingService(), _broadcast, TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
+            return new GitRepositoryService(_database, flowScriptService, _changes, _git, new FakeAppSettingService(), _broadcast, TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
         }
 
         // Polls, since the service writes on a loop of its own. Fails after five seconds.
@@ -303,8 +302,8 @@ namespace Business.Tests.Repository
             await EventuallyAsync(HasBroadcast);
 
             int flowId = SeedFlow("Login");
-            service.Changed(flowId);
-            service.Changed(flowId);
+            _changes.Changed(flowId);
+            _changes.Changed(flowId);
 
             await EventuallyAsync(() => File.Exists(PathOf("Login.sflw")));
 

@@ -16,12 +16,12 @@ namespace Business.Flows.DataService.DataHandlers
     {
         private const string NAME_MISSING = "An input needs a name: the steps type it as {{name}}.";
 
-        private readonly IGitRepositoryService _gitRepositoryService;
+        private readonly FlowChangeQueue _flowChangeQueue;
 
-        public FlowInputDataService(IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, IGitRepositoryService gitRepositoryService)
+        public FlowInputDataService(IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, FlowChangeQueue flowChangeQueue)
             : base(dbContextFactory, flowValidationService)
         {
-            _gitRepositoryService = gitRepositoryService;
+            _flowChangeQueue = flowChangeQueue;
         }
 
 
@@ -47,7 +47,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             dbContext.FlowInputs.Add(input);
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(input.FlowId);
+            _flowChangeQueue.Changed(input.FlowId);
 
             return ResultDto<int>.Success(input.Id);
         }
@@ -85,7 +85,7 @@ namespace Business.Flows.DataService.DataHandlers
             }
 
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(input.FlowId);
+            _flowChangeQueue.Changed(input.FlowId);
 
             return ResultDto<FlowInput>.Success(input);
         }
@@ -100,7 +100,7 @@ namespace Business.Flows.DataService.DataHandlers
             if (count <= 0 || flowId == null)
                 return ResultDto<bool>.Failure("Entity doesnt exist in the Database!");
 
-            _gitRepositoryService.Changed(flowId.Value);
+            _flowChangeQueue.Changed(flowId.Value);
 
             return ResultDto<bool>.Success(true);
         }

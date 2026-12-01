@@ -1,6 +1,6 @@
+using Business.FlowScript.Export;
+using Business.FlowScript.Import;
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Recording.Generation;
 using Core.Enums;
 using Core.Models.Database;
@@ -58,7 +58,7 @@ namespace Business.Tests.Recording
 
         private static FlowScriptSchema Read(string steps)
         {
-            FlowScriptSchema schema = new Scanner().Read(HEADER + steps);
+            FlowScriptSchema schema = Scanner.Read(HEADER + steps);
             schema.IsValid.ShouldBeTrue(string.Join("\n", schema.Diagnostics.Select(x => $"{x.Line}: {x.Message}")));
 
             return schema;
@@ -137,7 +137,7 @@ namespace Business.Tests.Recording
         public void The_Check_page_is_told_its_line_and_what_it_sits_under()
         {
             FlowScriptSchema answer = Read(REMOVE_CHECK);
-            string script = new Printer().Write(answer);
+            string script = Printer.Write(answer);
 
             ProposedCheckDto proposed = ProposedChecks.ToDtos(ProposedChecks.Find(Read(ADD_TO_CART), answer, []), script, ["Remove"]).ShouldHaveSingleItem();
 
@@ -155,7 +155,7 @@ namespace Business.Tests.Recording
 
             ProposedChecks.Drop(flow, "Cart shows Remove").ShouldBeNull();
 
-            FlowScriptSchema dropped = new Scanner().Read(new Printer().Write(flow));
+            FlowScriptSchema dropped = Scanner.Read(Printer.Write(flow));
             dropped.IsValid.ShouldBeTrue();
             dropped.Steps.ShouldNotContain(x => x.Name == "Cart shows Remove");
             dropped.Steps.ShouldNotContain(x => x.Message == "the item never went into the cart");

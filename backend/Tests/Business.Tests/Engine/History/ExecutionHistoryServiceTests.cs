@@ -1,6 +1,5 @@
 using Business.Engine.History;
 using Business.FlowScript;
-using Business.FlowScript.Text;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
@@ -37,9 +36,9 @@ namespace Business.Tests.Engine.History
 
         private ExecutionHistoryService History()
         {
-            FlowScriptExporter exporter = new FlowScriptExporter(_database, new Printer());
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
 
-            return new ExecutionHistoryService(_database, _settings, _repository, exporter, _time, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
+            return new ExecutionHistoryService(_database, _settings, _repository, flowScriptService, _time, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
         }
 
         private async Task<int> StartAsync(ExecutionHistoryService history, ExecutionHistoryLevelEnum historyLevel)

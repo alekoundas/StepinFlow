@@ -14,12 +14,12 @@ namespace Business.Flows.DataService.DataHandlers
     /// </summary>
     public sealed class FlowStepDataService : BaseDataService
     {
-        private readonly IGitRepositoryService _gitRepositoryService;
+        private readonly FlowChangeQueue _flowChangeQueue;
 
-        public FlowStepDataService(IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, IGitRepositoryService gitRepositoryService)
+        public FlowStepDataService(IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, FlowChangeQueue flowChangeQueue)
             : base(dbContextFactory, flowValidationService)
         {
-            _gitRepositoryService = gitRepositoryService;
+            _flowChangeQueue = flowChangeQueue;
         }
 
 
@@ -36,7 +36,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             ResultDto<int> created = await CreateAsync(dbContext, step, templates, ct);
             if (created.IsSuccess)
-                _gitRepositoryService.Changed(step.RootId);
+                _flowChangeQueue.Changed(step.RootId);
 
             return created;
         }
@@ -92,7 +92,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             await dbContext.SaveChangesAsync(ct);
             await FlowTemplateDataService.RemoveUnusedAsync(dbContext, step.RootId, ct);
-            _gitRepositoryService.Changed(step.RootId);
+            _flowChangeQueue.Changed(step.RootId);
 
             return ResultDto<FlowStep>.Success(step);
         }
@@ -115,7 +115,7 @@ namespace Business.Flows.DataService.DataHandlers
             step.IsDisabled = dto.IsDisabled;
 
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(step.RootId);
+            _flowChangeQueue.Changed(step.RootId);
 
             return ResultDto<bool>.Success(true);
         }
@@ -137,7 +137,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             await dbContext.FlowSteps.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
             await FlowTemplateDataService.RemoveUnusedAsync(dbContext, rootId.Value, ct);
-            _gitRepositoryService.Changed(rootId.Value);
+            _flowChangeQueue.Changed(rootId.Value);
 
             return ResultDto<bool>.Success(true);
         }
@@ -153,7 +153,7 @@ namespace Business.Flows.DataService.DataHandlers
             // The root flow's id, on success.
             ResultDto<int> inserted = await InsertTreeAsync(dbContext, flowId, parentFlowStepId, targetIndex, steps, inputs, ct);
             if (inserted.IsSuccess)
-                _gitRepositoryService.Changed(inserted.Data);
+                _flowChangeQueue.Changed(inserted.Data);
 
             return inserted;
         }
@@ -207,7 +207,7 @@ namespace Business.Flows.DataService.DataHandlers
             if (!inserted.IsSuccess)
                 return inserted;
 
-            _gitRepositoryService.Changed(sourceRootId.Value);
+            _flowChangeQueue.Changed(sourceRootId.Value);
 
             return ResultDto<int>.Success(source.Id);
         }
@@ -312,7 +312,7 @@ namespace Business.Flows.DataService.DataHandlers
             ClearBrokenReferences(steps, brokenReferences);
 
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(moved.RootId);
+            _flowChangeQueue.Changed(moved.RootId);
 
             return ResultDto<bool>.Success(true);
         }

@@ -1,7 +1,7 @@
 using Business.Ai.Providers;
+using Business.FlowScript.Export;
+using Business.FlowScript.Import;
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Recording.Draft;
 using Business.Recording.Draft.Models;
 using Business.Recording.Generation;
@@ -172,8 +172,8 @@ namespace Business.Tests.Recording
             schema.Steps.Where(x => x.ParentFlowStep == success && x.FlowStepType == FlowStepTypeEnum.SEARCH_IMAGE).OrderBy(x => x.OrderNumber).Select(x => x.Name)
                 .ShouldBe(["Find Open Menu", "Find Logout"]);
 
-            string script = new Printer().Write(schema);
-            new Scanner().Read(script).Diagnostics.ShouldBeEmpty(script);
+            string script = Printer.Write(schema);
+            Scanner.Read(script).Diagnostics.ShouldBeEmpty(script);
         }
 
         [Fact]
@@ -229,8 +229,8 @@ namespace Business.Tests.Recording
             List<string> appeared = _recording.ScreenChanges.SelectMany(x => x.Appeared).ToList();
             checkWords.ShouldAllBe(x => appeared.Any(y => y.Contains(x, StringComparison.OrdinalIgnoreCase)));
 
-            string script = new Printer().Write(draft.Lay());
-            new Scanner().Read(script).Diagnostics.ShouldBeEmpty(script);
+            string script = Printer.Write(draft.Lay());
+            Scanner.Read(script).Diagnostics.ShouldBeEmpty(script);
         }
 
 

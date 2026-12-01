@@ -3,12 +3,11 @@ using System.Reflection;
 
 using Business.FlowScript;
 using Business.FlowScript.Catalogs;
-using Business.FlowScript.Diagnostics;
-using Business.FlowScript.Lexing;
+using Business.FlowScript.Enums;
+using Business.FlowScript.Export;
+using Business.FlowScript.Import;
+using Business.FlowScript.Import.Lexing;
 using Business.FlowScript.Models;
-using Business.FlowScript.Models.Text;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Tests.Fakes;
 using Core.Catalogs;
 using Core.Enums;
@@ -82,7 +81,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void It_reads_without_a_single_diagnostic()
         {
-            FlowScriptSchema schema = new Scanner().Read(Golden());
+            FlowScriptSchema schema = Scanner.Read(Golden());
 
             schema.Diagnostics.Select(x => $"line {x.Line}: {x.Message}").ShouldBeEmpty();
         }
@@ -90,7 +89,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void Reading_and_printing_it_gives_back_every_character()
         {
-            string printed = new Printer().Write(new Scanner().Read(Golden()));
+            string printed = Printer.Write(Scanner.Read(Golden()));
 
             ApprovedFile.ShouldMatch(printed, GOLDEN);
         }
@@ -109,8 +108,8 @@ namespace Business.Tests.FlowScript
             FlowScriptImportResultDto first = await ImportGoldenAsync();
             ScriptRows before = await ScriptRows.LoadAsync(_database, first.FlowId);
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(first.FlowId, Path.Combine(_folder, "out"), Ct);
-            FlowScriptImportResultDto second = await Importer().ImportAsync(exported.ScriptPath, Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(first.FlowId, Path.Combine(_folder, "out"), Ct);
+            FlowScriptImportResultDto second = await Service().ImportAsync(exported.ScriptPath, Ct);
             ScriptRows after = await ScriptRows.LoadAsync(_database, second.FlowId);
 
             second.FlowId.ShouldBe(first.FlowId);
@@ -135,7 +134,7 @@ namespace Business.Tests.FlowScript
         {
             FlowScriptImportResultDto imported = await ImportGoldenAsync();
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(imported.FlowId, Path.Combine(_folder, "out"), Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(imported.FlowId, Path.Combine(_folder, "out"), Ct);
 
             foreach ((string name, byte[] bytes) in Pictures())
                 (await File.ReadAllBytesAsync(Path.Combine(exported.TemplateFolderPath, name), Ct)).ShouldBe(bytes, name);
@@ -351,7 +350,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void Every_step_type_that_branches_is_in_it_with_both_branches()
         {
-            FlowScriptSchema schema = new Scanner().Read(Golden());
+            FlowScriptSchema schema = Scanner.Read(Golden());
 
             foreach (FlowStepTypeEnum type in Enum.GetValues<FlowStepTypeEnum>().Where(TreeStepHelper.HasBranchChildren))
             {
@@ -429,14 +428,9 @@ namespace Business.Tests.FlowScript
                 .ToList();
         }
 
-        private FlowScriptExporter Exporter()
+        private FlowScriptService Service()
         {
-            return new FlowScriptExporter(_database, new Printer());
-        }
-
-        private FlowScriptImporter Importer()
-        {
-            return new FlowScriptImporter(new Scanner(), TestDataService.For(_database));
+            return new FlowScriptService(_database, TestDataService.For(_database));
         }
 
         // Every picture but the one the file lets go without. They are only as much of a png as the importer reads.
@@ -472,7 +466,7 @@ namespace Business.Tests.FlowScript
             string scriptPath = Path.Combine(_folder, "in", "Golden flow.sflw");
             await File.WriteAllTextAsync(scriptPath, Golden(), Ct);
 
-            FlowScriptImportResultDto imported = await Importer().ImportAsync(scriptPath, Ct);
+            FlowScriptImportResultDto imported = await Service().ImportAsync(scriptPath, Ct);
             imported.IsSuccess.ShouldBeTrue(string.Join("; ", imported.Errors.Select(x => $"line {x.Line}: {x.Message}")));
 
             return imported;
@@ -487,17 +481,17 @@ namespace Business.Tests.FlowScript
 
         private async Task<string> ExportAsync(int flowId)
         {
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(flowId, Path.Combine(_folder, "out"), Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(flowId, Path.Combine(_folder, "out"), Ct);
 
             return await File.ReadAllTextAsync(exported.ScriptPath, Ct);
         }
 
         private async Task<string> ImportThenRenderAsync(string script)
         {
-            FlowScriptImportResultDto imported = await Importer().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
+            FlowScriptImportResultDto imported = await Service().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
             imported.IsSuccess.ShouldBeTrue(string.Join("; ", imported.Errors.Select(x => $"line {x.Line}: {x.Message}")));
 
-            string rendered = await Exporter().RenderAsync(imported.FlowId, Ct);
+            string rendered = await Service().RenderAsync(imported.FlowId, Ct);
 
             return rendered.ReplaceLineEndings("\n");
         }

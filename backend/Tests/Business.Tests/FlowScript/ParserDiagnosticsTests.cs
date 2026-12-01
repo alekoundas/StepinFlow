@@ -1,8 +1,8 @@
 using Business.FlowScript.Catalogs;
 using Business.FlowScript.Diagnostics;
-using Business.FlowScript.Models.Text;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
+using Business.FlowScript.Export;
+using Business.FlowScript.Import;
+using Business.FlowScript.Models;
 using Core.Enums;
 
 namespace Business.Tests.FlowScript
@@ -87,7 +87,7 @@ namespace Business.Tests.FlowScript
 
         private static List<Diagnostic> Read(string script)
         {
-            return new Scanner().Read(script).Diagnostics;
+            return Scanner.Read(script).Diagnostics;
         }
 
         [Theory]
@@ -106,7 +106,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_word_left_over_on_any_line_is_reported()
         {
-            string[] lines = new Printer().Write(SampleFlow.Build()).Split('\n');
+            string[] lines = Printer.Write(SampleFlow.Build()).Split('\n');
             List<string> silent = new List<string>();
 
             for (int i = 0; i < lines.Length; i++)
@@ -118,7 +118,7 @@ namespace Business.Tests.FlowScript
                 string[] changed = (string[])lines.Clone();
                 changed[i] = line + " extra";
 
-                if (!new Scanner().Read(string.Join('\n', changed)).Diagnostics.Any(x => x.Line == i + 1))
+                if (!Scanner.Read(string.Join('\n', changed)).Diagnostics.Any(x => x.Line == i + 1))
                     silent.Add(line);
             }
 
@@ -228,7 +228,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_file_without_the_script_language_line_is_read_as_now()
         {
-            new Scanner().Read(Header + "Steps:\nWait 800ms").ScriptLanguageVersion.ShouldBe(1);
+            Scanner.Read(Header + "Steps:\nWait 800ms").ScriptLanguageVersion.ShouldBe(1);
         }
 
         [Fact]
@@ -266,7 +266,7 @@ namespace Business.Tests.FlowScript
         public void Every_step_keyword_has_a_parser()
         {
             foreach (ScriptKeyword keyword in ScriptKeywordCatalog.All.Where(x => x.Type is FlowStepTypeEnum))
-                Should.NotThrow(() => new Scanner().Read(Header + "Steps:\n" + keyword.Text), keyword.Text);
+                Should.NotThrow(() => Scanner.Read(Header + "Steps:\n" + keyword.Text), keyword.Text);
         }
 
         [Fact]

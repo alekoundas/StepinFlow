@@ -1,10 +1,8 @@
-using Business.FlowScript.Diagnostics;
+using Business.FlowScript.Export;
+using Business.FlowScript.Import;
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Core.Enums;
 using Core.Models.Database;
-
 
 namespace Business.Tests.FlowScript
 {
@@ -14,12 +12,12 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void Printing_what_was_read_gives_back_the_same_bytes()
         {
-            string first = new Printer().Write(SampleFlow.Build());
+            string first = Printer.Write(SampleFlow.Build());
 
-            FlowScriptSchema schema = new Scanner().Read(first);
+            FlowScriptSchema schema = Scanner.Read(first);
             schema.Diagnostics.ShouldBeEmpty();
 
-            new Printer().Write(schema).ShouldBe(first);
+            Printer.Write(schema).ShouldBe(first);
         }
 
         // The round trip proves the printer and the parser agree, not that either is right: a line
@@ -27,7 +25,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void The_sample_flow_prints_as_approved()
         {
-            ApprovedFile.ShouldMatch(new Printer().Write(SampleFlow.Build()), "SampleFlow");
+            ApprovedFile.ShouldMatch(Printer.Write(SampleFlow.Build()), "SampleFlow");
         }
 
         // Nothing inside <[ ]> is escaped, so quotes, backslashes and paths come back as they went out.
@@ -46,7 +44,7 @@ namespace Business.Tests.FlowScript
             };
             source.Steps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.NOTIFY, Message = message });
 
-            FlowScriptSchema schema = new Scanner().Read(new Printer().Write(source));
+            FlowScriptSchema schema = Scanner.Read(Printer.Write(source));
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().Message.ShouldBe(message);
@@ -65,7 +63,7 @@ namespace Business.Tests.FlowScript
             };
             source.Steps.AddRange([check, success, failure]);
 
-            FlowScriptSchema schema = new Scanner().Read(new Printer().Write(source));
+            FlowScriptSchema schema = Scanner.Read(Printer.Write(source));
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Select(x => x.FlowStepType).ShouldBe([FlowStepTypeEnum.SEARCH_IMAGE, FlowStepTypeEnum.SUCCESS]);
@@ -90,7 +88,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_launch_a_command_and_a_sub_flow_carry_their_names()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + Named);
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + Named);
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Where(x => x.FlowStepType == FlowStepTypeEnum.SYSTEM_COMMAND || x.FlowStepType == FlowStepTypeEnum.SUB_FLOW)
@@ -103,7 +101,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_check_reads_a_command_by_its_name_and_a_notify_reports_a_step_by_its()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + Named);
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + Named);
 
             schema.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.CHECK_VALUE).FlowStepReference.ShouldBeSameAs(schema.Steps.Single(x => x.Name == "Read it"));
             schema.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.NOTIFY).FlowStepReference.ShouldBeSameAs(schema.Steps.Single(x => x.Name == "Has it"));
@@ -112,40 +110,40 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void The_names_and_the_reported_step_print_back_as_they_were_read()
         {
-            string printed = new Printer().Write(new Scanner().Read(LanguageLine(WithArea) + Named));
+            string printed = Printer.Write(Scanner.Read(LanguageLine(WithArea) + Named));
 
             printed.ShouldContain("with result of <[ Has it ]>");
-            new Printer().Write(new Scanner().Read(printed)).ShouldBe(printed);
+            Printer.Write(Scanner.Read(printed)).ShouldBe(printed);
         }
 
         // A word ahead of the line the step is written as anyway.
         [Fact]
         public void A_disabled_step_reads_and_prints_as_the_word_before_its_line()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + "Disabled Wait            800ms");
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + "Disabled Wait            800ms");
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().ShouldSatisfyAllConditions(
                 x => x.FlowStepType.ShouldBe(FlowStepTypeEnum.WAIT),
                 x => x.WaitForMilliseconds.ShouldBe(800),
                 x => x.IsDisabled.ShouldBeTrue());
-            new Printer().Write(schema).ShouldContain("Disabled Wait            800ms");
+            Printer.Write(schema).ShouldContain("Disabled Wait            800ms");
         }
 
         [Fact]
         public void A_step_with_no_word_before_its_line_is_enabled()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + "Wait            800ms");
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + "Wait            800ms");
 
             schema.Steps.Single().IsDisabled.ShouldBeFalse();
-            new Printer().Write(schema).ShouldNotContain("Disabled");
+            Printer.Write(schema).ShouldNotContain("Disabled");
         }
 
         // The five seconds a close waits unless told otherwise, and no force, are written as nothing.
         [Fact]
         public void A_close_with_neither_a_timeout_nor_force_reads_and_prints_as_just_its_window()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + "Close Window    <[ Close it ]>   <[ App ]>");
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + "Close Window    <[ Close it ]>   <[ App ]>");
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().ShouldSatisfyAllConditions(
@@ -154,7 +152,7 @@ namespace Business.Tests.FlowScript
                 x => x.FlowArea!.Name.ShouldBe("App"),
                 x => x.TimeoutMilliseconds.ShouldBe(0),
                 x => x.IsCloseForced.ShouldBeFalse());
-            string printed = new Printer().Write(schema);
+            string printed = Printer.Write(schema);
             printed.ShouldContain("Close Window    <[ Close it ]>   <[ App ]>");
             printed.ShouldNotContain("timeout");
             printed.ShouldNotContain("then force");
@@ -166,11 +164,11 @@ namespace Business.Tests.FlowScript
         public void A_wait_for_an_image_says_by_its_keyword_whether_it_waits_until_still(string keyword, SearchModeEnum mode)
         {
             string line = keyword + "  <[ Given ]>   in <[ App ]>   timeout 1ms";
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + line);
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + line);
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().SearchMode.ShouldBe(mode);
-            new Printer().Write(schema).ShouldContain(line + Environment.NewLine);
+            Printer.Write(schema).ShouldContain(line + Environment.NewLine);
         }
 
         // The name comes first, because a check or typed text reads a command by it.
@@ -186,13 +184,13 @@ namespace Business.Tests.FlowScript
         [InlineData("Close Window    <[ App ]>")]
         public void A_line_without_its_name_is_refused(string line)
         {
-            new Scanner().Read(WithArea + line).Diagnostics.ShouldNotBeEmpty();
+            Scanner.Read(WithArea + line).Diagnostics.ShouldNotBeEmpty();
         }
 
         [Fact]
         public void A_quote_before_opens_is_the_steps_name()
         {
-            FlowStep launch = new Scanner().Read(WithArea + "Launch          <[ Open it ]>   opens <[ App ]>").Steps.Single();
+            FlowStep launch = Scanner.Read(WithArea + "Launch          <[ Open it ]>   opens <[ App ]>").Steps.Single();
 
             (launch.Name, launch.FlowArea?.Name, launch.ShellArguments).ShouldBe(("Open it", "App", string.Empty));
         }
@@ -226,8 +224,8 @@ namespace Business.Tests.FlowScript
         [InlineData("\n", "Notify          <[  ]>  <[  ]>")]
         public void A_notify_of_several_lines_is_a_quote_for_each_and_comes_back_line_for_line(string message, string line)
         {
-            string printed = new Printer().Write(Saved(new FlowStep { FlowStepType = FlowStepTypeEnum.NOTIFY, Message = message }));
-            FlowScriptSchema schema = new Scanner().Read(printed);
+            string printed = Printer.Write(Saved(new FlowStep { FlowStepType = FlowStepTypeEnum.NOTIFY, Message = message }));
+            FlowScriptSchema schema = Scanner.Read(printed);
 
             printed.ShouldContain(line);
             schema.Diagnostics.ShouldBeEmpty();
@@ -237,7 +235,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_notify_saved_with_windows_line_endings_comes_back_with_one_kind()
         {
-            FlowScriptSchema schema = new Scanner().Read(new Printer().Write(Saved(new FlowStep { FlowStepType = FlowStepTypeEnum.NOTIFY, Message = "first\r\nsecond" })));
+            FlowScriptSchema schema = Scanner.Read(Printer.Write(Saved(new FlowStep { FlowStepType = FlowStepTypeEnum.NOTIFY, Message = "first\r\nsecond" })));
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().Message.ShouldBe("first\nsecond");
@@ -246,7 +244,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_notify_of_several_lines_still_takes_a_reported_step()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + "Shell           <[ Read it ]>   <[ echo 1 ]>\n Success:\n  Notify          <[ first ]>  <[ second ]>   with result of <[ Read it ]>\n");
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + "Shell           <[ Read it ]>   <[ echo 1 ]>\n Success:\n  Notify          <[ first ]>  <[ second ]>   with result of <[ Read it ]>\n");
 
             schema.Diagnostics.ShouldBeEmpty();
             FlowStep notify = schema.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.NOTIFY);
@@ -260,7 +258,7 @@ namespace Business.Tests.FlowScript
         public void A_notify_names_a_bot_the_header_lists_and_prints_it_back_ahead_of_the_result()
         {
             string line = "Notify          <[ first ]>  <[ second ]>   through <[ Alerts ]>   with result of <[ Read it ]>";
-            FlowScriptSchema schema = new Scanner().Read(WithBots("Alerts") + "Shell           <[ Read it ]>   <[ echo 1 ]>\n Success:\n  " + line + "\n");
+            FlowScriptSchema schema = Scanner.Read(WithBots("Alerts") + "Shell           <[ Read it ]>   <[ echo 1 ]>\n Success:\n  " + line + "\n");
 
             schema.Diagnostics.ShouldBeEmpty();
             FlowStep notify = schema.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.NOTIFY);
@@ -269,7 +267,7 @@ namespace Business.Tests.FlowScript
                 x => x.Name.ShouldBe("Alerts"),
                 x => x.Line.ShouldBe(9));
 
-            string printed = new Printer().Write(schema).ReplaceLineEndings("\n");
+            string printed = Printer.Write(schema).ReplaceLineEndings("\n");
             printed.ShouldContain("\nDiscord Bots:\n  <[ Alerts ]>\n\nSteps:\n");
             printed.ShouldContain(line);
         }
@@ -278,13 +276,13 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void Notify_steps_through_one_bot_share_its_header_line()
         {
-            FlowScriptSchema schema = new Scanner().Read(WithBots("Alerts") + "Notify          <[ first ]>   through <[ Alerts ]>\nNotify          <[ second ]>   through <[ alerts ]>\n");
+            FlowScriptSchema schema = Scanner.Read(WithBots("Alerts") + "Notify          <[ first ]>   through <[ Alerts ]>\nNotify          <[ second ]>   through <[ alerts ]>\n");
 
             schema.Diagnostics.ShouldBeEmpty();
             List<FlowStep> notifies = schema.Steps.Where(x => x.FlowStepType == FlowStepTypeEnum.NOTIFY).ToList();
             schema.DiscordBots[notifies[1]].ShouldBeSameAs(schema.DiscordBots[notifies[0]]);
 
-            List<string> printed = new Printer().Write(schema).ReplaceLineEndings("\n").Split('\n').ToList();
+            List<string> printed = Printer.Write(schema).ReplaceLineEndings("\n").Split('\n').ToList();
             printed.ShouldContain("Notify          <[ second ]>   through <[ Alerts ]>");
             printed.Count(x => x == "  <[ Alerts ]>").ShouldBe(1);
         }
@@ -293,17 +291,17 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_bot_no_notify_sends_through_is_not_written_back()
         {
-            FlowScriptSchema schema = new Scanner().Read(WithBots("Alerts", "Night shift") + "Notify          <[ done ]>   through <[ Alerts ]>\n");
+            FlowScriptSchema schema = Scanner.Read(WithBots("Alerts", "Night shift") + "Notify          <[ done ]>   through <[ Alerts ]>\n");
 
             schema.Diagnostics.ShouldBeEmpty();
-            new Printer().Write(schema).ShouldNotContain("Night shift");
+            Printer.Write(schema).ShouldNotContain("Night shift");
         }
 
         // A bot is named in Settings, not in the flow, so an area may have its name.
         [Fact]
         public void A_bot_may_share_its_name_with_an_area()
         {
-            FlowScriptSchema schema = new Scanner().Read(WithBots("App") + "Notify          <[ done ]>   through <[ App ]>\n");
+            FlowScriptSchema schema = Scanner.Read(WithBots("App") + "Notify          <[ done ]>   through <[ App ]>\n");
 
             schema.Diagnostics.ShouldBeEmpty();
         }
@@ -312,7 +310,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_notify_through_an_empty_quote_has_no_bot()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + "Notify          <[ done ]>   through <[  ]>\n");
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + "Notify          <[ done ]>   through <[  ]>\n");
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.DiscordBots.ShouldBeEmpty();
@@ -329,8 +327,8 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_break_with_no_target_comes_back_with_none()
         {
-            string printed = new Printer().Write(Saved(new FlowStep { FlowStepType = FlowStepTypeEnum.BREAK }));
-            FlowScriptSchema schema = new Scanner().Read(printed);
+            string printed = Printer.Write(Saved(new FlowStep { FlowStepType = FlowStepTypeEnum.BREAK }));
+            FlowScriptSchema schema = Scanner.Read(printed);
 
             printed.ShouldContain("Break           out of <[  ]>");
             schema.Diagnostics.ShouldBeEmpty();
@@ -345,8 +343,8 @@ namespace Business.Tests.FlowScript
             FlowStep notify = new FlowStep { FlowStepType = FlowStepTypeEnum.NOTIFY, Message = "m", ParentFlowStep = success, FlowStepReference = focus };
             FlowStep leave = new FlowStep { FlowStepType = FlowStepTypeEnum.BREAK, ParentFlowStep = success, OrderNumber = 1, FlowStepReference = focus };
 
-            string printed = new Printer().Write(Saved(focus, success, notify, leave));
-            FlowScriptSchema schema = new Scanner().Read(printed);
+            string printed = Printer.Write(Saved(focus, success, notify, leave));
+            FlowScriptSchema schema = Scanner.Read(printed);
 
             printed.ShouldContain("Focus Window    <[ Focus window 2 ]>   <[  ]>");
             schema.Diagnostics.ShouldBeEmpty();
@@ -354,13 +352,13 @@ namespace Business.Tests.FlowScript
             readFocus.Name.ShouldBe("Focus window 2");
             schema.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.NOTIFY).FlowStepReference.ShouldBeSameAs(readFocus);
             schema.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.BREAK).FlowStepReference.ShouldBeSameAs(readFocus);
-            new Printer().Write(schema).ShouldBe(printed);
+            Printer.Write(schema).ShouldBe(printed);
         }
 
         [Fact]
         public void A_disabled_window_step_starts_with_its_name_as_any_other()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + "Disabled Focus Window    <[ Bring it forward ]>   <[ App ]>\n");
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + "Disabled Focus Window    <[ Bring it forward ]>   <[ App ]>\n");
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().ShouldSatisfyAllConditions(
@@ -378,7 +376,7 @@ namespace Business.Tests.FlowScript
         [InlineData("Close Window    <[ Given ]>   <[ App ]>   timeout 1ms   then force")]
         public void A_window_step_reads_its_name_first(string line)
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + line);
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + line);
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().Name.ShouldBe("Given");
@@ -391,13 +389,13 @@ namespace Business.Tests.FlowScript
         [InlineData("End Execution   failed  <[ why ]>   <[ Given ]>")]
         public void An_end_execution_line_takes_no_name(string line)
         {
-            new Scanner().Read(LanguageLine(WithArea) + line).Diagnostics.ShouldNotBeEmpty();
+            Scanner.Read(LanguageLine(WithArea) + line).Diagnostics.ShouldNotBeEmpty();
         }
 
         [Fact]
         public void A_window_steps_name_is_held_to_the_one_set_of_names()
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + "Focus Window    <[ App ]>   <[ App ]>\n");
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + "Focus Window    <[ App ]>   <[ App ]>\n");
 
             schema.Diagnostics.ShouldHaveSingleItem().Code.ShouldBe(DiagnosticCodeEnum.NAME_DUPLICATE);
         }
@@ -412,7 +410,7 @@ namespace Business.Tests.FlowScript
         [InlineData("Move Window     <[ Given ]>   <[  ]>   to <[  ]>")]
         public void An_empty_quote_is_a_reference_to_nothing_rather_than_a_mistake(string line)
         {
-            FlowScriptSchema schema = new Scanner().Read(LanguageLine(WithArea) + line);
+            FlowScriptSchema schema = Scanner.Read(LanguageLine(WithArea) + line);
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Steps.Single().ShouldSatisfyAllConditions(
@@ -428,7 +426,7 @@ namespace Business.Tests.FlowScript
         [InlineData("Focus Window    <[ Given ]>   <[ Nothing like this ]>")]
         public void A_name_that_is_not_there_is_still_a_mistake(string line)
         {
-            new Scanner().Read(LanguageLine(WithArea) + line).Diagnostics.ShouldHaveSingleItem().Code.ShouldBe(DiagnosticCodeEnum.NAME_UNKNOWN);
+            Scanner.Read(LanguageLine(WithArea) + line).Diagnostics.ShouldHaveSingleItem().Code.ShouldBe(DiagnosticCodeEnum.NAME_UNKNOWN);
         }
 
         [Theory]
@@ -437,7 +435,7 @@ namespace Business.Tests.FlowScript
         [InlineData("Focus Window    <[ Given ]>   <[ App ]>   named <[ Other ]>")]
         public void The_words_that_said_this_are_gone(string line)
         {
-            new Scanner().Read(LanguageLine(WithArea) + line).Diagnostics.ShouldNotBeEmpty();
+            Scanner.Read(LanguageLine(WithArea) + line).Diagnostics.ShouldNotBeEmpty();
         }
 
         // ================================================================
@@ -447,7 +445,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void Every_name_is_linked_to_the_row_declared_above()
         {
-            FlowScriptSchema schema = new Scanner().Read(new Printer().Write(SampleFlow.Build()));
+            FlowScriptSchema schema = Scanner.Read(Printer.Write(SampleFlow.Build()));
 
             FlowStep find = schema.Steps.Single(x => x.Name == "Find username field");
             FlowStep total = schema.Steps.Single(x => x.Name == "Read the total");
@@ -463,7 +461,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_step_is_linked_to_the_step_it_sits_under()
         {
-            FlowScriptSchema schema = new Scanner().Read(new Printer().Write(SampleFlow.Build()));
+            FlowScriptSchema schema = Scanner.Read(Printer.Write(SampleFlow.Build()));
 
             FlowStep find = schema.Steps.Single(x => x.Name == "Find username field");
             FlowStep success = schema.Steps.Single(x => x.ParentFlowStep == find && x.FlowStepType == FlowStepTypeEnum.SUCCESS);
@@ -483,8 +481,8 @@ namespace Business.Tests.FlowScript
             };
             source.Steps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_RELOCATE });
 
-            string script = new Printer().Write(source);
-            FlowScriptSchema schema = new Scanner().Read(script);
+            string script = Printer.Write(source);
+            FlowScriptSchema schema = Scanner.Read(script);
 
             script.ShouldContain("to <[  ]>");
             schema.Diagnostics.ShouldBeEmpty();
@@ -507,7 +505,7 @@ namespace Business.Tests.FlowScript
             };
             source.Steps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 800 });
 
-            FlowScriptSchema schema = new Scanner().Read(new Printer().Write(source));
+            FlowScriptSchema schema = Scanner.Read(Printer.Write(source));
 
             schema.Diagnostics.ShouldBeEmpty();
             schema.Flow.Description.ShouldBe(description);
@@ -522,7 +520,7 @@ namespace Business.Tests.FlowScript
                 Flow = new Flow { Name = "Indented", PublicId = Guid.Parse("8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b118"), Description = "Steps:\n  1. open  " },
             };
 
-            new Scanner().Read(new Printer().Write(source)).Flow.Description.ShouldBe("Steps:\n1. open");
+            Scanner.Read(Printer.Write(source)).Flow.Description.ShouldBe("Steps:\n1. open");
         }
 
         [Fact]
@@ -533,13 +531,13 @@ namespace Business.Tests.FlowScript
                 Flow = new Flow { Name = "Plain", PublicId = Guid.Parse("8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b117") },
             };
 
-            new Printer().Write(source).ShouldNotContain("Description:");
+            Printer.Write(source).ShouldNotContain("Description:");
         }
 
         [Fact]
         public void The_main_area_comes_back_main()
         {
-            FlowScriptSchema schema = new Scanner().Read(new Printer().Write(SampleFlow.Build()));
+            FlowScriptSchema schema = Scanner.Read(Printer.Write(SampleFlow.Build()));
 
             schema.Areas.Where(x => x.IsMain).Select(x => x.Name).ShouldBe(["Browser"]);
         }
@@ -568,13 +566,13 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_hand_written_script_reads_without_complaint()
         {
-            new Scanner().Read(HandWritten).Diagnostics.ShouldBeEmpty();
+            Scanner.Read(HandWritten).Diagnostics.ShouldBeEmpty();
         }
 
         [Fact]
         public void The_mode_can_come_after_the_templates_it_governs()
         {
-            FlowScriptSchema schema = new Scanner().Read(HandWritten);
+            FlowScriptSchema schema = Scanner.Read(HandWritten);
 
             schema.Steps[0].TemplateMatchMode.ShouldBe(TemplateMatchModeEnum.SHAPE_AND_COLOUR);
             schema.Steps[1].TemplateMatchMode.ShouldBe(TemplateMatchModeEnum.SHAPE);
@@ -584,7 +582,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void A_template_with_no_accuracy_takes_the_default_in_either_mode()
         {
-            FlowScriptSchema schema = new Scanner().Read(HandWritten);
+            FlowScriptSchema schema = Scanner.Read(HandWritten);
 
             schema.Steps[0].FlowStepTemplates.Select(x => x.Accuracy).ShouldBe([0.8f, 0.9f]);
             schema.Steps[1].FlowStepTemplates.Single().Accuracy.ShouldBe(0.8f);
@@ -593,7 +591,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void The_header_facts_reach_the_steps_that_name_the_file()
         {
-            FlowScriptSchema schema = new Scanner().Read(HandWritten);
+            FlowScriptSchema schema = Scanner.Read(HandWritten);
             FlowTemplate described = schema.Steps[1].FlowStepTemplates.Single().FlowTemplate;
 
             (described.ClickOffsetX, described.ClickOffsetY).ShouldBe((5, 6));
@@ -603,7 +601,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void Monitor_primary_is_the_empty_device_name()
         {
-            FlowScriptSchema schema = new Scanner().Read(HandWritten);
+            FlowScriptSchema schema = Scanner.Read(HandWritten);
             FlowArea screen = schema.Areas[0];
 
             screen.Type.ShouldBe(FlowAreaTypeEnum.MONITOR);

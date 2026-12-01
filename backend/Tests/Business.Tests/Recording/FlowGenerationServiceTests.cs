@@ -4,8 +4,6 @@ using Business.Ai.AiDocuments;
 using Business.Ai.ScriptRevision;
 using Business.Flows.DataService;
 using Business.FlowScript;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Recording.Draft;
 using Business.Recording.Draft.Actions;
 using Business.Recording.Generation;
@@ -56,14 +54,13 @@ namespace Business.Tests.Recording
             _dataService = TestDataService.For(_database);
             _setup = new RecordingSetupService(_dataService, _resolver, _windows, _processes);
 
-            FlowScriptExporter exporter = new FlowScriptExporter(_database, new Printer());
-            FlowScriptImporter importer = new FlowScriptImporter(new Scanner(), _dataService);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService);
             RecordingDraftBuilder draftBuilder = new RecordingDraftBuilder(new FakeScreenshotService());
-            ScriptRevisionService revision = new ScriptRevisionService(_models, new Scanner(), new Printer(), NullLogger<ScriptRevisionService>.Instance);
+            ScriptRevisionService revision = new ScriptRevisionService(_models, flowScriptService, NullLogger<ScriptRevisionService>.Instance);
             RecordingWordsService words = new RecordingWordsService(_models, NullLogger<RecordingWordsService>.Instance);
             FlowExampleIndex examples = new FlowExampleIndex(new FakeEmbeddingService());
             RecordingScreenDescriber describer = new RecordingScreenDescriber(_models, _provider, _ollama, new FakeScreenshotService(), new FakeOpenCvService(), NullLogger<RecordingScreenDescriber>.Instance);
-            _generation = new FlowGenerationService(exporter, importer, draftBuilder, new Printer(), new Scanner(), _dataService, revision, words, examples, _provider, describer);
+            _generation = new FlowGenerationService(flowScriptService, draftBuilder, _dataService, revision, words, examples, _provider, describer);
 
             _resolver.AreasByName["chrome"] = AreaResolution.Ok(new Rectangle(0, 0, 800, 600), new WindowHandle(7));
             _windows.WindowProcessId = CHROME;

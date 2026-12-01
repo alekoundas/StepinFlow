@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Threading.Channels;
 
 using Business.AppSettings;
 using Business.FlowScript;
@@ -48,10 +47,10 @@ namespace Business.Repository
 
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
         private readonly SemaphoreSlim _network = new SemaphoreSlim(1, 1);
-        private readonly Channel<int> _changes = Channel.CreateUnbounded<int>(new UnboundedChannelOptions { SingleReader = true }); // Keep all pending changes in a queue.
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
-        private readonly IFlowScriptExporter _exporter;
+        private readonly IFlowScriptService _flowScriptService;
+        private readonly FlowChangeQueue _flowChangeQueue;
         private readonly IGitService _git;
         private readonly IAppSettingService _appSettingService;
         private readonly IIpcBroadcastService _broadcast;
@@ -61,7 +60,8 @@ namespace Business.Repository
 
         public GitRepositoryService(
             IDbContextFactory<AppDbContext> dbContextFactory,
-            IFlowScriptExporter exporter,
+            IFlowScriptService flowScriptService,
+            FlowChangeQueue flowChangeQueue,
             IGitService git,
             IAppSettingService appSettingService,
             IIpcBroadcastService broadcast,
@@ -70,7 +70,8 @@ namespace Business.Repository
             string folderPath)
         {
             _dbContextFactory = dbContextFactory;
-            _exporter = exporter;
+            _flowScriptService = flowScriptService;
+            _flowChangeQueue = flowChangeQueue;
             _git = git;
             _appSettingService = appSettingService;
             _broadcast = broadcast;
@@ -128,11 +129,6 @@ namespace Business.Repository
                     _logger.LogError(exception, "Writing flows {FlowIds} to the repository failed.", names);
                 }
             }
-        }
-
-        public void Changed(int flowId)
-        {
-            _changes.Writer.TryWrite(flowId);
         }
 
         public async Task StartAsync(CancellationToken ct)
@@ -860,7 +856,7 @@ namespace Business.Repository
         {
             HashSet<int> flowIds = new HashSet<int>();
 
-            int first = await _changes.Reader.ReadAsync(ct);
+            int first = await _flowChangeQueue.Reader.ReadAsync(ct);
             flowIds.Add(first);
 
             bool arrived = true;
@@ -869,7 +865,7 @@ namespace Business.Repository
                 await Task.Delay(QUIET, _timeProvider, ct);
 
                 arrived = false;
-                while (_changes.Reader.TryRead(out int flowId))
+                while (_flowChangeQueue.Reader.TryRead(out int flowId))
                 {
                     flowIds.Add(flowId);
                     arrived = true;
@@ -887,7 +883,7 @@ namespace Business.Repository
             try
             {
                 if (await IsVisibleAsync(flowId, ct))
-                    await _exporter.ExportAsync(flowId, _folderPath, ct);
+                    await _flowScriptService.ExportAsync(flowId, _folderPath, ct);
             }
             finally
             {
@@ -911,13 +907,13 @@ namespace Business.Repository
                 .Select(RepositoryPathHelper.ScriptFileOf)
                 .ToHashSet(StringComparer.Ordinal);
 
-            string pattern = "*" + RepositoryPathHelper.SCRIPT_EXTENSION;
+            string pattern = "*" + FileNameHelper.SCRIPT_EXTENSION;
             List<string> paths = Directory.EnumerateFiles(_folderPath, pattern, SearchOption.TopDirectoryOnly).ToList();
 
             foreach (string path in paths)
             {
                 string file = Path.GetFileName(path);
-                if (scriptFiles.Contains(file) || !file.EndsWith(RepositoryPathHelper.SCRIPT_EXTENSION, StringComparison.OrdinalIgnoreCase))
+                if (scriptFiles.Contains(file) || !file.EndsWith(FileNameHelper.SCRIPT_EXTENSION, StringComparison.OrdinalIgnoreCase))
                     continue;
 
                 File.Delete(path);
@@ -1032,7 +1028,7 @@ namespace Business.Repository
         private string? ScriptFileIn(List<string> files, string? commitSha, string currentScriptFile, Guid publicId)
         {
             List<string> scriptFiles = files
-                .Where(x => !x.Contains('/', StringComparison.Ordinal) && x.EndsWith(RepositoryPathHelper.SCRIPT_EXTENSION, StringComparison.OrdinalIgnoreCase))
+                .Where(x => !x.Contains('/', StringComparison.Ordinal) && x.EndsWith(FileNameHelper.SCRIPT_EXTENSION, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(x => x == currentScriptFile)
                 .ToList();
 

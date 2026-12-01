@@ -13,14 +13,14 @@ namespace Business.Flows.DataService.DataHandlers
     /// </summary>
     public sealed class FlowAreaDataService : BaseDataService
     {
-        private readonly IGitRepositoryService _gitRepositoryService;
+        private readonly FlowChangeQueue _flowChangeQueue;
 
         public FlowAreaDataService(
             IDbContextFactory<AppDbContext> dbContextFactory,
             IFlowValidationService flowValidationService,
-            IGitRepositoryService gitRepositoryService): base(dbContextFactory, flowValidationService)
+            FlowChangeQueue flowChangeQueue): base(dbContextFactory, flowValidationService)
         {
-            _gitRepositoryService = gitRepositoryService;
+            _flowChangeQueue = flowChangeQueue;
         }
 
 
@@ -45,7 +45,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             dbContext.FlowAreas.Add(area);
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(area.FlowId);
+            _flowChangeQueue.Changed(area.FlowId);
 
             return ResultDto<int>.Success(area.Id);
         }
@@ -68,7 +68,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             dbContext.Entry(area).CurrentValues.SetValues(dto);
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(area.FlowId);
+            _flowChangeQueue.Changed(area.FlowId);
 
             return ResultDto<FlowArea>.Success(area);
         }
@@ -83,7 +83,7 @@ namespace Business.Flows.DataService.DataHandlers
             if (count <= 0 || flowId == null)
                 return ResultDto<bool>.Failure("Entity doesnt exist in the Database!");
 
-            _gitRepositoryService.Changed(flowId.Value);
+            _flowChangeQueue.Changed(flowId.Value);
 
             return ResultDto<bool>.Success(true);
         }

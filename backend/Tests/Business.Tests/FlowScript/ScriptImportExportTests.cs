@@ -2,9 +2,6 @@ using System.Buffers.Binary;
 
 using Business.Flows.FlowValidationService;
 using Business.FlowScript;
-using Business.FlowScript.Diagnostics;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
@@ -33,14 +30,9 @@ namespace Business.Tests.FlowScript
                 Directory.Delete(_folder, recursive: true);
         }
 
-        private FlowScriptExporter Exporter()
+        private FlowScriptService Service()
         {
-            return new FlowScriptExporter(_database, new Printer());
-        }
-
-        private FlowScriptImporter Importer()
-        {
-            return new FlowScriptImporter(new Scanner(), TestDataService.For(_database));
+            return new FlowScriptService(_database, TestDataService.For(_database));
         }
 
         private sealed record RoundTrip(int FlowId, FlowScriptImportResultDto Imported, string First, string Second, ScriptRows Before, ScriptRows After);
@@ -49,15 +41,15 @@ namespace Business.Tests.FlowScript
         {
             int flowId = Seed();
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(flowId, _folder, Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(flowId, _folder, Ct);
             string first = await File.ReadAllTextAsync(exported.ScriptPath, Ct);
             ScriptRows before = await ScriptRows.LoadAsync(_database, flowId);
 
-            FlowScriptImportResultDto imported = await Importer().ImportAsync(exported.ScriptPath, Ct);
+            FlowScriptImportResultDto imported = await Service().ImportAsync(exported.ScriptPath, Ct);
             imported.IsSuccess.ShouldBeTrue(string.Join("; ", imported.Errors.Select(x => $"line {x.Line}: {x.Message}")));
 
             ScriptRows after = await ScriptRows.LoadAsync(_database, imported.FlowId);
-            FlowScriptExportResultDto again = await Exporter().ExportAsync(imported.FlowId, _folder, Ct);
+            FlowScriptExportResultDto again = await Service().ExportAsync(imported.FlowId, _folder, Ct);
             string second = await File.ReadAllTextAsync(again.ScriptPath, Ct);
 
             return new RoundTrip(flowId, imported, first, second, before, after);
@@ -173,11 +165,11 @@ namespace Business.Tests.FlowScript
         public async Task Exporting_again_removes_the_images_the_flow_no_longer_uses()
         {
             int flowId = Seed();
-            FlowScriptExportResultDto first = await Exporter().ExportAsync(flowId, _folder, Ct);
+            FlowScriptExportResultDto first = await Service().ExportAsync(flowId, _folder, Ct);
             await File.WriteAllBytesAsync(Path.Combine(first.TemplateFolderPath, "template-gone1.png"), Png(4, 4), Ct);
             await File.WriteAllTextAsync(Path.Combine(first.TemplateFolderPath, "README.md"), "notes", Ct);
 
-            FlowScriptExportResultDto again = await Exporter().ExportAsync(flowId, _folder, Ct);
+            FlowScriptExportResultDto again = await Service().ExportAsync(flowId, _folder, Ct);
 
             File.Exists(Path.Combine(again.TemplateFolderPath, "template-gone1.png")).ShouldBeFalse();
             File.Exists(Path.Combine(again.TemplateFolderPath, "README.md")).ShouldBeTrue();
@@ -193,14 +185,14 @@ namespace Business.Tests.FlowScript
         public async Task A_script_with_a_typo_is_refused_and_leaves_the_flow_untouched()
         {
             int flowId = Seed();
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(flowId, _folder, Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(flowId, _folder, Ct);
             string script = await File.ReadAllTextAsync(exported.ScriptPath, Ct);
 
-            FlowScriptImportResultDto refused = await Importer().ImportTextAsync(script.Replace("Find Image", "Fnid Image", StringComparison.Ordinal), new Dictionary<string, byte[]>(), Ct);
+            FlowScriptImportResultDto refused = await Service().ImportTextAsync(script.Replace("Find Image", "Fnid Image", StringComparison.Ordinal), new Dictionary<string, byte[]>(), Ct);
 
             refused.IsSuccess.ShouldBeFalse();
             refused.Errors[0].Message.ShouldBe(@"Unexpected ""Fnid"".");
-            FlowScriptExportResultDto after = await Exporter().ExportAsync(flowId, _folder, Ct);
+            FlowScriptExportResultDto after = await Service().ExportAsync(flowId, _folder, Ct);
             (await File.ReadAllTextAsync(after.ScriptPath, Ct)).ShouldBe(script);
         }
 
@@ -215,7 +207,7 @@ namespace Business.Tests.FlowScript
                 "Wait 800ms\n" +
                 "# nothing below\n";
 
-            FlowScriptImportResultDto imported = await Importer().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
+            FlowScriptImportResultDto imported = await Service().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
 
             imported.IsSuccess.ShouldBeTrue();
             imported.Errors.ShouldBeEmpty();
@@ -246,14 +238,14 @@ namespace Business.Tests.FlowScript
                 "Steps:\n\n" +
                 "Find Image  <[ Find login ]>   template <[ login-button.png ]>  template <[ Company logo.png ]>\n", Ct);
 
-            FlowScriptImportResultDto imported = await Importer().ImportAsync(scriptPath, Ct);
+            FlowScriptImportResultDto imported = await Service().ImportAsync(scriptPath, Ct);
             imported.IsSuccess.ShouldBeTrue(string.Join("; ", imported.Errors.Select(x => $"line {x.Line}: {x.Message}")));
             imported.MissingTemplates.ShouldBeEmpty();
 
             ScriptRows rows = await ScriptRows.LoadAsync(_database, imported.FlowId);
             rows.Templates.Select(x => x.FlowTemplate.Name).ShouldBe(["login-button.png", "Company logo.png"], ignoreOrder: true);
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(imported.FlowId, Path.Combine(_folder, "out"), Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(imported.FlowId, Path.Combine(_folder, "out"), Ct);
             string script = await File.ReadAllTextAsync(exported.ScriptPath, Ct);
 
             script.ShouldContain("<[ login-button.png ]>");
@@ -279,7 +271,7 @@ namespace Business.Tests.FlowScript
                 "Steps:\n\n" +
                 "Find Image  <[ Find logo ]>   template <[ logo.png ]>\n", Ct);
 
-            FlowScriptImportResultDto imported = await Importer().ImportAsync(scriptPath, Ct);
+            FlowScriptImportResultDto imported = await Service().ImportAsync(scriptPath, Ct);
 
             imported.IsSuccess.ShouldBeTrue();
             imported.MissingTemplates.ShouldBe(["logo.png"]);
@@ -306,7 +298,7 @@ namespace Business.Tests.FlowScript
                 "Find Image  <[ Find login ]>   template <[ template-k3x9q.png ]> accuracy 0.9\n" +
                 "Find Image  <[ Find login again ]>   template <[ template-k3x9q.png ]> accuracy 0.7\n", Ct);
 
-            FlowScriptImportResultDto imported = await Importer().ImportAsync(scriptPath, Ct);
+            FlowScriptImportResultDto imported = await Service().ImportAsync(scriptPath, Ct);
             imported.IsSuccess.ShouldBeTrue(string.Join("; ", imported.Errors.Select(x => $"line {x.Line}: {x.Message}")));
 
             ScriptRows rows = await ScriptRows.LoadAsync(_database, imported.FlowId);
@@ -314,7 +306,7 @@ namespace Business.Tests.FlowScript
             rows.Templates.Select(x => x.FlowTemplateId).Distinct().ShouldHaveSingleItem();
             rows.Templates.Select(x => x.Accuracy).ShouldBe([0.9f, 0.7f], ignoreOrder: true);
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(imported.FlowId, Path.Combine(_folder, "out"), Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(imported.FlowId, Path.Combine(_folder, "out"), Ct);
             string script = await File.ReadAllTextAsync(exported.ScriptPath, Ct);
 
             script.Split('\n').Count(x => x.TrimStart().StartsWith("<[ template-k3x9q.png ]>", StringComparison.Ordinal)).ShouldBe(1);
@@ -347,10 +339,10 @@ namespace Business.Tests.FlowScript
                 db.SaveChanges();
             }
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(flowId, _folder, Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(flowId, _folder, Ct);
             string script = await File.ReadAllTextAsync(exported.ScriptPath, Ct);
 
-            FlowScriptImportResultDto imported = await Importer().ImportAsync(exported.ScriptPath, Ct);
+            FlowScriptImportResultDto imported = await Service().ImportAsync(exported.ScriptPath, Ct);
             imported.IsSuccess.ShouldBeTrue(string.Join("; ", imported.Errors.Select(x => $"line {x.Line}: {x.Message}")));
 
             ScriptRows rows = await ScriptRows.LoadAsync(_database, imported.FlowId);
@@ -360,7 +352,7 @@ namespace Business.Tests.FlowScript
             (left.Name, left.OrderNumber).ShouldBe(("Focus window 2", 0));
             rows.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.WINDOW_FOCUS && x.OrderNumber == 1).Name.ShouldBe("Focus window");
 
-            FlowScriptExportResultDto again = await Exporter().ExportAsync(imported.FlowId, _folder, Ct);
+            FlowScriptExportResultDto again = await Service().ExportAsync(imported.FlowId, _folder, Ct);
             (await File.ReadAllTextAsync(again.ScriptPath, Ct)).ShouldBe(script);
         }
 
@@ -421,8 +413,8 @@ namespace Business.Tests.FlowScript
             Flow checkout = SeedSubFlow("Checkout", isSubFlow: true);
             int shop = SeedCaller("Shop", checkout.Id);
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(shop, _folder, Ct);
-            FlowScriptImportResultDto imported = await Importer().ImportAsync(exported.ScriptPath, Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(shop, _folder, Ct);
+            FlowScriptImportResultDto imported = await Service().ImportAsync(exported.ScriptPath, Ct);
 
             imported.Warnings.ShouldBeEmpty();
             SubFlowIdOf(shop).ShouldBe(checkout.Id);
@@ -515,8 +507,7 @@ namespace Business.Tests.FlowScript
             string path = Path.Combine(_folder, "Shop.sflw");
             await File.WriteAllTextAsync(path, NotifyScript("Alerts", "Notify          <[ done ]>   through <[ Alerts ]>"), Ct);
 
-            FlowScriptPreviewService previewer = new FlowScriptPreviewService(new Scanner(), Exporter(), TestDataService.For(_database));
-            FlowScriptPreviewDto preview = await previewer.PreviewAsync(path, Ct);
+            FlowScriptPreviewDto preview = await Service().PreviewImportAsync(path, Ct);
 
             preview.Warnings.ShouldHaveSingleItem().Code.ShouldBe(nameof(DiagnosticCodeEnum.DISCORD_BOT_UNKNOWN));
             using AppDbContext db = _database.CreateDbContext();
@@ -530,8 +521,8 @@ namespace Business.Tests.FlowScript
             int alerts = SeedBot("Alerts");
             FlowScriptImportResultDto first = await ImportNotifyAsync("Alerts", "Notify          <[ done ]>   through <[ Alerts ]>");
 
-            FlowScriptExportResultDto exported = await Exporter().ExportAsync(first.FlowId, _folder, Ct);
-            FlowScriptImportResultDto second = await Importer().ImportAsync(exported.ScriptPath, Ct);
+            FlowScriptExportResultDto exported = await Service().ExportAsync(first.FlowId, _folder, Ct);
+            FlowScriptImportResultDto second = await Service().ImportAsync(exported.ScriptPath, Ct);
 
             exported.Script.ReplaceLineEndings("\n").ShouldContain("Discord Bots:\n  <[ Alerts ]>\n");
             exported.Script.ShouldContain("through <[ Alerts ]>");
@@ -541,7 +532,7 @@ namespace Business.Tests.FlowScript
 
         private Task<FlowScriptImportResultDto> ImportNotifyAsync(string bot, string notifyLines)
         {
-            return Importer().ImportTextAsync(NotifyScript(bot, notifyLines), new Dictionary<string, byte[]>(), Ct);
+            return Service().ImportTextAsync(NotifyScript(bot, notifyLines), new Dictionary<string, byte[]>(), Ct);
         }
 
         private static string NotifyScript(string bot, string notifyLines)
@@ -587,7 +578,7 @@ namespace Business.Tests.FlowScript
                 "Steps:\n" +
                 "Wait 800ms\n";
 
-            FlowScriptImportResultDto imported = await Importer().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
+            FlowScriptImportResultDto imported = await Service().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
 
             Flow flow = FlowOf(imported.FlowId);
             (flow.IsQaTest, flow.IsSubFlow).ShouldBe((true, true));
@@ -600,10 +591,10 @@ namespace Business.Tests.FlowScript
             Flow checkout = SeedSubFlow("Checkout", isSubFlow: true, isQaTest: true);
             string header = $"Flow:    Checkout\nId:      {checkout.PublicId}\n";
 
-            await Importer().ImportTextAsync(header + "\nSteps:\nWait 800ms\n", new Dictionary<string, byte[]>(), Ct);
+            await Service().ImportTextAsync(header + "\nSteps:\nWait 800ms\n", new Dictionary<string, byte[]>(), Ct);
             Flow kept = FlowOf(checkout.Id);
 
-            await Importer().ImportTextAsync(header + "Kind:    automation\n\nSteps:\nWait 800ms\n", new Dictionary<string, byte[]>(), Ct);
+            await Service().ImportTextAsync(header + "Kind:    automation\n\nSteps:\nWait 800ms\n", new Dictionary<string, byte[]>(), Ct);
             Flow automation = FlowOf(checkout.Id);
 
             (kept.IsQaTest, kept.IsSubFlow).ShouldBe((true, true));
@@ -618,7 +609,7 @@ namespace Business.Tests.FlowScript
                 "Steps:\n" +
                 subFlowLine + "\n";
 
-            return Importer().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
+            return Service().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
         }
 
         private Flow SeedSubFlow(string name, bool isSubFlow, bool isQaTest = false)

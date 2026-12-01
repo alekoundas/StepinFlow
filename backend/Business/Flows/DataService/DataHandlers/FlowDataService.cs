@@ -19,14 +19,14 @@ namespace Business.Flows.DataService.DataHandlers
     /// </summary>
     public sealed class FlowDataService : BaseDataService
     {
-        private readonly IGitRepositoryService _gitRepositoryService;
+        private readonly FlowChangeQueue _flowChangeQueue;
 
         public FlowDataService(
             IDbContextFactory<AppDbContext> dbContextFactory,
             IFlowValidationService flowValidationService,
-            IGitRepositoryService gitRepositoryService) : base(dbContextFactory, flowValidationService)
+            FlowChangeQueue flowChangeQueue) : base(dbContextFactory, flowValidationService)
         {
-            _gitRepositoryService = gitRepositoryService;
+            _flowChangeQueue = flowChangeQueue;
         }
 
 
@@ -48,7 +48,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             dbContext.Flows.Add(flow);
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(flow.Id);
+            _flowChangeQueue.Changed(flow.Id);
 
             return ResultDto<int>.Success(flow.Id);
         }
@@ -86,7 +86,7 @@ namespace Business.Flows.DataService.DataHandlers
             }
 
             await transaction.CommitAsync(ct);
-            _gitRepositoryService.Changed(flow.Id);
+            _flowChangeQueue.Changed(flow.Id);
 
             return ResultDto<int>.Success(flow.Id);
         }
@@ -112,7 +112,7 @@ namespace Business.Flows.DataService.DataHandlers
                 return ResultDto<bool>.Success(false);
 
             await dbContext.Flows.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
-            _gitRepositoryService.Changed(id);
+            _flowChangeQueue.Changed(id);
 
             return ResultDto<bool>.Success(true);
         }
@@ -138,7 +138,7 @@ namespace Business.Flows.DataService.DataHandlers
             flow.Description = dto.Description;
 
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(flow.Id);
+            _flowChangeQueue.Changed(flow.Id);
 
             return ResultDto<Flow>.Success(flow);
         }
@@ -168,9 +168,9 @@ namespace Business.Flows.DataService.DataHandlers
 
             await transaction.CommitAsync(ct);
 
-            _gitRepositoryService.Changed(id);
+            _flowChangeQueue.Changed(id);
             foreach (int callerId in callerIds)
-                _gitRepositoryService.Changed(callerId);
+                _flowChangeQueue.Changed(callerId);
 
             return ResultDto<bool>.Success(true);
         }
@@ -239,7 +239,7 @@ namespace Business.Flows.DataService.DataHandlers
 
             flow.IsSubFlow = true;
             await dbContext.SaveChangesAsync(ct);
-            _gitRepositoryService.Changed(id);
+            _flowChangeQueue.Changed(id);
 
             return ResultDto<bool>.Success(true);
         }
@@ -277,7 +277,7 @@ namespace Business.Flows.DataService.DataHandlers
             await transaction.CommitAsync(ct);
 
             if (replaced.IsSuccess)
-                _gitRepositoryService.Changed(replaced.Data.FlowId);
+                _flowChangeQueue.Changed(replaced.Data.FlowId);
 
             return replaced;
         }
@@ -465,8 +465,8 @@ namespace Business.Flows.DataService.DataHandlers
             await dbContext.SaveChangesAsync(ct);
             await FlowTemplateDataService.RemoveUnusedAsync(dbContext, dto.SourceRootId, ct);
             await transaction.CommitAsync(ct);
-            _gitRepositoryService.Changed(dto.SourceRootId);
-            _gitRepositoryService.Changed(subFlow.Id);
+            _flowChangeQueue.Changed(dto.SourceRootId);
+            _flowChangeQueue.Changed(subFlow.Id);
 
             return ResultDto<ExtractSubFlowResultDto>.Success(new ExtractSubFlowResultDto
             {

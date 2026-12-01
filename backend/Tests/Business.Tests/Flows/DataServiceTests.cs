@@ -1,8 +1,6 @@
 using Business.Flows.DataService;
 using Business.Flows.FlowValidationService;
 using Business.FlowScript;
-using Business.FlowScript.Diagnostics;
-using Business.FlowScript.Scanner;
 using Business.Tests.Fakes;
 using Business.Tests.FlowScript;
 using Core.Enums;
@@ -85,7 +83,7 @@ namespace Business.Tests.Flows
         private Task<FlowScriptImportResultDto> ImportAsync(string steps)
         {
             string script = "Flow:    Imported\nId:      8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b121\n\nSteps:\n" + steps;
-            return new FlowScriptImporter(new Scanner(), _dataService).ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
+            return new FlowScriptService(_database, _dataService).ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
         }
 
         // ================================================================
@@ -345,14 +343,14 @@ namespace Business.Tests.Flows
         public async Task An_import_over_a_flow_keeps_a_secrets_saved_value()
         {
             const string SCRIPT = "Flow:    Imported\nId:      8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b121\n\nInputs:\n  <[ password ]>    secret\n\nSteps:\nType  <[ {{password}} ]>\n";
-            FlowScriptImporter importer = new FlowScriptImporter(new Scanner(), _dataService);
-            int flowId = (await importer.ImportTextAsync(SCRIPT, new Dictionary<string, byte[]>(), Ct)).FlowId;
+            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService);
+            int flowId = (await flowScriptService.ImportTextAsync(SCRIPT, new Dictionary<string, byte[]>(), Ct)).FlowId;
             int inputId;
             using (AppDbContext db = _database.CreateDbContext())
                 inputId = db.FlowInputs.Single(x => x.FlowId == flowId).Id;
             await _dataService.FlowInput.UpdateAsync(new FlowInputDto { Id = inputId, FlowId = flowId, Name = "password", IsSecret = true, NewSecretValue = "hunter2" }, Ct);
 
-            FlowScriptImportResultDto again = await importer.ImportTextAsync(SCRIPT, new Dictionary<string, byte[]>(), Ct);
+            FlowScriptImportResultDto again = await flowScriptService.ImportTextAsync(SCRIPT, new Dictionary<string, byte[]>(), Ct);
 
             again.FlowId.ShouldBe(flowId);
             using AppDbContext after = _database.CreateDbContext();

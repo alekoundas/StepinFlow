@@ -1,4 +1,5 @@
 using Business.Flows.DataService;
+using Business.Repository;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
@@ -16,12 +17,12 @@ namespace Business.Tests.Flows
     public sealed class ExecutionDataServiceTests : IDisposable
     {
         private readonly TestDatabase _database = new TestDatabase();
-        private readonly FakeGitRepositoryService _repository = new FakeGitRepositoryService();
+        private readonly FlowChangeQueue _changes = new FlowChangeQueue();
         private readonly DataService _data;
 
         public ExecutionDataServiceTests()
         {
-            _data = TestDataService.For(_database, _repository);
+            _data = TestDataService.For(_database, _changes);
         }
 
         public void Dispose()
@@ -87,6 +88,16 @@ namespace Business.Tests.Flows
             using AppDbContext db = _database.CreateDbContext();
 
             return db.Executions.Where(x => x.IsDeleted).OrderBy(x => x.Id).Select(x => x.Id).ToList();
+        }
+
+        // What the repository will write again.
+        private List<int> ChangedFlowIds()
+        {
+            List<int> flowIds = [];
+            while (_changes.Reader.TryRead(out int flowId))
+                flowIds.Add(flowId);
+
+            return flowIds;
         }
 
 
@@ -190,7 +201,7 @@ namespace Business.Tests.Flows
             result.IsSuccess.ShouldBeTrue();
             ExecutionIds().ShouldBeEmpty();
             DeletedExecutionIds().ShouldBe([executionId]);
-            _repository.Changes.ShouldContain(flowId);
+            ChangedFlowIds().ShouldContain(flowId);
 
             using AppDbContext db = _database.CreateDbContext();
             Flow flow = db.Flows.Single(x => x.Id == flowId);
@@ -209,7 +220,7 @@ namespace Business.Tests.Flows
 
             using AppDbContext db = _database.CreateDbContext();
             db.FlowSteps.Single(x => x.Id == stepId).SubFlowId.ShouldBeNull();
-            _repository.Changes.ShouldContain(callerId);
+            ChangedFlowIds().ShouldContain(callerId);
         }
 
         [Fact]

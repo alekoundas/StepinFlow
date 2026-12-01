@@ -1,5 +1,4 @@
 using Business.FlowScript;
-using Business.FlowScript.Text;
 using Business.Flows.DataService;
 using Business.Repository;
 using Business.Tests.Fakes;
@@ -40,10 +39,9 @@ namespace Business.Tests.Repository
 
         private GitRepositoryService Service()
         {
-            Printer printer = new Printer();
-            FlowScriptExporter exporter = new FlowScriptExporter(_database, printer);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
 
-            return new GitRepositoryService(_database, exporter, _git, _settings, _broadcast, TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
+            return new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, _settings, _broadcast, TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
         }
 
         private async Task<GitSignature> CommitAuthorAsync()
@@ -364,8 +362,8 @@ namespace Business.Tests.Repository
         [Fact]
         public async Task Every_write_says_which_flow_it_changed_deletes_included()
         {
-            FakeGitRepositoryService repository = new FakeGitRepositoryService();
-            DataService data = TestDataService.For(_database, repository);
+            FlowChangeQueue changes = new FlowChangeQueue();
+            DataService data = TestDataService.For(_database, changes);
 
             ResultDto<int> flow = await data.Flow.CreateAsync(new Flow { Name = "Login" }, Ct);
             ResultDto<int> area = await data.FlowArea.CreateAsync(new FlowArea { Name = "Box", FlowId = flow.Data, Type = FlowAreaTypeEnum.CUSTOM }, Ct);
@@ -374,7 +372,11 @@ namespace Business.Tests.Repository
             await data.FlowInput.DeleteAsync(input.Data, Ct);
             await data.Flow.DeleteAsync(flow.Data, Ct);
 
-            repository.Changes.ShouldBe([flow.Data, flow.Data, flow.Data, flow.Data, flow.Data, flow.Data]);
+            List<int> changed = [];
+            while (changes.Reader.TryRead(out int flowId))
+                changed.Add(flowId);
+
+            changed.ShouldBe([flow.Data, flow.Data, flow.Data, flow.Data, flow.Data, flow.Data]);
         }
     }
 }

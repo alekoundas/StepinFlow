@@ -10,18 +10,18 @@ namespace Business.Tests.Fakes
     /// <summary>The data services over a test database, wired the way the app wires them.</summary>
     public static class TestDataService
     {
-        public static DataService For(IDbContextFactory<AppDbContext> database, IGitRepositoryService? gitRepositoryService = null)
+        public static DataService For(IDbContextFactory<AppDbContext> database, FlowChangeQueue? flowChangeQueue = null)
         {
             FlowValidationService validation = new FlowValidationService(new FakeOcrService());
-            IGitRepositoryService repository = gitRepositoryService ?? new FakeGitRepositoryService();
+            FlowChangeQueue changes = flowChangeQueue ?? new FlowChangeQueue();
 
             return new DataService(
-                new FlowDataService(database, validation, repository),
-                new FlowStepDataService(database, validation, repository),
-                new FlowAreaDataService(database, validation, repository),
-                new FlowPointDataService(database, validation, repository),
-                new FlowInputDataService(database, validation, repository),
-                new FlowTemplateDataService(database, validation, repository),
+                new FlowDataService(database, validation, changes),
+                new FlowStepDataService(database, validation, changes),
+                new FlowAreaDataService(database, validation, changes),
+                new FlowPointDataService(database, validation, changes),
+                new FlowInputDataService(database, validation, changes),
+                new FlowTemplateDataService(database, validation, changes),
                 new DiscordBotDataService(database),
                 new ExecutionDataService(database));
         }

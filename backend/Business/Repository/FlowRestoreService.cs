@@ -9,20 +9,19 @@ using Core.Ports;
 namespace Business.Repository
 {
     /// <summary>
-    /// Discard and Restore. Apart from <see cref="GitRepositoryService"/> because the import saves
-    /// through the data services, which tell that service what they changed; it reads the commit
-    /// through that service all the same, so the folder still has the one owner.
+    /// Discard and Restore. It reads the commit through <see cref="GitRepositoryService"/>, so the folder
+    /// still has the one owner, and imports it through the flow script.
     /// </summary>
     public sealed class FlowRestoreService : IFlowRestoreService
     {
         private readonly IGitRepositoryService _gitRepositoryService;
-        private readonly IFlowScriptImporter _importer;
+        private readonly IFlowScriptService _flowScriptService;
         private readonly IIpcBroadcastService _broadcast;
 
-        public FlowRestoreService(IGitRepositoryService gitRepositoryService, IFlowScriptImporter importer, IIpcBroadcastService broadcast)
+        public FlowRestoreService(IGitRepositoryService gitRepositoryService, IFlowScriptService flowScriptService, IIpcBroadcastService broadcast)
         {
             _gitRepositoryService = gitRepositoryService;
-            _importer = importer;
+            _flowScriptService = flowScriptService;
             _broadcast = broadcast;
         }
 
@@ -52,7 +51,7 @@ namespace Business.Repository
             if (files == null)
                 return ResultDto<FlowScriptImportResultDto>.Failure(notThere);
 
-            FlowScriptImportResultDto imported = await _importer.ImportTextAsync(files.Script, files.Templates, ct);
+            FlowScriptImportResultDto imported = await _flowScriptService.ImportTextAsync(files.Script, files.Templates, ct);
             if (!imported.IsSuccess)
             {
                 string errors = string.Join(" ", imported.Errors.Select(x => x.Message));

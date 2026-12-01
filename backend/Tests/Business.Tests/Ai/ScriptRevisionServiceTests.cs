@@ -2,15 +2,16 @@ using System.Text.Json;
 using Business.Ai.Providers;
 using Business.Ai.ScriptRevision;
 using Business.Ai.ScriptRevision.Models;
+using Business.FlowScript;
 using Business.FlowScript.Diagnostics;
+using Business.FlowScript.Export;
 using Business.FlowScript.Models;
-using Business.FlowScript.Scanner;
-using Business.FlowScript.Text;
 using Business.Tests.Fakes;
 using Business.Tests.FlowScript;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Business.Tests.TestToken;
+using Core.Enums;
 
 namespace Business.Tests.Ai
 {
@@ -19,17 +20,23 @@ namespace Business.Tests.Ai
     /// was sent, changed as the test says. The script is the sample flow, with an input whose value
     /// is standard_user and a secret one.
     /// </summary>
-    public sealed class ScriptRevisionServiceTests
+    public sealed class ScriptRevisionServiceTests : IDisposable
     {
         private const string INSTRUCTION = "Name the steps after what they do.";
 
+        private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeAiClientFactory _factory = new FakeAiClientFactory();
         private readonly ScriptRevisionService _service;
-        private readonly string _script = new Printer().Write(SampleFlow.Build());
+        private readonly string _script = Printer.Write(SampleFlow.Build());
 
         public ScriptRevisionServiceTests()
         {
-            _service = new ScriptRevisionService(_factory, new Scanner(), new Printer(), NullLogger<ScriptRevisionService>.Instance);
+            _service = new ScriptRevisionService(_factory, new FlowScriptService(_database, TestDataService.For(_database)), NullLogger<ScriptRevisionService>.Instance);
+        }
+
+        public void Dispose()
+        {
+            _database.Dispose();
         }
 
         private FakeChatClient Model(Func<IReadOnlyList<ChatMessage>, string> answer)

@@ -8,11 +8,9 @@ namespace Business.Repository
     /// </summary>
     internal static class RepositoryPathHelper
     {
-        public const string SCRIPT_EXTENSION = ".sflw";
-
         public static string ScriptFileOf(string flowFileName)
         {
-            return flowFileName + SCRIPT_EXTENSION;
+            return flowFileName + FileNameHelper.SCRIPT_EXTENSION;
         }
 
         /// <summary>Its script, or anything in its template folder.</summary>
@@ -31,10 +29,10 @@ namespace Business.Repository
             if (slash >= 0)
                 return path[..slash];
 
-            if (!path.EndsWith(SCRIPT_EXTENSION, StringComparison.OrdinalIgnoreCase))
+            if (!path.EndsWith(FileNameHelper.SCRIPT_EXTENSION, StringComparison.OrdinalIgnoreCase))
                 return string.Empty;
 
-            return path[..^SCRIPT_EXTENSION.Length];
+            return path[..^FileNameHelper.SCRIPT_EXTENSION.Length];
         }
 
         /// <summary>Ignoring case, so a picture dropped in as .PNG is still taken for one and removed when no step names it.</summary>
