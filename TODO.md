@@ -7,110 +7,11 @@ the history.
 
 ## Execution
 
-- [ ] **Not tried by hand: the engine's refactor.** Built 2026-11-29 (PROJECT.md §8, the walker and
-      the factory), checked by the tests and the type checks. From the installed app, or
-      `npm run dev:spawn`:
-      - execute Firestone start to end: the same steps, hits and screenshots as before;
-      - a breakpoint on a Find all search: it stops before each hit, and Step over stops at the next;
-      - F8 while a step waits: the header says Stopping at once, then Stopped;
-      - Pause or F9 pressed just as an execution ends: the next Execute still starts;
-      - leave the execution page while a flow executes and come back: it picks the execution up;
-      - Settings, Execution: Screenshots kept per execution goes no lower than 5.
 - [ ] **One memory and one history per execution.** The engine resets singletons at each start. An
       end racing a start is handled by the order the engine lets go in and by refusing a start until
       the end is sent (2026-11-29). Made at Start, as the walker already is, two executions could
       share nothing at all. The screenshot handler reads the kept screenshots through the history,
       so it would ask the engine for the current one.
-- [ ] **Not tried by hand: requests side by side, and the cleanup on Home.** Built 2026-11-27
-      (PROJECT.md §4, Requests take turns only where they have to; §"Deleting"), checked by the
-      tests, the type checks, and the queue's own tests over a real pipe. From the installed app, or
-      `npm run dev:spawn`:
-      - Explain an execution, Push, or Test command with `timeout /t 20`, and meanwhile open other
-        pages: they load;
-      - an area's preview and Screenshot one straight after the other: both answer, the backend stays up;
-      - execute Firestone and press Pause then Continue quickly: it goes on executing;
-      - delete a flow executed for days: it leaves the list at once, and Home shows Disk space once
-        50 MB or more waits;
-      - Clean up: the card shows each stage counting while the other pages work and a flow still saves,
-        then goes; the database file and the Execution History folder are smaller, and
-        `StepinFlowSQLite.db-wal` is 0 bytes;
-      - close the app part way through a cleanup: Home shows the rest, and Clean up finishes it;
-      - after deleting a flow, switch to a branch that still has it: it comes back, its old executions not;
-      - a switch or a pull of many flows: the dialog stays until it ends, even past 30 seconds.
-- [ ] **Not tried by hand: opening and closing the app.** Built 2026-11-25, moved into
-      `HostedStartupService` and `HostedShutdownService` 2026-11-26 and merged into
-      `HostedLifecycleService` 2026-11-28 (PROJECT.md §4, Starting up and
-      Closing), checked by the tests, the type checks, and the close and quit handlers copied into a
-      small Electron app with a stand-in backend. From the installed app, or `npm run dev:spawn`:
-      - opening it: the pages show as before, and `main.log` has no error from the backend;
-      - X with nothing executing: Closing… shows for a moment at most, and `App.exe` is gone with the
-        window. X a second time while it shows changes nothing;
-      - X while Firestone executes, with a Hold Key down: the key is let go, and after opening the app
-        again the execution is Stopped, not Abandoned, with its last steps and its screenshots;
-      - X while paused on a breakpoint, and with a dialog open: Closing… covers the dialog;
-      - X within a second of opening it, before the pages show;
-      - Restart to update: the new version installs and opens;
-      - the backend in Visual Studio: X closes the window at once and the backend stays up;
-      - `main.log` says "Backend process asked to stop" and "exited with code 0", never "did not stop
-        within".
-- [ ] **Not tried by hand: inputs and secrets.** Built 2026-11-12 (PLAN.md phase 8), checked by the
-      tests, the type check and the lint. Record a sign-in into a password field: the flow shows
-      "This secret has no value yet" on the input, the Issues tab opens its row, the value field is
-      dots and says "Not set yet". Set it, start the flow, and both fields are typed. Edit and save
-      the input without touching the value: it says "Saved" and still types. Tick Secret on an input
-      with a value: the value moves into the dots. Switch branch and back, or ask the model for a
-      change: the secret is still set. On a Type step, "Insert an input" adds `{{name}}` at the end
-      and "New input" adds one and puts it in. Extract that Type step to a sub-flow: the sub-flow's
-      Inputs tab has the input, a secret still "Saved", and the flow still starts; extracting a step
-      that uses `{{Read the total}}` without the Read Text it names is refused, saying which.
-- [ ] **Not tried by hand: the last screenshots, and deleting executions.** Built 2026-11-12, checked
-      by the tests, the type checks and the lint. The first start after it takes about 16 s longer on
-      a 1 GB database, once, while the file switches to incremental vacuum. Execute Firestone a few
-      minutes and stop it: the camera opens a folder of its last 50 screenshots, the step that
-      stopped among them, and a step from its first minute says newer ones took its place. While it
-      goes, pause on a breakpoint after a search: the step shows its screenshot. On the Executions
-      page delete one execution: it goes at once, and its folder and its space wait for Clean up on
-      Home. Delete a flow's executions while one of them is going: that one stays. Delete a flow, or
-      a sub-flow, an execution is using: the dialog says to stop it first.
-
-- [ ] **Not tried by hand: Test now's Details.** Verified by the type check, the lint and the
-      build, 2026-11-01. Test a step with several templates, one found and one not: the used row,
-      each strip, the solid hit with its click dot and the dashed closest place; the template beside
-      both. Use in view mode is off with its tooltip; in edit mode it writes the accuracy, the row
-      says "on the form, not tested yet", Save keeps it, and Test again redraws in the dialog. Resize
-      the dialog by its corner, maximise it, zoom to a box, drag, Ctrl and the wheel. A dark theme.
-- [ ] **Not tried by hand: a wait follows its window.** Verified by the build and the tests,
-      2026-11-01. A Wait For Image on a window that is closed when it starts: open the window during
-      the wait, and it is found. Move the window during a wait, and it is found where it went.
-      Minimise it during a Wait Until No Image: the wait goes on, and restoring the window ends it
-      when the image has gone. Close the window during one: it succeeds, "No longer on screen". A
-      wait that gives up on a closed window ends its message with why the last try could not look.
-- [ ] **Not tried by hand: the execution page, as the mockup draws it.** Built 2026-10-31,
-      verified by the build, the lint, the backend tests, and its folds, counts and activity worked
-      out in Node on execution 32's 32,699 rows (2,434 rows drawn, 22 folds, about 10 ms a batch).
-      Never opened. Execute Firestone for a few minutes:
-      - the newest row stays on top, and the executing row above it changes step;
-      - scroll down: the row being read stays put, "N new · back to latest" counts up and takes you
-        back; at the top it says Live;
-      - a pass that found nothing joins the fold under it when the next one starts; Show and Fold;
-      - All, Found, Failed and Find a step; Jump to failure on an execution that ended on one;
-      - the tiles and the activity strip move; the elapsed time ticks;
-      - the tree's counts, its ring on the step executing, amber while paused, and its counts lined up
-        at the right edge;
-      - Pause, then F5, F10, F11 and F8 with StepinFlow focused; F11 must step, not go full screen;
-      - a step's detail: the match against what it needed, Open in the editor, a sub-flow's step
-        opening the sub-flow; the screenshot note while live, and on a past execution;
-      - a past execution of thousands of rows opens at once, with Explain and Ask in the header;
-      - left on for an hour, then stopped, edited and executed again, the app is no slower and the
-        window does not turn white. React 19.2's development build kept a timing entry for every
-        re-render and never let go of it, until the page ran out of memory; 19.3 clears them.
-- [ ] **Not tried by hand: a long execution's page stays small.** Verified by the type check, the
-      lint, the backend tests, and in Node against the code it replaced on 300 generated executions,
-      2026-11-01. Execute Firestone for an hour: the renderer in Task Manager stays near 200-300 MB and
-      a few percent CPU, where it was 670 MB and rising after three hours. Show on an old fold reads
-      its passes back, with a spinner, and a step in it opens in the step panel; Fold lets them go. A
-      step's screenshot shows while the execution is going, once its step is saved. With History set
-      to keep nothing, an old fold's Show is off with its tooltip.
 - [ ] **A past execution still loads every row.** Opening one from Executions reads all of it into
       the page and keeps a second copy in the query cache: a day of Firestone is about 340,000 rows.
       The overview would come from the backend, and the rows by sequence as the live page reads them.
@@ -250,10 +151,6 @@ the history.
       (optional)" on a pass and the report shows it, but the writer stops at `passed`, so an export
       drops it. Either write it or stop offering it. No step in the real database has one.
 
-- [x] **A Notify of two lines and a Break with no target refused the whole import. Done 2026-11-07.**
-      A message of several lines is now a quote for each, and a Break with no step to leave is written
-      `out of <[  ]>`, as a Move is `to <[  ]>`, and reads back as null for the validator to report.
-
 - [ ] **A line the app can still write and cannot read back, which refuses the whole import.** Found
       2026-11-07. A Check Value or a text search with no condition, which the forms do not allow but
       `CONDITION_TYPE_MISSING` expects. None is in the real database.
@@ -266,28 +163,6 @@ the history.
 - [ ] **`Move Window` reads a target it never writes.** Found 2026-11-07. `to <[ a step ]>` reads
       without complaint and prints as `to <[  ]>`, so a hand-written one is lost on its first export.
       The window step goes to a point only, so the parser should refuse it.
-
-- [x] **A Break can only be written out of a step whose line carries its name. Done 2026-11-07.** A
-      Break out of a window step or an End Execution, and a Notify reporting a window step, exported a
-      name no line declared, and the import reported `NAME_UNKNOWN`. A window step now has a required
-      name, first on its line as Image Search's is, and a Break cannot leave an End Execution. Older
-      files whose window lines have no name no longer read: nobody had exported flows to keep, and
-      the AI's examples were rewritten by hand.
-
-- [x] **A reference to a step below its line. Done 2026-11-07.** A Break, a Notify, a Move or a Check
-      Value pasted above the step it names kept the link, and the read said `NAME_UNKNOWN`. A paste now
-      clears a reference the new place cannot reach, as a drag does.
-- [x] **A stage's name stays unique. Settled 2026-09-30.** Exempting it looked harmless - two stages
-      both called "Retry" is a fair description of some flows - until the cost showed up: the script
-      links a step reference by name across every named step, and a stage is a named step, so
-      `Go Back to <[ Retry ]>` can legitimately land on one and a duplicate makes that ambiguous. Keeping
-      the rule costs a rename; dropping it would have cost either the `Go Back` target or a silent
-      first-match.
-
-- [x] **`Flow.IsQaTest` is not in the script. Done 2026-10-25.** The header's `Kind:` line carries
-      it, and `IsSubFlow`, which was missing the same way: `automation` or `qa test`, either followed
-      by `sub-flow`. A file without the line keeps what the flow was, and an import never turns a
-      sub-flow back into a flow.
 
 - [ ] **A cursor button comes back different from how it went out.** The printer leaves out a
       plain left click, and the parser writes `LEFT_BUTTON` / `SINGLE_CLICK` for a click and nothing
@@ -303,6 +178,18 @@ the history.
       old casing on Windows and macOS for the same reason. Nor does the export say what it removed:
       a `RemovedTemplates` list on `FlowScriptExportResultDto`, as an import reports
       `MissingTemplates`.
+- [ ] **`Diagnostic` and `FlowScriptSchema` are shared, but still in the feature.** Decided
+      2026-12-01: `Diagnostic` stays in FlowScript for now; its two enums went to
+      `Core/Enums/FlowScript`. Other features make and read diagnostics: the data services' link
+      warnings, `ScriptRevisionService`'s refusals with their five codes, `FlowGenerationService` and
+      `BranchSwitchService`. `FlowScriptSchema` holds a `List<Diagnostic>`, so it waits too, and its
+      `SubFlowReference` and `DiscordBotReference` with it. Either `Diagnostic` goes to Core and the
+      schema follows, or the schema stops carrying diagnostics and the door hands other features
+      `FlowScriptErrorDto`s, which takes the data services' linking and the revision's refusals
+      along. Whichever way, `ScriptLanguageVersion` leaves the schema for the parser - only the
+      scanner reads it, and the printer always writes the current version - `DiagnosticMapper`
+      goes wherever `Diagnostic` goes (Core beside it, or behind the door), and the five-type
+      allowlist in `LayerTests` empties.
 
 ## Git
 
@@ -668,20 +555,10 @@ the history.
       of each window's screens was built and removed on 2026-10-31 - it lived in one PC's database,
       so a flow pulled by another tester started from nothing. If it is ever needed, decide within
       the one recording, a line on nearly every screenshot of it, and store nothing.
-- [ ] **Not tried by hand: stages.** Verified by tests and the build only. Press Stage on the bar
-      while recording, paused once, name them in Review along with a new page it offers,
-      and look for the `##` lines in the draft and in what the model saved.
-- [ ] **Not tried by hand: the request shown before a cloud model is sent it.** Verified by tests
-      and the build only. With a cloud model set and "Let the cloud model see your screen" on,
-      generate a QA test and read the marked lines before Send; Cancel once while it waits and
-      look for Review with nothing saved.
 - [ ] **Sending without what was read, from the request itself.** Since 2026-10-31 the request
       waits with Send and Cancel only; leaving the screen text out means Settings and a second
       generation. A third button would build the draft again withheld, as with the setting off,
       and send that.
-- [ ] **Not tried by hand: proposed checks.** Verified by tests and the build only. Record a QA test
-      that adds to a cart and finishes an order, let the last page load before Stop, and look for a
-      Wait For Text on "Remove" and on the order's thank-you in Check.
 - [ ] **The recording gestures on macOS and Linux. Check with those adapters.** Since 2026-10-28 a
       Ctrl + click or Ctrl + right click while recording is held back from the application by
       `GestureGlobalHook`, which sets SharpHook's suppress flag on the hook's own thread. SharpHook
@@ -689,10 +566,6 @@ the history.
       a Ctrl + right click opens its menu, a Ctrl + click on a link opens a tab - and is still
       recorded as the gesture. On macOS the hook needs the accessibility permission either way;
       check that suppressing works under it.
-- [ ] **Not tried by hand: the gestures.** Verified by tests and the build only. A gesture is
-      decided from the modifiers the hook saw with the press; a modifier held down before the
-      recording started, or a press while StepinFlow's own window is in front, are the cases to
-      try first.
 - [ ] **The recording bar on macOS and Linux. Check with those adapters.** It is kept out of
       screenshots by `setContentProtection`, which Electron does not have on Linux, so there the bar
       would be in every screenshot the recorder takes of a main area under it. On macOS it sets the
@@ -703,38 +576,11 @@ the history.
 
 ## Notify
 
-- [ ] **Not tried by hand: a notify's result, and the length conditions.** Verified by the build
-      and the tests, 2026-11-01. Post a notify under a found and a missed image search, a text
-      search and a command, each with a message, and read the post: the result above the message,
-      the closest template's accuracy against its own. Type in the message box, which kept putting
-      the old text back. A text search and a check value with Has length, Is longer than and Is
-      shorter than.
-- [ ] **Not tried by hand: names on every step line.** Verified by the build and the tests,
-      2026-11-01. After the migration, "Test recording" has no step without a name: "Launch chrome",
-      "End as failed" and the numbered ones after it. Save an End and a Notify from their forms, which
-      have no Name field now. Export "Crude oil price" and import it back: Notify 2 still includes
-      Read Text, and the launch keeps its name. Record and generate a flow again: no NAME_MISSING.
-- [ ] **Not tried by hand: the Discord Bots header.** Verified by the tests, 2026-11-09. Export a
-      flow with a Notify: `Discord Bots:` lists its bot and the Notify says `through <[ … ]>`. Import
-      it on a machine without that bot, or after renaming yours: one warning at the header line, the
-      import goes through, and Settings shows the new bot with "No webhook yet". The flow's
-      validation warns at each Notify through it, and an execution sends nothing and says so. Paste
-      the webhook in: the warnings are gone. A preview adds no bot. Record a check with a notify:
-      the draft names its bot.
 - [ ] **"Same bot as…" in Settings.** When a file's bot name differs from yours ("Alerts" against
       "Team Alerts"), the import adds a webhookless "Alerts". A choice on that bot could move its
       steps onto an existing one and delete it. Today: rename one of the two, or paste the webhook
       into the new one. Writing more than the name into the header was ruled out 2026-11-09: the
       webhook is a secret, the id is local, and a shared id never matches two people's own bots.
-
-## Hotkeys
-
-- [ ] **Not tried by hand: the debugger's keys in any window.** Verified by the tests,
-      2026-11-01. Execute a flow with another window in front: F9 pauses it, F10 and F11 step, F5
-      continues, F8 stops, and the execution page follows each. Pressed in StepinFlow they act once,
-      not twice. A flow with a Press F9 step does not pause itself - that rests on SharpHook marking
-      SendInput's presses as simulated. On macOS the F-keys are media keys unless Fn is held, and
-      F11 shows the desktop.
 
 ## Frontend
 
@@ -744,13 +590,6 @@ the history.
 - [ ] **Two buttons have no icon.** `pi-crop` (`FlowAreaFormFieldsComponent`, the image editor's
       `OptionsPanel`) and `pi-crosshairs` (`FlowStepTemplateListComponent`,
       `WorkflowTemplatePanelComponent`) are in no PrimeIcons version, the 8.0 pre-release included.
-
-- [ ] **Not tried by hand: the step lists fetched fresh.** Verified by the build only. Since
-      2026-10-31 the lists a step picks from by where it sits - Break out of, Use the result of,
-      Check the result of, Include the result of - are fetched each time the form
-      opens; they were kept five minutes and outlived a move. Open a Break in a search's Failure
-      inside a loop, drag the search out beside the loop, open the Break again: the loop is no
-      longer offered.
 
 - [ ] **Capture a template again from the Templates tab.** Raised 2026-10-23, left out of the
       shared templates change. A capture is measured against the area it is searched in, and a
@@ -901,31 +740,6 @@ the history.
       - Success and Failure have no form today, being hidden types. Each gets one that holds only
         this field. It is the one form `FlowStepBaseSchema` does not fit, since a branch has no name.
 
-- [x] **A stage is a stage and nothing else. Settled 2026-09-30.** The step type was renamed
-      from `MARKER` to `STAGE_MARKER` and stays a label - `PLAN.md` 5.8 - but the question here was whether it
-      should also carry a step's explanation. It should not. It was worth asking, because
-      one concept is cheaper than two and in a script a `##` above a step does read as an explanation
-      of it. Four things decided it against, and the first is the sharpest:
-      1) markers are what a CI report groups by - "it failed in Checkout" - so per-step prose in the
-         same namespace fills that report with sections called "the banner covers this at 390px";
-      2) a stage divides a flow by **position**, so text put there describes a place rather than a
-         step - drag the step away and the explanation stays behind, while `CodeComment` is a column
-         and travels with it. That difference is the principle: a stage should change when a step
-         moves, a comment should not;
-      3) a marker's name is in the flow's one namespace and the script links `Go Back to <[ X ]>`
-         against every named step, so two markers sharing a name make that reference ambiguous;
-      4) the recorder writes a note per recorded step, which as markers doubles the tree.
-
-      A flag on the marker - section or comment - was considered and dropped: it fixes only the
-      first, still orphans on a drag, and needs two syntaxes in the file to be written at all, which
-      is the `##` / `#` grammar that already exists.
-
-      **The rule since 2026-10-06: every step carries its own comment, a stage and a branch
-      included.** Not in its name - everything above still holds - but in `CodeComment`, like any
-      other step: a `#` line above `##` or `Success:` belongs to that line. So the marker form gets
-      the comment field, a branch gets a form holding only that field, and a note about a branch
-      goes on the branch rather than on its first step.
-
 - [ ] **Flow edit / view / clone routes are broken.** `FlowFormPage` reads a `formMode` route param
       that no route declares, and `const flow = null` means it never loads the flow it is editing.
 
@@ -949,6 +763,22 @@ the history.
       it. The rest are `PascalCase` (`ScoreCeiling`, `MoveSettleMilliseconds`) or `_camelCase`
       (`_maxEdge`). Rename them, then make it a build error with a naming rule for
       `const` in `backend/.editorconfig`, so the rule stops depending on anyone remembering it.
+- [ ] **Models two features use, still in one of them.** The rule since 2026-12-01: what two
+      features or two projects use goes in Core. Recording uses `ScriptRevisionResult` from
+      Ai/ScriptRevision, `LocatedElement` from Ai/Vision, and `ScreenLine` and `ScreenTextChange`
+      from ScreenText; the flow script's are the entry above under Flow script. Once they move, an
+      architecture test can hold every feature to it, as `LayerTests` does the flow script.
+- [ ] **Models that carry logic.** The rule since 2026-12-01 (PROJECT.md, beside the helper rule):
+      a model is a contract. The flow script's are clear, but for `FlowScriptSchema.IsValid`, kept
+      on purpose. Logic still on models elsewhere: `PressGesture` (`Parse`, `ModifierOf`,
+      `Matches`), `AppSettingDefinition` (`Parse`, `ToText`), `TreeNodeDto.BuildKey` and
+      `AiModelDto.Supports`. Named constructors - `ResultDto.Success`/`Failure`,
+      `ExecutionEventDto.Started` and the rest, `AreaResolution` and `PointResolution`'s
+      `Ok`/`Fail`, `ExecutionStep.Success`/`Failure`, `Diagnostic.Error`/`Warning` with its
+      `ToString` - build the model and decide nothing; whether they count is open.
+- [ ] **One `internal` member left.** House style since 2026-12-01 (PROJECT.md, C# style): a member
+      is public or private. `IpcRequestPipe.HandleRequestsAsync` is internal only so
+      `IpcRequestPipeTests` can hand it a stream of its own; public would open it to App as well.
 
 ## Dependencies
 

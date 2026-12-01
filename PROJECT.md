@@ -88,7 +88,7 @@ Feature folders, each named for what it does rather than for what its classes ar
 Business/
   Engine/        ExecutionEngine, and Memory/ FlowWalker/ History/ Workers/ Debugging/ - the hotkeys
   Searching/     ImageSearcher - shared by the engine and the editor's Test now
-  FlowScript/    Scanner/ Lexing/ Parsers/ Models/ Printer/ Catalogs/ Diagnostics/, importer and exporter
+  FlowScript/    FlowScriptService, the one way in, over Import/ Export/ Files/ Models/ Enums/ Catalogs/ Diagnostics/
   Flows/         DataService/ - every write to a flow - FlowValidationService/ with its Rules/ -
                  what every write is checked against - and the tree maths a move uses
   Repository/    the flows kept as files in a git repository: GitRepositoryService writes, reads and commits
@@ -102,9 +102,16 @@ looks a name up in the enclosing namespaces before the usings, so under `Busines
 That is why `AppSettings` is plural and the engine's folder is `Engine`, and why its classes keep
 their prefix: `EngineFlowWalker` sits in `FlowWalker/`, `EngineMemory` in `Memory/`.
 
-**A helper lives with its only consumer.** Used by two or more features, it is shared vocabulary
-and goes in `Core/Helpers`; used by one, it sits in that feature's folder. A `Helpers/` subfolder
-only once there are more than three.
+**A helper, a model or an enum lives with its only consumer.** Used by two or more features, or by
+two projects, it is shared vocabulary and goes in Core: `Core/Helpers`, `Core/Models`, `Core/Enums`.
+Used by one, it sits in that feature - a helper in its folder, a model in its `Models/`, an enum in
+its `Enums/`. A `Helpers/` subfolder only once there are more than three. A few shared models still
+sit in their feature; TODO.md lists them.
+
+**A model is a contract, and carries no logic**: the properties a request or a response holds.
+Reading it, writing it and mapping it belong to a service or a static class - `ScriptFiles` reads
+and writes the `FlowScriptFile` it returns, and `DiagnosticMapper` turns a `Diagnostic` into the DTO
+a page shows.
 
 **`Business` does not reference `Platform.Windows`, or `Platform.Shared`.** They are siblings. `App` is the only project
 that knows both exist, because `App` is the composition root and binding a port to an adapter is
@@ -132,8 +139,8 @@ Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
-themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and the script's
-`IScanner` and `IPrinter` are declared and implemented inside `Business`, so they stay beside their
+themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
+`IFlowScriptService` are declared and implemented inside `Business`, so they stay beside their
 implementations. Sweeping every interface into `Ports` would make the folder mean "interfaces"
 again and the name would stop carrying information.
 
@@ -1384,19 +1391,36 @@ Find Image      <[ Find username field ]>   template <[ template-u9d3n.png ]> ac
 `Business/FlowScript/` is a pipeline, and the folders are its stages:
 
 ```
-Scanner/      Scanner                                  the stages below, one line at a time
-Lexing/       ScriptLineSplitter → ScriptTokenizer     text into lines, a line into tokens
-Parsers/      ScriptLineParser → a parser per line     tokens into linked rows
+              FlowScriptService                        the one way in: import, export, previews
+Import/       Scanner                                  the stages below, one line at a time
+  Lexing/     ScriptLineSplitter → ScriptTokenizer     text into lines, a line into tokens
+  Parsers/    ScriptLineParser → a parser per line     tokens into linked rows
+Export/       Printer → a writer per line, Writers/    the model back to text
+Files/        ScriptFiles                              the .sflw and its template images on disk
 Models/       FlowScriptSchema                         the flow as linked rows, both directions
-Printer/      Printer → a writer per line              the model back to text
+              ScriptLine, ScriptToken, ScriptKeyword   a line, its tokens, a word of the grammar
+              FlowScriptFile                           a .sflw as read: its text and its images
+Enums/        ScriptTokenKindEnum, ScriptSymbolEnum    the feature's own; the diagnostics' are in Core
 Catalogs/     ScriptKeywordCatalog                     every word the grammar knows, once
-Diagnostics/  Diagnostic, ScriptSyntaxException        what went wrong, and whether it is fatal
-              FlowScriptImporter, FlowScriptExporter
+Diagnostics/  Diagnostic                               what went wrong, and whether it is fatal
+              ScriptSyntaxException                    a line that stopped making sense, at its token
+              DiagnosticMapper                         diagnostics as the pages get them
 ```
+
+**One way in.** The rest of the app uses `FlowScriptService` alone: an import of a file or of
+text, an export, a flow rendered as text, text read into rows and rows written as text, and two
+previews - what an import would do (`PreviewImportAsync`) and the line a step being edited prints
+as (`PreviewStepLineAsync`). It is also the only class in the feature that touches the database or
+the data services: `Import/` and `Export/` turn text into rows and back, the `Scanner` and the
+`Printer` are static, and `ScriptFiles` under `Files/` reads and writes the files on disk.
+`LayerTests` holds both. Outside `Business.FlowScript`, nothing uses anything below its root but the
+five types other features still share - `FlowScriptSchema`, its `SubFlowReference` and
+`DiscordBotReference`, `Diagnostic`, and the `DiagnosticMapper` that turns one into a DTO, which wait
+to move to Core - and neither `Import` nor `Export` uses `DataAccess` or the data services.
 
 **One model, both directions.** `FlowScriptSchema` is the flow as the rows the database holds,
 linked: a step's area is `step.FlowArea`, its parent `step.ParentFlowStep`, never an id or a name.
-The scanner reads a file into it, the exporter loads one out of the database into it - EF links the
+The scanner reads a file into it, an export loads one out of the database into it - EF links the
 rows as they load into one context - and the printer writes it. So the scanner and the printer are
 exact mirrors, and the round trip needs no database.
 
@@ -1427,8 +1451,8 @@ takes one and returns its value, an `Optional` one never throws, and the index m
 A line that stops making sense throws `ScriptSyntaxException` at that token, and the Scanner records
 it and reads on from the next line, so one typo is one error rather than the end of the report.
 
-**One writer per kind of line, the mirror of the parsers.** `Printer/Header`, `Printer/Steps` and
-`Printer/Structure` hold a writer for each parser in the same place under `Parsers/`, so
+**One writer per kind of line, the mirror of the parsers.** `Export/Writers/Header`, `Steps` and
+`Structure` hold a writer for each parser in the same place under `Import/Parsers/`, so
 `AreaParser` reads what `AreaWriter` writes, and changing a line's grammar means two files with the
 same stem and a catalog row. Each writer takes its row and writes its line a piece at a time, in
 the order it reads - one `WriteKeyword`, `WriteQuote` or `WriteInteger` per piece, as its parser
@@ -1513,10 +1537,10 @@ Browse picks another through the system's folder dialog, and a script of the sam
 replaced. It ends on where the files went, with "Show in folder".
 
 **Import** is in the rail, and reads a file before it saves anything. `FlowScript.preview` -
-`FlowScriptPreviewService` - reads the file and the folder beside it with the importer's own
-`FlowScriptFile`, scans it, and asks the flow data service what the write path would meet, the way
-`ReplaceAsync` decides it: the flow with the file's `Id`, which it would replace, and a name another
-flow already has, which refuses it. So the page can say, before Import, whether the file is a new
+`FlowScriptService.PreviewImportAsync` - reads the file and the folder beside it with the import's
+own `ScriptFiles.ReadAsync`, scans it, and asks the flow data service what the write path would meet, the
+way `ReplaceAsync` decides it: the flow with the file's `Id`, which it would replace, and a name
+another flow already has, which refuses it. So the page can say, before Import, whether the file is a new
 flow, replaces one - whose executions stay and whose script is shown beside the file's, folded to
 what differs - or cannot be imported, with every diagnostic marked at its line in the script view
 (§13). Templates the file names that are not in the folder beside it are listed; they import
@@ -2414,11 +2438,13 @@ writes the flows, reads the changes and commits - and `IGitService` reaches git.
   made the repository does it commit, "Snapshot of N flows", so the first edit shows as a change
   against it rather than inside it. It only reads the database.
 - **Every save writes the flow's files.** Each public data-service write calls
-  `GitRepositoryService.Changed(flowId)` once it has saved or committed; the service waits for half a
-  second of quiet, then writes each changed flow and every flow that calls it - a `Sub Flow` line
-  names the file of the flow it calls - and removes the files of flows that are gone or hidden. Not a
-  `SaveChangesInterceptor`: several deletes are `ExecuteDelete`, which never reaches one.
-- **A flow is written by its export.** `FlowScriptExporter.ExportAsync` writes a file only when its
+  `FlowChangeQueue.Changed(flowId)` once it has saved or committed; the repository's background
+  service waits for half a second of quiet, then writes each changed flow and every flow that calls
+  it - a `Sub Flow` line names the file of the flow it calls - and removes the files of flows that
+  are gone or hidden. Not a `SaveChangesInterceptor`: several deletes are `ExecuteDelete`, which
+  never reaches one. The queue is a class of its own so the data services need nothing of the
+  repository, which writes through the flow script, which saves through the data services.
+- **A flow is written by its export.** `FlowScriptService.ExportAsync` writes a file only when its
   bytes differ, and removes a PNG only when the flow names it no more, at the folder's top level,
   so a README survives - the same for an export to a folder of the user's choosing. Before any flow
   is written, the files of a flow renamed or deleted go whole, compared by exact name: a rename
@@ -2648,7 +2674,7 @@ a leak.
 
 **What is built.** A secret's value is typed once on the Inputs tab and kept in
 `FlowInput.SecretValue`. Nothing sends it back: the form only ever sends a new one
-(`NewSecretValue`, empty keeps the saved one) and is told only `HasSecretValue`; the exporter's rows,
+(`NewSecretValue`, empty keeps the saved one) and is told only `HasSecretValue`; an export's rows,
 so the script and what a model is sent, leave it out; the validator loads whether there is one,
 never what. Only `ExecutionEngine` reads it. An import writes a flow's inputs anew from a script, so
 it keeps the saved value of a secret still called the same - a branch switch, a model's change and
@@ -2874,9 +2900,9 @@ boards. It reads the values on the form and draws the rest, so no form repeats i
 - **Test now:** where the step has a test, beside Cancel and Save.
 
 The sentence and "Gives" come from `flow-step-description.ts`. The script line comes from
-`FlowStep.getScriptLine`, once typing pauses. `FlowStepScriptLineService` reads by id the areas,
-points, steps and sub-flow the step names, and prints with the printer an export uses, so the form
-and the file cannot disagree. It also returns those names, which is how the sentence can say
+`FlowStep.getScriptLine`, once typing pauses. `FlowScriptService.PreviewStepLineAsync` reads by id
+the areas, points, steps and sub-flow the step names, and prints with the printer an export uses,
+so the form and the file cannot disagree. It also returns those names, which is how the sentence can say
 "onto where “Find the email field” matched". Success and Failure have a form too: the comment and a
 sentence naming the check they belong to. Every step schema includes `CODE_COMMENT_SCHEMA`, for the
 reason the warning above gives.
@@ -3241,6 +3267,8 @@ folder in `Business`.
 - An `if`, not a multi-line ternary, inside a block. A ternary is fine in a LINQ projection, an
   object initializer, or when it is short enough to read at a glance.
 - `<summary>` on public members only; `//` on private ones.
+- A member is public or private, never `internal`: an internal class already keeps its public
+  members inside the project.
 - Constants are all capitals with underscores: `KEYWORD_GAP_UNTIL`, `WM_CLOSE`.
 - Comments explain *why*, not *what*. Names and logic carry the meaning.
 - `//===` section banners inside long P/Invoke files.

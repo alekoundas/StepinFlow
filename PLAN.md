@@ -346,8 +346,8 @@ The feature the product turns on.
 reasons, and the third is the one that decides it: the script shows the structure, where rows make
 the model rebuild the tree out of `ParentFlowStepId` and `OrderNumber`; a script line names only what
 matters, where a step row is forty columns with most of them empty, and a tool result is re-sent on
-every round of the tool loop; and a fix handed back as a script goes through `FlowScriptImporter`,
-which parses, validates and replaces in one transaction and refuses a bad file outright. The model's
+every round of the tool loop; and a fix handed back as a script goes through `FlowScriptService`'s
+import, which parses, validates and replaces in one transaction and refuses a bad file outright. The model's
 output uses the same door as a human's, with the same safety, rather than the app applying a change
 field by field.
 
