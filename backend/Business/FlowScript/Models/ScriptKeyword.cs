@@ -21,19 +21,5 @@ namespace Business.FlowScript.Models
             Type = type;
             Modifier = modifier;
         }
-
-        /// <summary>
-        /// Get typed Enum value of "Type" or "Modifier" or null.
-        /// </summary>
-        public TEnum? As<TEnum>() where TEnum : struct, Enum
-        {
-            if (Type is TEnum onType)
-                return onType;
-
-            if (Modifier is TEnum onModifier)
-                return onModifier;
-
-            return null;
-        }
     }
 }

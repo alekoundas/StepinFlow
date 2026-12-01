@@ -16,7 +16,7 @@ namespace Business.FlowScript.Import.Parsers.Steps
             // Launch  <[ name ]>   <[ command ]> | Launch  <[ name ]>   opens <[ area ]>  [with <[ arguments ]>] | Shell  <[ name ]>   [KILL_PROCESS ...] <[ command ]>
             ScriptKeyword keyword = ExtractStepKeyword(FlowStepTypeEnum.SYSTEM_COMMAND);
 
-            FlowStep step = new FlowStep() { FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandMode = keyword.As<ShellCommandModeEnum>()!.Value };
+            FlowStep step = new FlowStep() { FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandMode = (ShellCommandModeEnum)keyword.Modifier! };
 
             ExpectKeyword(ScriptSymbolEnum.QUOTE_OPEN);
             step.Name = ExtractText();

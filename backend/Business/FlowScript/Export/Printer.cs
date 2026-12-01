@@ -74,9 +74,11 @@ namespace Business.FlowScript.Export
             return $"{ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.DISABLED)} {line}";
         }
 
-        // The writer for a step's line, by its type - the mirror of ScriptLineParser choosing a
-        // parser. A type with none throws rather than writing a line no reader accepts.
-        internal static BaseStepWriter StepWriter(FlowStep step, FlowScriptSchema schema)
+        /// <summary>
+        /// The writer for a step's line, by its type - the mirror of ScriptLineParser choosing a
+        /// parser. A type with none throws rather than writing a line no reader accepts.
+        /// </summary>
+        public static BaseStepWriter StepWriter(FlowStep step, FlowScriptSchema schema)
         {
             switch (step.FlowStepType)
             {

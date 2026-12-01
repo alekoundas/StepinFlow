@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Globalization;
 
 using Business.FlowScript.Catalogs;
+using Business.FlowScript.Diagnostics;
 using Business.FlowScript.Enums;
 using Business.FlowScript.Models;
 
@@ -325,7 +326,7 @@ namespace Business.FlowScript.Import.Parsers
                 return null;
 
             // Retrieve enum from token text.
-            TEnum? found = ScriptKeywordCatalog.Get<TEnum>(CurrentToken.Value)?.As<TEnum>();
+            TEnum? found = ScriptKeywordCatalog.GetTypeOfKeyword<TEnum>(CurrentToken.Value);
             if (found == null || (allowed.Length > 0 && !allowed.Contains(found.Value)))
                 return null;
 

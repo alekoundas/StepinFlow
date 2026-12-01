@@ -1,11 +1,12 @@
 using Business.FlowScript.Catalogs;
 using Business.FlowScript.Diagnostics;
+using Core.Enums;
 using Core.Models.Database;
 
 namespace Business.FlowScript.Models
 {
     /// <summary>
-    /// A flow as linked rows: what the scanner reads a file into, what the exporter loads from the
+    /// A flow as linked rows: what the scanner reads a file into, what an export loads from the
     /// database, and what the printer writes. No ids and no names standing in for rows - a step's
     /// area is <c>step.FlowArea</c>, its parent <c>step.ParentFlowStep</c>.
     /// </summary>

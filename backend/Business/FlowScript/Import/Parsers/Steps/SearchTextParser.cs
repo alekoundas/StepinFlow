@@ -23,7 +23,7 @@ namespace Business.FlowScript.Import.Parsers.Steps
             FlowStep step = new FlowStep()
             {
                 FlowStepType = FlowStepTypeEnum.SEARCH_TEXT,
-                SearchMode = keyword.As<SearchModeEnum>()!.Value,
+                SearchMode = (SearchModeEnum)keyword.Modifier!,
                 Name = name
             };
 

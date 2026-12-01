@@ -122,7 +122,12 @@ namespace Business.Recording.Generation
             FlowScriptSchema read = _flowScriptService.Read(script);
             if (!read.IsValid)
             {
-                FlowScriptImportResultDto refused = FlowScriptService.Failed(read.Diagnostics);
+                FlowScriptImportResultDto refused = new FlowScriptImportResultDto
+                {
+                    IsSuccess = false,
+                    Errors = DiagnosticMapper.ToDtos(read.Diagnostics, DiagnosticSeverityEnum.ERROR),
+                    Warnings = DiagnosticMapper.ToDtos(read.Diagnostics, DiagnosticSeverityEnum.WARNING),
+                };
                 return ResultDto<FlowScriptImportResultDto>.Success(refused);
             }
 
@@ -330,7 +335,7 @@ namespace Business.Recording.Generation
             if (revision.Script == null)
             {
                 result.Reason = revision.ErrorMessage ?? $"No answer from the model read cleanly in {revision.Attempts} attempts, so the flow is as it was.";
-                result.Refused = FlowScriptService.ToDtos(revision.Refused, DiagnosticSeverityEnum.ERROR);
+                result.Refused = DiagnosticMapper.ToDtos(revision.Refused, DiagnosticSeverityEnum.ERROR);
                 return result;
             }
 
@@ -520,7 +525,7 @@ namespace Business.Recording.Generation
                 ToLookAt = last.ToLookAt,
                 Attempt = attempt,
                 AttemptCount = last.AttemptCount,
-                Refused = FlowScriptService.ToDtos(refused, DiagnosticSeverityEnum.ERROR),
+                Refused = DiagnosticMapper.ToDtos(refused, DiagnosticSeverityEnum.ERROR),
             };
         }
 

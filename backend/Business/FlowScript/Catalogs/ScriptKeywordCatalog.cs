@@ -250,5 +250,17 @@ namespace Business.FlowScript.Catalogs
 
             return keyword.Text;
         }
+
+        /// <summary>
+        /// Get the Keyword Type value based on the text given.
+        /// </summary>
+        public static TEnum? GetTypeOfKeyword<TEnum>(string text) where TEnum : struct, Enum
+        {
+            ScriptKeyword? keyword = Get<TEnum>(text);
+            if (keyword == null)
+                return null;
+
+            return (TEnum)keyword.Type;
+        }
     }
 }

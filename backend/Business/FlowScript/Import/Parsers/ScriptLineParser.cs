@@ -238,7 +238,7 @@ namespace Business.FlowScript.Import.Parsers
             // Read first token to choose the actual parser.
             FlowStepTypeEnum? type = null;
             if (tokens[0].Kind == ScriptTokenKindEnum.KEYWORD)
-                type = ScriptKeywordCatalog.Get<FlowStepTypeEnum>(tokens[0].Value)?.As<FlowStepTypeEnum>();
+                type = ScriptKeywordCatalog.GetTypeOfKeyword<FlowStepTypeEnum>(tokens[0].Value);
 
             if (type == null || (isDisabled && !TreeStepHelper.CanBeDisabled(type.Value)))
                 throw ScriptSyntaxException.Unexpected(tokens[0], []);
@@ -416,7 +416,7 @@ namespace Business.FlowScript.Import.Parsers
             if (token.Kind != ScriptTokenKindEnum.KEYWORD)
                 return null;
 
-            return ScriptKeywordCatalog.Get<ScriptSymbolEnum>(token.Value)?.As<ScriptSymbolEnum>();
+            return ScriptKeywordCatalog.GetTypeOfKeyword<ScriptSymbolEnum>(token.Value);
         }
 
         private static bool IsSection(ScriptSymbolEnum? symbol)

@@ -10,6 +10,9 @@ namespace Core.Helpers
         /// <summary>Every template is a PNG, named in lowercase, so git and Linux find it by the name the script gives.</summary>
         public const string TEMPLATE_EXTENSION = ".png";
 
+        /// <summary>A flow script. Its templates sit in the folder of the same name beside it.</summary>
+        public const string SCRIPT_EXTENSION = ".sflw";
+
         private const string TemplateNameCharacters = "0123456789abcdefghijklmnopqrstuvwxyz";
         private static readonly char[] InvalidCharacters = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 

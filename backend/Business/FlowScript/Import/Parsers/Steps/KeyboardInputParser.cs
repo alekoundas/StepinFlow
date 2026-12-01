@@ -15,7 +15,7 @@ namespace Business.FlowScript.Import.Parsers.Steps
         {
             // Press  <[ Ctrl+C ]>   [hold | release] | Type  <[ text ]>
             ScriptKeyword keyword = ExtractStepKeyword(FlowStepTypeEnum.KEYBOARD_INPUT);
-            KeyboardInputTypeEnum type = keyword.As<KeyboardInputTypeEnum>()!.Value;
+            KeyboardInputTypeEnum type = (KeyboardInputTypeEnum)keyword.Modifier!;
 
             ExpectKeyword(ScriptSymbolEnum.QUOTE_OPEN);
             string text = ExtractText();
