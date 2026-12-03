@@ -208,6 +208,7 @@ namespace App
 
             // IPC handlers.
             builder.Services.AddTransient<CreateFlowHandler>();
+            builder.Services.AddTransient<CloneFlowHandler>();
             builder.Services.AddTransient<UpdateFlowHandler>();
             builder.Services.AddTransient<DeleteFlowHandler>();
             builder.Services.AddTransient<GetFlowHandler>();

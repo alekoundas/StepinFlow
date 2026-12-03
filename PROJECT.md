@@ -2974,7 +2974,10 @@ to filter - and the table has a row a flow: its name, its changes not committed 
 of its description, its kind (or for a sub-flow, how many flows call it), its health, its last
 execution and when, or when it was last edited when it has none, its steps, and Execute, with Clone,
 Settings and Delete in a menu. The list comes whole from `Flow.getLazy`, so the chips filter it here,
-with the health and the repository's status the page already has.
+with the health and the repository's status the page already has. Settings opens the flow's name and
+description to edit. Clone opens them as "… copy" to change, and saving makes a new flow with a copy
+of every area, location, input, template and step (`Flow.clone`). The copy calls the same sub-flows
+and Discord bots, which are not the flow's own.
 
 ### The editor
 

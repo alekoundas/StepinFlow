@@ -20,15 +20,16 @@ export function FormFooterComponent({
         type="button"
         label="Cancel"
         severity="secondary"
-        visible={formMode === "ADD" || formMode === "EDIT"}
+        visible={formMode === "ADD" || formMode === "EDIT" || formMode === "CLONE"}
         onClick={onCancel}
       />
+      {/* A clone starts from another's values, so it can be saved as it comes. */}
       <Button
         type="submit"
         label="Save"
         icon="pi pi-check"
-        visible={formMode === "ADD" || formMode === "EDIT"}
-        disabled={formMode === "VIEW" || !isValid || !isDirty}
+        visible={formMode === "ADD" || formMode === "EDIT" || formMode === "CLONE"}
+        disabled={formMode === "VIEW" || !isValid || (!isDirty && formMode !== "CLONE")}
         onClick={() =>
           console.log(
             "Save clicked – formMode:",

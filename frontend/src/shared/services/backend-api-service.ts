@@ -38,6 +38,7 @@ import type { LookupResponseDto } from "@/shared/models/lazy-data/lookup-respons
 import type { LookupItemDto } from "@/shared/models/lazy-data/lookup-item.dto";
 import type { DiscordBotDto } from "@/shared/models/database/discord-bot-dto";
 import type { ExtractSubFlowDto } from "@/shared/models/database/extract-sub-flow-dto";
+import type { CloneFlowDto } from "@/shared/models/database/clone-flow-dto";
 import type { FlowHealthDto } from "@/shared/models/database/flow-health-dto";
 import type { FlowSearchHitDto } from "@/shared/models/flow-search-hit-dto";
 import type { ScreenshotRequestDto } from "@/shared/models/lazy-data/screenshot-request.dto";
@@ -88,6 +89,8 @@ export const BackendApiService = {
 
   Flow: {
     create: (dto: FlowDto) => call<number>("Flow.create", dto),
+    /** A new flow with a copy of everything the flow has, and its id. */
+    clone: (dto: CloneFlowDto) => call<number>("Flow.clone", dto),
     update: (dto: FlowDto) => call<FlowDto>("Flow.update", dto),
     delete: (id: number) => call<boolean>("Flow.delete", id),
 

@@ -1062,6 +1062,40 @@ namespace Business.Tests.Flows
         }
 
         // ================================================================
+        // Cloning a flow
+        // ================================================================
+
+        // A script never holds a secret's value, so the golden flow's clone cannot show this.
+        [Fact]
+        public async Task A_clone_keeps_a_secret_s_saved_value()
+        {
+            int flowId = await NewFlowAsync();
+            using (AppDbContext db = _database.CreateDbContext())
+            {
+                db.FlowInputs.Add(new FlowInput { FlowId = flowId, Name = "password", IsSecret = true, SecretValue = "secret_sauce" });
+                db.SaveChanges();
+            }
+
+            ResultDto<int> cloned = await _dataService.Flow.CloneAsync(new CloneFlowDto { FlowId = flowId, Name = "Flow copy" }, Ct);
+            cloned.IsSuccess.ShouldBeTrue(cloned.ErrorMessage);
+
+            using AppDbContext after = _database.CreateDbContext();
+            after.FlowInputs.Single(x => x.FlowId == cloned.Data).SecretValue.ShouldBe("secret_sauce");
+        }
+
+        [Fact]
+        public async Task A_clone_cannot_take_another_flows_name()
+        {
+            int flowId = await NewFlowAsync();
+
+            ResultDto<int> cloned = await _dataService.Flow.CloneAsync(new CloneFlowDto { FlowId = flowId, Name = "FLOW" }, Ct);
+
+            cloned.IsSuccess.ShouldBeFalse();
+            using AppDbContext db = _database.CreateDbContext();
+            db.Flows.Count().ShouldBe(1);
+        }
+
+        // ================================================================
         // Extracting a sub-flow
         // ================================================================
 

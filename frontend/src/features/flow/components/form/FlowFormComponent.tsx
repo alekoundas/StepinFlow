@@ -48,11 +48,15 @@ export function FlowFormComponent({
     console.log("Form isValid:", isValid);
     console.log("Form  isDirty:", isDirty);
   }, [isValid, isDirty, errors]);
+  let description = "General settings for the flow.";
+  if (formMode === FormMode.CLONE)
+    description = "A new flow with a copy of every step, area, location, input and template. It calls the same sub-flows.";
+
   return (
     <>
       <FormHeaderComponent
         title="Flow Configuration"
-        description="General settings for the flow."
+        description={description}
         formMode={formMode}
         onEdit={onEdit}
       />

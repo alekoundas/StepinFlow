@@ -13,6 +13,7 @@ using Core.Catalogs;
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Database;
+using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
 using DataAccess;
 using static Business.Tests.TestToken;
@@ -183,6 +184,32 @@ namespace Business.Tests.FlowScript
             string script = "Script Language: v1\nFlow:    Bare\nId:      7c9e6679-7425-40de-944b-e07fc1f90aea\nKind:    automation\n\nSteps:\n";
 
             (await ImportThenRenderAsync(script)).ShouldBe(script);
+        }
+
+
+        // ================================================================
+        // A clone of it
+        // ================================================================
+
+        // Every row against the row at its place in the copy. The steps that share a picture share
+        // its copy, and the flow cloned is left as it was.
+        [Fact]
+        public async Task Cloning_it_copies_every_row_and_leaves_it_as_it_was()
+        {
+            FlowScriptImportResultDto imported = await ImportGoldenAsync();
+            ScriptRows before = await ScriptRows.LoadAsync(_database, imported.FlowId);
+
+            CloneFlowDto clone = new CloneFlowDto { FlowId = imported.FlowId, Name = "Golden copy", Description = before.Flow.Description };
+            ResultDto<int> cloned = await TestDataService.For(_database).Flow.CloneAsync(clone, Ct);
+            cloned.IsSuccess.ShouldBeTrue(cloned.ErrorMessage);
+
+            ScriptRows copy = await ScriptRows.LoadAsync(_database, cloned.Data);
+            ScriptRows after = await ScriptRows.LoadAsync(_database, imported.FlowId);
+
+            RowsThatChanged(before, copy).ShouldBe([$"Name: {before.Flow.Name} -> Golden copy"]);
+            copy.Templates.Select(x => x.FlowTemplateId).Distinct().Count().ShouldBe(before.Templates.Select(x => x.FlowTemplateId).Distinct().Count());
+            copy.Flow.PublicId.ShouldNotBe(before.Flow.PublicId);
+            RowsThatChanged(before, after).ShouldBeEmpty();
         }
 
 

@@ -15,7 +15,7 @@ namespace Business.Flows.DataService.DataHandlers
 {
     /// <summary>
     /// Every change to a flow as a whole: the flow row, its inputs, and the writes that
-    /// span all of its tables - an import, an extraction into a sub-flow.
+    /// span all of its tables - an import, a clone, an extraction into a sub-flow.
     /// </summary>
     public sealed class FlowDataService : BaseDataService
     {
@@ -89,6 +89,50 @@ namespace Business.Flows.DataService.DataHandlers
             _flowChangeQueue.Changed(flow.Id);
 
             return ResultDto<int>.Success(flow.Id);
+        }
+
+        /// <summary>
+        /// A new flow with a copy of everything the flow has: its areas, points, inputs, templates
+        /// and steps, linked to each other as the flow's are. A sub-flow or a Discord bot a step uses
+        /// is not the flow's, so the copy uses the same one. Saves twice, because the steps name the
+        /// flow by id, so in a transaction.
+        /// </summary>
+        public async Task<ResultDto<int>> CloneAsync(CloneFlowDto dto, CancellationToken ct)
+        {
+            await using AppDbContext dbContext = await DbContextFactory.CreateDbContextAsync(ct);
+            await using IDbContextTransaction transaction = await dbContext.Database.BeginTransactionAsync(ct);
+
+            // The row itself, untracked, so every setting comes along: only what makes it another flow changes.
+            Flow? copy = await dbContext.Flows.AsNoTracking().FirstOrDefaultAsync(x => x.Id == dto.FlowId && !x.IsDeleted, ct);
+            if (copy == null)
+                return ResultDto<int>.Failure("That flow no longer exists.");
+
+            string? taken = await ValidateNameIsFreeAsync(dbContext, dto.Name, 0, ct);
+            if (taken != null)
+                return ResultDto<int>.Failure(taken);
+
+            copy.Id = 0;
+            copy.PublicId = Guid.NewGuid();
+            copy.Name = dto.Name;
+            copy.Description = dto.Description;
+            copy.IsHidden = false;
+            copy.UpdatedOn = null;
+
+            dbContext.Flows.Add(copy);
+            await dbContext.SaveChangesAsync(ct);
+
+            Dictionary<int, FlowArea> areas = await CloneAreasAsync(dbContext, dto.FlowId, copy.Id, ct);
+            Dictionary<int, FlowPoint> points = await ClonePointsAsync(dbContext, dto.FlowId, copy.Id, areas, ct);
+            Dictionary<int, FlowTemplate> pictures = await CloneTemplatesAsync(dbContext, dto.FlowId, copy.Id, ct);
+            await CloneInputsAsync(dbContext, dto.FlowId, copy.Id, ct);
+            await CloneStepsAsync(dbContext, dto.FlowId, copy.Id, areas, points, pictures, ct);
+
+            // One save for the whole graph: EF inserts in dependency order and fills every key from the links.
+            await dbContext.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            _flowChangeQueue.Changed(copy.Id);
+
+            return ResultDto<int>.Success(copy.Id);
         }
 
         /// <summary>
@@ -540,6 +584,159 @@ namespace Business.Flows.DataService.DataHandlers
             }
 
             return flows.FirstOrDefault(x => string.Equals(x.Name, subFlow.Name, StringComparison.OrdinalIgnoreCase));
+        }
+
+
+        // ================================================================
+        // Private methods - clone
+        // ================================================================
+
+        // Each copy is the row itself, loaded untracked with its id cleared, so no column can be left
+        // behind. The copies are linked to each other, and the save turns the links into keys. Each
+        // table's copies are keyed by the id they were copied from, for the rows that point at them.
+
+        private static async Task<Dictionary<int, FlowArea>> CloneAreasAsync(AppDbContext dbContext, int sourceFlowId, int cloneFlowId, CancellationToken ct)
+        {
+            List<FlowArea> areas = await dbContext.FlowAreas.AsNoTracking().Where(x => x.FlowId == sourceFlowId).ToListAsync(ct);
+            Dictionary<int, FlowArea> copies = areas.ToDictionary(x => x.Id);
+
+            foreach (FlowArea copy in areas)
+            {
+                int? parentId = copy.ParentFlowAreaId;
+
+                copy.Id = 0;
+                copy.FlowId = cloneFlowId;
+                copy.UpdatedOn = null;
+                copy.ParentFlowAreaId = null;
+
+                if (parentId != null)
+                    copy.ParentFlowArea = copies[parentId.Value];
+            }
+
+            dbContext.FlowAreas.AddRange(areas);
+            return copies;
+        }
+
+        private static async Task<Dictionary<int, FlowPoint>> ClonePointsAsync(AppDbContext dbContext, int sourceFlowId, int cloneFlowId, Dictionary<int, FlowArea> areas, CancellationToken ct)
+        {
+            List<FlowPoint> points = await dbContext.FlowPoints.AsNoTracking().Where(x => x.FlowId == sourceFlowId).ToListAsync(ct);
+            Dictionary<int, FlowPoint> copies = points.ToDictionary(x => x.Id);
+
+            foreach (FlowPoint copy in points)
+            {
+                int? areaId = copy.FlowAreaId;
+
+                copy.Id = 0;
+                copy.FlowId = cloneFlowId;
+                copy.UpdatedOn = null;
+                copy.FlowAreaId = null;
+
+                if (areaId != null)
+                    copy.FlowArea = areas[areaId.Value];
+            }
+
+            dbContext.FlowPoints.AddRange(points);
+            return copies;
+        }
+
+        // One copy a picture, however many steps share it, as the flow has one.
+        private static async Task<Dictionary<int, FlowTemplate>> CloneTemplatesAsync(AppDbContext dbContext, int sourceFlowId, int cloneFlowId, CancellationToken ct)
+        {
+            List<FlowTemplate> pictures = await dbContext.FlowTemplates.AsNoTracking().Where(x => x.FlowId == sourceFlowId).ToListAsync(ct);
+            Dictionary<int, FlowTemplate> copies = pictures.ToDictionary(x => x.Id);
+
+            foreach (FlowTemplate copy in pictures)
+            {
+                copy.Id = 0;
+                copy.FlowId = cloneFlowId;
+                copy.UpdatedOn = null;
+            }
+
+            dbContext.FlowTemplates.AddRange(pictures);
+            return copies;
+        }
+
+        // A secret's saved value comes too, since it is the same value on the same machine.
+        private static async Task CloneInputsAsync(AppDbContext dbContext, int sourceFlowId, int cloneFlowId, CancellationToken ct)
+        {
+            List<FlowInput> inputs = await dbContext.FlowInputs.AsNoTracking().Where(x => x.FlowId == sourceFlowId).ToListAsync(ct);
+
+            foreach (FlowInput copy in inputs)
+            {
+                copy.Id = 0;
+                copy.FlowId = cloneFlowId;
+                copy.UpdatedOn = null;
+            }
+
+            dbContext.FlowInputs.AddRange(inputs);
+        }
+
+        // A reference only ever points at a step above it, so the copies hold no cycle for the save to break.
+        private static async Task CloneStepsAsync(AppDbContext dbContext, int sourceFlowId, int cloneFlowId, Dictionary<int, FlowArea> areas, Dictionary<int, FlowPoint> points, Dictionary<int, FlowTemplate> pictures, CancellationToken ct)
+        {
+            List<FlowStep> steps = await dbContext.FlowSteps
+                .AsNoTracking()
+                .Include(x => x.FlowStepTemplates)
+                .Where(x => x.RootId == sourceFlowId)
+                .ToListAsync(ct);
+
+            Dictionary<int, FlowStep> copies = steps.ToDictionary(x => x.Id);
+
+            foreach (FlowStep copy in steps)
+            {
+                int? parentId = copy.ParentFlowStepId;
+                int? referenceId = copy.FlowStepReferenceId;
+                int? referenceEndId = copy.FlowStepReferenceEndId;
+                int? areaId = copy.FlowAreaId;
+                int? pointId = copy.FlowPointId;
+                int? pointEndId = copy.FlowPointEndId;
+
+                copy.Id = 0;
+                copy.RootId = cloneFlowId;
+                copy.UpdatedOn = null;
+                copy.ParentFlowStepId = null;
+                copy.FlowStepReferenceId = null;
+                copy.FlowStepReferenceEndId = null;
+                copy.FlowAreaId = null;
+                copy.FlowPointId = null;
+                copy.FlowPointEndId = null;
+
+                // A step is either one of the flow's own or under another step, never both.
+                if (copy.FlowId != null)
+                    copy.FlowId = cloneFlowId;
+
+                if (parentId != null)
+                    copy.ParentFlowStep = copies[parentId.Value];
+
+                if (referenceId != null)
+                    copy.FlowStepReference = copies[referenceId.Value];
+
+                if (referenceEndId != null)
+                    copy.FlowStepReferenceEnd = copies[referenceEndId.Value];
+
+                if (areaId != null)
+                    copy.FlowArea = areas[areaId.Value];
+
+                if (pointId != null)
+                    copy.FlowPoint = points[pointId.Value];
+
+                if (pointEndId != null)
+                    copy.FlowPointEnd = points[pointEndId.Value];
+
+                foreach (FlowStepTemplate link in copy.FlowStepTemplates)
+                {
+                    int pictureId = link.FlowTemplateId;
+
+                    link.Id = 0;
+                    link.UpdatedOn = null;
+                    link.FlowStepId = 0;
+                    link.FlowStep = copy;
+                    link.FlowTemplateId = 0;
+                    link.FlowTemplate = pictures[pictureId];
+                }
+            }
+
+            dbContext.FlowSteps.AddRange(steps);
         }
 
 

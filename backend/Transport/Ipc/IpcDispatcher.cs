@@ -60,6 +60,7 @@ namespace Transport.Ipc
 
                 // Flow
                 "Flow.create" => InTurn(() => Handler<CreateFlowHandler>().HandleAsync(Payload<FlowDto>(request), ct)),
+                "Flow.clone" => InTurn(() => Handler<CloneFlowHandler>().HandleAsync(Payload<CloneFlowDto>(request), ct)),
                 "Flow.update" => InTurn(() => Handler<UpdateFlowHandler>().HandleAsync(Payload<FlowDto>(request), ct)),
                 "Flow.delete" => InTurn(() => Handler<DeleteFlowHandler>().HandleAsync(Payload<int>(request), ct)),
                 "Flow.get" => SideBySide(() => Handler<GetFlowHandler>().HandleAsync(Payload<int>(request), ct)),

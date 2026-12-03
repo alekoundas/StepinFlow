@@ -740,9 +740,6 @@ the history.
       - Success and Failure have no form today, being hidden types. Each gets one that holds only
         this field. It is the one form `FlowStepBaseSchema` does not fit, since a branch has no name.
 
-- [ ] **Flow edit / view / clone routes are broken.** `FlowFormPage` reads a `formMode` route param
-      that no route declares, and `const flow = null` means it never loads the flow it is editing.
-
 ## Documentation
 
 - [ ] **"Run" for an execution in PROJECT.md and the code's comments.** The rule since 2026-11-29:

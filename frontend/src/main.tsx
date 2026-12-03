@@ -20,6 +20,8 @@ import "@/styles/app.css";
 // Services
 // import { ElectronApiService } from "@/shared/services/electron-api-service";
 
+import { FormMode } from "@/shared/enums/form-mode-enum";
+
 // Pages
 import AppLayout from "@/app-layout";
 import HomePage from "@/features/home/HomePage";
@@ -60,19 +62,19 @@ const router = createHashRouter([
       },
       {
         path: "/flows/new",
-        element: <FlowFormPage />,
+        element: <FlowFormPage formMode={FormMode.ADD} />,
       },
       {
         path: "/flows/:id/view",
-        element: <FlowFormPage />,
+        element: <FlowFormPage formMode={FormMode.VIEW} />,
       },
       {
         path: "/flows/:id/edit",
-        element: <FlowFormPage />,
+        element: <FlowFormPage formMode={FormMode.EDIT} />,
       },
       {
         path: "/flows/:id/clone",
-        element: <FlowFormPage />,
+        element: <FlowFormPage formMode={FormMode.CLONE} />,
       },
       {
         path: "/workflow/:id",

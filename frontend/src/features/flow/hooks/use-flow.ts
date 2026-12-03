@@ -1,4 +1,5 @@
 import type { FlowDto } from "@/shared/models/database/flow-dto";
+import type { CloneFlowDto } from "@/shared/models/database/clone-flow-dto";
 import { BackendApiService } from "@/shared/services/backend-api-service";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -24,6 +25,17 @@ function useFlowMutations() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["flows", "list"] });
       // Search area / location usage counts are computed server side.
+      queryClient.invalidateQueries({ queryKey: ["flow"] });
+      queryClient.invalidateQueries({ queryKey: ["lookup", "flowPoint"] });
+      queryClient.invalidateQueries({ queryKey: ["lookup", "flowArea"] });
+      queryClient.invalidateQueries({ queryKey: ["flowValidation"] });
+    },
+  });
+
+  const cloneFlowMutation = useMutation({
+    mutationFn: (dto: CloneFlowDto) => BackendApiService.Flow.clone(dto),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["flows", "list"] });
       queryClient.invalidateQueries({ queryKey: ["flow"] });
       queryClient.invalidateQueries({ queryKey: ["lookup", "flowPoint"] });
       queryClient.invalidateQueries({ queryKey: ["lookup", "flowArea"] });
@@ -59,7 +71,7 @@ function useFlowMutations() {
     },
   });
 
-  return { createFlowMutation, updateFlowMutation, deleteFlowMutation };
+  return { createFlowMutation, cloneFlowMutation, updateFlowMutation, deleteFlowMutation };
 }
 
 export const FlowHooks = {
