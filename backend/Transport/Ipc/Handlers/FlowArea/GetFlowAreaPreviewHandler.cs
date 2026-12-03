@@ -56,6 +56,8 @@ namespace Transport.Ipc.Handlers
                 Width = resolution.Bounds.Width,
                 Height = resolution.Bounds.Height,
                 Dpi = resolution.Dpi,
+                ScalingAreaWidth = resolution.ScalingAreaSize.Width,
+                ScalingAreaHeight = resolution.ScalingAreaSize.Height,
                 Screenshot = _screenshotService.CaptureResolvedArea(area, resolution.Bounds, ScreenshotFormatEnum.JPEG, 85),
             });
         }

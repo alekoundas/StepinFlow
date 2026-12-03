@@ -96,14 +96,6 @@ namespace Business.FlowScript.Export.Writers
         }
 
         /// <summary>
-        /// Write a Float. Hide trailing 0s
-        /// </summary>
-        protected void WriteNumber(float value)
-        {
-            WriteText(value.ToString("0.####", CultureInfo.InvariantCulture));
-        }
-
-        /// <summary>
         /// Write a Float with precision of 2.
         /// </summary>
         protected void WriteRatio(float value)
@@ -128,18 +120,6 @@ namespace Business.FlowScript.Export.Writers
             string keyword = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.DPI);
             string dpiText = dpi.ToString(CultureInfo.InvariantCulture);
             WriteText(dpiText + keyword);
-        }
-
-        /// <summary>
-        /// Write size ex: 1920x1080
-        /// </summary>
-        protected void WriteSize(int width, int height)
-        {
-            string keyword = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.SIZE_SEPARATOR);
-            string heightText = height.ToString(CultureInfo.InvariantCulture);
-            string widthText = width.ToString(CultureInfo.InvariantCulture);
-
-            WriteText(widthText + keyword + heightText);
         }
 
 

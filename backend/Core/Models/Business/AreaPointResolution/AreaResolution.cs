@@ -21,8 +21,18 @@ namespace Core.Models.Business.AreaPointResolution
         /// <summary>The DPI of the monitor holding most of the area, now.</summary>
         public int Dpi { get; }
 
+        /// <summary>
+        /// What its contents are sized by, now. For AREA the game's area, the nearest in the chain with its own AREA,
+        /// so a region of a game measures on the whole game. For DPI its own size.
+        /// </summary>
+        public Size ScalingAreaSize { get; }
 
-        private AreaResolution(bool isResolved, Rectangle bounds, string? error, AreaUnresolvedEnum? unresolved, WindowHandle window, ScalesWithEnum scalesWith, int dpi)
+        /// <summary>For AREA, the shape of the game's picture, as its game area sets it.</summary>
+        public int AspectRatioWidth { get; }
+        public int AspectRatioHeight { get; }
+
+
+        private AreaResolution(bool isResolved, Rectangle bounds, string? error, AreaUnresolvedEnum? unresolved, WindowHandle window, ScalesWithEnum scalesWith, int dpi, Size scalingAreaSize, int aspectRatioWidth, int aspectRatioHeight)
         {
             IsResolved = isResolved;
             Bounds = bounds;
@@ -31,6 +41,9 @@ namespace Core.Models.Business.AreaPointResolution
             Window = window;
             ScalesWith = scalesWith;
             Dpi = dpi;
+            ScalingAreaSize = scalingAreaSize;
+            AspectRatioWidth = aspectRatioWidth;
+            AspectRatioHeight = aspectRatioHeight;
         }
 
 
@@ -38,14 +51,14 @@ namespace Core.Models.Business.AreaPointResolution
         // Public methods
         // ================================================================
 
-        public static AreaResolution Ok(Rectangle bounds, WindowHandle window = default, ScalesWithEnum scalesWith = ScalesWithEnum.DPI, int dpi = 96)
+        public static AreaResolution Ok(Rectangle bounds, WindowHandle window = default, ScalesWithEnum scalesWith = ScalesWithEnum.DPI, int dpi = 96, Size? scalingAreaSize = null, int aspectRatioWidth = 16, int aspectRatioHeight = 9)
         {
-            return new AreaResolution(true, bounds, null, null, window, scalesWith, dpi);
+            return new AreaResolution(true, bounds, null, null, window, scalesWith, dpi, scalingAreaSize ?? bounds.Size, aspectRatioWidth, aspectRatioHeight);
         }
 
         public static AreaResolution Fail(string error, AreaUnresolvedEnum unresolved)
         {
-            return new AreaResolution(false, Rectangle.Empty, error, unresolved, WindowHandle.None, ScalesWithEnum.DPI, 96);
+            return new AreaResolution(false, Rectangle.Empty, error, unresolved, WindowHandle.None, ScalesWithEnum.DPI, 96, Size.Empty, 16, 9);
         }
     }
 }

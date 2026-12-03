@@ -13,8 +13,9 @@ namespace Core.Models.Database
         public int ClickOffsetX { get; set; }
         public int ClickOffsetY { get; set; }
 
-        // The size and DPI of the area this template was captured in.
-        public int AuthoredFlowAreaWidth { get; set; } 
+        // The DPI of the area this template was captured in, and the size its contents were sized by:
+        // the game's area when it scales with area, else the area's own.
+        public int AuthoredFlowAreaWidth { get; set; }
         public int AuthoredFlowAreaHeight { get; set; }
         public int AuthoredDpi { get; set; }
 

@@ -1,5 +1,7 @@
+using Business.FlowScript.Catalogs;
 using Business.FlowScript.Enums;
 using Core.Models.Database;
+using System.Globalization;
 
 namespace Business.FlowScript.Export.Writers.Header
 {
@@ -32,7 +34,12 @@ namespace Business.FlowScript.Export.Writers.Header
             if (isCaptured)
             {
                 WriteKeyword(ScriptSymbolEnum.CAPTURED);
-                WriteSize(_template.AuthoredFlowAreaWidth, _template.AuthoredFlowAreaHeight);
+
+                string separator = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.SIZE_SEPARATOR);
+                string widthText = _template.AuthoredFlowAreaWidth.ToString(CultureInfo.InvariantCulture);
+                string heightText = _template.AuthoredFlowAreaHeight.ToString(CultureInfo.InvariantCulture);
+
+                WriteText(widthText + separator + heightText);
             }
 
             if (hasDpi)

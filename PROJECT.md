@@ -438,7 +438,8 @@ recording is stored relative to it.
 **FlowPoint** — a named point owned by a flow, measured from an area. Cursor steps aim at one.
 
 **Template image** — the picture a `SEARCH_IMAGE` step looks for. Each carries its own accuracy, the
-point inside it to click, and the area size and DPI it was captured at.
+point inside it to click, the DPI it was captured at, and the size of the area it was captured in -
+of its game's area, when that scales with area size.
 Always called a template image or a screenshot; never a "frame" and never a "search image".
 
 **Screenshot** — what the app captures off the screen. An output, per-execution, never checked into
@@ -626,7 +627,7 @@ default mode that was a journal file made and deleted every time. The database i
 | Table | Purpose |
 |---|---|
 | `Flows` | The test. Name, `PublicId`, description. |
-| `FlowAreas` | Named rectangle owned by a flow, with what it scales with and its DPI. `IsMain` marks the window the flow works in. |
+| `FlowAreas` | Named rectangle owned by a flow, with what it scales with, a game's aspect ratio, and its DPI. `IsMain` marks the window the flow works in. |
 | `FlowPoints` | Named point owned by a flow, with the DPI it was captured at. |
 | `FlowInputs` | One input and its recorded default. `IsSecret` means the value never reaches a file, so a secret has no default; its value is `SecretValue`, which only the execution reads. |
 | `FlowSteps` | One node of the tree. Wide table, one column set per step type. |
@@ -1492,7 +1493,8 @@ Find Image  <[ Find login ]>   template <[ template-k3x9q.png ]> accuracy 0.9   
 
 Facts about the picture go in the header - the click point, and the area size and DPI it was
 captured at. Decisions about the search go on the step - `accuracy` on each template, `match` for
-the mode. The area line carries `scales with` and its DPI. In a script a template is named by its
+the mode. The area line carries `scales with`, a game's aspect ratio (`scales with area 16:9`) and
+its DPI. In a script a template is named by its
 file, and the step's parser takes the picture from the scope as it reads each template: every step
 naming the file links to the one `FlowTemplate` the header line made, with its own `accuracy`, the
 way the database holds them. A `required` after a template, from files written when templates could
@@ -2145,14 +2147,27 @@ with, and everything inside it inherits the answer:
 | `ScalesWith` | for | ratio |
 | --- | --- | --- |
 | `DPI` | a browser, a native app, the OS | `dpiNow / authoredDpi` - the window's size does not matter |
-| `AREA` | a game | `min(widthNow / authoredWidth, heightNow / authoredHeight)` |
+| `AREA` | a game | `pictureHeightNow / pictureHeightThen`, the picture being the largest rectangle of the game's aspect ratio that fits its game's area |
 
 One formula for both was the bug this replaced: a browser reflows rather than growing its
 contents, so scaling its templates by the window's size shrank them until nothing matched. It
 looked right in the demo because maximised 1080p at 100% to 4K at 200% makes both ratios 2.0.
-`AREA` takes the **smaller** ratio because a game whose window changes shape adds bars rather than
-stretching its art, and it never also applies DPI - the area is measured in device pixels, so a
-higher DPI already shows in its width.
+
+`AREA` follows the game's picture rather than its window. A game draws its picture in the largest
+rectangle of its shape that fits the window, and fills the rest with more of its world or with bars,
+so the area names that shape (`AspectRatioWidth`:`AspectRatioHeight`, 16:9 unless set). The rule
+before took the smaller of the two window ratios, which treated the capture window's shape as the
+game's: right in windows at least as wide, up to 8% small in narrower ones - Firestone maximised on
+a 4K monitor drew 2.28 times its capture size where the rule said 2.19, and two of its three
+notifications were missed. It never also applies DPI - the area is measured in device pixels, so a
+higher DPI already shows in its size.
+
+The game's area is the nearest area up the chain with its own `AREA`. A region that follows it is
+measured on it, since the game sized what is in the region, and a template captured in the region
+records the game area's size, which the area preview reports. Games that size their interface some
+other way - a UI scale setting, whole steps, a layout that rearranges - are not followed; a Resize
+Window step at the start of the flow keeps the window at the size its templates were captured at,
+which covers every game.
 
 A browser tab and a monitor default to DPI. An application asks, because a native app and a game
 look identical from outside. A region inside another inherits and can override - the game inside a

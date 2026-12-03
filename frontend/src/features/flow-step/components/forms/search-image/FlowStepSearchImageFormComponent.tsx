@@ -3,7 +3,7 @@ import type { FormMode } from "@/shared/enums/form-mode-enum";
 import type z from "zod";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { FormProvider, useForm } from "react-hook-form";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "primereact/button";
 import { Message } from "primereact/message";
@@ -27,6 +27,8 @@ import { FlowTemplateSharedDialogComponent } from "@/features/flow-step/componen
 import { MatchModes } from "@/features/flow-step/components/forms/shared/match-modes";
 import { FlowPartHooks } from "@/features/workflow/hooks/use-flow-parts";
 import { FlowParts } from "@/features/workflow/flow-parts";
+import { FlowHooks } from "@/features/flow/hooks/use-flow";
+import { FlowAreaScaling } from "@/features/flow-area/flow-area-scaling";
 import { isImageEditorPoint } from "@/windows/image-editor/utils/is-image-editor-point";
 import type { ImageSearchTestImageDto } from "@/shared/models/database/image-search-test-image-dto";
 import type { ImageSearchTestRun } from "@/features/flow-step/components/forms/search-image/image-search-test";
@@ -106,6 +108,11 @@ export default function FlowStepSearchImageFormComponent({
   const sharedWith = images.map((x) =>
     x.flowTemplateId > 0 ? FlowParts.stepsSearchingFor(uses, x.flowTemplate.name, defaultValues.id) : [],
   );
+
+  // A template captured in a game's area records the game window's size, so the list says whose.
+  const { data: flow } = FlowHooks.useFlow(defaultValues.rootId || null);
+  const flowAreaId = useWatch({ control: form.control, name: "flowAreaId" });
+  const gameArea = FlowAreaScaling.gameAreaOf(flow?.flowAreas, flowAreaId);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -208,8 +215,8 @@ export default function FlowStepSearchImageFormComponent({
         flowTemplate: new FlowTemplateDto({
           name: `Template ${previous.length + 1}`,
           templateImage: screenshot,
-          authoredFlowAreaWidth: area.width,
-          authoredFlowAreaHeight: area.height,
+          authoredFlowAreaWidth: area.scalingAreaWidth,
+          authoredFlowAreaHeight: area.scalingAreaHeight,
           authoredDpi: area.dpi,
           ...centreClickOffset(screenshot),
         }),
@@ -383,6 +390,7 @@ export default function FlowStepSearchImageFormComponent({
             images={images}
             testResults={testResultsByIndex}
             sharedWith={sharedWith}
+            gameName={gameArea?.name ?? null}
             isDisabled={formMode === "VIEW" || isWindowOpen}
             onAdd={handleAddTemplate}
             onEditImage={handleEditImage}

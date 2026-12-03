@@ -19,6 +19,8 @@ export const FlowAreaZod = z
     isMain: z.boolean(),
 
     scalesWith: z.enum(ScalesWithEnum).nullish(),
+    aspectRatioWidth: z.number().int(),
+    aspectRatioHeight: z.number().int(),
     authoredDpi: z.number().int(),
 
     parentFlowAreaId: z.number().int().nullish(),
@@ -106,6 +108,14 @@ export const FlowAreaZod = z
         code: "custom",
         message: "Pick what its contents scale with",
         path: ["scalesWith"],
+      });
+    }
+
+    if (data.scalesWith === ScalesWithEnum.AREA && (data.aspectRatioWidth <= 0 || data.aspectRatioHeight <= 0)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Pick a shape, or type a width and a height such as 16:9",
+        path: ["aspectRatioWidth"],
       });
     }
 

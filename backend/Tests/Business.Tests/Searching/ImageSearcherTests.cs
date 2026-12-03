@@ -30,6 +30,12 @@ namespace Business.Tests.Searching
             return AreaResolution.Ok(Bounds, scalesWith: scalesWith, dpi: dpi);
         }
 
+        // A game's own area, of a game of that shape.
+        private static AreaResolution Game(int width, int height, int aspectRatioWidth = 16, int aspectRatioHeight = 9)
+        {
+            return AreaResolution.Ok(new Rectangle(0, 0, width, height), scalesWith: ScalesWithEnum.AREA, aspectRatioWidth: aspectRatioWidth, aspectRatioHeight: aspectRatioHeight);
+        }
+
         // The first byte of the image is which template it is, as far as the fake matcher knows.
         private static SearchTemplate Template(byte id, int authoredDpi = 0, int width = 0, int height = 0, float accuracy = 0.8f, int clickOffsetX = 0, int clickOffsetY = 0)
         {
@@ -71,24 +77,52 @@ namespace Business.Tests.Searching
             _matcher.Requests.Single().ScaleRatio.ShouldBe(ratio);
         }
 
-        // A game keeps its proportions and adds bars rather than stretching.
-        [Fact]
-        public void In_an_AREA_area_a_template_scales_by_the_smaller_of_the_two_size_ratios()
+        // A game draws its picture in the largest rectangle of its shape that fits its window, and
+        // fills the rest with more of its world or with bars. Firestone, captured at 1753 x 909, as
+        // measured: maximised on 4K, twice as wide, tall and narrow, and at 300%.
+        [Theory]
+        [InlineData(3840, 2071, 2.2783f)]
+        [InlineData(3751, 909, 1f)]
+        [InlineData(549, 1665, 0.3397f)]
+        [InlineData(1735, 853, 0.9384f)]
+        public void In_an_AREA_area_a_template_follows_the_height_of_the_game_s_picture(int width, int height, float ratio)
         {
-            Search(Area(ScalesWithEnum.AREA), [Template(1, width: 960, height: 720)]);
+            Search(Game(width, height), [Template(1, width: 1753, height: 909)]);
 
-            _matcher.Requests.Single().ScaleRatio.ShouldBe(1.5f);
+            _matcher.Requests.Single().ScaleRatio.ShouldBe(ratio, 0.0001);
+        }
+
+        // A 4:3 game in a 16:9 window has bars at the sides; a 16:9 game in a 4:3 window, above and below.
+        [Theory]
+        [InlineData(4, 3, 1024, 768, 1280, 720, 0.9375f)]
+        [InlineData(16, 9, 1280, 720, 1024, 768, 0.8f)]
+        public void A_letterboxed_game_s_picture_is_measured_inside_its_bars(int aspectRatioWidth, int aspectRatioHeight, int capturedWidth, int capturedHeight, int width, int height, float ratio)
+        {
+            Search(Game(width, height, aspectRatioWidth, aspectRatioHeight), [Template(1, width: capturedWidth, height: capturedHeight)]);
+
+            _matcher.Requests.Single().ScaleRatio.ShouldBe(ratio, 0.0001);
+        }
+
+        // The game sized what is in the region, so the region's own size says nothing.
+        [Fact]
+        public void In_a_region_of_a_game_a_template_follows_the_game_s_area()
+        {
+            AreaResolution region = AreaResolution.Ok(new Rectangle(4, 112, 1571, 640), scalesWith: ScalesWithEnum.AREA, scalingAreaSize: new Size(1753, 909));
+
+            Search(region, [Template(1, width: 1753, height: 909)]);
+
+            _matcher.Requests.Single().ScaleRatio.ShouldBe(1f);
         }
 
         [Theory]
-        [InlineData(960, 0, 2f)]
-        [InlineData(0, 540, 2f)]
-        [InlineData(0, 0, 1f)]
-        public void In_an_AREA_area_whatever_size_was_recorded_is_used(int width, int height, float ratio)
+        [InlineData(0, 0)]
+        [InlineData(960, 0)]
+        [InlineData(0, 540)]
+        public void In_an_AREA_area_a_template_with_no_size_recorded_keeps_its_size(int width, int height)
         {
             Search(Area(ScalesWithEnum.AREA), [Template(1, width: width, height: height)]);
 
-            _matcher.Requests.Single().ScaleRatio.ShouldBe(ratio);
+            _matcher.Requests.Single().ScaleRatio.ShouldBe(1f);
         }
 
         [Fact]

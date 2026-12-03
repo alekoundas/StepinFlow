@@ -17,21 +17,21 @@ Areas:
   <[ App offset at dpi ]>  inside <[ App ]>   offset 5 6  size 7 8   at 120dpi
   <[ App offset negative ]>  inside <[ App ]>   offset -10 -20  size 300 200
   <[ App offset scaled ]>  inside <[ App ]>   offset 1 2  size 3 4   scales with dpi
-  <[ App offset scaled at dpi ]>  inside <[ App ]>   offset 9 10  size 11 12   scales with area   at 120dpi
+  <[ App offset scaled at dpi ]>  inside <[ App ]>   offset 9 10  size 11 12   scales with area 16:9   at 120dpi
   <[ App ratio ]>     inside <[ App ]>   ratio 0.88 0.00  size 0.12 0.10
   <[ App ratio at dpi ]>  inside <[ App ]>   ratio 0.25 0.25  size 0.50 0.50   at 144dpi
-  <[ App ratio scaled ]>  inside <[ App ]>   ratio 0.10 0.20  size 0.80 0.70   scales with area
+  <[ App ratio scaled ]>  inside <[ App ]>   ratio 0.10 0.20  size 0.80 0.70   scales with area 21:9
   <[ App ratio scaled at dpi ]>  inside <[ App ]>   ratio 0.00 0.00  size 1.00 1.00   scales with dpi   at 96dpi
   <[ Monitor device ]>  monitor <[ \\.\DISPLAY2 ]>
   <[ Monitor device everything ]>  monitor <[ \\.\DISPLAY3 ]>   scales with dpi   at 96dpi
   <[ Monitor primary ]>  monitor primary
-  <[ Monitor primary everything ]>  monitor primary   scales with area   at 144dpi
+  <[ Monitor primary everything ]>  monitor primary   scales with area 4:3   at 144dpi
   <[ Monitor child ]> inside <[ Monitor primary everything ]>   ratio 0.10 0.10  size 0.10 0.10
   <[ Screen offset ]> on screen   offset -10 20  size 300 200
   <[ Screen offset everything ]>  on screen   offset 1 1  size 2 2   scales with dpi   at 120dpi
   <[ Screen child ]>  inside <[ Screen offset everything ]>   offset 0 0  size 1 1
   <[ Screen ratio ]>  on screen   ratio 0.10 0.20  size 0.30 0.40
-  <[ Screen ratio everything ]>  on screen   ratio 0.00 0.00  size 0.50 0.50   scales with area   at 96dpi
+  <[ Screen ratio everything ]>  on screen   ratio 0.00 0.00  size 0.50 0.50   scales with area 16:10   at 96dpi
   <[ Tab empty address ]>  window process <[ chrome.exe ]>   tab <[  ]>
   <[ Tab everything ]>  window process <[ firefox.exe ]>   tab <[ https://www.example.com/every?part=1 ]>   started by <[ firefox.exe ]>   scales with dpi   at 120dpi
   <[ Tab child ]>     inside <[ Tab everything ]>   offset 10 20  size 30 40
@@ -39,10 +39,10 @@ Areas:
   <[ Tab started by ]>  window process <[ msedge.exe ]>   tab <[ example.com/started ]>   started by <[ msedge.exe ]>
   <[ Window at dpi ]> window process <[ i.exe ]>   at 168dpi
   <[ Window empty process ]>  window process <[  ]>
-  <[ Window everything ]>  window process <[ j.exe ]> title is <[ Every part ]>   with frame   started by <[ "C:\Program Files\J\j.exe" --flag ]>   scales with area   at 96dpi
+  <[ Window everything ]>  window process <[ j.exe ]> title is <[ Every part ]>   with frame   started by <[ "C:\Program Files\J\j.exe" --flag ]>   scales with area 9:16   at 96dpi
   <[ Window child ]>  inside <[ Window everything ]>   ratio 0.50 0.50  size 0.25 0.25
   <[ Window plain ]>  window process <[ plain.exe ]>
-  <[ Window scales with area ]>  window process <[ h.exe ]>   scales with area
+  <[ Window scales with area ]>  window process <[ h.exe ]>   scales with area 1:1
   <[ Window scales with dpi ]>  window process <[ g.exe ]>   scales with dpi
   <[ Window started by ]>  window process <[ f.exe ]>   started by <[ steam://rungameid/1013320 ]>
   <[ Window title contains ]>  window process <[ a.exe ]> title contains <[ Part of it ]>

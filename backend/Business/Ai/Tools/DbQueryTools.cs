@@ -568,16 +568,25 @@ namespace Business.Ai.Tools
         }
 
         // Said as what it resolves to: null means "whatever the parent says", which the model
-        // should not have to work out.
+        // should not have to work out. AREA carries the game's shape, as the script writes it.
         private static string ScalesWithOf(Core.Models.Database.FlowArea area)
         {
-            if (area.ScalesWith != null)
-                return area.ScalesWith.Value.ToString();
+            Core.Models.Database.FlowArea setter = area;
+            string from = string.Empty;
 
-            if (area.ParentFlowArea?.ScalesWith != null)
-                return $"{area.ParentFlowArea.ScalesWith.Value} (from {area.ParentFlowArea.Name})";
+            if (area.ScalesWith == null && area.ParentFlowArea?.ScalesWith != null)
+            {
+                setter = area.ParentFlowArea;
+                from = $" (from {area.ParentFlowArea.Name})";
+            }
 
-            return "DPI (default)";
+            if (setter.ScalesWith == null)
+                return "DPI (default)";
+
+            if (setter.ScalesWith == ScalesWithEnum.AREA)
+                return $"AREA {setter.AspectRatioWidth}:{setter.AspectRatioHeight}{from}";
+
+            return $"{setter.ScalesWith.Value}{from}";
         }
 
         private static PointSummary PointSummaryOf(Core.Models.Database.FlowPoint point)

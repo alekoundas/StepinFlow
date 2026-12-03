@@ -250,6 +250,30 @@ namespace Business.FlowScript.Import.Parsers
         }
 
         /// <summary>
+        /// Extract an aspect ratio from current token (ex. 16:9 -> Size(16, 9)).
+        /// </summary>
+        protected Size ExtractAspectRatio()
+        {
+            string separator = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.ASPECT_RATIO_SEPARATOR);
+            string expected = $"an aspect ratio such as {Quoted("16" + separator + "9")}";
+
+            if (CurrentToken.Kind != ScriptTokenKindEnum.NUMBER)
+                throw Unexpected(expected);
+
+            string[] parts = CurrentToken.Value.Split(separator);
+            if (parts.Length != 2)
+                throw Unexpected(expected);
+
+            int? width = Integer(parts[0]);
+            int? height = Integer(parts[1]);
+            if (width == null || height == null || width <= 0 || height <= 0)
+                throw Unexpected(expected);
+
+            IncreaseIndex();
+            return new Size(width.Value, height.Value);
+        }
+
+        /// <summary>
         /// Extract a version from current token (ex. v1 -> 1).
         /// </summary>
         protected int ExtractVersion()

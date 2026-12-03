@@ -223,7 +223,7 @@ An area is a rectangle to look inside. Areas are the vocabulary of _where_, whic
 ```
 Areas:
   <[ Browser ]>     window process <[ chrome.exe ]> title contains <[ Swag Labs ]>   scales with dpi
-  <[ Game ]>        inside <[ Browser ]>   ratio 0.10 0.20  size 0.80 0.70   scales with area
+  <[ Game ]>        inside <[ Browser ]>   ratio 0.10 0.20  size 0.80 0.70   scales with area 16:9
   <[ Header ]>      inside <[ Browser ]>   offset 0 0  size 1920 90   at 120dpi
   <[ Inventory ]>   inside <[ Browser ]>   ratio 0.00 0.15  size 1.00 0.85
   <[ Screen ]>      monitor primary
@@ -287,10 +287,13 @@ window is the bottom 85% at every width.
 
 Two optional clauses end the line, in this order:
 
-- **`scales with dpi`** or **`scales with area`** - what makes the things inside bigger or smaller
-  on another screen. A browser or a native app keeps its contents' size when the window changes and
-  only the monitor's DPI moves them; a game's contents fill the window, so they follow its size.
-  Left out, a child takes its parent's and a root is `dpi`.
+- **`scales with dpi`** or **`scales with area 16:9`** - what makes the things inside bigger or
+  smaller on another screen. A browser or a native app keeps its contents' size when the window
+  changes and only the monitor's DPI moves them; a game draws its picture in the largest rectangle
+  of its shape that fits the window, so its contents follow that rectangle. `area` always names the
+  game's shape, width:height: `16:9` for most PC games, `4:3`, `21:9`, `9:16` for a phone game.
+  Left out, a child takes its parent's and a root is `dpi`. A child that takes `area` from its
+  parent is measured on the whole parent, the game.
 - **`at 120dpi`** - the DPI the area's `offset` and `size` were captured at, so inside a `dpi`
   parent they grow with the monitor. Left out, pixels stay as written.
 
@@ -801,7 +804,8 @@ Facts about the picture rather than the search, once per file:
 
 - **`click 150 20`** - the point a match gives, so where a `Move to` the search lands: x and y from
   the template's top left. It scales with the template.
-- **`captured 922x648`** - the size of the area the template was captured in. What an area that
+- **`captured 922x648`** - the size of the area the template was captured in, or for an area that
+  `scales with area`, of its game's area, even when the template was cut from a region of it. What
   `scales with area` measures against.
 - **`at 120dpi`** - the DPI it was captured at. What an area that `scales with dpi` measures
   against.

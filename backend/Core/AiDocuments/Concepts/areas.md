@@ -110,12 +110,28 @@ area is scaled.
 | Setting | For | What it follows |
 |---|---|---|
 | `DPI` - Screen DPI | browsers, normal apps, the OS | the monitor's scaling. Resizing the window moves things but does not resize them. |
-| `AREA` - Area size | games | the area's size. The picture stretches with the window, and gets bars when its shape changes. |
+| `AREA` - Area size | games | the game's picture: the largest rectangle of the game's shape that fits the area. |
 
 Left unset, a region inside another area follows its parent, and any other area follows the DPI.
 An **application** has no default and must be told, because a normal app and a game look the same
 from outside. A game running inside a browser is the case for the two to differ: the browser tab
 scales with DPI, the game region inside it with its size.
+
+An area set to Area size also names the game's shape - **Aspect ratio** on the form,
+`AspectRatioWidth` and `AspectRatioHeight` in the data, 16:9 unless changed. A game draws its picture
+in the largest rectangle of that shape that fits its window, and fills the rest with more of its
+world or with black bars, so its buttons grow and shrink with that rectangle's height. Most PC games
+are 16:9; one that shows bars at the sides of a wide window is often 4:3; a phone game is 9:16. The
+shape only matters when the window's shape changes: at the shape the templates were captured at,
+every aspect ratio gives the same size.
+
+That area is the game's area. A region inside it that follows it is measured on the whole game,
+because the game sized what is in the region. A region given its own Area size is a game of its own,
+like a game drawn in a web page.
+
+Some games size their interface their own way - a UI scale setting, steps of whole sizes, a layout
+that rearranges itself in a narrow window. For those, resize the window at the start of the flow to
+the size its templates were captured at; that works for every game.
 
 The wrong setting makes every template in the area the wrong size on another screen, which shows up
 as a search scoring far below its accuracy.

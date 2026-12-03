@@ -134,9 +134,9 @@ namespace Business.Searching
 
         // How much bigger or smaller the template is here than where it was captured, and the area
         // decides which question that is. A DPI area's contents keep their size when the window
-        // changes - a browser reflows - so only the monitor moves them. An AREA area's contents fill
-        // it, so they follow its size, by the smaller ratio: a game that changes shape letterboxes
-        // rather than stretches. Anything not recorded leaves the template as it is.
+        // changes - a browser reflows - so only the monitor moves them. An AREA area's contents are
+        // a game's picture, sized to the largest rectangle of the game's shape that fits its game
+        // area, so they follow that rectangle's height. Anything not recorded leaves the template as it is.
         private static float ScaleRatio(SearchTemplate template, AreaResolution area)
         {
             if (area.ScalesWith == ScalesWithEnum.DPI)
@@ -147,27 +147,19 @@ namespace Business.Searching
                 return (float)area.Dpi / template.AuthoredDpi;
             }
 
-            bool hasWidth = template.AuthoredFlowAreaWidth > 0;
-            bool hasHeight = template.AuthoredFlowAreaHeight > 0;
-            float width = 0f;
-            float height = 0f;
+            if (template.AuthoredFlowAreaWidth <= 0 || template.AuthoredFlowAreaHeight <= 0 || area.AspectRatioWidth <= 0 || area.AspectRatioHeight <= 0)
+                return 1f;
 
-            if (hasWidth)
-                width = (float)area.Bounds.Width / template.AuthoredFlowAreaWidth;
+            float now = PictureHeight(area.ScalingAreaSize.Width, area.ScalingAreaSize.Height, area.AspectRatioWidth, area.AspectRatioHeight);
+            float then = PictureHeight(template.AuthoredFlowAreaWidth, template.AuthoredFlowAreaHeight, area.AspectRatioWidth, area.AspectRatioHeight);
 
-            if (hasHeight)
-                height = (float)area.Bounds.Height / template.AuthoredFlowAreaHeight;
+            return now / then;
+        }
 
-            if (hasWidth && hasHeight)
-                return MathF.Min(width, height);
-
-            if (hasWidth)
-                return width;
-
-            if (hasHeight)
-                return height;
-
-            return 1f;
+        // The height of the largest aspectRatioWidth:aspectRatioHeight rectangle that fits width x height.
+        private static float PictureHeight(int width, int height, int aspectRatioWidth, int aspectRatioHeight)
+        {
+            return MathF.Min(height, (float)width * aspectRatioHeight / aspectRatioWidth);
         }
     }
 }

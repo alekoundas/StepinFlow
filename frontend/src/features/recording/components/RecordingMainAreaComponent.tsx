@@ -33,6 +33,8 @@ const DEFAULT_VALUES: RecordingWindowForm = {
   tabAddress: "",
   ignoreWindowBorders: true,
   scalesWith: null,
+  aspectRatioWidth: 16,
+  aspectRatioHeight: 9,
 };
 
 /**
@@ -77,6 +79,8 @@ export default function RecordingMainAreaComponent({ flowId, onSaved, onCancel }
           tabAddress: isWebsite ? tabAddress : "",
           ignoreWindowBorders: values.ignoreWindowBorders,
           scalesWith: values.scalesWith ?? null,
+          aspectRatioWidth: values.aspectRatioWidth,
+          aspectRatioHeight: values.aspectRatioHeight,
         }),
       );
 

@@ -14,9 +14,12 @@ how close it got. Each template has its own accuracy; a score just under it is t
 
 **The template did not scale to this screen.** A score far under the accuracy, on a screen other
 than the one it was captured on, usually means the area's **Contents scale with** is wrong: Screen
-DPI for a browser or a normal app, Area size for a game. A template of text does not survive a
-change of Windows scaling at all - read words with Search Text. A template with no captured size or
-DPI is never scaled; recapture it.
+DPI for a browser or a normal app, Area size for a game. With Area size, check the aspect ratio is
+the game's; a wrong one only shows when the window's shape changes. Some games size their interface
+their own way - a UI scale setting, steps of whole sizes, a layout that rearranges itself - and for
+those, resize the window at the start of the flow to the size its templates were captured at. A
+template of text does not survive a change of Windows scaling at all - read words with Search Text.
+A template with no captured size or DPI is never scaled; recapture it.
 
 **The thing is not there yet.** `FIND_BEST` searches once. If the screen is still loading, use
 `WAIT_UNTIL_STILL` with a timeout instead.
@@ -91,9 +94,9 @@ anchor points to those areas. Everything then resolves relative to a window of a
 machine.
 
 Then check what each area's contents scale with. A browser or a normal app keeps its contents' size
-when the window changes and only the monitor's scaling moves them - Screen DPI. A game stretches
-its picture with the window - Area size. The wrong one makes every template in the area the wrong
-size.
+when the window changes and only the monitor's scaling moves them - Screen DPI. A game grows and
+shrinks its picture with the window, keeping its shape - Area size, with the game's aspect ratio.
+The wrong one makes every template in the area the wrong size.
 
 ## An execution ended and I do not know why
 

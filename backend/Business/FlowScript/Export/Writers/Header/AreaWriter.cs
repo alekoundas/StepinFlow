@@ -1,6 +1,8 @@
+using Business.FlowScript.Catalogs;
 using Business.FlowScript.Enums;
 using Core.Enums;
 using Core.Models.Database;
+using System.Globalization;
 
 namespace Business.FlowScript.Export.Writers.Header
 {
@@ -15,7 +17,7 @@ namespace Business.FlowScript.Export.Writers.Header
 
         protected override void Compose()
         {
-            // <[ name ]>   [main]   window process <[ x ]> [title is <[ y ]>] [tab url contains <[ z ]>] [with frame] | monitor primary | monitor <[ device ]> | on screen placement | inside <[ area ]> placement   [scales with dpi]   [at 120dpi]
+            // <[ name ]>   [main]   window process <[ x ]> [title is <[ y ]>] [tab url contains <[ z ]>] [with frame] | monitor primary | monitor <[ device ]> | on screen placement | inside <[ area ]> placement   [scales with dpi | scales with area 16:9]   [at 120dpi]
             WriteQuote(_area.Name);
             WriteGapUntil(NAME_GAP_UNTIL);
 
@@ -33,6 +35,15 @@ namespace Business.FlowScript.Export.Writers.Header
                 WriteGap();
                 WriteKeyword(ScriptSymbolEnum.SCALES_WITH);
                 WriteKeyword(_area.ScalesWith.Value);
+
+                if (_area.ScalesWith == ScalesWithEnum.AREA)
+                {
+                    string separator = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.ASPECT_RATIO_SEPARATOR);
+                    string widthText = _area.AspectRatioWidth.ToString(CultureInfo.InvariantCulture);
+                    string heightText = _area.AspectRatioHeight.ToString(CultureInfo.InvariantCulture);
+
+                    WriteText(widthText + separator + heightText);
+                }
             }
 
             if (_area.AuthoredDpi > 0)

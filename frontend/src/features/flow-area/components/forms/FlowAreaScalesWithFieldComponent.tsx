@@ -3,6 +3,7 @@ import { SelectButton } from "primereact/selectbutton";
 import { useController } from "react-hook-form";
 
 import LabelComponent from "@/shared/components/LabelComponent";
+import FlowAreaAspectRatioFieldComponent from "@/features/flow-area/components/forms/FlowAreaAspectRatioFieldComponent";
 import { FlowAreaTypeEnum } from "@/shared/enums/backend/flow-area-type.enum";
 import { ScalesWithEnum } from "@/shared/enums/backend/area/scales-with-enum";
 
@@ -20,7 +21,7 @@ const HINTS: Record<string, string> = {
   [ScalesWithEnum.DPI]:
     "Its contents keep their size when the window changes, like a browser or a normal app. Only the monitor's scaling makes them bigger.",
   [ScalesWithEnum.AREA]:
-    "Its contents stretch with the area, like a game. Templates grow and shrink with its size.",
+    "Its contents are a game's picture, which grows and shrinks with the area and keeps its shape. Templates follow the picture.",
 };
 
 /**
@@ -58,11 +59,12 @@ export default function FlowAreaScalesWithFieldComponent({
     shown = ScalesWithEnum.DPI;
 
   let hint =
-    "A browser or a normal app keeps its contents' size when resized; a game stretches them. Pick which this is.";
+    "A browser or a normal app keeps its contents' size when resized; a game grows and shrinks them with it. Pick which this is.";
   if (shown === SAME_AS_PARENT) hint = `Follows "${parentName}".`;
   else if (shown !== null) hint = HINTS[shown];
 
   return (
+    <>
     <div className="field">
       <LabelComponent
         text="Contents scale with"
@@ -94,5 +96,9 @@ export default function FlowAreaScalesWithFieldComponent({
         className="mt-1"
       />
     </div>
+
+    {/* Only an area that says Area size itself is a game's area; one that follows another takes its shape. */}
+    {shown === ScalesWithEnum.AREA && <FlowAreaAspectRatioFieldComponent isDisabled={isDisabled} />}
+    </>
   );
 }

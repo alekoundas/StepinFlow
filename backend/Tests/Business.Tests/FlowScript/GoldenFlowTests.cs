@@ -166,7 +166,7 @@ namespace Business.Tests.FlowScript
         [InlineData("monitor primary")]
         [InlineData(@"monitor <[ \\.\DISPLAY2 ]>")]
         [InlineData("on screen   offset 1 2  size 3 4")]
-        [InlineData("on screen   ratio 0.10 0.20  size 0.30 0.40   scales with area   at 96dpi")]
+        [InlineData("on screen   ratio 0.10 0.20  size 0.30 0.40   scales with area 21:9   at 96dpi")]
         public async Task Every_form_of_the_main_area_comes_back(string form)
         {
             string script =
@@ -195,7 +195,7 @@ namespace Business.Tests.FlowScript
         {
             // Units are part of a number's token. "shape" is the default and so is never printed, and
             // "automation" is covered above, since the file itself is a qa test.
-            string[] notWordsHere = ["ms", "x", "shape", "automation"];
+            string[] notWordsHere = ["ms", "x", ":", "shape", "automation"];
 
             HashSet<string> words = ScriptLineSplitter.Split(Golden())
                 .SelectMany(ScriptTokenizer.Tokenize)

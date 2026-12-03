@@ -105,7 +105,7 @@ namespace Business.AreaPoint
             if (!placed.IsResolved)
                 return placed;
 
-            return AreaResolution.Ok(placed.Bounds, placed.Window, ScalesWithOf(area), DpiAt(placed.Bounds));
+            return WithScaling(area, placed);
         }
 
         public AreaResolution ResolveTabPage(FlowArea area, WindowHandle window)
@@ -118,7 +118,7 @@ namespace Business.AreaPoint
             if (page.Width <= 0 || page.Height <= 0)
                 return AreaResolution.Fail($"\"{area.Name}\"'s page cannot be measured.", AreaUnresolvedEnum.NO_SIZE);
 
-            return AreaResolution.Ok(page, window, ScalesWithOf(area), DpiAt(page));
+            return WithScaling(area, AreaResolution.Ok(page, window));
         }
 
         public PointResolution ResolvePoint(FlowPoint point)
@@ -266,20 +266,33 @@ namespace Business.AreaPoint
             if (bounds.Width <= 0 || bounds.Height <= 0)
                 return AreaResolution.Fail($"\"{area.Name}\" falls outside the area it sits in.", AreaUnresolvedEnum.NO_SIZE);
 
-            return AreaResolution.Ok(bounds);
+            // It follows its parent unless it has its own setting, so it carries the parent's.
+            return AreaResolution.Ok(bounds, default, parent.ScalesWith, parent.Dpi, parent.ScalingAreaSize, parent.AspectRatioWidth, parent.AspectRatioHeight);
         }
 
 
-        // Null inherits: a CUSTOM child takes its parent's, and an area with no parent is DPI.
-        private static ScalesWithEnum ScalesWithOf(FlowArea area)
+        // Its own setting makes it a game's area, which sizes what is inside it, regions included.
+        // Without one it keeps what it came with: its parent's for a CUSTOM area, DPI for the rest.
+        private AreaResolution WithScaling(FlowArea area, AreaResolution placed)
         {
+            ScalesWithEnum scalesWith = placed.ScalesWith;
+            Size scalingAreaSize = placed.ScalingAreaSize;
+            int aspectRatioWidth = placed.AspectRatioWidth;
+            int aspectRatioHeight = placed.AspectRatioHeight;
+
             if (area.ScalesWith != null)
-                return area.ScalesWith.Value;
+            {
+                scalesWith = area.ScalesWith.Value;
+                scalingAreaSize = placed.Bounds.Size;
+                aspectRatioWidth = area.AspectRatioWidth;
+                aspectRatioHeight = area.AspectRatioHeight;
+            }
 
-            if (area.ParentFlowArea != null)
-                return ScalesWithOf(area.ParentFlowArea);
+            // A DPI area's contents keep their size whatever its parent's does, so it measures on itself.
+            if (scalesWith == ScalesWithEnum.DPI)
+                scalingAreaSize = placed.Bounds.Size;
 
-            return ScalesWithEnum.DPI;
+            return AreaResolution.Ok(placed.Bounds, placed.Window, scalesWith, DpiAt(placed.Bounds), scalingAreaSize, aspectRatioWidth, aspectRatioHeight);
         }
 
         // The monitor holding the largest part of the area decides its DPI - the rule Windows uses

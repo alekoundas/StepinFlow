@@ -41,6 +41,8 @@ const DEFAULT_VALUES: RecordingSetupForm = {
   tabAddress: "",
   ignoreWindowBorders: true,
   scalesWith: null,
+  aspectRatioWidth: 16,
+  aspectRatioHeight: 9,
   addsLaunchStep: true,
   addsResizeStep: false,
   windowWidth: 0,

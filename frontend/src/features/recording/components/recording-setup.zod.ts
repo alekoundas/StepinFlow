@@ -19,6 +19,8 @@ const WINDOW_SHAPE = {
   tabAddress: z.string().refine(noScriptBrackets, "Can't contain <[ or ]>"),
   ignoreWindowBorders: z.boolean(),
   scalesWith: z.enum(ScalesWithEnum).nullish(),
+  aspectRatioWidth: z.number().int(),
+  aspectRatioHeight: z.number().int(),
 };
 
 function refineWindow(
@@ -28,9 +30,19 @@ function refineWindow(
     titlePattern: string;
     tabAddress: string;
     scalesWith?: ScalesWithEnum | null;
+    aspectRatioWidth: number;
+    aspectRatioHeight: number;
   },
   ctx: z.RefinementCtx,
 ) {
+  if (data.scalesWith === ScalesWithEnum.AREA && (data.aspectRatioWidth <= 0 || data.aspectRatioHeight <= 0)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Pick a shape, or type a width and a height such as 16:9",
+      path: ["aspectRatioWidth"],
+    });
+  }
+
   // A tab is found by its browser and its address: a browser's title is its front tab's.
   if (data.areaType === FlowAreaTypeEnum.BROWSER_TAB) {
     if (data.processName.length === 0) {

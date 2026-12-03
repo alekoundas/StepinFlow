@@ -165,13 +165,36 @@ namespace Business.Tests.FlowScript
         }
 
         [Theory]
-        [InlineData(ScalesWithEnum.DPI)]
-        [InlineData(ScalesWithEnum.AREA)]
-        public void What_an_area_scales_with_is_read_back_as_written(ScalesWithEnum scalesWith)
+        [InlineData(ScalesWithEnum.DPI, "")]
+        [InlineData(ScalesWithEnum.AREA, " 16:9")]
+        public void What_an_area_scales_with_is_read_back_as_written(ScalesWithEnum scalesWith, string aspectRatio)
         {
-            FlowScriptSchema schema = Read($"Areas:\n  <[ A ]> monitor primary   scales with {ScriptKeywordCatalog.GetTextOfKeyword(scalesWith)}");
+            FlowScriptSchema schema = Read($"Areas:\n  <[ A ]> monitor primary   scales with {ScriptKeywordCatalog.GetTextOfKeyword(scalesWith)}{aspectRatio}");
 
+            schema.Diagnostics.ShouldBeEmpty();
             schema.Areas.Single().ScalesWith.ShouldBe(scalesWith);
+        }
+
+        [Theory]
+        [InlineData(21, 9)]
+        [InlineData(9, 16)]
+        public void A_game_s_shape_is_read_back_as_written(int aspectRatioWidth, int aspectRatioHeight)
+        {
+            FlowArea area = new FlowArea { Name = "A", Type = FlowAreaTypeEnum.APPLICATION, ProcessName = "game.exe", ScalesWith = ScalesWithEnum.AREA, AspectRatioWidth = aspectRatioWidth, AspectRatioHeight = aspectRatioHeight };
+            string written = new AreaWriter(area).Write();
+            FlowArea read = Read("Areas:\n  " + written).Areas.Single();
+
+            (read.AspectRatioWidth, read.AspectRatioHeight).ShouldBe((aspectRatioWidth, aspectRatioHeight), written);
+        }
+
+        [Theory]
+        [InlineData("scales with area")]
+        [InlineData("scales with area 16x9")]
+        [InlineData("scales with area 0:9")]
+        [InlineData("scales with area 16:9:1")]
+        public void Area_size_without_a_shape_is_refused(string scaling)
+        {
+            Read("Areas:\n  <[ A ]> monitor primary   " + scaling).Diagnostics.ShouldNotBeEmpty();
         }
 
         [Fact]

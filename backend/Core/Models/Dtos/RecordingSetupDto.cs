@@ -18,6 +18,8 @@ namespace Core.Models.Dtos
         public string TabAddress { get; set; } = string.Empty;
         public bool IgnoreWindowBorders { get; set; } = true;
         public ScalesWithEnum? ScalesWith { get; set; }
+        public int AspectRatioWidth { get; set; } = 16;
+        public int AspectRatioHeight { get; set; } = 9;
 
         /// <summary>Whether the flow starts by launching the application.</summary>
         public bool AddsLaunchStep { get; set; }

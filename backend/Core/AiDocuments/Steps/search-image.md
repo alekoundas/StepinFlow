@@ -188,9 +188,10 @@ as another alternative.
 
 ## How templates survive another screen
 
-Each template records where inside it to click, and the size and DPI of the area it was captured
-in. A template cannot be captured until the step has a search area, and the capture is confined to
-that area.
+Each template records where inside it to click, the DPI of the area it was captured in, and a size:
+in an area that scales with Area size, the size of its game's area at the time - the game's window,
+even when the capture was in a region of it - and in any other area, the area's own. A template
+cannot be captured until the step has a search area, and the capture is confined to that area.
 
 When the step searches, the template is scaled once, by a ratio its **area** decides - the area's
 "Contents scale with" setting:
@@ -198,7 +199,11 @@ When the step searches, the template is scaled once, by a ratio its **area** dec
 | The area scales with | Ratio | For |
 |---|---|---|
 | Screen DPI | DPI now ÷ DPI it was captured at | browsers, normal apps, the OS - resizing the window does not resize what is in it |
-| Area size | the smaller of width now ÷ width then and height now ÷ height then | games - the picture stretches with the window, and gets bars when its shape changes |
+| Area size | picture height now ÷ picture height then, the picture being the largest rectangle of the game's aspect ratio that fits its game's area | games - the picture grows and shrinks with the window and keeps its shape |
+
+A 16:9 game captured in a 1753 x 909 window had a 1616 x 909 picture. Maximised at 3840 x 2071 its
+picture is 3682 x 2071, so its templates are searched 2.28 times as big; in a window twice as wide
+but no taller, at the size they were captured.
 
 A region inside another area follows its parent unless set. Other areas default to Screen DPI,
 except an application, which has to be told - a normal app and a game look the same from outside.

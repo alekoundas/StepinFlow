@@ -20,6 +20,13 @@ namespace Core.Models.Dtos
         /// </summary>
         public int Dpi { get; set; }
 
+        /// <summary>
+        /// The size its contents are sized by: its game's area when it scales with area, else its own.
+        /// What a capture inside it records, so a template can follow the game's size.
+        /// </summary>
+        public int ScalingAreaWidth { get; set; }
+        public int ScalingAreaHeight { get; set; }
+
         /// <summary>JPEG bytes, arrives in the renderer as base64.</summary>
         public byte[]? Screenshot { get; set; }
     }

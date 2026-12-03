@@ -18,6 +18,8 @@ interface Props {
   testResults: Map<number, ImageSearchTestImageDto>;
   // By list index: the other steps that link to the same picture.
   sharedWith: string[][];
+  // The game whose window size a template captured here records. Null when the area is no game's.
+  gameName?: string | null;
   isDisabled?: boolean;
 
   onAdd: () => void;
@@ -28,15 +30,15 @@ interface Props {
   onRemove: (index: number) => void;
 }
 
-// What a different screen is measured against: the area's size for one that scales with its
-// area, the DPI for one that scales with the monitor.
-const capturedIn = (picture: FlowTemplateDto): string => {
+// What a different screen is measured against: the game's window for an area that scales with
+// its size, the DPI for one that scales with the monitor.
+const capturedIn = (picture: FlowTemplateDto, gameName: string | null): string => {
   const facts: string[] = [];
 
-  if (picture.authoredFlowAreaWidth > 0)
-    facts.push(
-      `in a ${picture.authoredFlowAreaWidth}×${picture.authoredFlowAreaHeight} area`,
-    );
+  if (picture.authoredFlowAreaWidth > 0) {
+    const size = `${picture.authoredFlowAreaWidth}×${picture.authoredFlowAreaHeight}`;
+    facts.push(gameName ? `when "${gameName}" was ${size}` : `in a ${size} area`);
+  }
 
   if (picture.authoredDpi > 0) facts.push(`at ${picture.authoredDpi} dpi`);
 
@@ -50,6 +52,7 @@ export function FlowStepTemplateListComponent({
   images,
   testResults,
   sharedWith,
+  gameName = null,
   isDisabled = false,
   onAdd,
   onEditImage,
@@ -136,7 +139,7 @@ export function FlowStepTemplateListComponent({
                 <LabelComponent
                   size="xs"
                   color="secondary"
-                  text={capturedIn(picture)}
+                  text={capturedIn(picture, gameName)}
                 />
                 {isShared && (
                   <span className="flex align-items-center gap-1 text-xs text-primary mt-1">

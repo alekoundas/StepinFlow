@@ -160,6 +160,8 @@ namespace Business.Recording.Setup
                 TitleMatchMode = dto.TitleMatchMode,
                 IgnoreWindowBorders = dto.IgnoreWindowBorders,
                 ScalesWith = dto.ScalesWith,
+                AspectRatioWidth = dto.AspectRatioWidth,
+                AspectRatioHeight = dto.AspectRatioHeight,
             };
 
             if (dto.AreaType == FlowAreaTypeEnum.BROWSER_TAB)

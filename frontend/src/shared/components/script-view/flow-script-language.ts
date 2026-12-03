@@ -109,7 +109,7 @@ const OPTIONS = [
 const STEP_PATTERN = wordsPattern(STEPS);
 const OPTION_PATTERN = wordsPattern(OPTIONS);
 const HEADER_PATTERN = new RegExp(`^(?:${HEADERS.map(escape).join("|")})`);
-const NUMBER_PATTERN = /^-?\d+(?:\.\d+)?(?:x\d+|ms|dpi)?(?![\w.])/;
+const NUMBER_PATTERN = /^-?\d+(?:\.\d+)?(?:x\d+|:\d+|ms|dpi)?(?![\w.])/;
 const SECTION_PATTERN = /^##(?:\s|$)/;
 const DISABLED_PATTERN = /^Disabled(?![\w])/;
 

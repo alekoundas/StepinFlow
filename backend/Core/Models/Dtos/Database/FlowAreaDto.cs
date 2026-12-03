@@ -12,6 +12,8 @@ namespace Core.Models.Dtos
         public bool IsMain { get; set; }
 
         public ScalesWithEnum? ScalesWith { get; set; }
+        public int AspectRatioWidth { get; set; } = 16;
+        public int AspectRatioHeight { get; set; } = 9;
         public int AuthoredDpi { get; set; }
 
 

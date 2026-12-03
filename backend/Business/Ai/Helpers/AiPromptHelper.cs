@@ -92,9 +92,10 @@ namespace Business.Ai.Helpers
               accuracy changes nothing. Only if that state should count too is the fix SHAPE, or
               a template of that state.
             - An area's ScalesWith says what its contents follow on another screen: DPI for a
-              browser or a normal app, AREA for a game. The wrong one makes every template in it
-              the wrong size, and is a better explanation than accuracy for a flow that works on one
-              machine and not another.
+              browser or a normal app, AREA for a game, with the game's aspect ratio (AREA 16:9).
+              The wrong one makes every template in it the wrong size, and is a better explanation
+              than accuracy for a flow that works on one machine and not another. A wrong aspect
+              ratio only shows when the window's shape changed.
 
             Worked examples of the first call to make:
             - "how do I click on an image?"    -> SearchAiDocuments(question: "how do I click on an image?")
@@ -123,7 +124,8 @@ namespace Business.Ai.Helpers
               WINDOW_FOCUS, or the search area is pointing somewhere else.
             - The template is there but looks different - another size, colour or state -> the
               template is out of date, or it did not scale to this screen: check its area's
-              ScalesWith, and whether it is text, which does not survive a DPI change at all.
+              ScalesWith and aspect ratio, and whether it is text, which does not survive a DPI
+              change at all.
             - The two screens look the same, and the earlier one is labelled as just before the
               failure -> nothing changed between them, so whatever the step before started had not
               finished. A WAIT, or WAIT_UNTIL_STILL instead of a plain search. When the earlier

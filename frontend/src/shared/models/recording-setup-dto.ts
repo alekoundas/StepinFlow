@@ -17,6 +17,8 @@ export interface RecordingSetupDto {
   tabAddress: string;
   ignoreWindowBorders: boolean;
   scalesWith: ScalesWithEnum | null;
+  aspectRatioWidth: number;
+  aspectRatioHeight: number;
 
   /** Whether the flow starts by launching the application. */
   addsLaunchStep: boolean;

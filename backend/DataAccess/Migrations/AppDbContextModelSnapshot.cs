@@ -274,6 +274,12 @@ namespace DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("AspectRatioHeight")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AspectRatioWidth")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("AuthoredDpi")
                         .HasColumnType("INTEGER");
 

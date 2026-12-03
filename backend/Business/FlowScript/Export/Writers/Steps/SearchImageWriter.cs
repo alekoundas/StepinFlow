@@ -1,6 +1,7 @@
 using Business.FlowScript.Enums;
 using Core.Enums;
 using Core.Models.Database;
+using System.Globalization;
 
 namespace Business.FlowScript.Export.Writers.Steps
 {
@@ -49,7 +50,7 @@ namespace Business.FlowScript.Export.Writers.Steps
             WriteKeyword(ScriptSymbolEnum.TEMPLATE);
             WriteQuote(template.FlowTemplate.Name);
             WriteKeyword(ScriptSymbolEnum.ACCURACY);
-            WriteNumber(template.Accuracy);
+            WriteText(template.Accuracy.ToString("0.####", CultureInfo.InvariantCulture));
         }
     }
 }

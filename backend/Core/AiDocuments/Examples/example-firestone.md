@@ -26,8 +26,9 @@ OCR and no names from Windows, only pictures.
 - **Points and drags** for a map that has to be moved to be seen.
 - **Several templates in one search** where any of them will do, and **shape and colour** where
   a greyed-out copy of the same picture must not match.
-- **Scales with area**: a game stretches its contents with its window, so its templates grow and
-  shrink with it.
+- **Scales with area 16:9**: Firestone draws its picture in the largest 16:9 rectangle that fits its
+  window and fills the rest with more of its world, so its templates grow and shrink with that
+  rectangle's height.
 
 ## The flow
 
@@ -42,7 +43,7 @@ Description:
   # and closes it.
 
 Areas:
-  <[ Firestone ]>  main   window process <[ Firestone ]>   started by <[ steam://rungameid/1013320 ]>   scales with area
+  <[ Firestone ]>  main   window process <[ Firestone ]>   started by <[ steam://rungameid/1013320 ]>   scales with area 16:9
 
 Points:
   <[ Research list ]>  inside <[ Firestone ]>   ratio 0.21 0.10

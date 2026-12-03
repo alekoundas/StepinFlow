@@ -16,6 +16,9 @@ export class FlowAreaDto {
   // What makes its contents bigger or smaller on another screen. Null inherits the parent's, and
   // an area with no parent is DPI.
   scalesWith?: ScalesWithEnum | null;
+  // AREA: the shape of the game's picture, which it draws in the largest rectangle of it that fits.
+  aspectRatioWidth: number = 16;
+  aspectRatioHeight: number = 9;
   // The DPI its own offset and size were captured at. A point carries its own.
   authoredDpi: number = 0;
 

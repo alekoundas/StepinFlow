@@ -123,6 +123,7 @@ namespace Business.FlowScript.Catalogs
             new ScriptKeyword("ms", ScriptSymbolEnum.MILLISECONDS),
             new ScriptKeyword("dpi", ScriptSymbolEnum.DPI),
             new ScriptKeyword("x", ScriptSymbolEnum.SIZE_SEPARATOR),
+            new ScriptKeyword(":", ScriptSymbolEnum.ASPECT_RATIO_SEPARATOR),
 
             // Condition
             new ScriptKeyword("is not empty", ConditionTypeEnum.IS_NOT_EMPTY),

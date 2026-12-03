@@ -15,6 +15,10 @@ namespace Core.Models.Database
         public bool IsMain { get; set; }
         public ScalesWithEnum? ScalesWith { get; set; }
 
+        // AREA: the shape of the game's picture. Its UI fills the largest rectangle of this shape that fits.
+        public int AspectRatioWidth { get; set; } = 16;
+        public int AspectRatioHeight { get; set; } = 9;
+
         // The DPI its own offset and size were captured at, so an ABSOLUTE_PX child inside a DPI area follows the monitor.
         public int AuthoredDpi { get; set; }
 

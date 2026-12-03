@@ -145,6 +145,60 @@ namespace Business.Tests.AreaPoint
         }
 
         // ================================================================
+        // What a template inside an area is sized by
+        // ================================================================
+
+        [Fact]
+        public void A_game_s_own_area_is_measured_on_itself_with_its_shape()
+        {
+            FlowArea game = Primary(ScalesWithEnum.AREA);
+            game.AspectRatioWidth = 21;
+            game.AspectRatioHeight = 9;
+
+            AreaResolution area = Resolver().ResolveArea(game);
+
+            area.ScalingAreaSize.ShouldBe(new Size(3840, 2160));
+            (area.AspectRatioWidth, area.AspectRatioHeight).ShouldBe((21, 9));
+        }
+
+        [Fact]
+        public void A_region_following_a_game_is_measured_on_the_whole_game_with_its_shape()
+        {
+            FlowArea game = Primary(ScalesWithEnum.AREA);
+            game.AspectRatioWidth = 4;
+            game.AspectRatioHeight = 3;
+            FlowArea region = Inside(game, new Rectangle(10, 20, 300, 200), 0);
+
+            AreaResolution area = Resolver().ResolveArea(region);
+
+            area.Bounds.ShouldBe(new Rectangle(10, 20, 300, 200));
+            area.ScalingAreaSize.ShouldBe(new Size(3840, 2160));
+            (area.AspectRatioWidth, area.AspectRatioHeight).ShouldBe((4, 3));
+        }
+
+        // A canvas in a web page is a game of its own.
+        [Fact]
+        public void A_region_with_its_own_area_size_is_a_game_of_its_own()
+        {
+            FlowArea region = Inside(Primary(ScalesWithEnum.DPI), new Rectangle(10, 20, 300, 200), 0, ScalesWithEnum.AREA);
+            region.AspectRatioWidth = 21;
+            region.AspectRatioHeight = 9;
+
+            AreaResolution area = Resolver().ResolveArea(region);
+
+            area.ScalingAreaSize.ShouldBe(new Size(300, 200));
+            (area.AspectRatioWidth, area.AspectRatioHeight).ShouldBe((21, 9));
+        }
+
+        [Fact]
+        public void A_DPI_area_is_measured_on_itself_even_inside_a_game()
+        {
+            FlowArea region = Inside(Primary(ScalesWithEnum.AREA), new Rectangle(10, 20, 300, 200), 0, ScalesWithEnum.DPI);
+
+            Resolver().ResolveArea(region).ScalingAreaSize.ShouldBe(new Size(300, 200));
+        }
+
+        // ================================================================
         // Child areas
         // ================================================================
 

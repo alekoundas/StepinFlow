@@ -1,3 +1,5 @@
+using System.Drawing;
+
 using Business.FlowScript.Enums;
 using Business.FlowScript.Models;
 using Core.Enums;
@@ -16,7 +18,7 @@ namespace Business.FlowScript.Import.Parsers.Header
 
         public override FlowArea Parse()
         {
-            // <[ name ]>   [main]   window process <[ x ]> [tab <[ address ]> | [title is <[ y ]>] [with frame]] [started by <[ command ]>] | monitor primary | monitor <[ device ]> | on screen placement | inside <[ area ]> placement   [scales with dpi]   [at 120dpi]
+            // <[ name ]>   [main]   window process <[ x ]> [tab <[ address ]> | [title is <[ y ]>] [with frame]] [started by <[ command ]>] | monitor primary | monitor <[ device ]> | on screen placement | inside <[ area ]> placement   [scales with dpi | scales with area 16:9]   [at 120dpi]
             ExpectKeyword(ScriptSymbolEnum.QUOTE_OPEN);
             string name = ExtractText();
             ExpectKeyword(ScriptSymbolEnum.QUOTE_CLOSE);
@@ -102,8 +104,18 @@ namespace Business.FlowScript.Import.Parsers.Header
             }
 
             // Both optional: no setting inherits the parent's, and no DPI leaves pixels as they are.
+            // Area size names the shape of the game's picture.
             if (ExpectOptionalKeyword(ScriptSymbolEnum.SCALES_WITH))
+            {
                 area.ScalesWith = ExtractKeyword<ScalesWithEnum>();
+
+                if (area.ScalesWith == ScalesWithEnum.AREA)
+                {
+                    Size aspectRatio = ExtractAspectRatio();
+                    area.AspectRatioWidth = aspectRatio.Width;
+                    area.AspectRatioHeight = aspectRatio.Height;
+                }
+            }
 
             if (ExpectOptionalKeyword(ScriptSymbolEnum.AT))
                 area.AuthoredDpi = ExtractDpi();

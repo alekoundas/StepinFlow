@@ -99,7 +99,6 @@ namespace DataAccess.Tests
             db.GetService<IMigrator>().Migrate(migration);
         }
 
-        // The tables are the same before and after, so the model writes the rows.
         private int SavedFlow()
         {
             using AppDbContext db = _database.Open();
@@ -107,15 +106,12 @@ namespace DataAccess.Tests
             return OldRows.Flow(db, "Firestone");
         }
 
+        // As SQL: the table is older than the model's aspect ratio.
         private int SavedArea(int flowId, string name, FlowAreaTypeEnum type, bool ignoreWindowBorders)
         {
             using AppDbContext db = _database.Open();
 
-            FlowArea area = new FlowArea { FlowId = flowId, Name = name, Type = type, ProcessName = name, IgnoreWindowBorders = ignoreWindowBorders };
-            db.FlowAreas.Add(area);
-            db.SaveChanges();
-
-            return area.Id;
+            return OldRows.AreaWithBorders(db, flowId, name, type.ToString(), ignoreWindowBorders);
         }
 
         private int SavedResize(int flowId, int flowAreaId, int width, int height, string name)

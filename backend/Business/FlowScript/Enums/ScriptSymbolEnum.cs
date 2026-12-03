@@ -74,8 +74,9 @@ namespace Business.FlowScript.Enums
         PASSED,
         FAILED,
         ID,
-        MILLISECONDS, // Written onto a number: 800ms, 120dpi, 1920x1080
+        MILLISECONDS, // Written onto a number: 800ms, 120dpi, 1920x1080, 16:9
         DPI,
         SIZE_SEPARATOR,
+        ASPECT_RATIO_SEPARATOR,
     }
 }

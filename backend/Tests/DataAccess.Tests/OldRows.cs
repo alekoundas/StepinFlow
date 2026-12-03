@@ -46,6 +46,22 @@ namespace DataAccess.Tests
             return db.FlowAreas.Max(x => x.Id);
         }
 
+        /// <summary>An area from the borders' rename up to a game's aspect ratio.</summary>
+        public static int AreaWithBorders(AppDbContext db, int flowId, string name, string type, bool ignoreWindowBorders = true, string? scalesWith = null,
+            int? parentFlowAreaId = null, string sizingMode = "ABSOLUTE_PX", float ratioWidth = 0f, float ratioHeight = 0f, int width = 0, int height = 0)
+        {
+            db.Database.ExecuteSqlRaw(@"
+                INSERT INTO FlowAreas (Name, Type, IsMain, ScalesWith, AuthoredDpi, ParentFlowAreaId, SizingMode, LocationX, LocationY, Width, Height,
+                    RatioX, RatioY, RatioWidth, RatioHeight, ProcessName, TitlePattern, TitleMatchMode, IgnoreWindowBorders, LaunchCommand, TabAddress,
+                    MonitorDeviceName, FlowId, CreatedOn, UpdatedOn)
+                VALUES ({0}, {1}, 0, {2}, 120, {3}, {4}, 0, 0, {5}, {6},
+                    0, 0, {7}, {8}, {0}, '', 'CONTAINS', {9}, '', '',
+                    '', {10}, '2026-12-01', '2026-12-01');",
+                name, type, scalesWith!, parentFlowAreaId, sizingMode, width, height, ratioWidth, ratioHeight, ignoreWindowBorders, flowId);
+
+            return db.FlowAreas.Max(x => x.Id);
+        }
+
         /// <summary>A step at the top of the flow when it has no parent, under its parent when it has one.</summary>
         public static int Step(AppDbContext db, int flowId, int? parentFlowStepId, string flowStepType, string name, int orderNumber,
             int? flowAreaId = null, string runCommandPreset = "CUSTOM", string runCommandValue = "", int? subFlowId = null, bool endExecutionAsSuccess = false)

@@ -8,6 +8,8 @@ import { FlowTemplateDto } from "@/shared/models/database/flow-template-dto";
 import type { FlowStepUseDto } from "@/shared/models/flow-step-use-dto";
 import { useWindowImageEditor } from "@/windows/image-editor/hooks/use-window-image-editor";
 import { FlowPartHooks } from "@/features/workflow/hooks/use-flow-parts";
+import { FlowHooks } from "@/features/flow/hooks/use-flow";
+import { FlowAreaScaling } from "@/features/flow-area/flow-area-scaling";
 import { useWorkflowStore } from "@/features/workflow/store/workflow-store";
 import { WorkflowUsedByComponent } from "@/features/workflow/components/WorkflowUsedByComponent";
 import { isImageEditorPoint } from "@/windows/image-editor/utils/is-image-editor-point";
@@ -30,6 +32,8 @@ export function WorkflowTemplatePanelComponent({ template, uses }: Props) {
   const [draftOf, setDraftOf] = useState<number | null>(template?.id ?? null);
   const [error, setError] = useState<string>();
 
+  const { data: flow } = FlowHooks.useFlow(template?.flowId ?? null);
+
   // A new pick starts from what is saved.
   if ((template?.id ?? null) !== draftOf) {
     setDraftOf(template?.id ?? null);
@@ -47,6 +51,12 @@ export function WorkflowTemplatePanelComponent({ template, uses }: Props) {
 
   const shown = draft ?? template;
   const usedBy = (uses ?? []).filter((x) => x.templateNames.includes(template.name));
+
+  // Captured in a game's area, its size is the game window's.
+  const gameArea = FlowAreaScaling.gameAreaOf(flow?.flowAreas, usedBy[0]?.flowAreaId);
+  const size = `${shown.authoredFlowAreaWidth}×${shown.authoredFlowAreaHeight}`;
+  let captured = `in a ${size} area at ${shown.authoredDpi} dpi`;
+  if (gameArea) captured = `when "${gameArea.name}" was ${size}, at ${shown.authoredDpi} dpi`;
 
   // Re-cropping moves every pixel, so the click point goes back to the middle of the new picture.
   const editImage = async () => {
@@ -113,9 +123,7 @@ export function WorkflowTemplatePanelComponent({ template, uses }: Props) {
 
       <div className="grid m-0 text-sm">
         <span className="col-4 p-1 text-color-secondary">Captured</span>
-        <span className="col-8 p-1">
-          in a {shown.authoredFlowAreaWidth}×{shown.authoredFlowAreaHeight} area at {shown.authoredDpi} dpi
-        </span>
+        <span className="col-8 p-1">{captured}</span>
         <span className="col-4 p-1 text-color-secondary">Clicks at</span>
         <span className="col-8 p-1">
           {shown.clickOffsetX}, {shown.clickOffsetY}

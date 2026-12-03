@@ -64,6 +64,8 @@ namespace Transport.Ipc.Handlers
                             MonitorDeviceName = a.MonitorDeviceName,
 
                             ScalesWith = a.ScalesWith,
+                            AspectRatioWidth = a.AspectRatioWidth,
+                            AspectRatioHeight = a.AspectRatioHeight,
                             AuthoredDpi = a.AuthoredDpi,
 
                             FlowId = a.FlowId,
