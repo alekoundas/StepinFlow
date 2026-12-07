@@ -4,6 +4,7 @@ using Core.Enums.Business;
 using Core.Models.Business;
 using SharpHook;
 using SharpHook.Data;
+using SharpHook.Providers;
 
 namespace Platform.Shared.Input
 {
@@ -105,6 +106,9 @@ namespace Platform.Shared.Input
         /// <summary>Started once, as the app starts. Goes on until it is cancelled.</summary>
         public async Task StartGlobalHookAsync(CancellationToken ct)
         {
+            // Off by default since SharpHook 8, and a recording keeps each typed character.
+            UioHookProvider.Instance.KeyTypedEnabled = true;
+
             await using CancellationTokenRegistration stopping = ct.Register(_hook.Stop);
             await _hook.RunAsync();
         }

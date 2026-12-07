@@ -34,7 +34,7 @@ namespace Platform.Shared.Input
         // The buttons whose press was held back, so their release is too. The hook's thread only.
         private readonly HashSet<MouseButton> _heldBack = new HashSet<MouseButton>();
 
-        public GestureGlobalHook() : base(GlobalHookType.All, null, false)
+        public GestureGlobalHook()
         {
             _loop = new Thread(Loop) { IsBackground = true, Name = "Input hook handlers" };
         }
@@ -91,20 +91,20 @@ namespace Platform.Shared.Input
         }
 
         // Marked before it is queued, so the handler sees it was held back.
-        protected override void HandleHookEvent(ref UioHookEvent e)
+        protected override void HandleHookEvent(ref UioHookEvent @event)
         {
-            if (e.Type == EventType.MousePressed && Match(e.Mask, e.Mouse.Button) != null)
+            if (@event.Type == EventType.MousePressed && Match(@event.Mask, @event.Mouse.Button) != null)
             {
-                e.Mask |= EventMask.SuppressEvent;
-                _heldBack.Add(e.Mouse.Button);
+                @event.Mask |= EventMask.SuppressEvent;
+                _heldBack.Add(@event.Mouse.Button);
             }
-            else if (e.Type == EventType.MouseReleased && _heldBack.Remove(e.Mouse.Button))
+            else if (@event.Type == EventType.MouseReleased && _heldBack.Remove(@event.Mouse.Button))
             {
-                e.Mask |= EventMask.SuppressEvent;
+                @event.Mask |= EventMask.SuppressEvent;
             }
 
-            if (ShouldDispatchEvent(ref e) && !_queue.IsAddingCompleted)
-                _queue.Add(e);
+            if (ShouldDispatchEvent(ref @event) && !_queue.IsAddingCompleted)
+                _queue.Add(@event);
         }
 
         protected override void Dispose(bool disposing)

@@ -1,16 +1,16 @@
 ﻿using Core.Enums;
 using Core.Enums.Business;
 using Core.Ports;
-using SharpHook;
 using SharpHook.Data;
+using SharpHook.Simulation;
 using System.Drawing;
 
 namespace Platform.Shared.Input
 {
-    public sealed class InputSimulatorService : IInputSimulatorService
+    public sealed class InputSimulatorService : IInputSimulatorService, IDisposable
     {
         // SharpHook
-        private readonly IEventSimulator _simulator = new EventSimulator();
+        private readonly IEventSimulator _simulator = EventSimulator.Create("StepinFlow");
 
         // What steps put down and nothing has let go of yet, in the order it went down.
         private readonly List<KeyCode> _heldKeys = new List<KeyCode>();
@@ -232,6 +232,15 @@ namespace Platform.Shared.Input
                 MoveCursor(x, y);
                 Thread.Sleep(MOVE_SETTLE_MS);
             }
+        }
+
+
+        // ================================================================
+        // Dispose
+        // ================================================================
+        public void Dispose()
+        {
+            _simulator.Dispose();
         }
     }
 }
