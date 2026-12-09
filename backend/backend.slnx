@@ -20,6 +20,7 @@
   <Project Path="Business/Business.csproj" />
   <Project Path="Core/Core.csproj" />
   <Project Path="DataAccess/DataAccess.csproj" />
+  <Project Path="Platform.Linux/Platform.Linux.csproj" />
   <Project Path="Platform.Shared/Platform.Shared.csproj" />
   <Project Path="Platform.Windows/Platform.Windows.csproj" />
   <Project Path="Transport/Transport.csproj" />

@@ -2,8 +2,13 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!--<TargetFramework>net10.0</TargetFramework>-->
-    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    
+    <!--Linux only-->
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    
+    <!--Windows only (also includes .net10 so i can compile linux as well)-->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows10.0.22621.0;net10.0</TargetFrameworks>
+    
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
@@ -28,8 +33,20 @@
   <ItemGroup>
     <ProjectReference Include="..\Business\Business.csproj" />
     <ProjectReference Include="..\Platform.Shared\Platform.Shared.csproj" />
-    <ProjectReference Include="..\Platform.Windows\Platform.Windows.csproj" />
     <ProjectReference Include="..\Transport\Transport.csproj" />
+  </ItemGroup>
+
+  <!-- Include Platform projects conditionally.-->
+  <!-- Windows -->
+  <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
+    <ProjectReference Include="..\Platform.Windows\Platform.Windows.csproj" />
+    <Compile Remove="DependencyInjection\PlatformLinuxRegistration.cs" />
+  </ItemGroup>
+
+  <!-- Linux -->
+  <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">
+    <ProjectReference Include="..\Platform.Linux\Platform.Linux.csproj" />
+    <Compile Remove="DependencyInjection\PlatformWindowsRegistration.cs" />
   </ItemGroup>
 
 </Project>

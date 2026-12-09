@@ -1,0 +1,19 @@
+{
+  "solution": {
+    "path": "backend.slnx",
+    "projects": [
+      "App/App.csproj",
+      "Business/Business.csproj",
+      "Core/Core.csproj",
+      "DataAccess/DataAccess.csproj",
+      "Platform.Linux/Platform.Linux.csproj",
+      "Platform.Shared/Platform.Shared.csproj",
+      "Transport/Transport.csproj",
+      "Tests/Business.Tests/Business.Tests.csproj",
+      "Tests/Core.Tests/Core.Tests.csproj",
+      "Tests/DataAccess.Tests/DataAccess.Tests.csproj",
+      "Tests/Platform.Shared.Tests/Platform.Shared.Tests.csproj",
+      "Tests/Transport.Tests/Transport.Tests.csproj"
+    ]
+  }
+}

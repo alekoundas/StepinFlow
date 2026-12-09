@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What touches the machine on Linux: one adapter per port, as Platform.Windows has. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- OpenCV for Linux, no code: OpenCvService, in Platform.Shared, is the same everywhere. The
+         slim build has no GTK, since nothing opens an OpenCV window, and needs glibc 2.28 or newer.
+         Restored only on Linux: a build on Windows compiles this project and publishes nothing. -->
+    <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64.slim" Version="4.13.0.20260627" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+  </ItemGroup>
+
+</Project>

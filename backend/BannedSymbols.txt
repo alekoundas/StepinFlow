@@ -1,5 +1,5 @@
 # BannedApiAnalyzers
-# Every project except Platform.Windows, which has its own list and does not inherit this one.
+# Every project except Platform.Windows and Platform.Linux, which have lists of their own and do not inherit this one.
 # P = Property, M = Method, backtick-1 "`1" means "generic with one type parameter" 
 
 # TimeProvider
@@ -15,8 +15,8 @@ T:System.Diagnostics.Process;Driving another program is touching the machine. Pu
 T:System.Text.RegularExpressions.Regex;Call Core.Helpers.RegexHelper. A pattern typed by a flow author must not throw when it is half written, and must give up rather than backtrack for ever.
 
 # DllImport and LibraryImport Attributes
-T:System.Runtime.InteropServices.DllImportAttribute;Native calls belong in Platform.Windows.
-T:System.Runtime.InteropServices.LibraryImportAttribute;Native calls belong in Platform.Windows.
+T:System.Runtime.InteropServices.DllImportAttribute;Native calls belong in a platform project, Platform.Windows or Platform.Linux.
+T:System.Runtime.InteropServices.LibraryImportAttribute;Native calls belong in a platform project, Platform.Windows or Platform.Linux.
 
 # Never block an asynchronous thread synchronously.
 P:System.Threading.Tasks.Task`1.Result;Await it. Blocking on a task is how a deadlock gets built.

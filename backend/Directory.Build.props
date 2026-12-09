@@ -33,18 +33,18 @@
   
   
   <!-- BannedApiAnalyzers -->
-  <!-- Closest to MISRA rules. Two lists, one rule for Platform.Windows and a global one for the others. -->
+  <!-- Closest to MISRA rules. A list of its own for each platform project, and a global one for the others. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- Everything except Platform.Windows. -->
-  <ItemGroup Condition="$(MSBuildProjectName) != 'Platform.Windows'">
+  <!-- Everything except the platform projects. -->
+  <ItemGroup Condition="$(MSBuildProjectName) != 'Platform.Windows' And $(MSBuildProjectName) != 'Platform.Linux'">
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Visible="false" />
   </ItemGroup>
 
-  <!-- Platform.Windows ONLY. -->
-  <ItemGroup Condition="$(MSBuildProjectName) == 'Platform.Windows'">
+  <!-- Platform.Windows and Platform.Linux ONLY. -->
+  <ItemGroup Condition="$(MSBuildProjectName) == 'Platform.Windows' Or $(MSBuildProjectName) == 'Platform.Linux'">
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
