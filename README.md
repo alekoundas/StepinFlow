@@ -144,7 +144,7 @@ cursor is, so every step in the script is one line saying one thing.
 
 ## How it works
 
-Three processes, talking over two named pipes:
+Three processes, talking over two named pipes, which on Linux are Unix sockets:
 
 ```
  Electron main  ──"stepinflow-request"────►  .NET host      request / response
@@ -173,19 +173,21 @@ the most intricate code in the repository is also the cheapest to test.
 ```
 App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
  ├────→ Platform.Shared ──────────────────────→ Core
- └────→ Platform.Windows ─────────────────────→ Core
+ ├────→ Platform.Windows ─────────────────────→ Core
+ └────→ Platform.Linux ───────────────────────→ Core
 ```
 
 `Business` holds the domain — validation, the flow script, the execution walker, the searcher — and
-**cannot reach native code**, because it references neither `Platform.Windows` nor `Platform.Shared`.
-The ports it calls (`IScreenshotService`, `IInputSimulatorService`, `IGitService` …) are declared in
-`Core` and bound to their adapters in `App`, the composition root - Windows ones, or the shared ones
-that are the same on every system. `Transport` is how a request gets in and
-cannot reach the machine either. That boundary is what keeps the domain testable without a screen,
-and what a Linux port would slot into.
+**cannot reach native code**, because it references none of the platform projects. The ports it
+calls (`IScreenshotService`, `IInputSimulatorService`, `IGitService` …) are declared in `Core` and
+bound to their adapters in `App`, the composition root - the Windows or the Linux ones, by the
+framework `App` is built for, or the shared ones that are the same on every system. `Transport` is
+how a request gets in and cannot reach the machine either. That boundary is what keeps the domain
+testable without a screen, and it is where the Linux port slots in: its first step added
+`Platform.Linux`, with a stand-in for every adapter, and changed no line of `Business`.
 
 It is enforced three ways rather than by convention: the target framework, a banned-API list that
-makes `Process` and `DllImport` a build error outside `Platform.Windows`, and architecture tests.
+makes `Process` and `DllImport` a build error outside the platform projects, and architecture tests.
 
 See [PROJECT.md](PROJECT.md) for the full architecture.
 
@@ -193,7 +195,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**1129 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**1768 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -233,7 +235,7 @@ npm run coverage:backend
 | Capture | `Windows.Graphics.Capture` over Direct3D11 |
 | AI | Microsoft.Extensions.AI with tool calling, OllamaSharp, OpenAI |
 | Docs search | ONNX Runtime embeddings, Microsoft.ML.Tokenizers, USearch vector index |
-| IPC | Named pipes, protobuf-net ↔ protobufjs |
+| IPC | Named pipes, Unix sockets on Linux, protobuf-net ↔ protobufjs |
 | Tests | xUnit v3 on Microsoft.Testing.Platform, Shouldly, ArchUnitNET, FakeTimeProvider |
 | Coverage | coverlet + ReportGenerator |
 | Code quality | .NET analyzers with warnings as errors, BannedApiAnalyzers, ESLint 10 + typescript-eslint |
@@ -247,7 +249,7 @@ on a 100% one.
 
 ### Requirements
 
-- Windows 10 (build 22621) or newer
+- Windows 10 (build 22621) or newer. Linux is under way, see [Status](#status)
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org/) 22.13 or newer
 - [Ollama](https://ollama.com/) running, for the AI features. Without it they are off; a model can
@@ -271,9 +273,9 @@ database is created on first run and migrations are applied at startup.
 ### Build a release
 
 Releases come from the **Release** workflow on GitHub: Actions, Release, Run workflow, and pick
-patch, minor or major. It tests, builds, tags the commit and leaves a draft release; publishing the
-draft is the release. `npm run package` makes the same installer locally, in `release/`, without
-publishing it.
+patch, minor or major. It tests on Windows and on Linux, builds the Windows installer, tags the
+commit and leaves a draft release; publishing the draft is the release. `npm run package` makes the
+same installer locally, in `release/`, without publishing it.
 
 ### Useful scripts
 
@@ -282,10 +284,10 @@ publishing it.
 | `npm run setup` | Both npm installs and the model files |
 | `npm run dev` | Vite and Electron, against the backend running in Visual Studio |
 | `npm run dev:spawn` | The same, with Electron starting the backend through `dotnet run` |
-| `npm run build` | The frontend, the backend and Electron into `dist/` |
+| `npm run build` | The frontend, the backend for this system and Electron into `dist/` |
 | `npm run package` | `build`, then an installer in `release/`, not published |
 | `npm run test` | Every backend test project, then the type checks |
-| `npm run test:backend` | Every backend test project |
+| `npm run test:backend` | Every backend test project; on Linux, the ones that build there |
 | `npm run coverage:backend` | The tests with coverage, as an HTML report in `backend/coveragereport/` |
 | `npm run typecheck` | The frontend's and Electron's type checks |
 | `npm run lint` | ESLint over the renderer |
@@ -308,9 +310,13 @@ publishing it.
 
 ## Status
 
-In active development, and not yet released. The builder, recorder, image and text search,
-sub-flows, validation, notifications, the execution engine with its debugger, and the AI assistant
-all work.
+In active development, and not yet released. On Windows the builder, recorder, image and text
+search, sub-flows, validation, notifications, the execution engine with its debugger, and the AI
+assistant all work.
+
+Linux, on Wayland, is under way ([PLAN.md](PLAN.md), phase 16). The first step is in: `App` has a
+Linux build beside the Windows one, with every adapter a stand-in until screenshots, input and
+windows are written. Nothing has run on a Linux machine yet.
 
 The flow script round-trips both ways — export, import, export again, byte identical — from the
 editor's Export and the Import page, which reads a file and says what it would do before saving
@@ -322,7 +328,7 @@ anything. CSV inputs, the viewport matrix and the CI runner are next on the road
 
 [GNU General Public License v3.0 or later](LICENSE).
 
-Copyright (C) 2026 Alex Psihogios.
+Copyright (C) 2026 Alex Psychogyios.
 
 StepinFlow is free software: you can redistribute it and modify it under the terms of the GPL as
 published by the Free Software Foundation, either version 3 or (at your option) any later version.

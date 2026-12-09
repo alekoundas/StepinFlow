@@ -34,33 +34,54 @@ the history.
       is a fraction of a second old. Capture is about 2% of the backend's CPU and most of its large
       allocations; matching is two thirds (`Cv2.MatchTemplate`), so the bigger lever there is a
       smaller search area or a first match on a downscaled screenshot.
-- [ ] **OpenCV on macOS and Linux.** `OpenCvService` is shared, but OpenCV itself comes from
-      `OpenCvSharp4.runtime.win` in `Platform.Windows`. OpenCvSharp publishes the same version for
-      the others - `OpenCvSharp4.official.runtime.linux-x64`, `OpenCvSharp4.runtime.linux-arm64`,
-      `OpenCvSharp4.runtime.osx.arm64` and `.osx.x64` - which go in their platform projects.
-      `Platform.Shared.Tests` takes the Windows package on Windows only, so its OpenCV tests fail
-      elsewhere until then.
+- [ ] **OpenCV on macOS.** `OpenCvService` is shared, but OpenCV itself comes from each platform
+      project: `OpenCvSharp4.runtime.win` in `Platform.Windows`, the slim Linux runtime in
+      `Platform.Linux`. OpenCvSharp publishes the same version as `OpenCvSharp4.runtime.osx.arm64`
+      and `.osx.x64`, which go in a macOS platform project. `Platform.Shared.Tests` takes the
+      Windows package on Windows and the Linux one on Linux, so its OpenCV tests fail on a Mac until
+      then.
 - [ ] **A `Launch` line is this machine's.** Since 2026-10-13 a launch starts through
       `IProcessService.Launch` - `Process.Start` with shell execute, which is the shell on Windows,
       `open` on macOS and `xdg-open` on Linux - so starting works on all three. The command text does
       not carry over: `chrome.exe` is `google-chrome` on Linux and `open -a "Google Chrome"` on
       macOS, and the recording setup writes the full program file of the window's process
       (`"C:\Program Files\...\chrome.exe"`), where on macOS the program sits inside an `.app`
-      bundle. The problem every mode in `ShellCommandModeCatalog` already has; decide it with the
-      Linux work.
-- [ ] **`Close Window` on macOS and Linux.** `IWindowService.CloseWindow` posts `WM_CLOSE` and
-      `IsWindowOpen` asks `IsWindow` and `IsWindowVisible`, both Windows. macOS presses the window's
-      close button through Accessibility, Linux under X11 sends `WM_DELETE_WINDOW` (what `wmctrl -c`
-      does), and Wayland has no general way for one program to close another's window. A tab's close
-      presses Ctrl+W, which is Cmd+W on macOS. `ProcessService.Kill` is .NET's and works on all
-      three, but its list of programs holding others' windows - Explorer, `ApplicationFrameHost` - is
-      Windows'.
-- [ ] **`Resize Window`'s inside on macOS and Linux.** Since 2026-11-17 a resize of an application
-      whose area leaves out the title bar and borders sets the inside: `WindowService.ResizeWindow`
-      adds on the difference between `GetWindowRect` and `GetClientRect`, both Windows. Under X11 the
-      window manager draws the frame outside the client window, so resizing the client window is
-      already the inside and `_NET_FRAME_EXTENTS` says the frame; on macOS Accessibility's size is
-      the whole window, title bar included, so the title bar's height has to come off.
+      bundle. Linux launches an installed application by its desktop file (`PLAN.md` phase 16.1),
+      which settles what a launch writes there, not what a flow made on another system carries.
+- [ ] **`Close Window` on macOS.** `IWindowService.CloseWindow` posts `WM_CLOSE` and `IsWindowOpen`
+      asks `IsWindow` and `IsWindowVisible`, both Windows. macOS presses the window's close button
+      through Accessibility, and a tab's close presses Cmd+W there rather than Ctrl+W.
+      `ProcessService.Kill` is .NET's and works on every system, but its list of programs holding
+      others' windows - Explorer, `ApplicationFrameHost` - is Windows', and macOS needs its own.
+      Linux's is `PLAN.md` phase 16.1.
+- [ ] **`Resize Window`'s inside on macOS.** Since 2026-11-17 a resize of an application whose area
+      leaves out the title bar and borders sets the inside: `WindowService.ResizeWindow` adds on the
+      difference between `GetWindowRect` and `GetClientRect`, both Windows. On macOS
+      Accessibility's size is the whole window, title bar included, so the title bar's height has to
+      come off. Linux's is `PLAN.md` phase 16.1.
+- [ ] **X11 sessions, only if Mint users ask.** Linux is planned for Wayland alone (`PLAN.md` phase
+      16), which leaves out the desktops still on X11, with no portals or compositor to talk to:
+      Linux Mint's default Cinnamon (Mint 22.3 alone is 8.18% of Steam's Linux users), Xfce and
+      MATE. Mint's own Wayland session is no free way out: whether it has the screen and input
+      portals is not checked, and its windows would need Cinnamon code of their own. EWMH is
+      shared, so one set of X11 adapters behind the same ports covers all three (`PROJECT.md` §2,
+      Linux), redoing none of the Wayland work:
+      - XComposite for a window, covered or not, with no dialog; XShm for a screen; RandR for the
+        monitors, with one scale for all, `Xft.dpi` / 96.
+      - SharpHook's XTest for input and its XRecord for recording, with no permission. Whether it
+        marks its own XTest events as simulated is not documented; if not, their XInput2 source,
+        "Virtual core XTEST pointer", tells them apart.
+      - Gesture presses held back by passive grabs, `GrabButton` with `AllowEvents(ReplayPointer)`
+        letting the rest through, as sxhkd does.
+      - X11's auto-repeat sends a fake key-up before each repeated key-down, at the same timestamp,
+        so `InputRecordService` would drop a key-up followed at once by a key-down of the same key.
+      - Monitor off by DPMS. XCB through our own `LibraryImport`s rather than Xlib, whose default
+        error handler ends the process on BadWindow, and the XCB extension libraries as package
+        dependencies, since `libxcb-res0` is not on every desktop.
+- [ ] **Linux on arm64.** Phase 16 builds Linux for x64 alone. USearch has no Linux arm64 build,
+      and the documents index is small enough for a plain scan with
+      `TensorPrimitives.CosineSimilarity`, which drops it on every system. OpenCV takes
+      `OpenCvSharp4.runtime.linux-arm64`.
 - [ ] **A check failure and a harness failure are not the same thing, and the report will need to
       say which.** `SEARCH_IMAGE`, `SEARCH_TEXT` and `CHECK_VALUE` failing means the product under
       test is broken. `SYSTEM_COMMAND` and `WINDOW_FOCUS` / `WINDOW_RESIZE` / `WINDOW_RELOCATE` /
@@ -75,12 +96,11 @@ the history.
       sit in `EngineMemory` until the next execution resets it. Clear on end of walk, and log if anything was
       still there, so "a finished flow leaves no cached values" is a property you find out about
       when it breaks rather than one you hope for.
-- [ ] **Shape and colour on macOS and Linux.** A Mac captures in the display's colour space, often
+- [ ] **Shape and colour on macOS.** A Mac captures in the display's colour space, often
       Display P3, so the macOS capture has to convert the screenshot to sRGB before the colour
       check, or a flow made on a PC is refused on a Mac: `ColourCheckLimits` were sized on sRGB.
-      KDE on Wayland has reports of night light reaching screenshots (bugs.kde.org 503824 and
-      512476), which would refuse a strongly tinted screen. Neither is tested; Windows was, HDR on
-      included, on 2026-11-12.
+      Not tested; Windows was, HDR on included, on 2026-11-12. Linux's, where KDE's night light is
+      reported to reach screenshots, is `PLAN.md` phase 16.1.
 - [ ] **Firestone's Daily missions badge as a template of its own.** "Image Search Campaign
       Missions" (`template-n2l4w.png`) moved to Shape and colour at a strict 0.95 rather than 0.80,
       because its average colour cannot tell the button with its red badge from the button without
@@ -141,11 +161,12 @@ the history.
       `GoldenFlow.approved.sflw`. An export, an import or a branch switch resets these, and only
       `GoldenFlowTests.NotInTheLanguage` says so. A command's shell type, start-in folder, success
       exit codes, result source, keep pattern and timeout, so a PowerShell command comes back as a
-      Command Prompt one. A search's max matches and poll interval. A drag's button. A Notify's bot,
-      which `flow-format.md` admits to, and a text search's language, above. The real database has
-      three of these, all in "Price - Crude Oil": a language, a poll interval of 400 and a bot.
-      Firestone has none. A format change, so the Firestone export has to keep importing. The catalog
-      also lists `FlowStepReferenceId` for both searches, which nothing reads: drop it there.
+      Command Prompt one until cmd goes (`PLAN.md`, Commands and windows). A search's max matches
+      and poll interval. A drag's button. A Notify's bot, which `flow-format.md` admits to, and a
+      text search's language, above. The real database has three of these, all in
+      "Price - Crude Oil": a language, a poll interval of 400 and a bot. Firestone has none. A
+      format change, so the Firestone export has to keep importing. The catalog also lists
+      `FlowStepReferenceId` for both searches, which nothing reads: drop it there.
 
 - [ ] **An End Execution that passed loses its message.** Found 2026-11-07. The form offers "Message
       (optional)" on a pass and the report shows it, but the writer stops at `passed`, so an export
@@ -491,8 +512,8 @@ the history.
       SharpHook's typed-character event, kept as its own `KEY_TYPED` input after its key-down.
       Not yet tried by hand:
       - Dead keys (´ then e). SharpHook warns the event has "subtle system-wide side effects"; it
-        was already on by default, so they are not new, but whether it reports "é" or "´" and "e"
-        is unknown.
+        was on by default until SharpHook 8, and `InputRecordService` has turned it on since, so
+        they are not new, but whether it reports "é" or "´" and "e" is unknown.
       - AltGr characters ("@" on a German keyboard) record as Hold Ctrl, Hold Alt, Press Q and the
         releases, and replay as the keys - right on the same layout, not on another. Five steps for
         a character; a typed "@" would need the hook to tell AltGr from a held Ctrl+Alt.
@@ -503,21 +524,13 @@ the history.
       - macOS: Option alone types characters there (Option+2 is ™), and Option is a held Alt, so
         those record as Hold Alt, Press 2, Release Alt - right on the same layout, as AltGr is.
         Revisit with the macOS adapter.
-- [ ] **A held key on Linux may arrive as many short presses. Check with the Linux adapter.**
-      Talked about on 2026-10-11. `RecordingReader.GetKeyLongPressInputs` reads a held key as its key-down,
-      the key-downs the keyboard repeats before its key-up, and the key-up - the shape Windows
-      sends, and macOS as far as known. X11's auto-repeat is known to send a fake key-up before each
-      repeated key-down, with the same timestamp; whether libuiohook (under SharpHook) filters them
-      out is not verified. If it does not, a held Backspace or arrow records as many presses.
-      Check there too that each key carries its typed character (2026-10-12). The fix belongs in `InputRecordService`, the same on every system since 2026-10-25, not in Business: drop a key-up
-      followed at the same timestamp by a key-down of the same key. Wayland is a separate limit - no
-      app may hook keys going to another, so only X11 applications under XWayland are seen at all.
-- [ ] **The mouse on macOS and Linux. Check with those adapters.** `IMouseService` - where the
-      cursor is, moving it, and how far a wheel notch scrolls - has a Windows implementation only.
-      The shared input services also carry Windows numbers: a notch simulated as 120 wheel units,
-      Windows' `WHEEL_DELTA`; a double click's presses 40 ms apart, inside Windows' 500 ms; and a
-      recorded notch multiplied by the lines Windows scrolls. What SharpHook makes of each on the
-      other two is not checked.
+- [ ] **The mouse on macOS. Check with its adapter.** `IMouseService` - where the cursor is,
+      moving it, and how far a wheel notch scrolls - has a Windows implementation only. The shared
+      input services also carry Windows numbers: a notch simulated as 120 wheel units, Windows'
+      `WHEEL_DELTA`; a double click's presses 40 ms apart, inside Windows' 500 ms; and a recorded
+      notch multiplied by the lines Windows scrolls. SharpHook 8's documentation answers one: it
+      recommends wheel values between -10 and 10 on macOS, where StepinFlow sends 120 a notch. The
+      rest is not checked. Linux's is `PLAN.md` phase 16.1.
 - [ ] **Whether a recording outlives the app. To decide.** A session lives in memory, and its
       screenshots go when it is discarded. A `Recording` table, with the screenshots in a folder
       beside the database, would let a flow be generated again later from the same recording, and
@@ -532,12 +545,11 @@ the history.
       the backend like the docs model, so it ships inside the installer and nearly doubles it.
       Downloading it on first use instead would keep the installer small, at the price of a first
       recording that waits, or works with the box around the click until it has. To decide.
-- [ ] **What a press landed on, on macOS and Linux. An adapter each.** Since 2026-10-30
+- [ ] **What a press landed on, on macOS. An adapter of its own.** Since 2026-10-30
       `IAccessibleElementService` asks Windows' UI Automation at every press. macOS has its
       accessibility API (`AXUIElementCopyElementAtPosition`), which needs the same accessibility
-      permission the hook already does; Linux has AT-SPI over D-Bus, which an X11 desktop runs and
-      a Wayland one may not expose for other applications. Without one a recording still works, with
-      no "Windows says" in Review and no such note for the model.
+      permission the hook already does. Without one a recording still works, with no "Windows says"
+      in Review and no such note for the model. Linux's, by AT-SPI, is `PLAN.md` phase 16.3.
 - [ ] **Asking an application what was pressed has a price for it. Measure it.** A browser builds its
       accessibility tree for the whole page the first time anything asks, so the first press of a
       recording can cost it a moment, and keeping the tree up costs it a little after. Not measured.
@@ -559,20 +571,15 @@ the history.
       waits with Send and Cancel only; leaving the screen text out means Settings and a second
       generation. A third button would build the draft again withheld, as with the setting off,
       and send that.
-- [ ] **The recording gestures on macOS and Linux. Check with those adapters.** Since 2026-10-28 a
-      Ctrl + click or Ctrl + right click while recording is held back from the application by
+- [ ] **The recording gestures on macOS. Check with its adapter.** Since 2026-10-28 a Ctrl + click
+      or Ctrl + right click while recording is held back from the application by
       `GestureGlobalHook`, which sets SharpHook's suppress flag on the hook's own thread. SharpHook
-      suppresses on Windows and macOS only, so on Linux the press reaches the application as well -
-      a Ctrl + right click opens its menu, a Ctrl + click on a link opens a tab - and is still
-      recorded as the gesture. On macOS the hook needs the accessibility permission either way;
-      check that suppressing works under it.
-- [ ] **The recording bar on macOS and Linux. Check with those adapters.** It is kept out of
-      screenshots by `setContentProtection`, which Electron does not have on Linux, so there the bar
-      would be in every screenshot the recorder takes of a main area under it. On macOS it sets the
-      window's sharing type, which newer capture APIs are reported to ignore - check against
-      whatever the macOS adapter captures with. Always on top is not reliable under Wayland, and its
-      hotkeys there are subject to the same limit as every other key: only X11 applications under
-      XWayland are heard at all.
+      suppresses on macOS, where the hook needs the accessibility permission either way: check that
+      suppressing works under it. Linux's is `PLAN.md` phase 16.2.
+- [ ] **The recording bar on macOS. Check with its adapter.** It is kept out of screenshots by
+      `setContentProtection`, which on macOS sets the window's sharing type, and newer capture APIs
+      are reported to ignore that - check against whatever the macOS adapter captures with. Linux,
+      which has no content protection, is `PLAN.md` phase 16.2.
 
 ## Notify
 
@@ -780,9 +787,6 @@ the history.
 ## Dependencies
 
 - [ ] **Held back on 2026-10-31, when everything else went to its newest version.**
-      - **SharpHook 8.** Renumbers `KeyCode`, turns `KeyTyped` off by default and reworks event
-        simulation, so recording and Keyboard Input both change. Check whether a key code is stored
-        as a number anywhere before taking it. On 7.1.3.
       - **PrimeReact 11.** Not an upgrade but a rewrite into unstyled primitives, under the PrimeUI
         License rather than MIT, which this GPL repository would have to clear first. On 10.9.9.
       - **TypeScript 7.** `typescript-eslint` 8.72 supports below 6.1. On 6.0.3.
@@ -849,3 +853,8 @@ the history.
 - [ ] **`Transport/Cli/` when phase 12 lands.** The project is one folder per transport by design;
       `Ipc/` is the only one so far. Anything a second transport would need lives in `Business`
       already, by the thin-handler rule.
+
+- [ ] **The pipes on macOS.** `PathHelper.GetPipePath` and Electron's `pipePath`
+      (`backend-service.ts`) put the sockets in `$XDG_RUNTIME_DIR`, which macOS does not set, so the
+      backend stops there and says why. macOS has a per-person `$TMPDIR` instead, and a socket path
+      of at most 104 bytes, where Linux allows 108.

@@ -55,12 +55,13 @@ has never opened the app, with `git log` and `git blame` as its version history.
 
 ### The layout
 
-Seven projects. The dependency arrows are the design; everything else is detail.
+Eight projects. The dependency arrows are the design; everything else is detail.
 
 ```
 App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
  ├────→ Platform.Shared ──────────────────────→ Core
- └────→ Platform.Windows ─────────────────────→ Core
+ ├────→ Platform.Windows ─────────────────────→ Core
+ └────→ Platform.Linux ───────────────────────→ Core
 ```
 
 | Project | Target | Holds | References |
@@ -69,16 +70,18 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 | `DataAccess` | `net10.0` | `AppDbContext`, configurations, migrations | Core |
 | `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV, the global hook and simulated input | Core |
 | `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, WinRT, GDI+ | Core |
+| `Platform.Linux` | `net10.0` | What touches the machine the Linux way; stand-ins until the rest of phase 16 | Core |
 | `Business` | `net10.0` | The features: execution, search, the flow script, validation, AI | Core, DataAccess |
 | `Transport` | `net10.0` | The IPC pipes, the dispatcher and one handler per action | Business |
-| `App` | `net10.0-windows` | Host, DI, composition root | all |
+| `App` | `net10.0-windows` and `net10.0` | Host, DI, composition root | all, each platform project in its own framework |
 
-**`Transport` does not reference `Platform.Windows` either.** It is how a request gets in, not
+**`Transport` does not reference a platform project either.** It is how a request gets in, not
 something that touches the machine. A command-line runner arrives in phase 12 as a folder beside
 `Ipc/`, not as another project.
 
-Eight test projects sit beside them in `backend/Tests/`, one per production project plus
-`Architecture.Tests`, which turns the arrows above into test failures - see §15.
+Eight test projects sit beside them in `backend/Tests/`, one per production project but
+`Platform.Linux`, whose stand-ins hold nothing to test, plus `Architecture.Tests`, which turns the
+arrows above into test failures - see §15.
 
 ### Inside Business
 
@@ -113,15 +116,15 @@ Reading it, writing it and mapping it belong to a service or a static class - `S
 and writes the `FlowScriptFile` it returns, and `DiagnosticMapper` turns a `Diagnostic` into the DTO
 a page shows.
 
-**`Business` does not reference `Platform.Windows`, or `Platform.Shared`.** They are siblings. `App` is the only project
-that knows both exist, because `App` is the composition root and binding a port to an adapter is
-its job and nobody else's.
+**`Business` does not reference a platform project: `Platform.Windows`, `Platform.Linux` or
+`Platform.Shared`.** They are siblings. `App` is the only project that knows they exist, because
+`App` is the composition root and binding a port to an adapter is its job and nobody else's.
 
 ### Ports and adapters
 
 The interfaces for anything outside the process live in `Core/Ports`. The implementations live in
-`Platform.Windows`, or in `Platform.Shared` when the code is the same on every system. `Business`
-consumes the interface and never sees the implementation.
+`Platform.Windows` and `Platform.Linux`, or in `Platform.Shared` when the code is the same on every
+system. `Business` consumes the interface and never sees the implementation.
 
 ```
 Core/Ports/IScreenshotService        →  Platform.Windows/Screen/ScreenshotService
@@ -137,6 +140,13 @@ Core/Ports/IOpenCvService            →  Platform.Shared/Vision/OpenCvService
 Core/Ports/IGitService               →  Platform.Shared/Git/GitService
 Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
+
+On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`, and its input simulator in
+place of SharpHook's, which there reaches only XWayland's windows. Until the rest of phase 16 writes
+them, its adapters stand in: a question gets an empty answer - no monitors, no windows, the cursor
+at 0,0 - and an action throws `PlatformNotSupportedException`, saying it is not available on Linux
+yet. `ReleaseHeld` does nothing, since the engine calls it after every execution, and the global
+hook is not started.
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -164,7 +174,7 @@ Platform.Windows/
 ```
 
 There is no `Windows/` wrapper folder: the project name already carries the OS. Code that would
-move unchanged into a `Platform.Linux` is not here but in `Platform.Shared`, below. OpenCvSharp was
+move unchanged into `Platform.Linux` is not here but in `Platform.Shared`, below. OpenCvSharp was
 the first of it, in a `Common/` folder of this project until 2026-10-25; what stays of it here is
 `OpenCvSharp4.runtime.win`, OpenCV's Windows binaries with no code. Note the trap:
 `System.Drawing.Common` is named Common and is **not** — GDI+ has been Windows-only since .NET 6,
@@ -179,10 +189,14 @@ constrain the target framework, so they stay in `Business`.
 An adapter that touches the machine the same way on Windows, macOS and Linux: git through
 LibGit2Sharp, template matching through OpenCvSharp, and the global hook and simulated input through
 SharpHook. LibGit2Sharp and SharpHook carry their native library for each system, so nothing has to
-be installed; OpenCV's comes from the platform project, `OpenCvSharp4.runtime.win` in
-`Platform.Windows`. It targets plain `net10.0`, depends on `Core` alone and takes the banned-API list
-every project but `Platform.Windows` takes; the architecture tests hold it to that, and to being the
-only project that uses the three libraries.
+be installed; OpenCV's comes from the platform projects: `OpenCvSharp4.runtime.win` in
+`Platform.Windows`, and in `Platform.Linux` the slim `OpenCvSharp4.official.runtime.linux-x64`,
+restored only on Linux, which leaves out GTK, since nothing opens an OpenCV window, and needs glibc
+2.28 or newer. It targets plain `net10.0`, depends on `Core` alone and takes the banned-API list
+every project but the platform projects takes; the architecture tests hold it to that, and to being
+the only project that uses the three libraries. Under Wayland SharpHook reaches only XWayland's
+windows, so on Linux simulated input comes from `Platform.Linux`, and the global hook waits for
+phase 16.2.
 
 What the input services cannot do through SharpHook - read where the cursor is, move it in physical
 pixels, and know how far a notch of the wheel scrolls - is `IMouseService`, which `Platform.Windows`
@@ -213,15 +227,16 @@ past the compiler entirely while being exactly the kind of machine-touching the 
 stop.
 
 **So the rule the framework cannot express is written down and enforced instead.**
-`Microsoft.CodeAnalysis.BannedApiAnalyzers` reads two lists:
+`Microsoft.CodeAnalysis.BannedApiAnalyzers` reads three lists:
 
 ```
-backend/BannedSymbols.txt                  every project except Platform.Windows
+backend/BannedSymbols.txt                  every project except the two platform projects
 backend/Platform.Windows/BannedSymbols.txt Platform.Windows, which inherits nothing
+backend/Platform.Linux/BannedSymbols.txt   Platform.Linux, likewise
 ```
 
-`Process`, `DllImport` and `LibraryImport` are banned in the first and legal in the second, which
-is the architecture stated as a build error rather than as a paragraph. Both lists also ban what is
+`Process`, `DllImport` and `LibraryImport` are banned in the first and legal in the other two, which
+is the architecture stated as a build error rather than as a paragraph. All three also ban what is
 not about layering at all:
 
 - **The ambient clock**, because nothing anywhere has a reason to read `DateTime.UtcNow` when a
@@ -302,52 +317,74 @@ And the corollary — **most of Platform needs no interface at all.** `Direct3D1
 only by `WindowsGraphicsCaptureService`, both inside Platform. It is an implementation detail, not a
 port. Only the things `Business` calls get an interface.
 
-### Linux, and why it is not close
+### Linux
 
-Linux is on the roadmap, not in the plan. Under **X11** the port is close to one-for-one:
+Linux is for Wayland alone, and under way: `PLAN.md` phase 16. Phase 16.0 builds the app for it,
+with every adapter standing in (Ports and adapters, above); it has not run on Linux yet. The
+desktops most people have dropped X11: GNOME 50 removed its X11 session in March 2026, and Plasma
+6.8 is Wayland-only. XWayland stays, so X11 programs keep working inside a Wayland session.
+
+Under **Wayland** a client cannot list or control another client's windows; that is the security
+model, not a missing feature. Each need has its own way, or none:
+
+| Need | Wayland |
+|---|---|
+| Screenshots | `xdg-desktop-portal`'s ScreenCast over PipeWire, behind one consent dialog a restore token remembers |
+| Input | the RemoteDesktop portal, in the same session and dialog; libei where the compositor has it |
+| Hotkeys | the GlobalShortcuts portal, from GNOME 48 and KDE 6 |
+| Windows | the compositor alone: a KWin script on KDE, a Shell extension on GNOME |
+| Recording the person | no portal: the input devices, read after an opt-in with an admin password |
+
+**One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
+every window its input, XWayland's included, so an X11 program's window is on the portal's
+screenshots, gets its presses and is in the compositor's list like any other; the code never asks
+which kind a window is. Under fractional scaling the compositor enlarges an XWayland window, so its
+screenshots are soft: template images made on the same PC match, ones made on another may not.
+
+**StepinFlow's own windows are the exception.** Electron runs under XWayland
+(`--ozone-platform=x11`), because a native Wayland window cannot place itself over another, stay on
+top, show without taking the focus or read the cursor; the price is a blurred UI at fractional
+scaling. `npm run dev` passes the flag, and a start without it starts again with it
+(`electron/main.ts`), before the single-instance lock, so the copy with the flag is the one that
+takes it; under an AppImage the AppImage file is what starts again. If XWayland ever goes, only
+those few windows change: layer-shell on KDE, the extension on GNOME.
+
+X11 sessions - Linux Mint's default Cinnamon, Xfce, MATE - are left out until someone asks
+(`TODO.md`). There the port would be close to one-for-one:
 
 | Windows | X11 / EWMH |
 |---|---|
-| `EnumWindows` | `_NET_CLIENT_LIST` |
+| `EnumWindows` | `_NET_CLIENT_LIST_STACKING` |
 | `GetWindowText` | `_NET_WM_NAME` |
-| `GetWindowThreadProcessId` | `_NET_WM_PID` |
-| `GetWindowRect` / `ClientToScreen` | `XGetWindowAttributes`, `XTranslateCoordinates`, `_NET_FRAME_EXTENTS` |
+| `GetWindowThreadProcessId` | the XRes extension; `_NET_WM_PID` is optional, and wrong inside Flatpak |
+| `GetWindowRect` / `ClientToScreen` | `GetGeometry`, `TranslateCoordinates`, `_NET_FRAME_EXTENTS` |
 | `SetForegroundWindow` | `_NET_ACTIVE_WINDOW` |
-| `SetWindowPos` | `XMoveResizeWindow` |
+| `SetWindowPos` | `_NET_MOVERESIZE_WINDOW` |
 | `PostMessage(WM_CLOSE)` | `_NET_CLOSE_WINDOW` |
-
-Under **Wayland** most of it is forbidden by design — a client cannot enumerate or control another
-client's windows, and that is the security model rather than a missing feature. What exists is
-compositor-specific: `wlr-foreign-toplevel-management` on wlroots compositors gives title, activate
-and close but **not geometry, move or resize**; KDE has its own protocol; GNOME's Mutter implements
-no foreign-toplevel protocol at all. Screen capture goes through PipeWire and `xdg-desktop-portal`,
-which typically prompts the user for consent per session. Input synthesis needs `libei` or
-`/dev/uinput` permissions. Wayland is the default on Ubuntu 21.04+, Fedora and RHEL 9.
-
-**X11 is a port; Wayland is a different product.** For a tool whose premise is deterministic
-viewport sizes and pixel-accurate matching, losing precise geometry and gaining a consent dialog is
-not a rough edge. The ports make Linux *possible* and make the feasibility answerable on day one —
-implement `IWindowService` and find out — but they do not make it cheap.
 
 ### Building and releasing
 
-Project references resolve at **build** time, not runtime. Nothing detects the current OS.
+Project references resolve at **build** time, not runtime: the adapters `App` binds are those of
+the framework it was built for. Inside one framework the backend asks which system it is on in
+three places, through `OperatingSystem`: the pipes' path, the data folder's mode and whether the
+input hook starts.
 
-`npm run build` publishes the backend with `dotnet publish -c Release -r win-x64 --self-contained
--p:PublishSingleFile=true` into `dist/backend/`, builds the renderer into `dist/frontend/` and
-Electron into `dist/electron/`, with `protobuf.proto` beside the code that reads it. Development
-compiles Electron to the same place, so every window finds its preload and its page one way
-(`electron/app-paths.ts`): Vite's page while developing, the built one once packaged.
-`npm run package` then makes the installer in `release/`. The RID is named explicitly; the backend
-exe is carried as an electron-builder `extraResources` entry, and only `dist/electron` and
-`dist/frontend` go in the archive.
+`npm run build` builds the renderer into `dist/frontend/`, the backend into `dist/backend/` and
+Electron into `dist/electron/`, with `protobuf.proto` beside the code that reads it. The backend is
+published by `scripts/build-backend.mjs`: `dotnet publish -c Release --self-contained
+-p:PublishSingleFile=true` for the system it is on, `win-x64` with the Windows framework or
+`linux-x64` with `net10.0`, and it stops anywhere else. Development compiles Electron to the same
+place, so every window finds its preload and its page one way (`electron/app-paths.ts`): Vite's
+page while developing, the built one once packaged. `npm run package` then makes the installer in
+`release/`. The backend, `App.exe` on Windows and `App` on Linux, is carried as an electron-builder
+`extraResources` entry, and only `dist/electron` and `dist/frontend` go in the archive.
 
 **The Visual C++ runtime ships beside `App.exe`.** `onnxruntime.dll` and `libusearch_c.dll` need it,
 and a bare Windows (Windows Sandbox, a fresh install) lacks it. Without it the app's
 `onnxruntime.dll` cannot load, Windows' own older ONNX Runtime in `System32` loads in its place, and
 every model fails with *The type initializer for 'Microsoft.ML.OnnxRuntime.NativeMethods' threw an
 exception* (inside it: API version 31 asked, 17 there). `scripts/copy-vc-runtime.mjs`, the last
-part of `build:backend`, copies it from the redist folder of the newest Visual Studio, found with
+part of `build:backend` on Windows, copies it from the redist folder of the newest Visual Studio, found with
 `vswhere`, which the Windows runner has too. With no MSVC build tools installed the build stops.
 
 **A release is the Release workflow** (`.github/workflows/release.yml`), a Run button on a Windows
@@ -358,9 +395,11 @@ the one place a version lives: `package.json` in git says `0.0.0-dev`, the workf
 Electron's version for the updater comes from it, and `App.csproj` reads it as
 `$(npm_package_version)` for the backend's. Patch is fixes with the script unchanged, minor is
 anything new - a script word an older app cannot read included - and major is something that stops
-working. The workflow runs the backend tests and the type checks, builds, tags the commit it built,
-creates the draft release, and has electron-builder upload to it, with the `latest.yml` that
-`electron-updater` reads. The draft comes first because electron-builder starts two uploads at once
+working. Two jobs go first, side by side: the backend tests and the type checks on Windows, and on
+Linux the tests `backend.linux.slnf` holds and a publish of the Linux backend, with `ldd` run over
+every `.so` in it, failing on any library not found. The release job waits for both, then builds
+the Windows installer, tags the commit it built, creates the draft release, and has
+electron-builder upload to it, with the `latest.yml` that `electron-updater` reads. The draft comes first because electron-builder starts two uploads at once
 and each creates a draft when it finds none, which splits the files between them. The workflow then
 checks the tag has one release holding that file, the installer it names and the installer's
 blockmap, because electron-builder reports success either way. Publishing the draft is the release.
@@ -380,7 +419,8 @@ Check for updates, which becomes Restart to update once one is ready. The bottom
 list shows only the version. A failed check nobody asked for says nothing, since it usually means the
 machine is offline, and all of it goes to `main.log`. Started from source the version reads `dev` and
 there is nothing to check. macOS needs the app signed first, since Squirrel.Mac refuses an unsigned
-update, and on Linux only an AppImage updates itself.
+update. On Linux electron-updater replaces an AppImage itself and installs a deb or rpm through
+pkexec, which asks for the password (`PLAN.md` phase 16.3).
 
 **What's new** is each release's notes, as the description of its GitHub release has them: written
 for whoever uses the app, and pasted into the draft before it is published. `latest.yml` carries no
@@ -404,15 +444,26 @@ folder. The startup screen and the favicon use `frontend/public/logo.svg`, the R
 Per-RID publishing is not avoidable here even in principle — the native dependencies (OpenCV,
 libuiohook) ship different binaries per platform, so there is no single artifact that runs on both.
 
-When Linux arrives there are two routes, both resolved at build time. Either multi-target one
-project (`<TargetFrameworks>net10.0-windows;net10.0</TargetFrameworks>` with MSBuild excluding
-`Windows/**` from the portable one, which is what MAUI does with its `Platforms/` folder), or split
-into `Platform.Windows` and `Platform.Linux` with a RID-conditional `ProjectReference`. The second
-is simpler and is why the project is named `Platform.Windows` rather than `Platform` from the start.
+Linux has a project of its own, `Platform.Linux`, which is why `Platform.Windows` carries its
+platform's name from the start. The other route, one multi-targeted platform project that leaves
+`Windows/**` out of the portable build as MAUI does with its `Platforms/` folder, was not taken.
 
-One thing that route has to solve: `App` currently targets `net10.0-windows`, and an unsuffixed
-project cannot reference a platform-suffixed one. So a Linux build needs `App` multi-targeted, or
-two thin entry projects over a shared host. That is a real cost and it is not being paid yet.
+An unsuffixed project cannot reference a platform-suffixed one, so `App` targets
+`net10.0-windows10.0.22621.0;net10.0`: `Platform.Windows` for the first, `Platform.Linux` for the
+second. Each platform's adapters are registered by a file of its own in `App/DependencyInjection/`,
+`PlatformWindowsRegistration` and `PlatformLinuxRegistration`, and `App.csproj` leaves the other
+out with `Compile Remove`. Neither class exists in the other framework's build, so `Program.cs`
+picks with `#if WINDOWS`; an `OperatingSystem` check there could not compile. The DPI awareness,
+the first line of `Main`, has an `#if WINDOWS` of its own, since `ScreenMetrics` is in
+`Platform.Windows` too. They are the backend's only `#if`s. A platform gets a framework of its own only where it needs that SDK, as Windows does for WinRT. .NET
+has no Linux framework, so plain `net10.0` is Linux's, and macOS is planned inside it too. The
+Windows framework is listed only when building on Windows, since a restore elsewhere stops at it
+with NETSDK1100, and it is listed first, so Visual Studio starts it.
+A build on Windows makes both, so a change that breaks the Linux build fails there and then, not
+first on the Linux runner, which runs only with a release. `dotnet run` and `dotnet publish` are
+told which one to build. `npm run test:backend` runs `backend.slnx` on Windows and
+`backend.linux.slnf` elsewhere, which leaves out `Platform.Windows` and the three test projects on
+the Windows framework.
 
 ---
 
@@ -458,7 +509,7 @@ the script.
 
 ## 4. Process model and IPC
 
-Three processes, two named pipes.
+Three processes, two named pipes, which on Linux are Unix sockets.
 
 ```
  Electron main  ──"stepinflow-request"────►  .NET host      request / response
@@ -471,9 +522,17 @@ Three processes, two named pipes.
 The .NET host owns the database, the screen, the mouse and the keyboard. Electron is the shell and
 the bridge; the React renderer never talks to .NET directly.
 
-A release's Electron starts its own `App.exe`. While developing, Electron connects to the backend
-already running in Visual Studio, or starts it with `dotnet run` when given `--spawn-backend`
-(`npm run dev:spawn`). What a backend Electron starts writes is streamed into Electron's log rather
+On Linux each pipe is a socket in `$XDG_RUNTIME_DIR`, `stepinflow-request.sock` and
+`stepinflow-broadcast.sock`: a folder every systemd desktop makes for each person, open to them
+alone, in memory and emptied at sign-out. Electron and the backend each find it for themselves
+(`backend-service.ts`, `PathHelper.GetPipePath`), and without it the backend stops and says why.
+.NET takes a rooted pipe name as the socket's path and removes a socket a crash left before it
+listens, so the backend has code for neither. On both systems `PipeOptions.CurrentUserOnly` lets
+only the person's own programs connect.
+
+A release's Electron starts its own `App.exe`, `App` on Linux. While developing, Electron connects
+to the backend already running in Visual Studio, or starts it with `dotnet run`, for the system's
+framework, when given `--spawn-backend` (`npm run dev:spawn`). What a backend Electron starts writes is streamed into Electron's log rather
 than buffered, since a buffer that fills kills the process. F5 in VS Code, with StepinFlow picked in
 Run and Debug, builds Electron, starts Vite as a background task, attaches to the renderer, and stops
 Vite when the session ends.
@@ -931,8 +990,8 @@ as "Windows says"; a typed field takes its input's name from it before the text 
 which may be a placeholder or what the field held, and a password field is made secret. The
 draft names a press by it before the text read on it, unless it names only what the press sits in
 (below). For names and structure only: execution
-stays image-based. Windows only: macOS and Linux each want an adapter of their own (`TODO.md`,
-Recording).
+stays image-based. Windows only: macOS wants an adapter of its own (`TODO.md`, Recording), and
+Linux's, by AT-SPI, is `PLAN.md` phase 16.3.
 
 **Review** comes before anything becomes a step (`features/recording/review/`). Every action is listed
 with a checkbox to keep it, the main area at that moment (`Recording.getScreen`: the action's own
@@ -1300,9 +1359,9 @@ and Review asks, as before.
   because that one is sealed, decides on the hook's own thread whether a press is a gesture's
   modifiers and button, holds it and its release back, and marks both. The recorder leaves out the
   modifiers held for it, as it does a hotkey's (`RecordingHotkeyReader`). Paused, nothing is held
-  back. Windows and macOS only: on Linux the press reaches the application too (`TODO.md`), the
-  question's window can be in a screenshot taken as it closes, since `setContentProtection` does
-  nothing there, and Wayland lets no application give another the keyboard back.
+  back. Windows and macOS only: on Linux the press reaches the application too, the question's
+  window can be in a screenshot taken as it closes, since `setContentProtection` does nothing
+  there, and Wayland lets no application give another the keyboard back (`PLAN.md` phase 16).
 
 **The tester names the stages**, since what they are testing is the one thing no model can work
 out. Stage on the bar marks where one begins - paused as well, while the next part is made
@@ -2697,7 +2756,10 @@ an import of the file again all go through it. A secret a step types with no val
 error on that input, and the flow does not start.
 
 **Not encrypted yet**: the value is plain text in the SQLite file, which only this account can read.
-The rest of this section is the plan for phase 8.
+On Linux that takes the data folder, `~/.local/share/StepinFlow`, made the person's alone (`700`) at
+every start, since older Ubuntu and Debian let every account on the PC read a home folder.
+The rest of this section is the master password plan for phase 8; the system's keyring in its place
+is still open (`PLAN.md`).
 
 Stored values are encrypted at rest under a master password. Not DPAPI — that is Windows-only and
 this has to work on Linux. Plain AES-256, composed from .NET's own primitives:
@@ -3152,7 +3214,13 @@ code and stderr, once the history has written it.
 
 **Overlay capture** (for `FlowArea` and templates) opens a fullscreen transparent window per
 monitor, all showing a frozen screenshot plus a dimmer, clipping one shared physical selection rect
-to their own monitor. Confirm sends the physical absolute rect back.
+to their own monitor. Confirm sends the physical absolute rect back. The backend's monitors, in
+physical pixels, pair with Electron's displays by place - both sorted left to right, then top to
+bottom, with a cloned monitor counted once - and each window turns physical pixels into its own by
+its monitor's two sizes, one ratio per axis (`overlay-capture-handler.ts`). That holds however
+Electron counts its pixels, in both of XWayland's scaling modes too, where `screenToDipRect`, which
+it replaced, is Windows' alone. If the counts differ, the capture ends as if cancelled and the log
+says why.
 
 A template is cut from the screenshots the overlay showed, not grabbed from the screen after
 confirming. Windows can still be fading the overlay out by then, and a fresh grab caught the
@@ -3349,25 +3417,30 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-1642 tests, all passing, in eight projects under `backend/Tests/` - one
-per production project, plus `Architecture.Tests` - and six more that need a live desktop, left out
-unless asked for.
+1768 tests, all passing, in eight projects under `backend/Tests/` - one per production project but
+`Platform.Linux`, plus `Architecture.Tests` - and six more that need a live desktop, left out unless
+asked for.
 
 | project | tests | what it holds |
 | --- | --- | --- |
-| `Core.Tests` | 222 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
-| `Business.Tests` | 1237 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
-| `DataAccess.Tests` | 60 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
-| `Architecture.Tests` | 11 | the layering in §2 as failing tests |
-| `Transport.Tests` | 40 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
+| `Core.Tests` | 244 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
+| `Business.Tests` | 1281 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `DataAccess.Tests` | 77 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
+| `Architecture.Tests` | 14 | the layering in §2 as failing tests |
+| `Transport.Tests` | 73 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 1 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
 | `Platform.Shared.Tests` | 70 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, and the match-mode table in §8 on real PNGs in `Assets/` |
-| `App.Tests` | 1 | the AutoMapper profile: what a form's DTO may not set on an entity |
+| `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
 ```bash
 npm run test:backend
 npm run coverage:backend
 ```
+
+Off Windows `test:backend` runs `backend.linux.slnf`, which leaves out `Platform.Windows` and the
+three test projects on the Windows framework - `Platform.Windows.Tests`, `App.Tests` and
+`Architecture.Tests` - for the release's Windows job. Linux's `Desktop` tests, once there are some,
+stay out of CI too, since Xvfb has no portals or compositor.
 
 ### The stack
 
@@ -3404,8 +3477,8 @@ gap - which is how the last untested worker got its tests.
   code. The switches changed with it: `dotnet test --solution backend.slnx`, and test options after
   `--`.
 - **One `Directory.Build.props`.** Test projects are recognised by the `.Tests` suffix and get their
-  packages and settings there, and inherit everything else - analyzers, warnings as errors and both
-  banned lists. A test reaching for `DateTime.UtcNow` fails like anything else, and no rule has
+  packages and settings there, and inherit everything else - analyzers, warnings as errors and the
+  shared banned list. A test reaching for `DateTime.UtcNow` fails like anything else, and no rule has
   needed relaxing for test code.
 - **xUnit's generated `Main` blocks on a task**, which the banned list refuses.
   `XUNIT_GENERATED_DISABLE_WARNINGS` silences warnings in that generated file and nowhere else.
@@ -3455,11 +3528,11 @@ architecture rule that is false today failed and named every class that broke it
 
 ### The architecture tests
 
-Six layer rules, one per project, each naming what it may not depend on; no OpenCvSharp,
+Seven layer rules, one per project but `App`, each naming what it may not depend on; no OpenCvSharp,
 SharpHook or LibGit2Sharp outside `Platform.Shared`; `Core` using nothing but the framework; and no `Services`
-namespace coming back into `Business`. Today no forbidden edge can even be written - each would be a
-reference cycle or a reference to a Windows framework - so they first bite when somebody gives a
-project a Windows target to reach the machine, which is exactly how `Business` was before the split.
+namespace coming back into `Business`. A reference to `Platform.Windows` from a plain `net10.0`
+project does not build at all, but `Platform.Shared` and `Platform.Linux` are plain `net10.0` too:
+`Business` reaching for either would build, and these rules are what stop it.
 
 ### Coverage, and why it is not one number
 
@@ -3490,7 +3563,8 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 1129 backend tests.
+with OpenAI on top. 1768 backend tests. Windows only so far: Linux, on Wayland, is under way
+(`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.
 

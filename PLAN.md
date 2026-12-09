@@ -87,7 +87,7 @@ Left:
 - [ ] **macOS and Linux.** macOS needs the application activated again. On Linux
       `setContentProtection` does nothing, so the window can be in a screenshot taken as it closes;
       Wayland lets no application give another the focus; and the gesture reaches the application
-      there anyway.
+      there anyway. Phase 16, below, has Linux's plan for each.
 - [ ] Optional: Stage on the bar opens the window on Begin a stage, so a stage is named as it is
       marked.
 - [ ] Optional: Browse... beside Open an application's program, which the sketch had. A dialog of
@@ -116,7 +116,8 @@ Left:
       icon on several rows becoming one Find All Images; Firestone recorded, where Windows names
       nothing and the line under a click is the game's own lettering.
 - [ ] **macOS and Linux.** Pages and the line under a click come from OCR and work anywhere; names
-      from Windows need each system's accessibility reader (`TODO.md`, Recording).
+      from Windows need each system's accessibility reader: macOS's in `TODO.md`, Recording, and
+      Linux's AT-SPI in phase 16.3, below.
 
 ---
 
@@ -143,7 +144,8 @@ the Application field, launching an area, and browser tabs.
       another window is in front, both now handled. Edge, a tab behind, a group and none open are
       left.
 - [ ] **A tab area on macOS and Linux.** macOS has AppleScript for Chrome and Safari - every tab's
-      address, and setting the active one - and Linux has AT-SPI, which browsers support unevenly.
+      address, and setting the active one - and Linux has AT-SPI, which browsers support unevenly:
+      phase 16.3, below.
 - [ ] Epic's launcher has a link of its own, the way Steam's is found.
 
 ---
@@ -185,8 +187,8 @@ app. Left:
       nothing on screen, and that has never been measured. If it is too long, show NSIS's window
       again (`quitAndInstall(false, true)`) or take Velopack, below.
 - [ ] **On macOS and Linux.** The block works the same on macOS once the app is signed, since
-      Squirrel.Mac refuses an unsigned update. On Linux only an AppImage updates itself, so a deb or
-      rpm install gets "0.1.2 is out" with a link instead.
+      Squirrel.Mac refuses an unsigned update. On Linux electron-updater replaces an AppImage itself
+      and installs a deb or rpm through pkexec, which asks for the password: phase 16.3, below.
 - [ ] Optional: for the session after an update, "Updated to 0.1.2 · What's new", linking to the
       release's notes.
 - [ ] Later, if the update's size or the first install's grey window starts to matter: Velopack.
@@ -227,9 +229,9 @@ never by hand. Left:
 - [ ] **The recording's screen reading is the slow part.** About 1 s a press where Windows took
       70 ms, so a recording of 30 presses waits about 30 s longer. Worth trying: reading only what
       changed since the previous press's screenshot.
-- [ ] **macOS and Linux.** The service, ONNX Runtime and its models are the same there; OpenCV needs
-      a runtime package for each, as `Platform.Windows` has `OpenCvSharp4.runtime.win`, and the rest
-      of the backend still targets Windows only.
+- [ ] **macOS.** The service, ONNX Runtime and its models are the same there; OpenCV needs a
+      runtime package, as `Platform.Windows` has `OpenCvSharp4.runtime.win` and `Platform.Linux`
+      the slim Linux one. It waits for a port of its own.
 - [ ] Later, if speed matters: an 8-bit copy of each model, which needs Python's onnx tools; the
       GPU, through DirectML on Windows and CoreML on macOS.
 
@@ -246,14 +248,25 @@ never by hand. Left:
 
 ### Commands and windows
 
-- [ ] **`ShellCommandExecutor` is a Windows adapter sitting in `Business`, and a port will not fix it.**
-      It is not only `new Process`: `BuildStartInfo` launches `cmd.exe` or `powershell.exe` and
-      reads the console OEM code page, and every entry in `ShellCommandModeCatalog` is a Windows
-      command - `taskkill`, `Get-Process`, `shutdown /s`, `Get-Clipboard`. Hiding the process behind
-      a port would leave all of that behind. The real question is whether the executor moves to
-      `Platform.Windows` whole and the mode catalogue becomes per platform, which is a design
-      decision rather than an extraction, and it belongs with the Linux work. Until then it is the
-      one recorded `RS0030` deviation in `.editorconfig`.
+- [ ] **A command step's fixed modes become operations, and only Custom keeps a shell.** Decided
+      2026-12-05 with the Linux plan (phase 16, below). `ShellCommandExecutor` is a Windows adapter
+      in `Business`: it starts `cmd.exe` or `powershell.exe` and reads the console OEM code page,
+      and every fixed mode in `ShellCommandModeCatalog` is a Windows command - `taskkill`,
+      `Get-Process`, `shutdown /s`, `Get-Clipboard`. Once the five below are built, `Business`
+      holds no `Process`, the `RS0030` deviation in `.editorconfig` goes, and macOS needs no
+      commands of its own:
+      1. Kill a process and Is a process running go through `IProcessService`, as Launch an app
+         already does, matching a name with or without `.exe`, as phase 16.1 does.
+      2. Shut down in and Cancel shutdown go through `ISystemActionService`.
+      3. Check internet is .NET's `Ping`, passing only on `IPStatus.Success`, as strict as the
+         Test-Connection it replaces.
+      4. Read and Write clipboard go through Electron's `clipboard`, because using the clipboard on
+         Linux takes a window, and the backend has none.
+      5. Custom moves behind a port, with an adapter in each platform project and one shell each,
+         decided 2026-12-09: PowerShell with the OEM code page on Windows, bash with UTF-8 on Linux
+         (phase 16.0). cmd and the form's shell picker go, and `;` chains commands in both. A
+         migration turns each saved cmd command into `cmd /c --% <command>`, which PowerShell
+         passes to cmd unparsed, so it keeps working.
 
 ### Portable search
 
@@ -333,7 +346,12 @@ Left:
       key, `AesGcm` to encrypt and authenticate, a random data key wrapped by the derived key so
       changing the password is O(1) and needs no separate verifier. Both live in
       `System.Security.Cryptography` and behave identically on Windows and Linux, which DPAPI does
-      not.
+      not. The alternative, not decided: the system's keyring holds the data key instead - DPAPI on
+      Windows, the Secret Service on Linux (GNOME Keyring, KWallet), the Keychain on macOS. The
+      sign-in unlocks it, so nothing is typed and a flow starts unattended after a restart; a copied
+      file stays unreadable, but a program running as the person can ask the keyring too, which a
+      master password would stop. The master password would then be the fallback where no keyring
+      answers. Until one is chosen, secrets stay plain text on Linux too, decided 2026-12-09.
 - [ ] **CI never decrypts anything.** A pipeline resolves from environment variables; a headless
       execution that can block on a password prompt is a broken CI story. Resolution order is
       `CI argument > environment variable > local secrets file > stored value`.
@@ -569,6 +587,241 @@ Built 2026-10-24 to 2026-10-25 (`PROJECT.md` §11). Left:
       able to say - and so is which checks those four fell into, and which checks have never failed.
 - [ ] That is the difference between "the login test is flaky" and "the login test fails at 390x844
       four times in fifty, always on the cart badge check".
+
+---
+
+## Linux
+
+### 16. Linux, on Wayland
+
+Decided 2026-12-05 and narrowed to Wayland alone on 2026-12-07 (`PROJECT.md` §2, Linux); 16.0
+built from Windows on 2026-12-09, but for a command's shell. The desktops most people have dropped X11: GNOME 50 removed its X11 session in March 2026
+and Plasma 6.8 is Wayland-only. XWayland stays, so X11 programs keep working inside a Wayland
+session. Firestone has a Linux build on Steam and a browser version, so it needs no Proton, and
+most of its Linux players are expected to play in a browser, which on GNOME and KDE is a native
+Wayland window.
+
+**One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
+every window its input, XWayland's included: they are on the portal's screenshots, get the portal's
+presses and are in the compositor's window list with the same fields as the rest. So the code never
+asks what kind of window it is dealing with. X11 sessions - Linux Mint's default Cinnamon, Xfce,
+MATE - have no portals or compositor to talk to and wait until someone asks for them (`TODO.md`,
+Execution); they would be one more set of adapters behind the same ports.
+
+**StepinFlow's own windows run under XWayland**, by one launch flag (16.0). Native on Wayland,
+Electron cannot place the overlay over another window, keep it on top, show it without taking the
+focus or read the cursor. If XWayland ever went, only those few windows would change - layer-shell
+on KDE, the extension on GNOME - since the backend is native Wayland throughout.
+
+**Libraries.** D-Bus through Tmds.DBus.Protocol: portals, logind, AT-SPI, KWin, the GNOME
+extension. PipeWire through a small C library of our own, because its format negotiation is SPA's
+inline header code, with no symbol to P/Invoke. `Platform.Linux` mirrors `Platform.Windows`, one
+adapter per port. Core keeps physical pixels, as on Windows, and `Platform.Linux` converts wherever
+a Wayland API wants logical ones.
+
+Marked *spike*: to try on Linux before anything is built on it. Marked *unchecked*: from knowledge,
+not checked against documentation.
+
+### 16.0. It builds and starts on Linux
+
+Built from Windows on 2026-12-09, but for a command's shell, and not run on Linux yet. WSL with
+WSLg covers the start and the tests, from a clone inside WSL. The overlay's checks below, and
+everything from 16.1 on, take two virtual machines, one with GNOME and one with KDE (decided
+2026-12-09): they have the portals, PipeWire and the compositors, and their virtual keyboard and
+mouse are input devices the recorder can read. The Steam build may need a real install, since a
+virtual machine's graphics are basic.
+
+- [ ] **A command's shell.** bash with UTF-8 on Linux, and `sh` only where bash is missing, since
+      Ubuntu's `/bin/sh` is dash, which fails on some commands that work in the person's own
+      terminal. PowerShell on Windows, as cmd goes. Where this lives is Commands and windows, above.
+- [ ] **One start under XWayland** (*spike*). A start without `--ozone-platform=x11` starts again
+      with it (`electron/main.ts`); `app.commandLine.appendSwitch` may set it early enough instead,
+      which would save the second start.
+
+Done when the app starts on Ubuntu 24.04 and Fedora, flows can be edited, closing or killing
+Electron ends the backend, the tests and the `ldd` check pass on a Linux runner, and the overlay
+lines up at 125% and 200% in both XWayland scaling modes on both desktops and shows over a
+fullscreen game on KDE, where an active fullscreen window sits above the windows kept on top.
+
+### 16.1. Screenshots, input and windows on GNOME and KDE
+
+Sway, Hyprland and COSMIC wait for 16.3. One *spike* first:
+
+- [ ] **The reference flow's template images** scored against the portal's screenshots of the Linux
+      build and of the browser version, which draw through Vulkan or OpenGL and through WebGL where
+      Windows uses Direct3D. Guardians is the weak one. Whether the Linux build opens an X11 window
+      matters only for scaling, below; `xeyes` follows the pointer over X11 windows alone.
+
+Then:
+
+- [ ] **The desktop picks the adapters** once at startup: `XDG_CURRENT_DESKTOP` gives KWin's or
+      GNOME's window adapter. An X11 session, or a desktop with neither, gets a plain message on
+      Home rather than a first step that fails.
+- [ ] **One portal session for the screen and the input.** RemoteDesktop with ScreenCast's monitors
+      in the same session: one dialog for both, `persist_mode=2`, and the new `restore_token` saved
+      after every start, since each works once. The application id is registered with the portal
+      first, so the permission is the app's (*unchecked*). KDE remembers it, with fixes as recent
+      as May 2026; from which GNOME version is not confirmed, so Ubuntu 24.04's GNOME 46 may ask at
+      every start. Moves by `NotifyPointerMotionAbsolute` in the stream's coordinates, exact where
+      uinput cannot place at all; SharpHook 8 has no absolute move on Wayland. `ConnectToEIS` and
+      libei once KDE has it; GNOME does.
+- [ ] **Text on a layout that has it**, decided 2026-12-09, with no paste. Text goes to the portal
+      as keysyms, and both compositors look them up on the active layout alone (*unchecked*), so a
+      character it lacks - Latin while Greek is active - is not typed. Typing finds, with xkbcommon
+      over the compositor's keymap, a configured layout that has every character, switches to it -
+      through the GNOME extension, or `setLayout` on KDE's `org.kde.keyboard` - types, and switches
+      back. A character no configured layout has, an emoji say, fails the step and names it.
+- [ ] **The C library.** Takes the portal's descriptor and node and keeps the newest image to copy
+      out, in shared-memory BGRx, so no DMA-BUF and no read back from the GPU. The stream asks for
+      at most 10 screenshots a second: the desktop copies one off the graphics card whenever the
+      screen changes, which in a game is all the time, and the recorder takes one every 250 ms. It
+      is paused while nothing executes or records. The library also reads `wl_output` (name,
+      scale) and `xdg-output` (logical place and size) for the monitors, both callback APIs, and
+      the keymap. The cursor's position comes from the stream's metadata, with no extension.
+      Connector names (`DP-1`) are the `DeviceId`, and a flow naming a Windows monitor falls back
+      to the primary. `scripts/build-backend.mjs` builds it on Linux, before the publish.
+- [ ] **Losing the portal mid-flow.** Both desktops show while the screen is shared, and the person
+      can stop it there (*unchecked*). The session's `Closed` signal then fails the flow with a
+      message that says so, rather than leaving it waiting on a screenshot.
+- [ ] **Encoding in `Platform.Shared`.** OpenCV's `ImEncode` and `ImDecode` replace GDI+, so an
+      adapter only produces BGRA; macOS needs that too. PNG decodes the same in any library and JPEG
+      does not, so the reference flow executes on Windows once after the change.
+- [ ] **Windows through the compositor.** KDE: a KWin script loaded over D-Bus that calls back,
+      nothing to install; kdotool's `windowmove` broke on Plasma 6.6, so KWin 6's names are pinned
+      and each release is tried. GNOME: a Shell extension of our own - list, activate, move and
+      resize, close, the pointer, the keyboard layout - over D-Bus, on long-stable Meta calls,
+      shipped in the deb and rpm; the first enable takes a sign-out, as GNOME on Wayland cannot
+      reload its shell. It is also on extensions.gnome.org, which the AppImage needs: StepinFlow
+      asks GNOME Shell to install it (`InstallRemoteExtension`), and GNOME asks in its own dialog
+      and loads it at once, with no sign-out (*spike*). Each new version can wait days for GNOME's
+      review. Both list X11 and native windows together, with each one's frame and inside, so
+      Resize Window's inside needs no title bar arithmetic (*unchecked*). `WindowHandle` holds
+      GNOME's ids but not KWin's UUIDs, so `Platform.Linux` keeps a table.
+- [ ] **The same game under other names.** A process is named by its executable, and Unity's Linux
+      executable ends in `.x86_64` by default (*unchecked*), so Firestone's is unlikely to be plain
+      `Firestone`. Matching drops a known ending, `.exe` or `.x86_64`, and falls back on the title
+      and the window's class: `WM_CLASS`, or a native window's app id, which both compositors
+      report (*unchecked*). `/proc/<pid>/comm` is cut at 15 characters, so a name that long is read
+      from `cmdline`. Steam puts `SteamAppId` in a game's environment (*unchecked*).
+- [ ] **Processes and launching.** Kill a process kills whatever the step names, with no list of
+      programs it refuses (decided 2026-12-09). Launch offers the installed applications from
+      their desktop files - the system's, `~/.local`'s, Flatpak's and Snap's exports - and starts
+      the `Exec` line by the Desktop Entry spec, which brings Flatpak and Snap along. Steam's
+      library is found by folder name already; add Flatpak Steam's root,
+      `~/.var/app/com.valvesoftware.Steam`.
+- [ ] **The mouse and keys.** Where the cursor is comes from the stream, and a move is the portal's
+      absolute one, above. A notch goes to the portal as one discrete step and scrolls KDE's
+      `WheelScrollLines` from `kcminputrc`, otherwise 3. A recorded notch is 120 on Linux too, in
+      SharpHook 8, as on Windows. A double click's 40 ms is well inside the toolkits' 400. A
+      `super` alias beside `meta` and `cmd` in `KeyCatalog`.
+- [ ] **System actions.** logind over D-Bus: `Session.Lock`, `Manager.Suspend`, and
+      `ScheduleShutdown` with `CancelScheduledShutdown`, which `shutdown +m` itself uses. Monitor
+      off: Mutter's `DisplayConfig` power saving on GNOME, KWin's DPMS on KDE, as
+      `kscreen-doctor --dpms off` does (*spike*). And keep-awake, missing on every system, since a
+      locked screen stops capture everywhere: `powerSaveBlocker.start("prevent-display-sleep")`
+      while a flow executes covers all three.
+- [ ] **Commands without a shell**, as decided under Commands and windows, above.
+- [ ] **Template images under fractional scaling.** At 125% or 150% the compositor enlarges an
+      XWayland window, so the portal's screenshots of it are soft, StepinFlow's own included, while
+      native Wayland windows stay sharp. Template images made on the same PC match, blurred alike;
+      ones made on another PC may not. KDE's "Apply scaling themselves" and GNOME's
+      `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried first.
+      KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476), which a
+      Shape and colour check would refuse.
+- [ ] **Words in the UI.** The preload says the platform once, and a small map per platform gives
+      Super, Win or Cmd; `/usr/bin/app` where Windows shows `C:\Program Files\...`; and bash where
+      Windows says PowerShell.
+- [ ] **Packages.** deb, rpm and an AppImage, all three in the first release. No Flatpak or strict
+      Snap: their sandbox hides other applications' processes and the input devices recording
+      reads. One application id throughout, `com.AlexPs.Stepinflow` from `package.json`, for the
+      desktop file's name, D-Bus, the GNOME extension, AppArmor and the portal. `StartupWMClass`
+      matching Electron's X11 class, PNG icons, and `--ozone-platform=x11` in the `Exec` line
+      (`linux.executableArgs`) and the AppImage's arguments, so only a start from a terminal starts
+      twice. The deb's maintainer is `author`, now
+      `StepinFlow.app@gmail.com`, and electron-builder wants `homepage` on Linux (*unchecked*):
+      the GitHub repository's page.
+- [ ] **What the deb and rpm depend on.** electron-builder lists Electron's own libraries. The
+      backend adds ICU, OpenSSL, PipeWire, `libwayland-client`, libinput and libxkbcommon, and
+      XWayland to be safe (`xwayland`, `xorg-x11-server-Xwayland`), though GNOME and KDE ship
+      with it. Ubuntu names ICU by its version (`libicu74`), so the deb lists several.
+- [ ] **The AppImage** is for systems that cannot install a deb or rpm: SteamOS, whose desktop mode
+      is Plasma on Wayland, and Bazzite and Fedora Atomic, short of rebuilding their image. It gets
+      the GNOME extension from extensions.gnome.org and registers its application id with the
+      portal itself, as no desktop file starts it. It has to start on a plain Ubuntu 24.04, which
+      lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam Deck's `deck` user
+      has no password until one is set, which the recording opt-in asks for.
+- [ ] **The sandbox on Ubuntu 24.04 and later.** AppArmor refuses the unprivileged user namespaces
+      Electron's sandbox needs. The deb installs a profile allowing `userns`, as Ubuntu ships for VS
+      Code, Slack and Signal; the AppImage starts with `--no-sandbox`, said in its notes.
+- [ ] **The release.** An `ubuntu-22.04` job, glibc 2.35, that starts after the draft exists and
+      publishes into the same draft - otherwise the two-draft race `check-release.mjs` describes.
+      Building on Linux keeps the executable bit and lets electron-builder's AppImage tools work.
+      `check-release.mjs` checks `latest-linux.yml` and the AppImage too.
+
+Done when the Firestone flow executes on GNOME 50 and KDE Plasma 6.8 - the Steam build and the
+browser version - after one permission dialog that a restart does not bring back.
+
+### 16.2. Recording and hotkeys
+
+- [ ] **Hotkeys by the GlobalShortcuts portal**, GNOME 48 and KDE 6 on. GNOME confirms each in a
+      dialog of its own, so the hotkeys panel says the desktop has the last word.
+- [ ] **Recording takes an opt-in.** No portal lets one application hear another's input, so the
+      recorder reads the input devices, through SharpHook 8's libinput mode, once the person allows
+      it. Starting a recording without it explains what allowing means - StepinFlow sees every key
+      typed in every application, passwords included - and Allow brings up the desktop's own
+      password dialog (pkexec). That writes a one-line udev rule giving the signed-in person the
+      keyboard and mouse devices, and applies it; Turn off removes it the same way. The file is
+      `70-stepinflow-input.rules`: its name has to sort before systemd's `73-seat-late.rules`, or
+      the grant is silently never applied. Whether it works without a sign-out is a *spike*.
+- [ ] **What the opt-in opens.** The rule gives the devices to the person's whole session, not only
+      to StepinFlow, so any program they run could read their keys, and the warning says so.
+      Narrowing it to StepinFlow takes a small privileged service that only StepinFlow talks to, as
+      keyd and input-remapper have: later, if ever. The `input` group gives the same access and
+      needs a sign-out.
+- [ ] **No fallback to X11's recording.** SharpHook's XRecord would hear XWayland windows without
+      the opt-in, but not a browser, and recording some applications and not others would confuse.
+      The mode is set once at startup, before any other SharpHook call (`SetLinuxMode`), inside
+      `Platform.Shared`.
+- [ ] **Each press placed by the stream's cursor**, since the input devices know no screen
+      position, so recording needs the session from 16.1 too. What the portal sends never reaches
+      the devices, so the recorder cannot mistake StepinFlow's own presses for the person's.
+- [ ] **Keys as the layout types them.** By SharpHook 8's own documentation, Wayland gives no typed
+      characters and libinput no repeated key-downs. So `Platform.Linux` turns key codes into
+      characters with xkbcommon, as typing does (16.1): the keymap from the C library, the active
+      layout from the GNOME extension or KDE's `org.kde.keyboard`, and xkbcommon's compose rules
+      for dead keys. A held key is measured from its key-down to its key-up, where
+      `RecordingReader.GetKeyLongPressInputs` reads it by its repeated key-downs today.
+- [ ] **No held-back gesture presses on Wayland**, and the recorder says so. Only the compositor
+      could; the GNOME extension, later.
+- [ ] **The recording bar shows in screenshots.** Linux has no content protection, and every
+      screenshot is cut from the screen's stream, so the bar is in any screenshot it overlaps. It
+      stays there, decided 2026-12-09, as hiding it four times a second would flicker. Electron
+      tells the backend where the bar is whenever it moves, and the recorder leaves that rectangle
+      out of what it reads and compares, and erases it from a template image cut over it, as the
+      image editor's eraser does. The gesture window finds the cursor through the backend, since
+      `getCursorScreenPoint` is right under XWayland only over an X11 window.
+- [ ] **Tried on a real PC**, since CI machines have no keyboard or mouse devices to read.
+
+Done when a recording on GNOME 50 and KDE Plasma 6.8, after the opt-in, hears the Steam build and
+the browser version alike, and Turn off stops it.
+
+### 16.3. Linux, the rest
+
+- [ ] **What a press landed on, and a browser's tabs, by AT-SPI** over D-Bus, after
+      `org.a11y.Status.IsEnabled` so that GTK, Qt and Chromium publish their trees. A native
+      Wayland window does not know where it is on screen, so asking at a screen point works for
+      XWayland windows alone; for the rest the point goes in window coordinates, from the
+      compositor's window position (*spike*). The switch is the whole desktop's and some
+      applications read it only as they start, so a browser may need starting again after the
+      first time, and browsers are a little slower while it is on (*unchecked*).
+- [ ] **Updates for deb and rpm.** electron-updater has `DebUpdater` and `RpmUpdater`, which install
+      through pkexec; `allowUnverifiedLinuxPackages` is true by default, so unsigned packages
+      install.
+- [ ] **Sway, Hyprland and COSMIC.** Sway and Hyprland: their IPC for windows, the virtual-pointer
+      and virtual-keyboard protocols for input. COSMIC: its own window protocols (*unchecked*).
+- [ ] **Electron on Wayland, now and then.** Started once without `--ozone-platform=x11` to see what
+      breaks, and again as its Wayland support grows. If XWayland ever went, the overlay and the
+      floating windows would move to layer-shell on KDE and to the GNOME extension.
 
 ---
 
