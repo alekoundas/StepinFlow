@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { ShellTypeEnum } from "@/shared/enums/backend/shell/shell-type-enum";
 import { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command-mode-enum";
 import { ShellResultSourceEnum } from "@/shared/enums/backend/shell/shell-result-source-enum";
 import { CODE_COMMENT_SCHEMA } from "@/features/flow-step/components/forms/shared/code-comment.zod";
@@ -7,10 +6,7 @@ import { CODE_COMMENT_SCHEMA } from "@/features/flow-step/components/forms/share
 // The backend catalog decides which modes take a parameter. The schema cannot read it, so the
 // handful that take none are listed here; anything new defaults to requiring one, which shows up
 // as a field asking for a value rather than as a command that silently renders wrong.
-const MODES_WITHOUT_PARAMETER: ShellCommandModeEnum[] = [
-  ShellCommandModeEnum.READ_CLIPBOARD,
-  ShellCommandModeEnum.CANCEL_SHUTDOWN,
-];
+const MODES_WITHOUT_PARAMETER: ShellCommandModeEnum[] = [ShellCommandModeEnum.CANCEL_SHUTDOWN];
 
 export const FlowStepSystemCommandSchema = z
   .object({
@@ -21,7 +17,6 @@ export const FlowStepSystemCommandSchema = z
       .max(120, "Name too long")
       .refine((text) => !text.includes("<[") && !text.includes("]>"), "Can't contain <[ or ]>"),
 
-    shellType: z.enum(ShellTypeEnum),
     shellCommandMode: z.enum(ShellCommandModeEnum),
     shellCommandValue: z
       .string()

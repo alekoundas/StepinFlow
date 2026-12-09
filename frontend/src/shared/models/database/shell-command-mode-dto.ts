@@ -1,15 +1,13 @@
 import type { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command-mode-enum";
-import type { ShellTypeEnum } from "@/shared/enums/backend/shell/shell-type-enum";
 
-// Sent by the backend so the form previews the same command the executor executes.
+// Sent by the backend, so the form says what a mode does in the words the executor reports.
 export interface ShellCommandModeDto {
   mode: ShellCommandModeEnum;
   label: string;
   description: string;
-  shellType: ShellTypeEnum;
 
-  // {0} is the parameter, when there is one.
-  commandTemplate: string;
+  // What a step of this mode does, {0} its parameter. Custom's is its command.
+  summaryTemplate: string;
 
   hasParameter: boolean;
   parameterLabel: string;

@@ -13,7 +13,6 @@ import type { CursorButtonActionTypeEnum } from "@/shared/enums/backend/cursor-b
 import { ConditionTypeEnum } from "@/shared/enums/backend/condition-type-enum";
 import { FlowStepTypeEnum } from "@/shared/enums/backend/flow-step-types-enum";
 
-import type { ShellTypeEnum } from "@/shared/enums/backend/shell/shell-type-enum";
 import type { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command-mode-enum";
 import type { ShellResultSourceEnum } from "@/shared/enums/backend/shell/shell-result-source-enum";
 import type { SystemActionTypeEnum } from "@/shared/enums/backend/system-action-type-enum";
@@ -44,7 +43,6 @@ export class FlowStepDto {
   timeoutMilliseconds: number = 0;
 
   // SYSTEM_COMMAND
-  shellType: ShellTypeEnum = "CMD";
   shellCommandMode: ShellCommandModeEnum = "CUSTOM";
   // The mode's single parameter, or the whole command when the mode is CUSTOM.
   shellCommandValue: string = "";

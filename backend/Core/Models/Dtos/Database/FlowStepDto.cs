@@ -34,7 +34,6 @@ namespace Core.Models.Dtos
 
 
         // SYSTEM_COMMAND
-        public ShellTypeEnum ShellType { get; set; }
         public ShellCommandModeEnum ShellCommandMode { get; set; }
         public string ShellCommandValue { get; set; } = string.Empty;
         public string ShellWorkingDirectory { get; set; } = string.Empty;

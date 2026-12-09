@@ -105,7 +105,9 @@ dotnet_diagnostic.IDE0005.severity = none
 
 
 
-# RegexHelper is where the Regex ban points, so it is the one file allowed to name the type.
+#RS0030 "The symbol is banned in this project" (backend/BannedSymbols.txt)
+# RegexHelper is where the Regex ban points, so it is the one file allowed to name the type. Named
+# as the file, because every banned symbol shares this one id: off for a folder, the whole list is off there.
 [Core/Helpers/RegexHelper.cs]
 dotnet_diagnostic.RS0030.severity = none
 
@@ -118,27 +120,3 @@ dotnet_diagnostic.RS0030.severity = none
 # parser cannot read back. The writer already formats invariantly; this is what keeps the next one doing it.
 #[Business/FlowScript/**.cs]
 #dotnet_diagnostic.CA1305.severity = warning
-
-
-
-
-
-
-
-
-
-#RS0030 "The symbol is banned in this project" (backend/BannedSymbols.txt)
-# Two deviations. Both are whole-file, because every banned symbol shares the one diagnostic id -
-# there is no way to excuse one symbol in one place.
-
-# ShellCommandExecutor holds a Process: BuildStartInfo launches cmd.exe or powershell.exe and reads
-# the console OEM code page, and every ShellCommandModeCatalog entry is a Windows command. PLAN.md,
-# Commands and windows, turns the modes into operations and moves Custom's shell to the platform
-# projects. Until that is built this is the one place Business may hold a Process.
-#
-# Named file by file rather than as the folder, because every banned symbol shares this one
-# diagnostic id: switching it off excuses all of them wherever it reaches. So it reaches as little
-# as possible - the two other files here are back under the whole list, Regex included.
-[Business/Shell/ShellCommandExecutor.cs]
-dotnet_diagnostic.RS0030.severity = none
-

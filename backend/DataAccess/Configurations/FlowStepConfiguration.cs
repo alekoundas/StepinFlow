@@ -27,7 +27,6 @@ namespace DataAccess.Configurations
             builder.Property(x => x.KeyboardKeyActionType).HasConversion<string>();
             builder.Property(x => x.SearchMode).HasConversion<string>();
             builder.Property(x => x.TemplateMatchMode).HasConversion<string>();
-            builder.Property(x => x.ShellType).HasConversion<string>();
             builder.Property(x => x.ShellCommandMode).HasConversion<string>();
             builder.Property(x => x.ShellResultSource).HasConversion<string>();
             builder.Property(x => x.SystemActionType).HasConversion<string>();

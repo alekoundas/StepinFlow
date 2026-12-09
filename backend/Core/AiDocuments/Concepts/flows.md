@@ -74,7 +74,7 @@ A sub-flow cannot read results from the flow that called it. Steps refer to each
 those references only resolve inside one flow, so a sub-flow is self-contained by construction.
 
 If a sub-flow needs a value from its caller, the value has to be something the sub-flow can obtain
-itself — read from the screen, or read from the clipboard.
+itself — read from the screen, or from the clipboard by a `Get-Clipboard` command.
 
 ## Deleting a flow that is used as a sub-flow
 

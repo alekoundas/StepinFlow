@@ -154,7 +154,6 @@ namespace Core.Catalogs
 
             [FlowStepTypeEnum.SYSTEM_COMMAND] =
             [
-                nameof(FlowStep.ShellType),
                 nameof(FlowStep.ShellCommandMode),
                 nameof(FlowStep.ShellCommandValue),
                 nameof(FlowStep.ShellWorkingDirectory),

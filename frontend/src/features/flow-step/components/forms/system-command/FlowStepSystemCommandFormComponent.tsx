@@ -14,7 +14,6 @@ import type { ShellCommandResultDto } from "@/shared/models/database/shell-comma
 import { useShellCommandModes } from "@/features/flow-step/hooks/use-shell-command-modes";
 import { FlowStepSystemCommandSchema } from "@/features/flow-step/components/forms/system-command/flow-step-system-command.zod";
 import { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command-mode-enum";
-import { ShellTypeEnum } from "@/shared/enums/backend/shell/shell-type-enum";
 import { humanizeMilliseconds } from "@/shared/utils/humanize-milliseconds";
 import { FlowStepFormLayoutComponent } from "@/features/flow-step/components/forms/shared/FlowStepFormLayoutComponent";
 import FlowStepSystemCommandFormFieldsComponent from "@/features/flow-step/components/forms/system-command/FlowStepSystemCommandFormFieldsComponent";
@@ -127,8 +126,8 @@ export default function FlowStepSystemCommandFormComponent({
     );
   };
 
-  // What this one will do, in its own words: the command as it will be executed, or the program
-  // started.
+  // What this one will do, in its own words: the command as it will be executed, what a mode does,
+  // or the program started.
   const summaryOf = (): string | undefined => {
     if (!activeMode) return undefined;
 
@@ -143,13 +142,12 @@ export default function FlowStepSystemCommandFormComponent({
       return `Starts what the app is started by${after}, when it is not open, and waits up to ${humanizeMilliseconds(timeoutMilliseconds || 30000)} for it to load.`;
     }
 
-    const command =
+    const does =
       mode === ShellCommandModeEnum.CUSTOM
-        ? value
-        : activeMode.commandTemplate.replace("{0}", value);
-    const shell = values.shellType === ShellTypeEnum.POWERSHELL ? "PowerShell" : "Command Prompt";
+        ? `Executes “${value}”`
+        : activeMode.summaryTemplate.replace("{0}", value);
 
-    return `Executes “${command}” in ${shell}. Exit code ${codes} goes on to Success, any other to Failure.`;
+    return `${does}. Exit code ${codes} goes on to Success, any other to Failure.`;
   };
 
   return (

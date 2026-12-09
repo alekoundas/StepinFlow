@@ -73,7 +73,6 @@ namespace Business.Flows
                 ConditionTextEnd = x.ConditionTextEnd,
                 ConditionType = x.ConditionType,
 
-                ShellType = x.ShellType,
                 ShellCommandMode = x.ShellCommandMode,
                 ShellCommandValue = x.ShellCommandValue,
                 ShellArguments = x.ShellArguments,

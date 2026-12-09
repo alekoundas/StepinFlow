@@ -602,10 +602,6 @@ namespace DataAccess.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("ShellType")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("ShellWorkingDirectory")
                         .IsRequired()
                         .HasColumnType("TEXT");

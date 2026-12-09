@@ -10,6 +10,15 @@ namespace Core.Ports
         /// </summary>
         bool Kill(int processId);
 
+        /// <summary>Whether a process of the program is running, named with or without .exe.</summary>
+        bool IsRunning(string name);
+
+        /// <summary>
+        /// Force closes every process of the program, named with or without .exe. Never throws:
+        /// null when none is left running, else why not.
+        /// </summary>
+        string? KillAll(string name);
+
         /// <summary>
         /// The program file the process was started from. Null when it has exited, or will not
         /// say, which is usually an elevated process refusing a caller that is not.

@@ -6,8 +6,6 @@ import { FormInputTextComponent } from "@/shared/components/form/FormInputTextCo
 import { FormInputNumberComponent } from "@/shared/components/form/FormInputNumberComponent";
 import { FormDropdownComponent } from "@/shared/components/form/FormDropdownComponent";
 import { FormSelectButtonComponent } from "@/shared/components/form/FormSelectButtonComponent";
-import LabelComponent from "@/shared/components/LabelComponent";
-import { ShellTypeEnum } from "@/shared/enums/backend/shell/shell-type-enum";
 import { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command-mode-enum";
 import { ShellResultSourceEnum } from "@/shared/enums/backend/shell/shell-result-source-enum";
 import type { ShellCommandModeDto } from "@/shared/models/database/shell-command-mode-dto";
@@ -67,12 +65,9 @@ export default function FlowStepSystemCommandFormFieldsComponent({
         .map((item) => ({ label: item.label, value: Number(item.value) })),
     );
 
-  // A mode owns its shell, so picking one has to bring its shell with it. Its default parameter
-  // comes along too, otherwise the previewed command shows a hole where the value belongs.
+  // Picking a mode brings its default parameter, and clears the one a mode taking none would keep.
   useEffect(() => {
     if (!activeMode || isCustom) return;
-
-    setValue("shellType", activeMode.shellType, { shouldValidate: true });
 
     if (activeMode.hasParameter && !commandValue)
       setValue("shellCommandValue", activeMode.parameterDefault, {
@@ -82,14 +77,6 @@ export default function FlowStepSystemCommandFormFieldsComponent({
     if (!activeMode.hasParameter && commandValue)
       setValue("shellCommandValue", "", { shouldValidate: true });
   }, [activeMode, isCustom, commandValue, setValue]);
-
-  const resolvedCommand = !activeMode
-    ? ""
-    : isCustom
-      ? commandValue
-      : activeMode.hasParameter
-        ? activeMode.commandTemplate.replace("{0}", commandValue ?? "")
-        : activeMode.commandTemplate;
 
   return (
     <>
@@ -147,26 +134,14 @@ export default function FlowStepSystemCommandFormFieldsComponent({
       )}
 
       {isCustom ? (
-        <>
-          <FormSelectButtonComponent
-            fieldName="shellType"
-            labelText="Shell"
-            options={[
-              { label: "Command Prompt", value: ShellTypeEnum.CMD },
-              { label: "PowerShell", value: ShellTypeEnum.POWERSHELL },
-            ]}
-            isDisabled={isDisabled}
-          />
-
-          <FormInputTextComponent
-            fieldName="shellCommandValue"
-            label="Command"
-            placeholderText="ipconfig /flushdns"
-            isRequired={true}
-            isDisabled={isDisabled}
-            hintText="One line. Chain several with & in Command Prompt or ; in PowerShell."
-          />
-        </>
+        <FormInputTextComponent
+          fieldName="shellCommandValue"
+          label="Command"
+          placeholderText="ipconfig /flushdns"
+          isRequired={true}
+          isDisabled={isDisabled}
+          hintText="One line, executed by PowerShell on Windows and bash on Linux. Chain several with ;"
+        />
       ) : (
         !isLaunch &&
         activeMode?.hasParameter && (
@@ -178,19 +153,6 @@ export default function FlowStepSystemCommandFormFieldsComponent({
             isDisabled={isDisabled}
           />
         )
-      )}
-
-      {!isCustom && !isLaunch && resolvedCommand.length > 0 && (
-        <div className="mb-3">
-          <LabelComponent
-            text="Executes"
-            weight="bold"
-            size="sm"
-          />
-          <pre className="m-0 mt-1 p-2 surface-100 border-round text-sm overflow-auto white-space-pre-wrap">
-            {resolvedCommand}
-          </pre>
-        </div>
       )}
 
       <FormInputTextComponent

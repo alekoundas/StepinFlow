@@ -196,9 +196,7 @@ export const buildFlowStepTreeDetail = (node: TreeNodeDto): FlowStepTreeDetail =
         text: isCustom
           ? truncate(detail.shellCommandValue ?? "")
           : readable(detail.shellCommandMode),
-        chips: isCustom
-          ? [{ text: readable(detail.shellType), isMuted: true }]
-          : [],
+        chips: [],
       };
     }
 

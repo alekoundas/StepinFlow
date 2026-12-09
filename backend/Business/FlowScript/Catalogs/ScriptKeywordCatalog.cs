@@ -174,8 +174,6 @@ namespace Business.FlowScript.Catalogs
             // Command 
             new ScriptKeyword("KILL_PROCESS", ShellCommandModeEnum.KILL_PROCESS),
             new ScriptKeyword("IS_PROCESS_RUNNING", ShellCommandModeEnum.IS_PROCESS_RUNNING),
-            new ScriptKeyword("READ_CLIPBOARD", ShellCommandModeEnum.READ_CLIPBOARD),
-            new ScriptKeyword("WRITE_CLIPBOARD", ShellCommandModeEnum.WRITE_CLIPBOARD),
             new ScriptKeyword("CHECK_INTERNET", ShellCommandModeEnum.CHECK_INTERNET),
             new ScriptKeyword("SHUTDOWN_IN", ShellCommandModeEnum.SHUTDOWN_IN),
             new ScriptKeyword("CANCEL_SHUTDOWN", ShellCommandModeEnum.CANCEL_SHUTDOWN),

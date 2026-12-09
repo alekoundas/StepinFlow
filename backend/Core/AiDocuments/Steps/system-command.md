@@ -5,7 +5,9 @@
 `SYSTEM_COMMAND` executes a command and branches on whether it succeeded. It has **Success** and
 **Failure** branches, and its output is available to a `CHECK_VALUE` step below it.
 
-The shell is either `CMD` or PowerShell 5.1.
+A `CUSTOM` command is executed by PowerShell 5.1 on Windows and by bash on Linux. It is one line,
+and `;` chains several in both. There is no choice of shell: a Command Prompt command goes through
+PowerShell as `cmd /c '<command>'`.
 
 ## Presets
 
@@ -13,23 +15,28 @@ Rather than typing a command, pick a preset and fill in its one parameter:
 
 | Preset | Parameter |
 |---|---|
-| `KILL_PROCESS` | Process name |
-| `IS_PROCESS_RUNNING` | Process name |
-| `READ_CLIPBOARD` | — |
-| `WRITE_CLIPBOARD` | Text to write |
+| `KILL_PROCESS` | Process name, with or without `.exe` |
+| `IS_PROCESS_RUNNING` | Process name, with or without `.exe` |
 | `CHECK_INTERNET` | Host to reach |
-| `SHUTDOWN_IN` | Delay |
+| `SHUTDOWN_IN` | Seconds |
 | `CANCEL_SHUTDOWN` | — |
 | `CUSTOM` | The whole command |
 
-The step stores the preset and its parameter, never the finished command text. Improving a preset
-later therefore fixes every flow that uses it.
+The step stores the preset and its parameter, never a command. StepinFlow does what a preset says
+itself, with no shell, and exits 0 when it did it and 1 when not, so the success codes, the result
+source and **Keep only** treat it as they treat a command. Improving a preset later fixes every
+flow that uses it.
 
-Every preset returns a meaningful exit code. Some standard tools do not — `tasklist` and `ping`
-report success even when the answer is no — so those presets go through PowerShell instead.
+`KILL_PROCESS` ends every program of that name at once, nothing saved, and fails when none is
+running. To close one window and let its application save first, use `Close Window` instead.
 
-`KILL_PROCESS` ends every program of that name at once, nothing saved. To close one window and let
-its application save first, use `Close Window` instead.
+`CHECK_INTERNET` succeeds only when the host itself answers a ping, within 5 seconds or the step's
+own timeout. A router answering that the host is unreachable is a failure.
+
+There is no clipboard preset: copying and pasting is a keyboard step's job, `Press <[ Ctrl+C ]>`
+and `Press <[ Ctrl+V ]>`. To check what was copied, a `CUSTOM` step executing `Get-Clipboard` puts
+the clipboard's text into its result, and `Set-Clipboard -Value '<text>'` puts text there. Both are
+PowerShell's, so Windows only.
 
 ## Launching an app
 

@@ -52,7 +52,6 @@ namespace Core.Models.Dtos
         public ConditionTypeEnum? ConditionType { get; set; }
 
         // SYSTEM_COMMAND
-        public ShellTypeEnum? ShellType { get; set; }
         public ShellCommandModeEnum? ShellCommandMode { get; set; }
         public string? ShellCommandValue { get; set; }
         public string? ShellArguments { get; set; }

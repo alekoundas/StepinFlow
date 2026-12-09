@@ -9,8 +9,6 @@
         CUSTOM,
         KILL_PROCESS,
         IS_PROCESS_RUNNING,
-        READ_CLIPBOARD,
-        WRITE_CLIPBOARD,
         CHECK_INTERNET,
         SHUTDOWN_IN,
         CANCEL_SHUTDOWN,

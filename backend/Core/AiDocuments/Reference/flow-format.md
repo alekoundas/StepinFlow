@@ -573,7 +573,7 @@ It moves nothing: placing the window is a `Move Window` or `Resize Window` line 
 Launch   <[ Open the app ]>     opens <[ App ]>   with <[ --profile test ]>
 Launch   <[ Start the game ]>   opens <[ Game ]>
 Launch   <[ Open the notes ]>   <[ notepad.exe notes.txt ]>
-Shell    <[ Read it ]>          READ_CLIPBOARD <[  ]>
+Shell    <[ Read it ]>          <[ Get-Clipboard ]>
 ```
 
 **A `Launch` or `Shell` line starts with the step's name**, as a check does, because a check or typed

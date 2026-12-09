@@ -175,7 +175,7 @@ const FLOW_STEP_CATALOG: FlowStepCatalogEntry[] = [
     label: "Command",
     iconName: "code",
     description: "Execute a command and pass on what it printed.",
-    searchWords: "shell cmd powershell terminal script launch program open",
+    searchWords: "shell cmd powershell bash terminal script launch program open",
   },
   {
     flowStepType: FlowStepTypeEnum.SYSTEM_ACTION,

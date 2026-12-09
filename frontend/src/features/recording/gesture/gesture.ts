@@ -64,7 +64,7 @@ const STEP_OPTIONS: StepOption[] = [
   {
     label: "Execute a command",
     value: ReviewChoiceEnum.EXECUTE_COMMAND,
-    description: "A cmd command, such as clearing an export folder. Waits for it to finish.",
+    description: "A command, such as clearing an export folder. Waits for it to finish.",
     icon: "code",
   },
   {
@@ -156,7 +156,7 @@ function notifyLabels(choice: ReviewChoiceEnum): { success: string; failure: str
 function stepNote(fields: GestureFields): string {
   switch (fields.choice) {
     case ReviewChoiceEnum.EXECUTE_COMMAND:
-      return "Executes the command in cmd and waits for it to finish. Windows only, as every command is for now.";
+      return "Executes the command in PowerShell on Windows and bash on Linux, and waits for it to finish.";
     case ReviewChoiceEnum.LAUNCH_APP:
       return "Opens the program and carries on without waiting for its window. To wait for it, Ctrl + click a check on its window next.";
     case ReviewChoiceEnum.TYPE_INPUT:

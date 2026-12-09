@@ -35,7 +35,6 @@ namespace Core.Models.Database
 
         // SYSTEM_COMMAND
         public ShellCommandModeEnum ShellCommandMode { get; set; }
-        public ShellTypeEnum ShellType { get; set; }
         public ShellResultSourceEnum ShellResultSource { get; set; }
 
         public string ShellCommandValue { get; set; } = string.Empty;
