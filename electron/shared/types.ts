@@ -98,14 +98,12 @@ export interface SystemMonitor {
   logicalVirtualWidth: number;
   logicalVirtualHeight: number;
 }
+// The window's monitor in physical pixels, and its size in the page's own.
 export interface SignalReadyResponse {
   screenshot: Uint8Array;
-  physicalWidth: number;
-  physicalHeight: number;
+  physicalBounds: Electron.Rectangle;
   logicalWidth: number;
   logicalHeight: number;
-  scaleFactor: number;
-  monitorLogicalOrigin: { x: number; y: number };
 
   parentSearchAreaBounds: Electron.Rectangle | null;
   parentAreaName: string | null;
@@ -118,7 +116,8 @@ export interface OverlayCaptureResult {
   image: string | null;
 }
 
-// Bounds are physical pixels. Convert with screen.screenToDipRect before placing a window.
+// Bounds are physical pixels. The overlay pairs each monitor with an Electron display to place a
+// window (overlay-capture-handler.ts).
 export interface ScreenshotMonitorResponseDto {
   screenshot: Uint8Array;
   deviceId: string;

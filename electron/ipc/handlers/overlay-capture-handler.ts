@@ -1,4 +1,4 @@
-import { BrowserWindow, Display, ipcMain, Rectangle, screen } from "electron";
+import { BrowserWindow, ipcMain, Rectangle, screen } from "electron";
 import { IPC_CHANNELS } from "../../shared/channels.js";
 import { InvokeBackend } from "./backend-request-handler.js";
 import {
@@ -13,8 +13,7 @@ let isWindowOpen = false;
 
 interface MonitorEntry {
   screenshotMonitorResponse: ScreenshotMonitorResponseDto; // physical bounds + screenshot bytes
-  dipBounds: Rectangle; // same monitor in DIPs, which is what BrowserWindow wants
-  display: Display; // Electron display, gives us scaleFactor
+  dipBounds: Rectangle; // its Electron display's bounds, which is what BrowserWindow wants
   electronWindow: BrowserWindow | null; // Electron ovelay window
 }
 
@@ -46,8 +45,9 @@ export async function registerOverlayCaptureHandler(
           return null;
         }
 
-        // 2. Physical bounds -> DIPs, then find the display that DIP rect sits on
+        // 2. Pair each monitor with its Electron display, which places its window.
         monitorEntries = toMonitorEntries(responses);
+        if (monitorEntries.length === 0) return null;
 
         // 3. Create new window per monitor.
         for (const monitorEntry of monitorEntries) {
@@ -187,17 +187,13 @@ function registerSignalReadyHandlers(
       );
 
       if (monitorEntry) {
+        const monitor = monitorEntry.screenshotMonitorResponse;
+
         return {
-          screenshot: monitorEntry.screenshotMonitorResponse.screenshot,
-          physicalWidth: monitorEntry.screenshotMonitorResponse.width,
-          physicalHeight: monitorEntry.screenshotMonitorResponse.height,
+          screenshot: monitor.screenshot,
+          physicalBounds: { x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height },
           logicalWidth: monitorEntry.dipBounds.width,
           logicalHeight: monitorEntry.dipBounds.height,
-          scaleFactor: monitorEntry.display.scaleFactor,
-          monitorLogicalOrigin: {
-            x: monitorEntry.dipBounds.x,
-            y: monitorEntry.dipBounds.y,
-          },
           // Physical absolute, so every monitor's overlay gets the same rect and clips it itself.
           parentSearchAreaBounds,
           parentAreaName,
@@ -314,31 +310,39 @@ function overlaps(monitor: ScreenshotMonitorResponseDto, rect: Rectangle): boole
 
 //=====================================================================
 // Monitor Matching
-// The backend is Per-Monitor-V2 aware, so its bounds are physical pixels. screenToDipRect is
-// the supported conversion into the DIP space BrowserWindow positions live in.
+// The backend's bounds are physical pixels. Electron's are its own, and under XWayland they depend
+// on how the desktop scales it, so no conversion between the two holds everywhere. The two lists
+// pair by place instead, left to right then top to bottom, and the overlay page converts by each
+// monitor's two rectangles. The backend lists a cloned monitor once per screen, so equal
+// rectangles count once.
 //=====================================================================
 
 function toMonitorEntries(
   responses: ScreenshotMonitorResponseDto[],
 ): MonitorEntry[] {
-  return responses.map((response) => {
-    const dipBounds = screen.screenToDipRect(null, {
-      x: response.x,
-      y: response.y,
-      width: response.width,
-      height: response.height,
-    });
+  const monitors = responses
+    .filter((x, index) => responses.findIndex((y) => isSameRectangle(x, y)) === index)
+    .sort(byPlace);
+  const displays = screen.getAllDisplays().map((x) => x.bounds).sort(byPlace);
 
-    const display: Display = screen.getDisplayNearestPoint({
-      x: dipBounds.x,
-      y: dipBounds.y,
-    });
+  if (monitors.length !== displays.length) {
+    console.error(
+      `[OverlayHandler]: ${monitors.length} monitors from .Net but ${displays.length} displays here`,
+    );
+    return [];
+  }
 
-    return {
-      screenshotMonitorResponse: response,
-      dipBounds,
-      display,
-      electronWindow: null,
-    };
-  });
+  return monitors.map((monitor, index) => ({
+    screenshotMonitorResponse: monitor,
+    dipBounds: displays[index],
+    electronWindow: null,
+  }));
+}
+
+function byPlace(a: Rectangle, b: Rectangle): number {
+  return a.x - b.x || a.y - b.y;
+}
+
+function isSameRectangle(a: Rectangle, b: Rectangle): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }

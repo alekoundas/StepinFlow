@@ -60,12 +60,13 @@ function clampToParentSearchArea(
   };
 }
 
-// This window's monitor, set once on ready.
+// This window's monitor, set once on ready: where it is in physical pixels, and how many of the
+// page's pixels one physical pixel is across and down. The two rectangles give the ratio on every
+// system, where a scale factor holds only on Windows.
 interface Monitor {
-  scaleFactor: number;
-  logicalOrigin: Point;
-  logicalWidth: number;
-  logicalHeight: number;
+  physicalBounds: Rectangle;
+  ratioX: number;
+  ratioY: number;
 }
 
 // Clip a physical absolute rect to this monitor and return local CSS rect.
@@ -76,29 +77,22 @@ function physicalToLogicalRect(
 ): Rectangle | null {
   if (!monitor) return null;
 
-  const sf = monitor.scaleFactor;
-  const origin = monitor.logicalOrigin;
-
-  // This monitor's physical bounds
-  const monPhysX = origin.x * sf;
-  const monPhysY = origin.y * sf;
-  const monPhysRight = (origin.x + monitor.logicalWidth) * sf;
-  const monPhysBottom = (origin.y + monitor.logicalHeight) * sf;
+  const bounds = monitor.physicalBounds;
 
   // Clip
-  const clipX = Math.max(physRect.x, monPhysX);
-  const clipY = Math.max(physRect.y, monPhysY);
-  const clipRight = Math.min(physRect.x + physRect.width, monPhysRight);
-  const clipBottom = Math.min(physRect.y + physRect.height, monPhysBottom);
+  const clipX = Math.max(physRect.x, bounds.x);
+  const clipY = Math.max(physRect.y, bounds.y);
+  const clipRight = Math.min(physRect.x + physRect.width, bounds.x + bounds.width);
+  const clipBottom = Math.min(physRect.y + physRect.height, bounds.y + bounds.height);
 
   if (clipRight <= clipX || clipBottom <= clipY) return null;
 
   // Convert clipped physical → local CSS
   return {
-    x: Math.round(clipX / sf - origin.x),
-    y: Math.round(clipY / sf - origin.y),
-    width: Math.round((clipRight - clipX) / sf),
-    height: Math.round((clipBottom - clipY) / sf),
+    x: Math.round((clipX - bounds.x) * monitor.ratioX),
+    y: Math.round((clipY - bounds.y) * monitor.ratioY),
+    width: Math.round((clipRight - clipX) * monitor.ratioX),
+    height: Math.round((clipBottom - clipY) * monitor.ratioY),
   };
 }
 
@@ -156,10 +150,9 @@ export default function OverlayCapturePage() {
         if (!res) return;
 
         setMonitor({
-          scaleFactor: res.scaleFactor,
-          logicalOrigin: res.monitorLogicalOrigin,
-          logicalWidth: res.logicalWidth,
-          logicalHeight: res.logicalHeight,
+          physicalBounds: res.physicalBounds,
+          ratioX: res.logicalWidth / res.physicalBounds.width,
+          ratioY: res.logicalHeight / res.physicalBounds.height,
         });
         parentSearchAreaBoundsRef.current = res.parentSearchAreaBounds;
         setParentSearchAreaBounds(res.parentSearchAreaBounds);
