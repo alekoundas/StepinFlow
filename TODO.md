@@ -798,7 +798,7 @@ the history.
       both under `wait-on`, which only polls `localhost:5173`. Run `npm audit fix` at the root once
       they are a week old. The .NET packages have 10.0.14 waiting, Electron 45.2.
 
-- [ ] **AutoMapper 16.2.0 is not free, and this repository is GPL-3.0.** It ships a Lucky Penny
+- [ ] **AutoMapper 16.3.0 is not free, and this repository is GPL-3.0.** It ships a Lucky Penny
       Software `LICENSE.md` offering **RPL-1.5 or a paid commercial licence**. The app is
       distributed as a built installer, so private-use arguments do not apply. RPL-1.5 carries
       reciprocal conditions GPL-3.0 does not allow a combined work to add, and the commercial arm
@@ -807,8 +807,10 @@ the history.
       bump rather than a decision. MediatR had the same licence and is gone, replaced by a
       hand-written dispatcher (`PROJECT.md` section 4).
 
-      Last freely licensed version: AutoMapper 13.x, Apache-2.0. Pinning is the cheap escape; the
-      local NuGet cache still has `automapper/13.0.1`.
+      Last freely licensed version: AutoMapper 13.x, Apache-2.0, but pinning it is no escape now:
+      two high-severity advisories of 2026-11-13 (GHSA-6vhm-j9h7-f9gh, GHSA-gpwp-5797-mjff:
+      recursion that crashes the process) cover every version below 15.1.4, and both fixes, 15.1.4
+      and 16.3.0, are under the paid licence.
 
       **It is contained**, 2026-09-26: `Business` no longer references it at all, so every remaining
       use is in `Transport` mapping entities onto dtos, plus the profile in `App`. Naming `IMapper`
