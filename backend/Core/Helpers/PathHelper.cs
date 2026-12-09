@@ -17,6 +17,18 @@
             return appDataFolder;
         }
 
+        /// <summary>
+        /// Linux only, makes the root app folder its owner's alone (700). Older Ubuntu and Debian
+        /// let every account on the PC read a home folder; Windows' profile folder is the person's own.
+        /// </summary>
+        public static void MakeAppDataPathPrivate()
+        {
+            if (OperatingSystem.IsWindows())
+                return;
+
+            File.SetUnixFileMode(GetAppDataPath(), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
         /// <summary> Get ".../Database/StepinFlowSQLite.db" path. Creates the folder if missing. </summary>
         public static string GetDatabaseFilePath()
         {
@@ -125,6 +137,24 @@
                 return null;
 
             return GetPathDirectlyInside(folder, fileName);
+        }
+
+        /// <summary>
+        /// Where a pipe to Electron is.
+        /// Windows names a pipe
+        /// Linux it is a socket in the persons own runtime folder, which .NET takes as a rooted path.
+        /// Electron's pipePath(backend-service.ts) builds the same one.
+        /// </summary>
+        public static string GetPipePath(string name)
+        {
+            if (OperatingSystem.IsWindows())
+                return name;
+
+            string? runtimeFolder = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+            if (string.IsNullOrEmpty(runtimeFolder))
+                throw new InvalidOperationException("XDG_RUNTIME_DIR is not set, so there is no folder of the person's own for the backend's sockets.");
+
+            return Path.Combine(runtimeFolder, $"{name}.sock");
         }
 
 

@@ -6,10 +6,22 @@ import net from "net";
 import { IS_DEVELOPING, OUT_DIR } from "../../app-paths.js";
 import { isBackendGone, setBackendStopped } from "./backend-status-service.js";
 
+// Windows names a pipe. Elsewhere it is a socket in the person's own runtime folder, where the
+// backend puts it too (PathHelper.GetPipePath, backend/Core/Helpers/PathHelper.cs).
+function pipePath(name: string): string {
+  if (process.platform === "win32") return `\\\\.\\pipe\\${name}`;
+
+  // Without the folder the backend stops and says why.
+  return path.join(process.env.XDG_RUNTIME_DIR ?? "", `${name}.sock`);
+}
+
 const PIPE_NAMES = {
-  request: "\\\\.\\pipe\\stepinflow-request",
-  broadcast: "\\\\.\\pipe\\stepinflow-broadcast",
+  request: pipePath("stepinflow-request"),
+  broadcast: pipePath("stepinflow-broadcast"),
 };
+
+// The framework App.csproj builds for this system, which dotnet run has to be told.
+const BACKEND_FRAMEWORK = process.platform === "win32" ? "net10.0-windows10.0.22621.0" : "net10.0";
 
 // A request that finds no connection fails after about 30 seconds rather than hanging.
 export const ON_DEMAND_CONNECT_ATTEMPTS = 100;
@@ -24,9 +36,9 @@ const MAX_STOP_REASON_LENGTH = 8000;
 const STOP_TIMEOUT_MS = 10_000;
 
 /**
- * How the backend is reached. A release always starts its own App.exe. While developing, it is
- * the one already running in Visual Studio, unless Electron was started with --spawn-backend, which
- * starts it with dotnet run.
+ * How the backend is reached. A release always starts its own App, App.exe on Windows. While
+ * developing, it is the one already running in Visual Studio, unless Electron was started with
+ * --spawn-backend, which starts it with dotnet run.
  */
 export function shouldSpawnBackend(): boolean {
   return !IS_DEVELOPING || process.argv.includes("--spawn-backend");
@@ -37,12 +49,12 @@ export function BackendService() {
   // Starts the .NET process
   // ========================================================================
   const spawnDotNetProcess = (): ChildProcess => {
-    let backendPath = path.join(process.resourcesPath, "backend/App.exe");
+    let backendPath = path.join(process.resourcesPath, "backend", process.platform === "win32" ? "App.exe" : "App");
     let args: string[] = [];
 
     if (IS_DEVELOPING) {
       backendPath = "dotnet";
-      args = ["run", "--project", path.join(OUT_DIR, "../../backend/App/App.csproj")];
+      args = ["run", "--project", path.join(OUT_DIR, "../../backend/App/App.csproj"), "--framework", BACKEND_FRAMEWORK];
     }
 
     // Streamed rather than buffered: a buffer has a ceiling, and passing it kills the backend.

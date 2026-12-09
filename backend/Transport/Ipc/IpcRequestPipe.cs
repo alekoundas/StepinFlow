@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Core.Helpers;
+using Microsoft.Extensions.Logging;
 using ProtoBuf;
 using System.Buffers;
 using System.Buffers.Binary;
@@ -31,14 +32,16 @@ namespace Transport.Ipc
         // ================================================================
         public async Task StartBackgroundService(CancellationToken stoppingToken = default)
         {
+            string pipePath = PathHelper.GetPipePath("stepinflow-request");
+
             while (!stoppingToken.IsCancellationRequested)
             {
                 await using NamedPipeServerStream requestPipe = new NamedPipeServerStream(
-                    pipeName: "stepinflow-request",
+                    pipeName: pipePath,
                     direction: PipeDirection.InOut,
                     maxNumberOfServerInstances: 5,
                     transmissionMode: PipeTransmissionMode.Byte,
-                    options: PipeOptions.Asynchronous | PipeOptions.WriteThrough,
+                    options: PipeOptions.Asynchronous | PipeOptions.WriteThrough | PipeOptions.CurrentUserOnly,
                     inBufferSize: 64 * 1024,
                     outBufferSize: 64 * 1024
                 );
