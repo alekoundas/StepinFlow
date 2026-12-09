@@ -31,10 +31,11 @@ namespace Architecture.Tests
         private static readonly Assembly Transport = Assembly.Load("Transport");
         private static readonly Assembly PlatformShared = Assembly.Load("Platform.Shared");
         private static readonly Assembly PlatformWindows = Assembly.Load("Platform.Windows");
+        private static readonly Assembly PlatformLinux = Assembly.Load("Platform.Linux");
         private static readonly Assembly App = Assembly.Load("App");
 
         private static readonly SolutionArchitecture Solution = new ArchLoader()
-            .LoadAssemblies(Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, App)
+            .LoadAssemblies(Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App)
             .Build();
 
 
@@ -43,7 +44,7 @@ namespace Architecture.Tests
         public void Core_depends_on_no_other_project()
         {
             Types().That().ResideInAssembly(Core)
-                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess, Business, Transport, PlatformShared, PlatformWindows, App))
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App))
                 .Check(Solution);
         }
 
@@ -51,7 +52,7 @@ namespace Architecture.Tests
         public void DataAccess_depends_on_Core_alone()
         {
             Types().That().ResideInAssembly(DataAccess)
-                .Should().NotDependOnAny(Types().That().ResideInAssembly(Business, Transport, PlatformShared, PlatformWindows, App))
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App))
                 .Check(Solution);
         }
 
@@ -59,7 +60,7 @@ namespace Architecture.Tests
         public void Business_never_touches_the_machine_or_the_transport()
         {
             Types().That().ResideInAssembly(Business)
-                .Should().NotDependOnAny(Types().That().ResideInAssembly(Transport, PlatformShared, PlatformWindows, App))
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(Transport, PlatformShared, PlatformWindows, PlatformLinux, App))
                 .Check(Solution);
         }
 
@@ -67,7 +68,7 @@ namespace Architecture.Tests
         public void Transport_never_touches_the_machine()
         {
             Types().That().ResideInAssembly(Transport)
-                .Should().NotDependOnAny(Types().That().ResideInAssembly(PlatformShared, PlatformWindows, App))
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(PlatformShared, PlatformWindows, PlatformLinux, App))
                 .Check(Solution);
         }
 
@@ -75,7 +76,7 @@ namespace Architecture.Tests
         public void Platform_Shared_depends_on_Core_alone()
         {
             Types().That().ResideInAssembly(PlatformShared)
-                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess, Business, Transport, PlatformWindows, App))
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess, Business, Transport, PlatformWindows, PlatformLinux, App))
                 .Check(Solution);
         }
 
@@ -83,7 +84,15 @@ namespace Architecture.Tests
         public void Platform_Windows_depends_on_Core_alone()
         {
             Types().That().ResideInAssembly(PlatformWindows)
-                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess, Business, Transport, PlatformShared, App))
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess, Business, Transport, PlatformShared, PlatformLinux, App))
+                .Check(Solution);
+        }
+
+        [Fact]
+        public void Platform_Linux_depends_on_Core_alone()
+        {
+            Types().That().ResideInAssembly(PlatformLinux)
+                .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess, Business, Transport, PlatformShared, PlatformWindows, App))
                 .Check(Solution);
         }
 
@@ -95,7 +104,7 @@ namespace Architecture.Tests
         [InlineData("LibGit2Sharp")]
         public void Only_Platform_Shared_uses_a_native_library(string library)
         {
-            List<string> users = new[] { Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, App }
+            List<string> users = new[] { Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App }
                 .Where(x => x.GetReferencedAssemblies().Any(r => r.Name != null && r.Name.StartsWith(library, StringComparison.Ordinal)))
                 .Select(x => x.GetName().Name ?? string.Empty)
                 .ToList();
@@ -107,7 +116,7 @@ namespace Architecture.Tests
         [Fact]
         public void Only_the_transport_and_the_composition_root_use_AutoMapper()
         {
-            List<string> users = new[] { Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, App }
+            List<string> users = new[] { Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App }
                 .Where(x => x.GetReferencedAssemblies().Any(r => r.Name == "AutoMapper"))
                 .Select(x => x.GetName().Name ?? string.Empty)
                 .ToList();
