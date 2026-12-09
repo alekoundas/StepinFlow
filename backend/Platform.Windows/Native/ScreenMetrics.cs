@@ -140,8 +140,7 @@ namespace Platform.Windows.Native
                         IsPrimary = (adapter.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) != 0,
                         IsVirtual = isVirtual,
                         Bounds = monitorInfo.Bounds,
-                        Dpi = monitorInfo.Dpi == 0 ? 96 : monitorInfo.Dpi,
-                        HMonitor = monitorInfo.HMonitor
+                        Dpi = monitorInfo.Dpi == 0 ? 96 : monitorInfo.Dpi
                     });
 
                     index++;

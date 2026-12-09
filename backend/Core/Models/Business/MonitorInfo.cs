@@ -9,7 +9,6 @@ namespace Core.Models.Business
         public string FriendlyName { get; set; } = string.Empty;
         public bool IsPrimary { get; set; }
         public bool IsVirtual { get; set; }
-        public IntPtr HMonitor { get; set; }
 
         /// <summary>
         /// Bounds in real device pixels. The process is Per-Monitor-V2 aware, so Win32 reports

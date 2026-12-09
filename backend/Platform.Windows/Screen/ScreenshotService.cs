@@ -109,7 +109,7 @@ namespace Platform.Windows.Screen
 
             if (monitor != null)
             {
-                byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(monitor.HMonitor, out int monitorWidth, out int monitorHeight);
+                byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(ScreenMetrics.FindHMonitorById(monitor.DeviceId), out int monitorWidth, out int monitorHeight);
 
                 if (monitorBytes != null)
                     return Compress(monitorBytes, monitorWidth, monitorHeight, screenshotFormat, jpegQuality);
@@ -133,7 +133,7 @@ namespace Platform.Windows.Screen
         private byte[] CaptureVirtualScreenStitched(ScreenshotFormatEnum screenshotFormat, int jpegQuality)
         {
             List<MonitorInfo> monitors = ScreenMetrics.GetAllMonitors()
-                .Where(x => x.HMonitor != IntPtr.Zero && x.Bounds.Width > 0 && x.Bounds.Height > 0)
+                .Where(x => x.Bounds.Width > 0 && x.Bounds.Height > 0)
                 .GroupBy(x => x.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .Select(x => x.First())
                 .ToList();
@@ -157,7 +157,7 @@ namespace Platform.Windows.Screen
 
             foreach (MonitorInfo monitor in monitors)
             {
-                byte[]? bgra = _windowsGraphicsCaptureService.CaptureMonitorRaw(monitor.HMonitor, out int width, out int height);
+                byte[]? bgra = _windowsGraphicsCaptureService.CaptureMonitorRaw(ScreenMetrics.FindHMonitorById(monitor.DeviceId), out int width, out int height);
                 if (bgra == null || width <= 0 || height <= 0)
                 {
                     Console.Error.WriteLine($"[Screenshot] Could not capture monitor {monitor.DeviceId}");
