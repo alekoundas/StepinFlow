@@ -624,12 +624,13 @@ not checked against documentation.
 
 ### 16.0. It builds and starts on Linux
 
-Built from Windows on 2026-12-09, but for a command's shell, and not run on Linux yet. WSL with
-WSLg covers the start and the tests, from a clone inside WSL. The overlay's checks below, and
-everything from 16.1 on, take two virtual machines, one with GNOME and one with KDE (decided
-2026-12-09): they have the portals, PipeWire and the compositors, and their virtual keyboard and
-mouse are input devices the recorder can read. The Steam build may need a real install, since a
-virtual machine's graphics are basic.
+Built from Windows on 2026-12-09, but for a command's shell. The same day, on WSL's Ubuntu 24.04
+from a clone inside WSL, it started, flows could be edited, closing or killing Electron ended the
+backend, and the tests passed. Everything from 16.1 on takes two virtual machines, one with GNOME
+and one with KDE (decided 2026-12-09): they have the portals, PipeWire and the compositors, and
+their virtual keyboard and mouse are input devices the recorder can read. The Steam build may need
+a real install, since a virtual machine's graphics are basic. The overlay is checked in 16.1, as
+it needs the screenshots and the monitor list that 16.1 brings.
 
 - [ ] **A command's shell.** bash with UTF-8 on Linux, and `sh` only where bash is missing, since
       Ubuntu's `/bin/sh` is dash, which fails on some commands that work in the person's own
@@ -639,9 +640,7 @@ virtual machine's graphics are basic.
       which would save the second start.
 
 Done when the app starts on Ubuntu 24.04 and Fedora, flows can be edited, closing or killing
-Electron ends the backend, the tests and the `ldd` check pass on a Linux runner, and the overlay
-lines up at 125% and 200% in both XWayland scaling modes on both desktops and shows over a
-fullscreen game on KDE, where an active fullscreen window sits above the windows kept on top.
+Electron ends the backend, and the tests and the `ldd` check pass on a Linux runner.
 
 ### 16.1. Screenshots, input and windows on GNOME and KDE
 
@@ -765,7 +764,9 @@ Then:
       `check-release.mjs` checks `latest-linux.yml` and the AppImage too.
 
 Done when the Firestone flow executes on GNOME 50 and KDE Plasma 6.8 - the Steam build and the
-browser version - after one permission dialog that a restart does not bring back.
+browser version - after one permission dialog that a restart does not bring back, and the overlay
+lines up at 125% and 200% in both XWayland scaling modes on both desktops and shows over a
+fullscreen game on KDE, where an active fullscreen window sits above the windows kept on top.
 
 ### 16.2. Recording and hotkeys
 

@@ -68,10 +68,12 @@ namespace App
             HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
             // Logging. Electron writes the backend's output to main.log, which rotates at 1 MB, and EF
-            // Core's every SQL command at Information filled it in under two minutes.
+            // Core's every SQL command at Information filled it in under two minutes. HttpClient logs
+            // every request twice, with a stack trace each time Ollama is not running.
             builder.Logging.ClearProviders();
             builder.Logging.AddConsole();
             builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.Warning);
+            builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
 
 
             // DB context factory. 
