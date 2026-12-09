@@ -21,8 +21,102 @@ concurrency:
   group: release
 
 jobs:
+  # Tests on Windows.
+  test-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix frontend
+
+      # A model never changes under its release tag, and the tags are listed in the download
+      # script, so a cache keyed on that script is never stale.
+      - name: Restore the models
+        uses: actions/cache@v6
+        with:
+          path: backend/Core/AiModels
+          key: models-${{ hashFiles('scripts/download-models.mjs') }}
+
+      - name: Download the models missing
+        run: npm run models
+
+      # The tests that need a live desktop are left out by default.
+      - name: Backend tests
+        run: npm run test:backend
+
+      - name: Type check
+        run: npm run typecheck
+
+  # Tests on Linux (backend/backend.linux.slnf).
+  test-linux:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore the models
+        uses: actions/cache@v6
+        with:
+          path: backend/Core/AiModels
+          key: models-${{ hashFiles('scripts/download-models.mjs') }}
+
+      - name: Download the models missing
+        run: npm run models
+
+      - name: Backend tests
+        run: npm run test:backend
+
+      - name: Publish for Linux
+        run: npm run build:backend
+
+      # A library that needs one the system lacks fails here, on a clean Ubuntu, rather than on
+      # someone's PC.
+      - name: Check each native library finds what it needs
+        run: |
+          status=0
+          for library in $(find dist/backend -name '*.so*' -type f); do
+            missing=$(ldd "$library" | grep "not found" || true)
+            if [ -n "$missing" ]; then
+              echo "::error::$library needs: $missing"
+              status=1
+            fi
+          done
+          exit $status
+
+
+
+
+  # The actual release. After tests.
   release:
-    # Windows only while the backend targets net10.0-windows and has no other platform layer.
+    needs: [test-windows, test-linux]
+    # The Windows installer. Linux's packages come with phase 16.1 (PLAN.md).
     runs-on: windows-latest
     defaults:
       run:
@@ -72,8 +166,6 @@ jobs:
           npm ci
           npm ci --prefix frontend
 
-      # A model never changes under its release tag, and the tags are listed in the download
-      # script, so a cache keyed on that script is never stale.
       - name: Restore the models
         uses: actions/cache@v6
         with:
@@ -86,13 +178,6 @@ jobs:
       # Read by Electron's version for the updater, and by App.csproj for the backend's.
       - name: Stamp the version
         run: npm version "${{ steps.version.outputs.version }}" --no-git-tag-version
-
-      # The tests that need a live desktop are left out by default.
-      - name: Backend tests
-        run: npm run test:backend
-
-      - name: Type check
-        run: npm run typecheck
 
       - name: Build
         run: npm run build
