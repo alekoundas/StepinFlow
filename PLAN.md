@@ -248,25 +248,34 @@ never by hand. Left:
 
 ### Commands and windows
 
-- [ ] **A command step's fixed modes become operations, and only Custom keeps a shell.** Decided
-      2026-12-05 with the Linux plan (phase 16, below). `ShellCommandExecutor` is a Windows adapter
-      in `Business`: it starts `cmd.exe` or `powershell.exe` and reads the console OEM code page,
-      and every fixed mode in `ShellCommandModeCatalog` is a Windows command - `taskkill`,
-      `Get-Process`, `shutdown /s`, `Get-Clipboard`. Once the five below are built, `Business`
-      holds no `Process`, the `RS0030` deviation in `.editorconfig` goes, and macOS needs no
-      commands of its own:
-      1. Kill a process and Is a process running go through `IProcessService`, as Launch an app
-         already does, matching a name with or without `.exe`, as phase 16.1 does.
-      2. Shut down in and Cancel shutdown go through `ISystemActionService`.
-      3. Check internet is .NET's `Ping`, passing only on `IPStatus.Success`, as strict as the
-         Test-Connection it replaces.
-      4. Read and Write clipboard go through Electron's `clipboard`, because using the clipboard on
-         Linux takes a window, and the backend has none.
-      5. Custom moves behind a port, with an adapter in each platform project and one shell each,
-         decided 2026-12-09: PowerShell with the OEM code page on Windows, bash with UTF-8 on Linux
-         (phase 16.0). cmd and the form's shell picker go, and `;` chains commands in both. A
-         migration turns each saved cmd command into `cmd /c --% <command>`, which PowerShell
-         passes to cmd unparsed, so it keeps working.
+- [x] **A command step's fixed modes are operations, and only Custom has a shell**, built
+      2026-12-10 (decided 2026-12-05 with the Linux plan, phase 16 below). `Business` starts no
+      `Process`, the `RS0030` deviation for `ShellCommandExecutor` is gone from `.editorconfig`,
+      and macOS needs no commands of its own. Every mode but Custom exits 0 when it did what it
+      says and 1 when not, so a step's success codes, result source and pattern still apply:
+      1. Kill a process and Is a process running are `IProcessService.KillAll` and `IsRunning`,
+         a name matched with or without `.exe`. Kill fails when none is running, as taskkill did.
+      2. Shut down in and Cancel shutdown are `ISystemActionService.ScheduleShutdown` and
+         `CancelShutdown`: shutdown.exe on Windows, which turns on the privilege a shutdown takes
+         and shows Windows' own notice. Its exit code is a Win32 error, said as its message.
+      3. Check internet is .NET's `Ping`, passing only on `IPStatus.Success`, within 5 seconds or
+         the step's own timeout.
+      4. Read and Write clipboard went instead, decided 2026-12-10: keyboard and cursor steps copy
+         and paste, and a Custom `Get-Clipboard` or `Set-Clipboard` covers a check on the copied
+         text. Their saved steps became those commands, which is what they executed.
+      5. Custom is `IShellService`: PowerShell 5.1 on Windows, bash on Linux and `sh` only where
+         bash is missing. cmd, the form's shell picker and `FlowStep.ShellType` went, and `;`
+         chains commands in both. `CommandsThroughPowerShell` turns each saved cmd command into
+         `cmd /c '<command>'`, its `'` and curly single quotes doubled, not `cmd /c --% <command>`:
+         PowerShell still reads `|`, `&&` and `||` after `--%`, so those commands failed.
+         PowerShell's `-Command` makes every failure exit code 1, so the adapter adds a line that
+         exits with the program's own. Output is read in the system's OEM code page through
+         `CodePagesEncodingProvider`. Before, every command step failed with "No data is available
+         for encoding 737", the code page of this PC's culture: .NET has no OEM code page without
+         the provider. And a quoted cmd command never worked, since each `"` reached cmd as `\"`.
+- [ ] **Execute each mode in the running app.** Verified by tests and fakes only: a Custom command
+      with quotes, a pipe and a non-zero exit, a kill, a ping, and a shutdown scheduled and then
+      cancelled, from a step and from the form's Test button.
 
 ### Portable search
 
@@ -632,9 +641,10 @@ their virtual keyboard and mouse are input devices the recorder can read. The St
 a real install, since a virtual machine's graphics are basic. The overlay is checked in 16.1, as
 it needs the screenshots and the monitor list that 16.1 brings.
 
-- [ ] **A command's shell.** bash with UTF-8 on Linux, and `sh` only where bash is missing, since
+- [x] **A command's shell.** bash with UTF-8 on Linux, and `sh` only where bash is missing, since
       Ubuntu's `/bin/sh` is dash, which fails on some commands that work in the person's own
-      terminal. PowerShell on Windows, as cmd goes. Where this lives is Commands and windows, above.
+      terminal. PowerShell on Windows, as cmd went. Built 2026-12-10 under Commands and windows,
+      above: `Platform.Linux/Shell/ShellService`, not yet executed on Linux.
 - [ ] **One start under XWayland** (*spike*). A start without `--ozone-platform=x11` starts again
       with it (`electron/main.ts`); `app.commandLine.appendSwitch` may set it early enough instead,
       which would save the second start.
@@ -719,7 +729,10 @@ Then:
       `kscreen-doctor --dpms off` does (*spike*). And keep-awake, missing on every system, since a
       locked screen stops capture everywhere: `powerSaveBlocker.start("prevent-display-sleep")`
       while a flow executes covers all three.
-- [ ] **Commands without a shell**, as decided under Commands and windows, above.
+- [ ] **Commands without a shell**, built for Windows under Commands and windows, above. On Linux
+      `ProcessService.IsRunning` sees no program running, and `KillAll`, `ScheduleShutdown` and
+      `CancelShutdown` throw: they come with the process and system action adapters here. Check
+      internet is .NET's `Ping`, untried on Linux.
 - [ ] **Template images under fractional scaling.** At 125% or 150% the compositor enlarges an
       XWayland window, so the portal's screenshots of it are soft, StepinFlow's own included, while
       native Wayland windows stay sharp. Template images made on the same PC match, blurred alike;

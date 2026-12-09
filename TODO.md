@@ -159,9 +159,8 @@ the history.
 
 - [ ] **What a form saves and the script has no words for.** Found 2026-11-07, writing
       `GoldenFlow.approved.sflw`. An export, an import or a branch switch resets these, and only
-      `GoldenFlowTests.NotInTheLanguage` says so. A command's shell type, start-in folder, success
-      exit codes, result source, keep pattern and timeout, so a PowerShell command comes back as a
-      Command Prompt one until cmd goes (`PLAN.md`, Commands and windows). A search's max matches
+      `GoldenFlowTests.NotInTheLanguage` says so. A command's start-in folder, success exit codes,
+      result source, keep pattern and timeout. A search's max matches
       and poll interval. A drag's button. A Notify's bot, which `flow-format.md` admits to, and a
       text search's language, above. The real database has three of these, all in
       "Price - Crude Oil": a language, a poll interval of 400 and a bot. Firestone has none. A

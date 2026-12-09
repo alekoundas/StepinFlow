@@ -39,7 +39,6 @@ namespace Business.Tests.Engine.Workers
                 Name = "Launch",
                 FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND,
                 ShellCommandValue = value,
-                ShellType = ShellTypeEnum.POWERSHELL,
                 ShellWorkingDirectory = @"C:\app",
                 ShellSuccessExitCodes = successExitCodes,
                 TimeoutMilliseconds = 5000,
@@ -107,6 +106,18 @@ namespace Business.Tests.Engine.Workers
             result.Error.ShouldBe("not found");
         }
 
+        // A timeout used to say "Exited with 0".
+        [Fact]
+        public async Task A_command_that_could_not_execute_fails_saying_why()
+        {
+            _shellCommandExecutor.Answers(new ShellCommandResultDto { ErrorMessage = "The command did not finish within 5000 ms." });
+
+            ExecutionStep result = await ExecuteAsync(Command("npm start"));
+
+            result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
+            result.Message.ShouldBe("The command did not finish within 5000 ms.");
+        }
+
         [Fact]
         public async Task The_command_is_asked_for_with_its_variables_filled_in()
         {
@@ -128,7 +139,6 @@ namespace Business.Tests.Engine.Workers
             await ExecuteAsync(Command("npm start"));
 
             _shellCommandExecutor.Requests.Single().ShouldSatisfyAllConditions(
-                x => x.ShellType.ShouldBe(ShellTypeEnum.POWERSHELL),
                 x => x.WorkingDirectory.ShouldBe(@"C:\app"),
                 x => x.TimeoutMilliseconds.ShouldBe(5000),
                 x => x.SuccessExitCodes.ShouldBe("0"),

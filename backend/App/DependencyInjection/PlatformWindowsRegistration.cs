@@ -6,6 +6,7 @@ using Platform.Shared.Input;
 using Platform.Windows.Accessibility;
 using Platform.Windows.Input;
 using Platform.Windows.Screen;
+using Platform.Windows.Shell;
 using Platform.Windows.SystemActions;
 using Platform.Windows.Windowing;
 
@@ -25,6 +26,7 @@ namespace App.DependencyInjection
             services.AddSingleton<IWindowService, WindowService>();
             services.AddSingleton<ISystemActionService, SystemActionService>();
             services.AddSingleton<IProcessService, ProcessService>();
+            services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
             services.AddSingleton<IWindowsGraphicsCaptureService, WindowsGraphicsCaptureService>();

@@ -36,6 +36,50 @@ namespace Platform.Windows.SystemActions
             }
         }
 
+        public bool IsRunning(string name)
+        {
+            Process[] processes = Process.GetProcessesByName(ProgramName(name));
+
+            foreach (Process process in processes)
+                process.Dispose();
+
+            return processes.Length > 0;
+        }
+
+        // As taskkill /F did: every process of the name, and none of what they started.
+        public string? KillAll(string name)
+        {
+            Process[] processes = Process.GetProcessesByName(ProgramName(name));
+            int refused = 0;
+            string reason = string.Empty;
+
+            foreach (Process process in processes)
+            {
+                try
+                {
+                    process.Kill();
+                }
+                catch (InvalidOperationException)
+                {
+                    // Exited already.
+                }
+                catch (Exception ex)
+                {
+                    refused++;
+                    reason = ex.Message;
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+
+            if (refused == 0)
+                return null;
+
+            return $"{refused} of the {processes.Length} processes named {name} would not end: {reason}";
+        }
+
         public string? Launch(string program, string arguments, string workingDirectory)
         {
             ProcessStartInfo startInfo = new ProcessStartInfo
@@ -71,6 +115,22 @@ namespace Platform.Windows.SystemActions
             {
                 return null;
             }
+        }
+
+
+        // ================================================================
+        // Private methods
+        // ================================================================
+
+        // A process is named by its program without .exe, which a step may give either way.
+        private static string ProgramName(string name)
+        {
+            string trimmed = name.Trim();
+
+            if (trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                return trimmed[..^4];
+
+            return trimmed;
         }
     }
 }

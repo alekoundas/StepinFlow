@@ -5,8 +5,7 @@ namespace Business.Tests.Fakes
 {
     /// <summary>
     /// Answers with whatever the test set up, and keeps every request so a test can read what the
-    /// worker asked for. Nothing is launched: the real executor starting cmd.exe is the part that
-    /// needs a machine, and it is on the other side of the port for exactly this reason.
+    /// worker asked for.
     /// </summary>
     public sealed class FakeShellCommandExecutor : IShellCommandExecutor
     {

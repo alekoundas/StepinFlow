@@ -439,14 +439,6 @@ Shell           <[ Shell IS_PROCESS_RUNNING ]>   IS_PROCESS_RUNNING <[ game.exe 
 
 Shell           <[ Shell IS_PROCESS_RUNNING other value ]>   IS_PROCESS_RUNNING <[  ]>
 
-Shell           <[ Shell READ_CLIPBOARD ]>   READ_CLIPBOARD <[  ]>
-
-Shell           <[ Shell READ_CLIPBOARD other value ]>   READ_CLIPBOARD <[ a value it takes no notice of ]>
-
-Shell           <[ Shell WRITE_CLIPBOARD ]>   WRITE_CLIPBOARD <[ {{alpha default}} ]>
-
-Shell           <[ Shell WRITE_CLIPBOARD other value ]>   WRITE_CLIPBOARD <[  ]>
-
 Shell           <[ Shell CHECK_INTERNET ]>   CHECK_INTERNET <[  ]>
 
 Shell           <[ Shell CHECK_INTERNET other value ]>   CHECK_INTERNET <[ a value it takes no notice of ]>

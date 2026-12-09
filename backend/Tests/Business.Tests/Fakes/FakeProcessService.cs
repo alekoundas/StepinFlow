@@ -23,6 +23,26 @@ namespace Business.Tests.Fakes
             return true;
         }
 
+        // The programs running by name, each ended by name, and why ending them fails when it should.
+        public HashSet<string> Running { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public List<string> KilledByName { get; } = new List<string>();
+        public string? KillAllError { get; set; }
+
+        public bool IsRunning(string name)
+        {
+            return Running.Contains(name);
+        }
+
+        public string? KillAll(string name)
+        {
+            if (KillAllError != null)
+                return KillAllError;
+
+            KilledByName.Add(name);
+            Running.Remove(name);
+            return null;
+        }
+
         public string? GetExecutablePath(int processId)
         {
             return ExecutablePaths.GetValueOrDefault(processId);

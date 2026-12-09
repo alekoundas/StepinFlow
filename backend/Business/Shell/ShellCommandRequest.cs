@@ -10,7 +10,7 @@ namespace Business.Shell
     /// It used to take a whole <see cref="FlowStepDto"/>, which meant the execution worker had to map
     /// its entity into a dto it did not otherwise want - so the worker depended on AutoMapper, and on
     /// a profile that lives in the composition root, which is what made it the one worker with no
-    /// test. Eight fields, named side by side, and the dependency is gone.
+    /// test. Seven fields, named side by side, and the dependency is gone.
     /// </summary>
     public sealed class ShellCommandRequest
     {
@@ -19,7 +19,6 @@ namespace Business.Shell
         /// <summary>The command, or the mode's parameter. Variables are already resolved.</summary>
         public string Value { get; set; } = string.Empty;
 
-        public ShellTypeEnum ShellType { get; set; }
         public string WorkingDirectory { get; set; } = string.Empty;
 
         /// <summary>Zero waits for ever.</summary>
@@ -45,7 +44,6 @@ namespace Business.Shell
             {
                 Mode = step.ShellCommandMode,
                 Value = value,
-                ShellType = step.ShellType,
                 WorkingDirectory = step.ShellWorkingDirectory,
                 TimeoutMilliseconds = step.TimeoutMilliseconds,
                 SuccessExitCodes = step.ShellSuccessExitCodes,
@@ -60,7 +58,6 @@ namespace Business.Shell
             {
                 Mode = step.ShellCommandMode,
                 Value = step.ShellCommandValue,
-                ShellType = step.ShellType,
                 WorkingDirectory = step.ShellWorkingDirectory,
                 TimeoutMilliseconds = step.TimeoutMilliseconds,
                 SuccessExitCodes = step.ShellSuccessExitCodes,

@@ -136,6 +136,7 @@ Core/Ports/IWindowService            →  Platform.Windows/Windowing/WindowServi
 Core/Ports/IOcrService               →  Platform.Shared/Ocr/PaddleOcrService
 Core/Ports/ISystemActionService      →  Platform.Windows/SystemActions/SystemActionService
 Core/Ports/IProcessService           →  Platform.Windows/SystemActions/ProcessService
+Core/Ports/IShellService             →  Platform.Windows/Shell/ShellService
 Core/Ports/IOpenCvService            →  Platform.Shared/Vision/OpenCvService
 Core/Ports/IGitService               →  Platform.Shared/Git/GitService
 Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
@@ -146,7 +147,7 @@ place of SharpHook's, which there reaches only XWayland's windows. Until the res
 them, its adapters stand in: a question gets an empty answer - no monitors, no windows, the cursor
 at 0,0 - and an action throws `PlatformNotSupportedException`, saying it is not available on Linux
 yet. `ReleaseHeld` does nothing, since the engine calls it after every execution, and the global
-hook is not started.
+hook is not started. Its `ShellService` is real: a Custom command goes to bash.
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -258,16 +259,14 @@ fired. A banned **type** is broad in a useful way: banning `Regex` also catches
 Worth knowing what a ban does not catch: a bare `using System.Text.RegularExpressions;` references
 no banned symbol, so it is reported as an unused `using` rather than as a ban.
 
-Two deviations, both `.editorconfig` sections beside every other. `ShellCommandExecutor` holds a `Process`,
-which a port would not fix — it launches `cmd.exe` and `powershell.exe` and every entry in its
-mode catalogue is a Windows command, so the question is whether the whole executor moves rather
-than whether the `Process` is hidden. `RegexHelper` names `Regex`, because it is where the ban
-points.
+One deviation, an `.editorconfig` section beside every other: `RegexHelper` names `Regex`, because
+it is where the ban points. `ShellCommandExecutor` was the other until 2026-12-10, when its
+commands moved behind `IShellService`, `IProcessService` and `ISystemActionService`.
 
-Each names **one file**, not its folder, because every banned symbol shares the one diagnostic id:
-switching it off excuses all of them wherever it reaches. Written as `Business/Shell/**.cs` it
-quietly let the regex ban off in the one file most likely to break it — the executor is where the
-duplicated pattern matching used to live.
+It names **one file**, not its folder, because every banned symbol shares the one diagnostic id:
+switching it off excuses all of them wherever it reaches. The executor's, written as
+`Business/Shell/**.cs`, once quietly let the regex ban off in the one file most likely to break it
+— the executor is where the duplicated pattern matching used to live.
 
 **Platform internals can be `internal`.** `Direct3D11Interop` and `NativeCursor` are called only
 from inside Platform, as OCR's line finder and readers are only from inside `Platform.Shared`.
@@ -1819,6 +1818,15 @@ for it - 30 seconds, or the step's timeout - so the next step does not act on a 
 loading. The executor refuses a launch outright, and every mode has a catalog entry, which a test
 holds to: Launch had none, and threw the first time one executed.
 
+**Only Custom has a shell**, since 2026-12-10: `IShellService` executes it, PowerShell 5.1 on
+Windows and bash on Linux, so a step names no shell, and `CommandsThroughPowerShell` handed each
+saved cmd command to cmd as `cmd /c '<command>'`. Every other mode is done by StepinFlow through a
+port - `IProcessService.IsRunning` and `KillAll`, `ISystemActionService.ScheduleShutdown` and
+`CancelShutdown`, and .NET's `Ping` - and exits 0 when it did what it says and 1 when not, so the
+step's success codes, result source and pattern read it as they read a command. Read clipboard and
+Write clipboard went the same day, their steps turned into the `Get-Clipboard` and `Set-Clipboard`
+commands they executed: copying and pasting is a keyboard step's job.
+
 **An application area says what starts it**, since 2026-11-01: `FlowArea.LaunchCommand`, **Started
 by** on its form and `started by <[ … ]>` on its line in the script. A launch of an area starts
 that, with its own **Arguments** after it - `FlowStep.ShellArguments`, `Launch <[ Open the shop ]>
@@ -1891,7 +1899,7 @@ let go of its profile lock and remove its own temp files, and `IsWindowOpen` - `
 "save changes?" box, unless `FlowStep.IsCloseForced` (`WindowCloseForced`, a column defaulting to
 false): then `IProcessService.Kill` ends the window's own process and its tree, found by
 `GetProcessId` before the close, never every process of the name the way `Shell KILL_PROCESS`
-(`taskkill /F`) does; Explorer and `ApplicationFrameHost`, which own other programs' windows, are
+(`IProcessService.KillAll`) does; Explorer and `ApplicationFrameHost`, which own other programs' windows, are
 left alone. A `BROWSER_TAB` closes only its tab: the browser is focused with the tab in front, and
 only once `FocusWindow` says it is in front is Ctrl+W pressed, since it goes to whatever is; the tab
 is gone when the window is or its tab count drops. A tab is never forced - its process is the whole
@@ -3290,9 +3298,9 @@ setting's label, description, default, min and max — read by the loader *and* 
 the two cannot disagree), `FlowStepFieldCatalog` (which columns mean anything for which step type),
 `KeyCatalog` (how keys are named - what the recorder writes as "Ctrl+V" and the execution and the
 validation read back into keys, so the round trip cannot break), `OcrReaderCatalog` (every text
-reader, its languages and the hash its download is checked against).
-`ShellCommandModeCatalog` is the same kind of thing and sits beside the executor in `Business/Shell`,
-its only consumer. These are not constants; they are queried, and a `Constants.cs` full of
+reader, its languages and the hash its download is checked against), `ShellCommandModeCatalog`
+(every mode of a command step: what the form says of it, what it takes and what it reports it did).
+These are not constants; they are queried, and a `Constants.cs` full of
 `public const string` would describe them less accurately than `Catalog` does. The pattern has a
 well-known precedent in Roslyn's `SyntaxFacts`.
 
@@ -3417,7 +3425,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-1768 tests, all passing, in eight projects under `backend/Tests/` - one per production project but
+1795 tests, all passing, in eight projects under `backend/Tests/` - one per production project but
 `Platform.Linux`, plus `Architecture.Tests` - and six more that need a live desktop, left out unless
 asked for.
 

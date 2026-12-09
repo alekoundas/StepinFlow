@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Linux.Accessibility;
 using Platform.Linux.Input;
 using Platform.Linux.Screen;
+using Platform.Linux.Shell;
 using Platform.Linux.SystemActions;
 using Platform.Linux.Windowing;
 
@@ -23,6 +24,7 @@ namespace App.DependencyInjection
             services.AddSingleton<IWindowService, WindowService>();
             services.AddSingleton<ISystemActionService, SystemActionService>();
             services.AddSingleton<IProcessService, ProcessService>();
+            services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
         }

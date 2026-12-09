@@ -70,16 +70,20 @@ namespace DataAccess.Tests
             if (parentFlowStepId == null)
                 topLevelFlowId = flowId;
 
-            // Added with no default, so written only once the table has it.
-            string launchArgumentsColumn = "";
-            string launchArgumentsValue = "";
-            if (HasColumn(db, "FlowSteps", "LaunchArguments"))
+            // None has a default once a later migration rebuilds the table, as dropping a column does,
+            // so each is written once the table has it.
+            string laterColumns = "";
+            string laterValues = "";
+            foreach ((string column, string value) in new[] { ("LaunchArguments", "''"), ("IsCloseForced", "0"), ("IsDisabled", "0") })
             {
-                launchArgumentsColumn = ", LaunchArguments";
-                launchArgumentsValue = ", ''";
+                if (!HasColumn(db, "FlowSteps", column))
+                    continue;
+
+                laterColumns += ", " + column;
+                laterValues += ", " + value;
             }
 
-            // Only the constant column above is joined in; every value is a parameter.
+            // Only the constant columns above are joined in; every value is a parameter.
 #pragma warning disable EF1003
             db.Database.ExecuteSqlRaw(@"
                 INSERT INTO FlowSteps (FlowId, RootId, ParentFlowStepId, FlowAreaId, FlowStepType, Name, OrderNumber, RunCommandPreset, RunCommandValue,
@@ -87,16 +91,35 @@ namespace DataAccess.Tests
                     CodeComment, ConditionText, ConditionTextEnd, CreatedOn, IsLoopInfinite, KeyboardInputText,
                     LoopCount, MaxMatches, Message, OcrLanguage, PollIntervalMilliseconds, ResultExtractPattern, ResultSource,
                     RunCommandShell, RunCommandWorkingDirectory, SearchMode, SuccessExitCodes, SystemActionType, TemplateMatchMode,
-                    TimeoutMilliseconds, WaitForMilliseconds, WaitForMillisecondsMax, WindowHeight, WindowWidth" + launchArgumentsColumn + @")
+                    TimeoutMilliseconds, WaitForMilliseconds, WaitForMillisecondsMax, WindowHeight, WindowWidth" + laterColumns + @")
                 VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8},
                     {9}, {10},
                     '', '', '', '2026-11-01', 0, '',
                     0, 0, '', '', 0, '', 'STDOUT',
                     'CMD', '', 'FIND_BEST', '0', 'LOCK_WORKSTATION', 'SHAPE',
-                    0, 0, 0, 0, 0" + launchArgumentsValue + ");",
+                    0, 0, 0, 0, 0" + laterValues + ");",
                 topLevelFlowId, flowId, parentFlowStepId, flowAreaId, flowStepType, name, orderNumber, runCommandPreset, runCommandValue,
                 subFlowId, endExecutionAsSuccess);
 #pragma warning restore EF1003
+
+            return db.FlowSteps.Max(x => x.Id);
+        }
+
+        /// <summary>A step at the top of the flow from the Shell rename up to the drop of a command's shell.</summary>
+        public static int StepWithShell(AppDbContext db, int flowId, string flowStepType, int orderNumber, string shellCommandMode, string shellType, string shellCommandValue)
+        {
+            db.Database.ExecuteSqlRaw(@"
+                INSERT INTO FlowSteps (FlowId, RootId, FlowStepType, Name, OrderNumber, ShellCommandMode, ShellType, ShellCommandValue,
+                    CodeComment, ConditionText, ConditionTextEnd, CreatedOn, EndExecutionAsSuccess, IsLoopInfinite, KeyboardInputText,
+                    LoopCount, MaxMatches, Message, OcrLanguage, PollIntervalMilliseconds, ResultExtractPattern, ShellResultSource,
+                    ShellWorkingDirectory, SearchMode, ShellSuccessExitCodes, SystemActionType, TemplateMatchMode,
+                    TimeoutMilliseconds, WaitForMilliseconds, WaitForMillisecondsMax, WindowHeight, WindowWidth, ShellArguments, IsCloseForced, IsDisabled)
+                VALUES ({0}, {0}, {1}, {2}, {3}, {4}, {5}, {6},
+                    '', '', '', '2026-12-05', 0, 0, '',
+                    0, 0, '', '', 0, '', 'STDOUT',
+                    '', 'FIND_BEST', '0', 'LOCK_WORKSTATION', 'SHAPE',
+                    0, 0, 0, 0, 0, '', 0, 0);",
+                flowId, flowStepType, $"Step {orderNumber}", orderNumber, shellCommandMode, shellType, shellCommandValue);
 
             return db.FlowSteps.Max(x => x.Id);
         }

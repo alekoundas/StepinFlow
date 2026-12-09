@@ -1,11 +1,15 @@
 using Core.Ports;
 using Core.Enums;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Platform.Windows.SystemActions
 {
     /// <summary>
-    /// Windows does these through an API call.
+    /// Windows does these through an API call, and a shutdown through shutdown.exe, which turns on
+    /// the privilege a shutdown takes and shows Windows' own notice of it.
     /// </summary>
     public sealed partial class SystemActionService : ISystemActionService
     {
@@ -58,6 +62,19 @@ namespace Platform.Windows.SystemActions
         }
 
 
+        // A delay above 0 forces programs closed, as shutdown /s /t always did.
+        public string? ScheduleShutdown(TimeSpan delay)
+        {
+            string seconds = ((long)delay.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+            return Shutdown("/s", "/t", seconds);
+        }
+
+        public string? CancelShutdown()
+        {
+            return Shutdown("/a");
+        }
+
+
         // ================================================================
         // Private methods
         // ================================================================
@@ -65,6 +82,40 @@ namespace Platform.Windows.SystemActions
         private static void SetMonitorPower(int state)
         {
             SendMessageTimeout(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, state, SMTO_ABORTIFHUNG, 1000, out _);
+        }
+
+        // Its exit code is the Windows error code, 1116 for nothing to call off, whose message says why.
+        private static string? Shutdown(params string[] arguments)
+        {
+            ProcessStartInfo startInfo = new ProcessStartInfo
+            {
+                FileName = "shutdown.exe",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+
+            foreach (string argument in arguments)
+                startInfo.ArgumentList.Add(argument);
+
+            try
+            {
+                using Process process = new Process { StartInfo = startInfo };
+                process.Start();
+                process.StandardOutput.ReadToEnd();
+                process.StandardError.ReadToEnd();
+                process.WaitForExit();
+
+                if (process.ExitCode == 0)
+                    return null;
+
+                return new Win32Exception(process.ExitCode).Message;
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
         }
 
         

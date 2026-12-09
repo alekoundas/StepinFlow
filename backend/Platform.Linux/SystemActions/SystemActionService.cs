@@ -14,5 +14,15 @@ namespace Platform.Linux.SystemActions
         {
             throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
         }
+
+        public string? ScheduleShutdown(TimeSpan delay)
+        {
+            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
+        }
+
+        public string? CancelShutdown()
+        {
+            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
+        }
     }
 }

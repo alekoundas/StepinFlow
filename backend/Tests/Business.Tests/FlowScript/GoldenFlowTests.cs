@@ -44,7 +44,6 @@ namespace Business.Tests.FlowScript
             [FlowStepTypeEnum.CURSOR_DRAG] = [nameof(FlowStep.CursorButtonType)],
             [FlowStepTypeEnum.SYSTEM_COMMAND] =
             [
-                nameof(FlowStep.ShellType),
                 nameof(FlowStep.ShellWorkingDirectory),
                 nameof(FlowStep.ShellSuccessExitCodes),
                 nameof(FlowStep.ShellResultSource),

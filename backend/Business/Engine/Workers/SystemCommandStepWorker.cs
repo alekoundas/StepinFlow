@@ -14,7 +14,7 @@ using Core.Ports;
 namespace Business.Engine.Workers
 {
     /// <summary>
-    /// Executes the step's command. A non zero exit is a Failure result rather than an error
+    /// Executes the step's command. A non zero exit is a Failure result rather than an error.
     ///
     /// A Launch is started rather than executed: it returns once the program is up instead of waiting
     /// for it to close. With an area, it is the window the program opens - left alone when it is
@@ -77,7 +77,9 @@ namespace Business.Engine.Workers
 
             ExecutionStep result = ExecutionStep.Success();
 
-            if (!commandResult.IsSuccess)
+            if (commandResult.ErrorMessage != null)
+                result = ExecutionStep.Failure(commandResult.ErrorMessage);
+            else if (!commandResult.IsSuccess)
                 result = ExecutionStep.Failure($"Exited with {commandResult.ExitCode}, expected {step.ShellSuccessExitCodes}.");
 
             result.Value = commandResult.ResultValue;

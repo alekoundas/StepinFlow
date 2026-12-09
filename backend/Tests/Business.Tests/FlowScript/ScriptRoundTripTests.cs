@@ -78,7 +78,7 @@ namespace Business.Tests.FlowScript
 
         private const string Named = """
             Launch          <[ Start it ]>   opens <[ App ]>
-            Shell           <[ Read it ]>   READ_CLIPBOARD <[  ]>
+            Shell           <[ Read it ]>   <[ Get-Clipboard ]>
             Check Value     <[ Has it ]>   <[ {{Read it}} ]> is not empty
              Success:
               Notify          <[ got it ]>   with result of <[ Has it ]>

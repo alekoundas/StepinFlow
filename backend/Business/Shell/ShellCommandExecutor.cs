@@ -1,31 +1,52 @@
 using Core.Catalogs;
 using Core.Enums;
 using Core.Helpers;
+using Core.Models.Business;
 using Core.Models.Dtos;
+using Core.Ports;
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
+using System.Net.NetworkInformation;
 
 namespace Business.Shell
 {
+    /// <summary>
+    /// Custom is executed in the system's shell. Every other mode is done here, through the port
+    /// that does it on each system, and exits 0 when it did what it says and 1 when not.
+    /// </summary>
     public sealed class ShellCommandExecutor : IShellCommandExecutor
     {
+        // Ping's own, for a step that waits for ever.
+        private const int PING_TIMEOUT_MILLISECONDS = 5000;
+
+        private readonly IShellService _shellService;
+        private readonly IProcessService _processService;
+        private readonly ISystemActionService _systemActionService;
+
+        public ShellCommandExecutor(IShellService shellService, IProcessService processService, ISystemActionService systemActionService)
+        {
+            _shellService = shellService;
+            _processService = processService;
+            _systemActionService = systemActionService;
+        }
+
         public async Task<ShellCommandResultDto> ExecuteAsync(ShellCommandRequest request, CancellationToken ct = default)
         {
             // A command is waited for until its program closes, which an application never does on its own.
             if (request.Mode == ShellCommandModeEnum.LAUNCH_APP)
                 return new ShellCommandResultDto { ErrorMessage = "A launch is started by its step, not executed as a command." };
 
-            // Find command.
-            string command = ShellCommandModeCatalog.Resolve(request.Mode, request.Value);
+            ShellCommandModeDto mode = ShellCommandModeCatalog.Get(request.Mode);
+            ShellCommandResultDto result = new ShellCommandResultDto { ResolvedCommand = ShellCommandModeCatalog.Describe(request.Mode, request.Value) };
 
-            ShellCommandResultDto result = new ShellCommandResultDto { ResolvedCommand = command };
-
-            if (string.IsNullOrWhiteSpace(command))
-            {
+            // The validator's words for the same mistake, for a step tested from its form.
+            if (string.IsNullOrWhiteSpace(request.Value) && request.Mode == ShellCommandModeEnum.CUSTOM)
                 result.ErrorMessage = "There is no command to execute.";
+            else if (string.IsNullOrWhiteSpace(request.Value) && mode.HasParameter)
+                result.ErrorMessage = $"\"{mode.Label}\" needs a {mode.ParameterLabel.ToLowerInvariant()}.";
+
+            if (result.ErrorMessage != null)
                 return result;
-            }
 
             // Start timeout timer.
             using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -34,10 +55,13 @@ namespace Business.Shell
 
             Stopwatch stopwatch = Stopwatch.StartNew();
 
-            // Actual execution.
             try
             {
-                await ExecuteProcessAsync(request, command, result, timeoutSource.Token);
+                ShellOutput output = await ExecuteModeAsync(request, timeoutSource.Token);
+
+                result.ExitCode = output.ExitCode;
+                result.StandardOutput = output.StandardOutput;
+                result.StandardError = output.StandardError;
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
@@ -65,69 +89,89 @@ namespace Business.Shell
         // Private methods
         // ================================================================
 
-        private static async Task ExecuteProcessAsync(ShellCommandRequest request, string command, ShellCommandResultDto result, CancellationToken ct)
+        private async Task<ShellOutput> ExecuteModeAsync(ShellCommandRequest request, CancellationToken ct)
         {
-            using Process process = new Process { StartInfo = BuildStartInfo(request, command) };
-            process.Start();
+            switch (request.Mode)
+            {
+                case ShellCommandModeEnum.KILL_PROCESS:
+                    return KillProcess(request.Value.Trim());
 
-            // Read before waiting.
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(ct);
-            Task<string> stderr = process.StandardError.ReadToEndAsync(ct);
+                case ShellCommandModeEnum.IS_PROCESS_RUNNING:
+                    return IsProcessRunning(request.Value.Trim());
+
+                case ShellCommandModeEnum.CHECK_INTERNET:
+                    return await CheckInternetAsync(request.Value.Trim(), request.TimeoutMilliseconds, ct);
+
+                case ShellCommandModeEnum.SHUTDOWN_IN:
+                    return ShutDownIn(request.Value.Trim());
+
+                case ShellCommandModeEnum.CANCEL_SHUTDOWN:
+                    return Outcome(_systemActionService.CancelShutdown());
+
+                case ShellCommandModeEnum.CUSTOM:
+                    return await _shellService.ExecuteAsync(request.Value, request.WorkingDirectory, ct);
+
+                default:
+                    throw new NotSupportedException($"{request.Mode} is not executed as a command.");
+            }
+        }
+
+        // Fails when there is nothing of the name to end, as taskkill did.
+        private ShellOutput KillProcess(string name)
+        {
+            if (!_processService.IsRunning(name))
+                return new ShellOutput(1, string.Empty, $"No process named {name} is running.");
+
+            return Outcome(_processService.KillAll(name));
+        }
+
+        private ShellOutput IsProcessRunning(string name)
+        {
+            if (_processService.IsRunning(name))
+                return new ShellOutput(0, string.Empty, string.Empty);
+
+            return new ShellOutput(1, string.Empty, $"No process named {name} is running.");
+        }
+
+        // Only the host's own answer counts. ping.exe passes on a router saying the host is unreachable.
+        private static async Task<ShellOutput> CheckInternetAsync(string host, int timeoutMilliseconds, CancellationToken ct)
+        {
+            int timeout = PING_TIMEOUT_MILLISECONDS;
+            if (timeoutMilliseconds > 0)
+                timeout = timeoutMilliseconds;
 
             try
             {
-                await process.WaitForExitAsync(ct);
+                using Ping ping = new Ping();
+                PingReply reply = await ping.SendPingAsync(host, TimeSpan.FromMilliseconds(timeout), cancellationToken: ct);
+
+                if (reply.Status == IPStatus.Success)
+                    return new ShellOutput(0, string.Empty, string.Empty);
+
+                return new ShellOutput(1, string.Empty, $"{host} did not answer: {reply.Status}.");
             }
-            catch (OperationCanceledException)
+            catch (PingException ex)
             {
-                // The tree, not just the shell: cmd /c leaves whatever it launched behind.
-                if (!process.HasExited)
-                    process.Kill(entireProcessTree: true);
-                throw;
+                // A name that does not resolve, mostly.
+                return new ShellOutput(1, string.Empty, $"{host} could not be reached: {ex.InnerException?.Message ?? ex.Message}");
             }
-
-            result.ExitCode = process.ExitCode;
-
-            result.StandardOutput = (await stdout).TrimEnd('\r', '\n');
-            result.StandardError = (await stderr).TrimEnd('\r', '\n');
         }
 
-        private static ProcessStartInfo BuildStartInfo(ShellCommandRequest request, string command)
+        private ShellOutput ShutDownIn(string value)
         {
-            // cmd writes in the console's OEM code page, PowerShell 5.1 follows the console too.
-            // Reading it as UTF-8 turns anything non ASCII into noise, which then silently fails
-            // every text comparison downstream.
-            Encoding encoding = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds))
+                throw new FormatException($"\"{value}\" is not a whole number of seconds.");
 
-            ProcessStartInfo startInfo = new ProcessStartInfo
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                StandardOutputEncoding = encoding,
-                StandardErrorEncoding = encoding,
-            };
+            return Outcome(_systemActionService.ScheduleShutdown(TimeSpan.FromSeconds(seconds)));
+        }
 
-            if (!string.IsNullOrWhiteSpace(request.WorkingDirectory))
-                startInfo.WorkingDirectory = request.WorkingDirectory;
+        // A port's answer: null when it was done, else why not.
+        private static ShellOutput Outcome(string? notDone)
+        {
+            if (notDone != null)
+                return new ShellOutput(1, string.Empty, notDone);
 
-            if (request.ShellType == ShellTypeEnum.POWERSHELL)
-            {
-                startInfo.FileName = "powershell.exe";
-                startInfo.ArgumentList.Add("-NoProfile");
-                startInfo.ArgumentList.Add("-NonInteractive");
-                startInfo.ArgumentList.Add("-Command");
-                startInfo.ArgumentList.Add(command);
-            }
-            else
-            {
-                startInfo.FileName = "cmd.exe";
-                startInfo.ArgumentList.Add("/c");
-                startInfo.ArgumentList.Add(command);
-            }
-
-            return startInfo;
+            return new ShellOutput(0, string.Empty, string.Empty);
         }
 
         private static bool IsSuccessExitCode(string successExitCodes, int exitCode)

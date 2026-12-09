@@ -35,7 +35,6 @@ namespace DataAccess.Tests
                 .Where(x => x.Id == id)
                 .Select(x => new FlowStep
                 {
-                    ShellType = x.ShellType,
                     ShellCommandMode = x.ShellCommandMode,
                     ShellCommandValue = x.ShellCommandValue,
                     ShellWorkingDirectory = x.ShellWorkingDirectory,
@@ -45,8 +44,14 @@ namespace DataAccess.Tests
                 })
                 .Single();
 
+            // As SQL: the model no longer has the shell, which CommandsThroughPowerShell drops.
+            db.Database
+                .SqlQueryRaw<string>("SELECT ShellType AS Value FROM FlowSteps WHERE Id = {0}", id)
+                .AsEnumerable()
+                .Single()
+                .ShouldBe("POWERSHELL");
+
             step.ShouldSatisfyAllConditions(
-                x => x.ShellType.ShouldBe(ShellTypeEnum.POWERSHELL),
                 x => x.ShellCommandMode.ShouldBe(ShellCommandModeEnum.KILL_PROCESS),
                 x => x.ShellCommandValue.ShouldBe("chrome.exe"),
                 x => x.ShellWorkingDirectory.ShouldBe(@"C:\app"),
