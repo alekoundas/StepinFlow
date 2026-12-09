@@ -51,22 +51,19 @@ using Platform.Shared.Input;
 using Platform.Shared.Ocr;
 using Platform.Shared.Vision;
 
-using Platform.Windows.Input;
-using Platform.Windows.Native;
-using Platform.Windows.Accessibility;
-using Platform.Windows.Screen;
-using Platform.Windows.SystemActions;
-using Platform.Windows.Windowing;
-
 namespace App
 {
     internal sealed class Program
     {
         public static async Task Main(string[] args)
         {
-            // First thing, before any coordinate API: without it Windows virtualizes every rect
-            // to 96 DPI and nothing matches the capture buffers or the input hook.
-            ScreenMetrics.EnablePerMonitorDpiAwareness();
+#if WINDOWS
+            // DPI aware! without it Windows virtualizes every rect to 96.
+            Platform.Windows.Native.ScreenMetrics.EnablePerMonitorDpiAwareness();
+#endif
+
+            // Linux only, before anything writes to the data folder.
+            PathHelper.MakeAppDataPathPrivate();
 
             HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
@@ -84,21 +81,16 @@ namespace App
             // TimeProvider offers an abstraction over the DateTime.UtcNow. That means the methods are easy to unit test.
             builder.Services.AddSingleton(TimeProvider.System);
 
-            // Ports
+            // Platform ports
             builder.Services.AddSingleton<IOpenCvService, OpenCvService>();
-            builder.Services.AddSingleton<IMouseService, MouseService>();
-            builder.Services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
             builder.Services.AddSingleton<IInputRecordService, InputRecordService>();
-            builder.Services.AddSingleton<IScreenshotService, ScreenshotService>();
-            builder.Services.AddSingleton<IScreenService, ScreenService>();
-            builder.Services.AddSingleton<IWindowService, WindowService>();
-            builder.Services.AddSingleton<ISystemActionService, SystemActionService>();
-            builder.Services.AddSingleton<IProcessService, ProcessService>();
-            // The folders a service works in are given here, so a test can give folders of its own.
-            builder.Services.AddSingleton<IOcrService>(x => new PaddleOcrService(PathHelper.GetAiModelsPath(), PathHelper.GetOcrReadersPath()));
-            builder.Services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
-            builder.Services.AddSingleton<IBrowserTabService, BrowserTabService>();
-            builder.Services.AddSingleton<IWindowsGraphicsCaptureService, WindowsGraphicsCaptureService>();
+            builder.Services.AddSingleton<IOcrService>(x => new PaddleOcrService(PathHelper.GetAiModelsPath(), PathHelper.GetOcrReadersPath())); // The folders are given here, so a test can give folders of its own.
+
+#if WINDOWS
+            PlatformWindowsRegistration.Register(builder.Services);
+#else
+            PlatformLinuxRegistration.Register(builder.Services);
+#endif
 
             // Services
             builder.Services.AddSingleton<BrowserTabFinder>();
@@ -377,7 +369,9 @@ namespace App
             builder.Services.AddHostedService<HostedBroadcastPipeListener>();  // Events to Electron.
             builder.Services.AddHostedService<HostedGitRepositoryService>();   // The repository folder, kept a copy of the flows.
             builder.Services.AddHostedService<HostedAiDocumentIndexService>(); // The help docs, embedded once.
-            builder.Services.AddHostedService<HostedSharpHookService>();       // The global input hook: hotkeys and recording.
+            // Windows only for now: on Linux SharpHook reads X11, which hears XWayland's windows alone, until phase 16.2's hook.
+            if (OperatingSystem.IsWindows())
+                builder.Services.AddHostedService<HostedSharpHookService>(); // The global input hook: hotkeys and recording.
 
 
             IHost app = builder.Build();
