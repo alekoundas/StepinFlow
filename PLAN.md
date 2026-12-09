@@ -741,15 +741,21 @@ Then:
       `StepinFlow.app@gmail.com`, and electron-builder wants `homepage` on Linux (*unchecked*):
       the GitHub repository's page.
 - [ ] **What the deb and rpm depend on.** electron-builder lists Electron's own libraries. The
-      backend adds ICU, OpenSSL, PipeWire, `libwayland-client`, libinput and libxkbcommon, and
-      XWayland to be safe (`xwayland`, `xorg-x11-server-Xwayland`), though GNOME and KDE ship
-      with it. Ubuntu names ICU by its version (`libicu74`), so the deb lists several.
+      backend adds ICU, OpenSSL, PipeWire, `libwayland-client`, libinput, libxkbcommon, libgomp
+      for USearch (`libgomp1`, `libgomp`) and libXt for SharpHook's X11 libraries (`libxt6`,
+      `libXt`), and XWayland to be safe (`xwayland`, `xorg-x11-server-Xwayland`), though GNOME and
+      KDE ship with it. Ubuntu names ICU by its version (`libicu74`), so the deb lists several.
+      WSL's minimal Ubuntu 24.04 lacks libgomp, libinput and libXt (2026-12-09); without libgomp,
+      the documentation index is not built. The `ldd` check cannot see that, as GitHub's runner
+      has gcc, which brings libgomp; its package list shows no libinput, so the check may fail
+      there on SharpHook's libraries.
 - [ ] **The AppImage** is for systems that cannot install a deb or rpm: SteamOS, whose desktop mode
       is Plasma on Wayland, and Bazzite and Fedora Atomic, short of rebuilding their image. It gets
       the GNOME extension from extensions.gnome.org and registers its application id with the
       portal itself, as no desktop file starts it. It has to start on a plain Ubuntu 24.04, which
       lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam Deck's `deck` user
-      has no password until one is set, which the recording opt-in asks for.
+      has no password until one is set, which the recording opt-in asks for. It carries libgomp,
+      which a minimal Ubuntu lacks.
 - [ ] **The sandbox on Ubuntu 24.04 and later.** AppArmor refuses the unprivileged user namespaces
       Electron's sandbox needs. The deb installs a profile allowing `userns`, as Ubuntu ships for VS
       Code, Slack and Signal; the AppImage starts with `--no-sandbox`, said in its notes.
