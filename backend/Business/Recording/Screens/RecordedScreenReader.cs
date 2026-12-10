@@ -31,12 +31,12 @@ namespace Business.Recording.Screens
         private static readonly RecordedActionKindEnum[] POINTED = [RecordedActionKindEnum.CLICK, RecordedActionKindEnum.DRAG, RecordedActionKindEnum.CHECK];
 
         private readonly IOcrService _ocrService;
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
 
-        public RecordedScreenReader(IOcrService ocrService, IScreenshotService screenshotService)
+        public RecordedScreenReader(IOcrService ocrService, IImageCodecService imageCodecService)
         {
             _ocrService = ocrService;
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
         }
 
 
@@ -72,7 +72,7 @@ namespace Business.Recording.Screens
 
                 RecordedActionDto action = pressed[done];
                 RecordedPress press = pressOf(action.ScreenshotIndex!.Value)!;
-                List<ScreenLine> lines = await ReadLinesAsync(_screenshotService.Decode(press.Screenshot), press.Dpi, screens, read, ct);
+                List<ScreenLine> lines = await ReadLinesAsync(_imageCodecService.Decode(press.Screenshot), press.Dpi, screens, read, ct);
 
                 string under = LineUnder(action, press, lines, elements);
                 if (under.Length > 0)

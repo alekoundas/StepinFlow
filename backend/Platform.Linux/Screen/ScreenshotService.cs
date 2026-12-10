@@ -7,8 +7,7 @@ using System.Drawing;
 namespace Platform.Linux.Screen
 {
     /// <summary>
-    /// Stands in until phase 16.1 takes screenshots through the ScreenCast portal, and encodes
-    /// with OpenCV in Platform.Shared: refuses all of it.
+    /// Stands in until phase 16.1 takes screenshots through the ScreenCast portal: refuses all of it.
     /// </summary>
     public sealed class ScreenshotService : IScreenshotService
     {
@@ -20,16 +19,6 @@ namespace Platform.Linux.Screen
         }
 
         public RawImage CaptureRaw(Rectangle rect)
-        {
-            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
-        }
-
-        public byte[] Encode(RawImage image, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
-        }
-
-        public RawImage Decode(byte[] encoded)
         {
             throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
         }

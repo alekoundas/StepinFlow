@@ -46,7 +46,7 @@ namespace Business.Recording.Screens
         private readonly IAiClientFactory _clientFactory;
         private readonly IAiProviderService _providerService;
         private readonly IOllamaService _ollamaService;
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly IOpenCvService _openCvService;
         private readonly ILogger<RecordingScreenDescriber> _logger;
 
@@ -54,14 +54,14 @@ namespace Business.Recording.Screens
             IAiClientFactory clientFactory,
             IAiProviderService providerService,
             IOllamaService ollamaService,
-            IScreenshotService screenshotService,
+            IImageCodecService imageCodecService,
             IOpenCvService openCvService,
             ILogger<RecordingScreenDescriber> logger)
         {
             _clientFactory = clientFactory;
             _providerService = providerService;
             _ollamaService = ollamaService;
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
             _openCvService = openCvService;
             _logger = logger;
         }
@@ -224,13 +224,13 @@ namespace Business.Recording.Screens
 
         private byte[] Enlarged(byte[] cutout)
         {
-            RawImage image = _screenshotService.Decode(cutout);
+            RawImage image = _imageCodecService.Decode(cutout);
             int shorter = Math.Min(image.Width, image.Height);
             if (shorter <= 0 || shorter >= MINIMUM_CUTOUT_EDGE)
                 return cutout;
 
             int factor = Math.Min(MAXIMUM_ENLARGEMENT, (MINIMUM_CUTOUT_EDGE + shorter - 1) / shorter);
-            return _screenshotService.Encode(RawImageHelper.Enlarge(image, factor), ScreenshotFormatEnum.PNG, 100);
+            return _imageCodecService.Encode(RawImageHelper.Enlarge(image, factor), ScreenshotFormatEnum.PNG, 100);
         }
 
         // Its first line, without the quotes and the verb a small model adds anyway. Null for nothing.

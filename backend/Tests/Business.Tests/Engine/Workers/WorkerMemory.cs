@@ -9,7 +9,7 @@ namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// The real execution memory, with the flow's steps in it and nothing executed yet. Screenshots
-    /// are not kept, so it never needs the screenshot service.
+    /// are not kept, so it never encodes one.
     /// </summary>
     public static class WorkerMemory
     {
@@ -20,15 +20,15 @@ namespace Business.Tests.Engine.Workers
 
         public static EngineMemory WithInputs(IReadOnlyDictionary<string, string> inputValues, params FlowStep[] steps)
         {
-            EngineMemory memory = new EngineMemory(new FakeScreenshotService(), TimeProvider.System);
+            EngineMemory memory = new EngineMemory(new FakeImageCodecService(), TimeProvider.System);
             memory.Reset(steps.ToDictionary(x => x.Id), inputValues, keepsScreenshots: false);
             return memory;
         }
 
-        /// <summary>An execution keeping images, its screenshots encoded by the service given.</summary>
-        public static EngineMemory KeepingScreenshots(IScreenshotService screenshots, params FlowStep[] steps)
+        /// <summary>An execution keeping images, its screenshots encoded by the codec given.</summary>
+        public static EngineMemory KeepingScreenshots(IImageCodecService codec, params FlowStep[] steps)
         {
-            EngineMemory memory = new EngineMemory(screenshots, TimeProvider.System);
+            EngineMemory memory = new EngineMemory(codec, TimeProvider.System);
             memory.Reset(steps.ToDictionary(x => x.Id), new Dictionary<string, string>(), keepsScreenshots: true);
             return memory;
         }

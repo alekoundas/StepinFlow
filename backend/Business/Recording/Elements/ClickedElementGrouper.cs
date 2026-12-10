@@ -32,12 +32,12 @@ namespace Business.Recording.Elements
         private const int AROUND_PIXELS = 6;
 
         private readonly IOpenCvService _openCvService;
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
 
-        public ClickedElementGrouper(IOpenCvService openCvService, IScreenshotService screenshotService)
+        public ClickedElementGrouper(IOpenCvService openCvService, IImageCodecService imageCodecService)
         {
             _openCvService = openCvService;
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
         }
 
 
@@ -113,7 +113,7 @@ namespace Business.Recording.Elements
             if (press == null)
                 return null;
 
-            RawImage screenshot = _screenshotService.Decode(press.Screenshot);
+            RawImage screenshot = _imageCodecService.Decode(press.Screenshot);
             Rectangle whole = new Rectangle(0, 0, screenshot.Width, screenshot.Height);
 
             int margin = AROUND_PIXELS * press.Dpi / 96;
@@ -127,7 +127,7 @@ namespace Business.Recording.Elements
             ElementPicture picture = new ElementPicture
             {
                 Element = element.Image,
-                Around = _screenshotService.Encode(around, ScreenshotFormatEnum.PNG, 100),
+                Around = _imageCodecService.Encode(around, ScreenshotFormatEnum.PNG, 100),
             };
 
             return new Candidate(element, element.Text.ToUpperInvariant(), picture);

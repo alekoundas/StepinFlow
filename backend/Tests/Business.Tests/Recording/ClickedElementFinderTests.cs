@@ -24,7 +24,7 @@ namespace Business.Tests.Recording
 
         public ClickedElementFinderTests()
         {
-            _finder = new ClickedElementFinder(_locator, _ocr, new FakeScreenshotService());
+            _finder = new ClickedElementFinder(_locator, _ocr, new FakeImageCodecService());
         }
 
         public void Dispose()

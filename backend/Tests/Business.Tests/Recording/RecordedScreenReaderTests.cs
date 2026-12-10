@@ -26,7 +26,7 @@ namespace Business.Tests.Recording
 
         public RecordedScreenReaderTests()
         {
-            _reader = new RecordedScreenReader(_ocr, new FakeScreenshotService());
+            _reader = new RecordedScreenReader(_ocr, new FakeImageCodecService());
         }
 
         private RecordedActionDto Click(int index)

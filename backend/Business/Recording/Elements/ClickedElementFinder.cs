@@ -25,14 +25,14 @@ namespace Business.Recording.Elements
     {
         private readonly IElementLocator _elementLocator;
         private readonly IOcrService _ocrService;
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
 
-        public ClickedElementFinder(IElementLocator elementLocator, IOcrService ocrService, IScreenshotService screenshotService)
+        public ClickedElementFinder(IElementLocator elementLocator, IOcrService ocrService, IImageCodecService imageCodecService)
         {
             _elementLocator = elementLocator;
             _ocrService = ocrService;
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
         }
 
 
@@ -143,7 +143,7 @@ namespace Business.Recording.Elements
 
         private async Task<ClickedElementDto?> FindAtPressAsync(RecordedPress press, int screenX, int screenY, int actionIndex, CancellationToken ct)
         {
-            RawImage image = _screenshotService.Decode(press.Screenshot);
+            RawImage image = _imageCodecService.Decode(press.Screenshot);
             Rectangle whole = new Rectangle(0, 0, image.Width, image.Height);
 
             Point point = new Point(screenX - press.MainAreaBounds.X, screenY - press.MainAreaBounds.Y);
@@ -164,7 +164,7 @@ namespace Business.Recording.Elements
                 Text = text,
                 FoundBy = element.FoundBy,
                 Note = element.Note,
-                Image = _screenshotService.Encode(crop, ScreenshotFormatEnum.PNG, 100),
+                Image = _imageCodecService.Encode(crop, ScreenshotFormatEnum.PNG, 100),
             };
         }
 

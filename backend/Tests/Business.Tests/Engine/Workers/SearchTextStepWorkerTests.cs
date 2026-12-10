@@ -21,6 +21,7 @@ namespace Business.Tests.Engine.Workers
         private static readonly Rectangle Bounds = new Rectangle(100, 200, 800, 600);
 
         private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly FakeOcrService _ocr = new FakeOcrService();
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
 
@@ -90,10 +91,10 @@ namespace Business.Tests.Engine.Workers
             step.TimeoutMilliseconds = 0;
             SearchTextStepWorker worker = new SearchTextStepWorker(_screenshots, _ocr, _resolver, _clock);
 
-            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_screenshots, step), Ct);
+            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_codec, step), Ct);
 
             _ocr.ReadCount.ShouldBe(3);
-            _screenshots.Encoded.Count.ShouldBe(1);
+            _codec.Encoded.Count.ShouldBe(1);
             result.Screenshot.ShouldNotBeNull();
         }
 

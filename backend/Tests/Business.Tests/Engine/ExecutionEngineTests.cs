@@ -40,7 +40,7 @@ namespace Business.Tests.Engine
         private ExecutionEngine Engine()
         {
             FakeAppSettingService settings = new FakeAppSettingService();
-            EngineMemory memory = new EngineMemory(new FakeScreenshotService(), TimeProvider.System);
+            EngineMemory memory = new EngineMemory(new FakeImageCodecService(), TimeProvider.System);
             FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
             ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
 

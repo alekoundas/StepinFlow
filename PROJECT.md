@@ -68,7 +68,7 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 |---|---|---|---|
 | `Core` | `net10.0` | Models, DTOs, enums, ports, pure logic | — |
 | `DataAccess` | `net10.0` | `AppDbContext`, configurations, migrations | Core |
-| `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV, the global hook and simulated input | Core |
+| `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV for matching and encoding, the global hook and simulated input | Core |
 | `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, WinRT, GDI+ | Core |
 | `Platform.Linux` | `net10.0` | What touches the machine the Linux way; stand-ins until the rest of phase 16 | Core |
 | `Business` | `net10.0` | The features: execution, search, the flow script, validation, AI | Core, DataAccess |
@@ -127,6 +127,7 @@ system. `Business` consumes the interface and never sees the implementation.
 
 ```
 Core/Ports/IScreenshotService        →  Platform.Windows/Screen/ScreenshotService
+Core/Ports/IImageCodecService        →  Platform.Shared/Imaging/ImageCodecService
 Core/Ports/IScreenService            →  Platform.Windows/Screen/ScreenService
 Core/Ports/IInputSimulatorService    →  Platform.Shared/Input/InputSimulatorService
 Core/Ports/IInputRecordService       →  Platform.Shared/Input/InputRecordService
@@ -147,7 +148,8 @@ them, its adapters stand in: a question gets an empty answer - no monitors, no w
 at 0,0 - and an action throws `PlatformNotSupportedException`, saying it is not available on Linux
 yet. `ReleaseHeld` does nothing, since the engine calls it after every execution, and the global
 hook is not started. Its `ShellService` is real: a Custom command goes to bash. So is
-`ProcessService.FindProgram`, which looks a program up on the PATH for validation.
+`ProcessService.FindProgram`, which looks a program up on the PATH for validation. PNG and JPEG work
+there already, since encoding is `Platform.Shared`'s (below).
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -203,6 +205,14 @@ What the input services cannot do through SharpHook - read where the cursor is, 
 pixels, and know how far a notch of the wheel scrolls - is `IMouseService`, which `Platform.Windows`
 implements over `NativeCursor` and `NativeWheel`. It is in `Core/Ports` with the rest, since neither
 platform project may reference the other.
+
+**PNG and JPEG encoding is here too**, behind a port of its own, `IImageCodecService`, so a
+screenshot adapter only produces BGRA pixels. Windows' `ScreenshotService` encodes its captures
+through it, as a platform project depends on `Core` alone, and the recorder, the overlay's cut and
+the execution history ask for the codec without a screenshot service. A decode is BGRA whatever the
+PNG holds - grey, colour, alpha, a palette, 16 bits - and a JPEG drops the alpha. PNG keeps OpenCV's
+fast default, about twice GDI+'s size in two thirds of its time; a JPEG's quality means what it did
+with GDI+, within 2% in size.
 
 ### Why this boundary exists
 
@@ -3434,7 +3444,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-1811 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+1822 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and six more that need a live desktop, left out unless asked for. The four in
 `Platform.Linux.Tests` are skipped off Linux.
 
@@ -3447,7 +3457,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 | `Transport.Tests` | 73 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 8 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
 | `Platform.Linux.Tests` | 4 | on Linux alone: a program found on the PATH or by its path, and a Windows path or name found nowhere |
-| `Platform.Shared.Tests` | 70 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, and the match-mode table in §8 on real PNGs in `Assets/` |
+| `Platform.Shared.Tests` | 81 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
 ```bash

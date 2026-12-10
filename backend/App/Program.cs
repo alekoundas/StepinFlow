@@ -47,6 +47,7 @@ using Core.Helpers;
 using Core.Ports;
 
 using Platform.Shared.Git;
+using Platform.Shared.Imaging;
 using Platform.Shared.Input;
 using Platform.Shared.Ocr;
 using Platform.Shared.Vision;
@@ -85,6 +86,7 @@ namespace App
 
             // Platform ports
             builder.Services.AddSingleton<IOpenCvService, OpenCvService>();
+            builder.Services.AddSingleton<IImageCodecService, ImageCodecService>();
             builder.Services.AddSingleton<IInputRecordService, InputRecordService>();
             builder.Services.AddSingleton<IOcrService>(x => new PaddleOcrService(PathHelper.GetAiModelsPath(), PathHelper.GetOcrReadersPath())); // The folders are given here, so a test can give folders of its own.
 

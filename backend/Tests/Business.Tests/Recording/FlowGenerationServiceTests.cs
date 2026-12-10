@@ -55,11 +55,11 @@ namespace Business.Tests.Recording
             _setup = new RecordingSetupService(_dataService, _resolver, _windows, _processes);
 
             FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService);
-            RecordingDraftBuilder draftBuilder = new RecordingDraftBuilder(new FakeScreenshotService());
+            RecordingDraftBuilder draftBuilder = new RecordingDraftBuilder(new FakeImageCodecService());
             ScriptRevisionService revision = new ScriptRevisionService(_models, flowScriptService, NullLogger<ScriptRevisionService>.Instance);
             RecordingWordsService words = new RecordingWordsService(_models, NullLogger<RecordingWordsService>.Instance);
             FlowExampleIndex examples = new FlowExampleIndex(new FakeEmbeddingService());
-            RecordingScreenDescriber describer = new RecordingScreenDescriber(_models, _provider, _ollama, new FakeScreenshotService(), new FakeOpenCvService(), NullLogger<RecordingScreenDescriber>.Instance);
+            RecordingScreenDescriber describer = new RecordingScreenDescriber(_models, _provider, _ollama, new FakeImageCodecService(), new FakeOpenCvService(), NullLogger<RecordingScreenDescriber>.Instance);
             _generation = new FlowGenerationService(flowScriptService, draftBuilder, _dataService, revision, words, examples, _provider, describer);
 
             _resolver.AreasByName["chrome"] = AreaResolution.Ok(new Rectangle(0, 0, 800, 600), new WindowHandle(7));

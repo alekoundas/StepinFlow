@@ -130,7 +130,7 @@ namespace Business.Tests.Recording
             FlowScriptSchema schema = new FlowScriptSchema { Flow = flow };
             schema.Areas.Add(firefox);
 
-            return new RecordingDraftBuilder(new FakeScreenshotService()).Build(schema, _recording, _reviewed, ScreenAt, null, null);
+            return new RecordingDraftBuilder(new FakeImageCodecService()).Build(schema, _recording, _reviewed, ScreenAt, null, null);
         }
 
         private static List<string> SearchNames(RecordingDraft draft)

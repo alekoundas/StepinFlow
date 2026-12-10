@@ -23,25 +23,6 @@ namespace Business.Tests.Fakes
             throw new NotImplementedException();
         }
 
-        // Not a picture: one byte, so a test can tell an encoded image from none.
-        public List<RawImage> Encoded { get; } = new List<RawImage>();
-
-        public byte[] Encode(RawImage image, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            lock (Encoded)
-                Encoded.Add(image);
-
-            return [1];
-        }
-
-        /// <summary>What every decode gives back: a blank image this size.</summary>
-        public Size DecodedSize { get; set; } = new Size(800, 600);
-
-        public RawImage Decode(byte[] encoded)
-        {
-            return new RawImage { Width = DecodedSize.Width, Height = DecodedSize.Height, Stride = DecodedSize.Width * 4, Pixels = new byte[DecodedSize.Width * DecodedSize.Height * 4] };
-        }
-
         public byte[] CaptureVirtualScreen(ScreenshotFormatEnum screenshotFormat, int jpegQuality)
         {
             throw new NotImplementedException();

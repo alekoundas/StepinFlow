@@ -26,7 +26,7 @@ namespace Business.Engine.Memory
     {
         private const int SCREENSHOT_QUALITY = 60;// Enough to see what was on screen
 
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly TimeProvider _timeProvider;
 
         private readonly Dictionary<int, ExecutionStep> _executionStepsById = new Dictionary<int, ExecutionStep>();      // One per step - a loop overwrites its own
@@ -35,9 +35,9 @@ namespace Business.Engine.Memory
         private IReadOnlyDictionary<string, string> _inputValues = new Dictionary<string, string>();
         private bool _keepsScreenshots;
 
-        public EngineMemory(IScreenshotService screenshotService, TimeProvider timeProvider)
+        public EngineMemory(IImageCodecService imageCodecService, TimeProvider timeProvider)
         {
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
             _timeProvider = timeProvider;
         }
 
@@ -130,7 +130,7 @@ namespace Business.Engine.Memory
             if (!_keepsScreenshots || screenshot.IsEmpty)
                 return null;
 
-            byte[] encoded = _screenshotService.Encode(screenshot, ScreenshotFormatEnum.JPEG, SCREENSHOT_QUALITY);
+            byte[] encoded = _imageCodecService.Encode(screenshot, ScreenshotFormatEnum.JPEG, SCREENSHOT_QUALITY);
 
             return new ExecutionScreenshot(encoded, flowStep.Name, _timeProvider.GetLocalNow().DateTime);
         }

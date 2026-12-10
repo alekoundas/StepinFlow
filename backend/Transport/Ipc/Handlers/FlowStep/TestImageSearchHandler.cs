@@ -17,16 +17,16 @@ namespace Transport.Ipc.Handlers
     public class TestImageSearchHandler
     {
         private readonly IAreaPointResolver _areaPointResolver;
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly IImageSearcher _imageSearcher;
 
         public TestImageSearchHandler(
             IAreaPointResolver areaPointResolver,
-            IScreenshotService screenshotService,
+            IImageCodecService imageCodecService,
             IImageSearcher imageSearcher)
         {
             _areaPointResolver = areaPointResolver;
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
             _imageSearcher = imageSearcher;
         }
 
@@ -61,7 +61,7 @@ namespace Transport.Ipc.Handlers
                 // The haystack the search matched against, not a second capture: anything that
                 // moved in between would put the boxes over the wrong pixels, and the picture
                 // would be believed.
-                Screenshot = _screenshotService.Encode(search.Haystack, ScreenshotFormatEnum.JPEG, 80),
+                Screenshot = _imageCodecService.Encode(search.Haystack, ScreenshotFormatEnum.JPEG, 80),
             };
 
             for (int index = 0; index < images.Count; index++)

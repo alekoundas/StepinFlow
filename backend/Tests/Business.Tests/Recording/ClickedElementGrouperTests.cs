@@ -16,14 +16,14 @@ namespace Business.Tests.Recording
     public sealed class ClickedElementGrouperTests
     {
         private readonly FakeOpenCvService _openCv = new FakeOpenCvService();
-        private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly ClickedElementGrouper _grouper;
         private readonly List<RecordedActionDto> _actions = new List<RecordedActionDto>();
         private readonly Dictionary<int, RecordedPress> _presses = new Dictionary<int, RecordedPress>();
 
         public ClickedElementGrouperTests()
         {
-            _grouper = new ClickedElementGrouper(_openCv, _screenshots);
+            _grouper = new ClickedElementGrouper(_openCv, _codec);
         }
 
         private ClickedElementDto Element(int index, int x, int y, string text = "", ElementFoundByEnum foundBy = ElementFoundByEnum.MODEL, int dpi = 96, RecordedActionKindEnum kind = RecordedActionKindEnum.CLICK)
@@ -103,7 +103,7 @@ namespace Business.Tests.Recording
         {
             Group(Element(0, 100, 100, dpi: 192), Element(1, 100, 300, dpi: 192));
 
-            _screenshots.Encoded.Select(x => (x.Width, x.Height)).ShouldBe([(64, 44), (64, 44)]);
+            _codec.Encoded.Select(x => (x.Width, x.Height)).ShouldBe([(64, 44), (64, 44)]);
         }
 
         [Fact]

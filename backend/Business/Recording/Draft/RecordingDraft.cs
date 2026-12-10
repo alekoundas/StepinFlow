@@ -39,7 +39,7 @@ namespace Business.Recording.Draft
 
         private readonly RecordingResultDto _result;
         private readonly Func<int, RecordingScreenDto?> _screenAt;
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly DraftLayout _layout;
 
         private readonly HashSet<string> _names;
@@ -50,12 +50,12 @@ namespace Business.Recording.Draft
 
         private int _actionIndex = -1;
 
-        public RecordingDraft(FlowScriptSchema schema, RecordingResultDto result, Func<int, RecordingScreenDto?> screenAt, IScreenshotService screenshotService, FlowStep? under, int? index)
+        public RecordingDraft(FlowScriptSchema schema, RecordingResultDto result, Func<int, RecordingScreenDto?> screenAt, IImageCodecService imageCodecService, FlowStep? under, int? index)
         {
             Schema = schema;
             _result = result;
             _screenAt = screenAt;
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
             _layout = new DraftLayout(schema, under, index);
 
             MainArea = schema.Areas.FirstOrDefault(x => x.IsMain);
@@ -318,7 +318,7 @@ namespace Business.Recording.Draft
                 return null;
 
             Rectangle rectangle = reviewed.Value;
-            RawImage image = _screenshotService.Decode(screen.Image);
+            RawImage image = _imageCodecService.Decode(screen.Image);
             Rectangle whole = new Rectangle(0, 0, image.Width, image.Height);
             RawImage cut = RawImageHelper.Crop(image, whole, rectangle);
             if (cut.IsEmpty)
@@ -331,7 +331,7 @@ namespace Business.Recording.Draft
             FlowTemplate picture = new FlowTemplate
             {
                 Name = TemplateName(),
-                TemplateImage = _screenshotService.Encode(cut, ScreenshotFormatEnum.PNG, 100),
+                TemplateImage = _imageCodecService.Encode(cut, ScreenshotFormatEnum.PNG, 100),
                 ClickOffsetX = clickX,
                 ClickOffsetY = clickY,
                 AuthoredFlowAreaWidth = screen.Width,

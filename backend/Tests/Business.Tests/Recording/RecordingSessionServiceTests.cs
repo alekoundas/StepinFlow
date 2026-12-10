@@ -33,6 +33,7 @@ namespace Business.Tests.Recording
         private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeInputRecordService _hook = new FakeInputRecordService();
         private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
         private readonly FakeWindowService _windows = new FakeWindowService();
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
@@ -44,10 +45,10 @@ namespace Business.Tests.Recording
 
         public RecordingSessionServiceTests()
         {
-            ClickedElementFinder finder = new ClickedElementFinder(new FakeElementLocator(), new FakeOcrService().Reads("Checkout"), _screenshots);
-            ClickedElementGrouper grouper = new ClickedElementGrouper(new FakeOpenCvService(), _screenshots);
-            RecordedScreenReader screens = new RecordedScreenReader(_ocr, _screenshots);
-            _session = new RecordingSessionService(_hook, _screenshots, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
+            ClickedElementFinder finder = new ClickedElementFinder(new FakeElementLocator(), new FakeOcrService().Reads("Checkout"), _codec);
+            ClickedElementGrouper grouper = new ClickedElementGrouper(new FakeOpenCvService(), _codec);
+            RecordedScreenReader screens = new RecordedScreenReader(_ocr, _codec);
+            _session = new RecordingSessionService(_hook, _screenshots, _codec, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
 
             _resolver.AreasByName["Browser"] = AreaResolution.Ok(BOUNDS, BROWSER_WINDOW, dpi: 120);
             _windows.WindowProcessId = BROWSER;
@@ -267,7 +268,7 @@ namespace Business.Tests.Recording
 
             // The main area, beside what the stop works out from it.
             _screenshots.Captured.ShouldBe([BOUNDS]);
-            _screenshots.Encoded.Select(x => (x.Width, x.Height)).ShouldContain((800, 600));
+            _codec.Encoded.Select(x => (x.Width, x.Height)).ShouldContain((800, 600));
         }
 
         [Fact]

@@ -22,7 +22,7 @@ namespace Business.Tests.Recording
     {
         private static readonly Rectangle MAIN = new Rectangle(100, 50, 800, 600);
 
-        private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly RecordingDraftBuilder _builder;
         private readonly RecordingResultDto _recording = new RecordingResultDto();
         private readonly ReviewedRecordingDto _reviewed = new ReviewedRecordingDto();
@@ -30,7 +30,7 @@ namespace Business.Tests.Recording
 
         public RecordingDraftBuilderTests()
         {
-            _builder = new RecordingDraftBuilder(_screenshots);
+            _builder = new RecordingDraftBuilder(_codec);
         }
 
         private static FlowScriptSchema Flow()
@@ -334,7 +334,7 @@ namespace Business.Tests.Recording
 
             FlowScriptSchema schema = Build();
 
-            _screenshots.Encoded.Select(x => (x.Width, x.Height)).ShouldBe([(60, 30)]);
+            _codec.Encoded.Select(x => (x.Width, x.Height)).ShouldBe([(60, 30)]);
             FlowTemplate template = schema.Steps.Single(x => x.FlowStepType == FlowStepTypeEnum.SEARCH_IMAGE).FlowStepTemplates.ShouldHaveSingleItem().FlowTemplate;
             (template.ClickOffsetX, template.ClickOffsetY).ShouldBe((click.LocationX - MAIN.X - 270, click.LocationY - MAIN.Y - 240));
             (template.AuthoredFlowAreaWidth, template.AuthoredFlowAreaHeight, template.AuthoredDpi).ShouldBe((800, 600, 120));
@@ -355,7 +355,7 @@ namespace Business.Tests.Recording
             List<FlowStepTemplate> links = schema.Steps.SelectMany(x => x.FlowStepTemplates).ToList();
             links.Count.ShouldBe(2);
             links.Select(x => x.FlowTemplate).Distinct().ShouldHaveSingleItem();
-            _screenshots.Encoded.Count.ShouldBe(1);
+            _codec.Encoded.Count.ShouldBe(1);
         }
 
         [Fact]

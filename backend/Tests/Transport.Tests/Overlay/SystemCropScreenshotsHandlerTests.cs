@@ -14,7 +14,7 @@ namespace Transport.Tests.Overlay
         private const int WIDTH = 4;
         private const int HEIGHT = 2;
 
-        private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
 
         private static CancellationToken Ct
         {
@@ -29,7 +29,7 @@ namespace Transport.Tests.Overlay
                 Array.Fill(pixels, (byte)(first + index), index * 4, 4);
 
             byte[] png = [first];
-            _screenshots.Decoded[png] = new RawImage { Width = WIDTH, Height = HEIGHT, Stride = WIDTH * 4, Pixels = pixels };
+            _codec.Decoded[png] = new RawImage { Width = WIDTH, Height = HEIGHT, Stride = WIDTH * 4, Pixels = pixels };
 
             return new ScreenshotMonitorResponseDto { Screenshot = png, X = x, Y = 0, Width = WIDTH, Height = HEIGHT };
         }
@@ -42,7 +42,7 @@ namespace Transport.Tests.Overlay
                 Screenshots = monitors.ToList(),
             };
 
-            return new SystemCropScreenshotsHandler(_screenshots).HandleAsync(request, Ct);
+            return new SystemCropScreenshotsHandler(_codec).HandleAsync(request, Ct);
         }
 
         // A monitor left of the primary, and a selection across the seam between them.

@@ -21,7 +21,7 @@ namespace Business.Tests.Recording
 
         private readonly FakeAiClientFactory _models = new FakeAiClientFactory();
         private readonly FakeOllamaService _ollama = new FakeOllamaService();
-        private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly FakeOpenCvService _openCv = new FakeOpenCvService();
         private readonly RecordingScreenDescriber _describer;
         private readonly RecordingResultDto _recording = new RecordingResultDto();
@@ -31,7 +31,7 @@ namespace Business.Tests.Recording
 
         public RecordingScreenDescriberTests()
         {
-            _describer = new RecordingScreenDescriber(_models, new FakeAiProviderService(), _ollama, _screenshots, _openCv, NullLogger<RecordingScreenDescriber>.Instance);
+            _describer = new RecordingScreenDescriber(_models, new FakeAiProviderService(), _ollama, _codec, _openCv, NullLogger<RecordingScreenDescriber>.Instance);
             _ollama.Capabilities.Add("vision");
 
             // A small model adds the verb and the full stop it was told not to.
@@ -124,11 +124,11 @@ namespace Business.Tests.Recording
         public async Task A_tiny_cutout_is_enlarged_before_it_is_looked_at()
         {
             Click(0, "");
-            _screenshots.DecodedSize = new Size(20, 16);
+            _codec.DecodedSize = new Size(20, 16);
 
             await DescribeAsync();
 
-            RawImage sent = _screenshots.Encoded.ShouldHaveSingleItem();
+            RawImage sent = _codec.Encoded.ShouldHaveSingleItem();
             (sent.Width, sent.Height).ShouldBe((80, 64));
         }
 

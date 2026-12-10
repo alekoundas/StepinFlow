@@ -25,6 +25,7 @@ namespace Business.Tests.Engine.Workers
         private static readonly Rectangle Bounds = new Rectangle(100, 200, 800, 600);
 
         private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly FakeOpenCvService _matcher = new FakeOpenCvService();
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
 
@@ -158,10 +159,10 @@ namespace Business.Tests.Engine.Workers
             step.TimeoutMilliseconds = 3000;
             SearchImageStepWorker worker = new SearchImageStepWorker(new ImageSearcher(_screenshots, _matcher), _resolver, _clock);
 
-            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_screenshots, step), Ct);
+            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_codec, step), Ct);
 
             _matcher.Requests.Count.ShouldBeGreaterThan(1);
-            _screenshots.Encoded.Count.ShouldBe(1);
+            _codec.Encoded.Count.ShouldBe(1);
             result.Screenshot.ShouldNotBeNull();
         }
 
@@ -172,11 +173,11 @@ namespace Business.Tests.Engine.Workers
             FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_FOUND, Template(1, "play", 0.8f));
             SearchImageStepWorker worker = new SearchImageStepWorker(new ImageSearcher(_screenshots, _matcher), _resolver, _clock);
 
-            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_screenshots, step), Ct);
+            ExecutionStep result = await worker.ExecuteAsync(step, WorkerMemory.KeepingScreenshots(_codec, step), Ct);
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
             _screenshots.Captured.Count.ShouldBe(3);
-            _screenshots.Encoded.Count.ShouldBe(1);
+            _codec.Encoded.Count.ShouldBe(1);
         }
 
         [Fact]

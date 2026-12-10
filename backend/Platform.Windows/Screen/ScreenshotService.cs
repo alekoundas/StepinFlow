@@ -13,11 +13,13 @@ namespace Platform.Windows.Screen
     {
         private readonly IWindowsGraphicsCaptureService _windowsGraphicsCaptureService;
         private readonly IWindowService _windowService;
+        private readonly IImageCodecService _imageCodecService;
 
-        public ScreenshotService(IWindowsGraphicsCaptureService windowsGraphicsCaptureService, IWindowService windowService)
+        public ScreenshotService(IWindowsGraphicsCaptureService windowsGraphicsCaptureService, IWindowService windowService, IImageCodecService imageCodecService)
         {
             _windowsGraphicsCaptureService = windowsGraphicsCaptureService;
             _windowService = windowService;
+            _imageCodecService = imageCodecService;
         }
 
 
@@ -26,10 +28,8 @@ namespace Platform.Windows.Screen
         // ================================================================
         public byte[] Capture(Rectangle rect, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
         {
-            using Bitmap bmp = CaptureGraphics(rect, screenshotFormat, jpegQuality);
-
-            byte[] result = Compress(bmp, screenshotFormat, jpegQuality);
-            return result;
+            using Bitmap bmp = CaptureGraphics(rect);
+            return _imageCodecService.Encode(ToRawImage(bmp), screenshotFormat, jpegQuality);
         }
 
         public byte[] CaptureMonitor(string deviceName, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
@@ -39,7 +39,10 @@ namespace Platform.Windows.Screen
             byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(hMon, out int monitorWidth, out int monitorHeight);
 
             if (monitorBytes != null)
-                result = Compress(monitorBytes, monitorWidth, monitorHeight, screenshotFormat, jpegQuality);
+            {
+                RawImage monitor = new RawImage { Pixels = monitorBytes, Width = monitorWidth, Height = monitorHeight, Stride = monitorWidth * 4 };
+                result = _imageCodecService.Encode(monitor, screenshotFormat, jpegQuality);
+            }
 
             return result;
         }
@@ -57,7 +60,10 @@ namespace Platform.Windows.Screen
             byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(hwnd.Value, out int width, out int height);
 
             if (monitorBytes != null)
-                result = Compress(monitorBytes, width, height, screenshotFormat, jpegQuality);
+            {
+                RawImage window = new RawImage { Pixels = monitorBytes, Width = width, Height = height, Stride = width * 4 };
+                result = _imageCodecService.Encode(window, screenshotFormat, jpegQuality);
+            }
 
             return result;
         }
@@ -81,9 +87,9 @@ namespace Platform.Windows.Screen
             // Fallback for machines where per monitor capture is unavailable.
             Console.Error.WriteLine("[Screenshot] Per monitor capture failed, falling back to GDI");
             Rectangle rect = ScreenMetrics.GetVirtualScreenBounds();
-            using Bitmap bmp = CaptureGraphics(rect, screenshotFormat, jpegQuality);
+            using Bitmap bmp = CaptureGraphics(rect);
 
-            return Compress(bmp, screenshotFormat, jpegQuality);
+            return _imageCodecService.Encode(ToRawImage(bmp), screenshotFormat, jpegQuality);
         }
 
 
@@ -112,11 +118,14 @@ namespace Platform.Windows.Screen
                 byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(ScreenMetrics.FindHMonitorById(monitor.DeviceId), out int monitorWidth, out int monitorHeight);
 
                 if (monitorBytes != null)
-                    return Compress(monitorBytes, monitorWidth, monitorHeight, screenshotFormat, jpegQuality);
+                {
+                    RawImage captured = new RawImage { Pixels = monitorBytes, Width = monitorWidth, Height = monitorHeight, Stride = monitorWidth * 4 };
+                    return _imageCodecService.Encode(captured, screenshotFormat, jpegQuality);
+                }
             }
 
-            using Bitmap bmp = CaptureGraphics(bounds, screenshotFormat, jpegQuality);
-            return Compress(bmp, screenshotFormat, jpegQuality);
+            using Bitmap bmp = CaptureGraphics(bounds);
+            return _imageCodecService.Encode(ToRawImage(bmp), screenshotFormat, jpegQuality);
         }
 
 
@@ -189,41 +198,22 @@ namespace Platform.Windows.Screen
             if (capturedCount == 0)
                 return [];
 
-            return Compress(composite, screenshotFormat, jpegQuality);
+            return _imageCodecService.Encode(ToRawImage(composite), screenshotFormat, jpegQuality);
         }
 
         /// <summary>
         /// Pixels with no encode step, for the matcher. LockBits hands back the buffer the bitmap
         /// already owns, so this is one screen copy and one memcpy.
         /// </summary>
-        public byte[] Encode(RawImage image, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            if (image.IsEmpty)
-                return [];
-
-            return Compress(Pack(image), image.Width, image.Height, screenshotFormat, jpegQuality);
-        }
-
         public RawImage CaptureRaw(Rectangle rect)
         {
             if (rect.Width <= 0 || rect.Height <= 0)
                 return new RawImage();
 
-            using Bitmap bmp = CaptureGraphics(rect, ScreenshotFormatEnum.RAW, 100);
+            using Bitmap bmp = CaptureGraphics(rect);
             return ToRawImage(bmp);
         }
 
-        public RawImage Decode(byte[] encoded)
-        {
-            if (encoded.Length == 0)
-                return new RawImage();
-
-            using MemoryStream stream = new MemoryStream(encoded);
-            using Bitmap bmp = new Bitmap(stream);
-            return ToRawImage(bmp);
-        }
-
-        // Locked as 32bpp ARGB whatever the bitmap holds, so a decoded file comes out laid out as a capture does.
         private static RawImage ToRawImage(Bitmap bmp)
         {
             BitmapData data = bmp.LockBits(
@@ -250,7 +240,7 @@ namespace Platform.Windows.Screen
             }
         }
 
-        private static Bitmap CaptureGraphics(Rectangle rect, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
+        private static Bitmap CaptureGraphics(Rectangle rect)
         {
             Bitmap bmp = new Bitmap(rect.Width, rect.Height, PixelFormat.Format32bppArgb);
             using Graphics graphics = Graphics.FromImage(bmp);
@@ -262,82 +252,6 @@ namespace Platform.Windows.Screen
 
             graphics.CopyFromScreen(rect.X, rect.Y, 0, 0, rect.Size, CopyPixelOperation.SourceCopy);
             return bmp;
-        }
-
-        private static byte[] Compress(Bitmap bmp, ScreenshotFormatEnum format, int jpegQuality)
-        {
-            if (format == ScreenshotFormatEnum.RAW)
-                throw new NotSupportedException(
-                    "RAW is not an encoded format. Use CaptureRaw to get pixels, or ask for PNG or JPEG.");
-
-            int pixelCount = bmp.Width * bmp.Height;
-            int initialCapacity = format == ScreenshotFormatEnum.JPEG
-                ? pixelCount / 4   // JPEG: ~2 bits/pixel → /4 bytes is generous
-                : pixelCount / 2;  // PNG:  harder to predict, raw/2 is a safe over-estimate
-            using MemoryStream ms = new MemoryStream(initialCapacity);
-
-
-            if (format == ScreenshotFormatEnum.PNG)
-            {
-                bmp.Save(ms, ImageFormat.Png);
-            }
-            else
-            {
-                ImageCodecInfo codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-                EncoderParameters ep = new EncoderParameters(1)
-                {
-                    Param = { [0] = new EncoderParameter(Encoder.Quality, (long)jpegQuality) }
-                };
-                bmp.Save(ms, codec, ep);
-            }
-
-            return ms.ToArray();
-        }
-
-        /// <summary>A capture row can be padded, and the bitmap wrapper below expects rows back to back.</summary>
-        private static byte[] Pack(RawImage image)
-        {
-            int rowBytes = image.Width * 4;
-            if (image.Stride == rowBytes)
-                return image.Pixels;
-
-            byte[] packed = new byte[rowBytes * image.Height];
-            for (int row = 0; row < image.Height; row++)
-                Buffer.BlockCopy(image.Pixels, row * image.Stride, packed, row * rowBytes, rowBytes);
-
-            return packed;
-        }
-
-        private static byte[] Compress(byte[] bgra, int width, int height, ScreenshotFormatEnum format, int jpegQuality)
-        {
-            if (format == ScreenshotFormatEnum.RAW)
-                throw new NotSupportedException("RAW is not an encoded format. Use CaptureRaw to get pixels, or ask for PNG or JPEG.");
-
-            GCHandle pin = GCHandle.Alloc(bgra, GCHandleType.Pinned);
-            try
-            {
-                using Bitmap bmp = new Bitmap(width, height, width * 4, PixelFormat.Format32bppArgb, pin.AddrOfPinnedObject());
-                using MemoryStream ms = new MemoryStream(bgra.Length / 3); // good initial size
-
-                if (format == ScreenshotFormatEnum.PNG)
-                {
-                    bmp.Save(ms, ImageFormat.Png);
-                }
-                else
-                {
-                    ImageCodecInfo codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-                    EncoderParameters ep = new EncoderParameters(1)
-                    {
-                        Param = { [0] = new EncoderParameter(Encoder.Quality, jpegQuality) }
-                    };
-                    bmp.Save(ms, codec, ep);
-                }
-                return ms.ToArray();
-            }
-            finally
-            {
-                pin.Free();
-            }
         }
     }
 }

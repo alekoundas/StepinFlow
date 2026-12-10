@@ -601,29 +601,25 @@ a Wayland API wants logical ones.
 
 **Two virtual machines**, one with GNOME and one with KDE (decided 2026-12-09), from 16.1 on: they
 have the portals, PipeWire and the compositors, and their virtual keyboard and mouse are input
-devices the recorder can read. The Steam build may need a real install, since a virtual machine's
-graphics are basic.
+devices the recorder can read. Both of Firestone's versions run in the KDE one.
 
 Marked *spike*: to try on Linux before anything is built on it. Marked *unchecked*: from knowledge,
 not checked against documentation.
 
 ### 16.1. Screenshots, input and windows on GNOME and KDE
 
-Sway, Hyprland and COSMIC wait for 16.3. One *spike* first:
+Sway, Hyprland and COSMIC wait for 16.3.
 
-- [ ] **The reference flow's template images** scored against screenshots of the Linux build, which
-      draws through Vulkan or OpenGL where Windows uses Direct3D. Whether it opens an X11 window
-      matters only for scaling, below; `xeyes` follows the pointer over X11 windows alone. The
-      browser version passed on 2026-12-10 in Firefox on the KDE virtual machine, scored by the
-      app's own `ImageSearcher` against Spectacle's 3588x1958 screenshots of three screens, the
-      Firestone research screen not among them. What holds still scored 0.97 to 0.99 at the
-      computed scale of 2.154, colour 0.1 to 0.5 apart and contrast 1.01 to 1.02. The notification
-      icons on the left pulse, on Windows too: two caught about 9% bigger scored 0.53 and 0.56 at
-      the computed scale and 0.93 at their own, and the forever loop finds them on a later pass.
-      Guardians, the weak one, was not judged: its template is another guardian than the dragon
-      its button shows now.
-
-Then:
+**The reference flow's template images match on Linux**, checked on 2026-12-10 on the KDE virtual
+machine against Spectacle's 3588x1958 screenshots of the browser version in Firefox and of the
+Steam build, which draws through Vulkan or OpenGL where Windows uses Direct3D. The app's own
+`ImageSearcher` scored what holds still 0.96 to 0.99 at the computed scale of 2.154, colour 0.0 to
+0.5 apart and contrast 1.01 to 1.06. Guardians, the weak one, scored 0.79 on the Steam build and
+0.81 on Windows: its icon animates. The notification icons on the left pulse, on Windows too: two
+caught about 9% bigger scored 0.53 and 0.56 at the computed scale and 0.93 at their own, and
+Expedition's 0.96 at contrast 0.90; the forever loop finds them on a later pass. Behind a popup the
+game darkens them, and the colour check refuses them at contrast 0.56 to 0.60, so the flow does not
+click through it. The Firestone research screen was not among the screenshots.
 
 - [ ] **The desktop picks the adapters** once at startup: `XDG_CURRENT_DESKTOP` gives KWin's or
       GNOME's window adapter. An X11 session, or a desktop with neither, gets a plain message on
@@ -654,9 +650,10 @@ Then:
 - [ ] **Losing the portal mid-flow.** Both desktops show while the screen is shared, and the person
       can stop it there (*unchecked*). The session's `Closed` signal then fails the flow with a
       message that says so, rather than leaving it waiting on a screenshot.
-- [ ] **Encoding in `Platform.Shared`.** OpenCV's `ImEncode` and `ImDecode` replace GDI+, so an
-      adapter only produces BGRA; macOS needs that too. PNG decodes the same in any library and JPEG
-      does not, so the reference flow executes on Windows once after the change.
+- [ ] **By hand: the reference flow once encoding is OpenCV's**, built 2026-12-10 (`PROJECT.md` §2,
+      What goes in Platform.Shared). Execute `Firestone.sflw` once on Windows and look at its
+      execution's screenshots: they are OpenCV's JPEGs now, and JPEG differs between libraries where
+      PNG does not.
 - [ ] **Windows through the compositor.** KDE: a KWin script loaded over D-Bus that calls back,
       nothing to install; kdotool's `windowmove` broke on Plasma 6.6, so KWin 6's names are pinned
       and each release is tried. GNOME: a Shell extension of our own - list, activate, move and
@@ -678,11 +675,13 @@ Then:
       start, so a browser may need starting again after the first time, and browsers are a little
       slower while it is on (*unchecked*).
 - [ ] **The same game under other names.** A process is named by its executable, and Unity's Linux
-      executable ends in `.x86_64` by default (*unchecked*), so Firestone's is unlikely to be plain
-      `Firestone`. Matching drops a known ending, `.exe` or `.x86_64`, and falls back on the title
+      executable ends in `.x86_64` by default: Firestone's is `Firestone.x86_64`, checked on
+      2026-12-10. Matching drops a known ending, `.exe` or `.x86_64`, and falls back on the title
       and the window's class: `WM_CLASS`, or a native window's app id, which both compositors
-      report (*unchecked*). `/proc/<pid>/comm` is cut at 15 characters, so a name that long is read
-      from `cmdline`. Steam puts `SteamAppId` in a game's environment (*unchecked*).
+      report (*unchecked*). `/proc/<pid>/comm` is cut at 15 characters, Firestone's to
+      `Firestone.x86_6`, so a name that long is read from the first argument in `cmdline`: Steam's
+      wrappers around a game, the Steam Linux Runtime's container included, carry its path in their
+      later ones. Steam puts `SteamAppId` in a game's environment (*unchecked*).
 - [ ] **Processes and launching.** Kill a process kills whatever the step names, with no list of
       programs it refuses (decided 2026-12-09). Launch offers the installed applications from
       their desktop files - the system's, `~/.local`'s, Flatpak's and Snap's exports - and starts
@@ -710,10 +709,11 @@ Then:
 - [ ] **Template images under fractional scaling.** At 125% or 150% the compositor enlarges an
       XWayland window, so the portal's screenshots of it are soft, StepinFlow's own included, while
       native Wayland windows stay sharp. Template images made on the same PC match, blurred alike;
-      ones made on another PC may not. KDE's "Apply scaling themselves" and GNOME's
-      `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried first.
-      KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476), which a
-      Shape and colour check would refuse.
+      ones made on another PC may not, and Firestone's Steam build is an XWayland window (`xeyes`,
+      2026-12-10) whose template images were made on Windows. KDE's "Apply scaling themselves" and
+      GNOME's `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried
+      first. KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476),
+      which a Shape and colour check would refuse.
 - [ ] **Words in the UI.** The preload says the platform once, and a small map per platform gives
       Super, Win or Cmd; `/usr/bin/app` where Windows shows `C:\Program Files\...`; and bash where
       Windows says PowerShell.

@@ -14,11 +14,11 @@ namespace Transport.Ipc.Handlers
         private const string NOTHING_SELECTED = "Nothing was selected to cut.";
         private const string OFF_THE_SCREENSHOTS = "The selection is not on any of the screenshots it was cut from.";
 
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
 
-        public SystemCropScreenshotsHandler(IScreenshotService screenshotService)
+        public SystemCropScreenshotsHandler(IImageCodecService imageCodecService)
         {
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
         }
 
         /// <summary>
@@ -46,7 +46,7 @@ namespace Transport.Ipc.Handlers
                 if (!bounds.IntersectsWith(region))
                     continue;
 
-                RawImage decoded = _screenshotService.Decode(screenshot.Screenshot);
+                RawImage decoded = _imageCodecService.Decode(screenshot.Screenshot);
                 RawImageHelper.Paste(cut, region, decoded, bounds);
                 isCovered = true;
             }
@@ -54,7 +54,7 @@ namespace Transport.Ipc.Handlers
             if (!isCovered)
                 return Task.FromResult(ResultDto<byte[]>.Failure(OFF_THE_SCREENSHOTS));
 
-            byte[] png = _screenshotService.Encode(cut, ScreenshotFormatEnum.PNG, 100);
+            byte[] png = _imageCodecService.Encode(cut, ScreenshotFormatEnum.PNG, 100);
             return Task.FromResult(ResultDto<byte[]>.Success(png));
         }
     }

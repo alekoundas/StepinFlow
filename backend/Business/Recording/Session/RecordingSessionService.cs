@@ -58,7 +58,7 @@ namespace Business.Recording.Session
         private static readonly TimeSpan FOLD_INTERVAL = TimeSpan.FromMilliseconds(250);
 
         private readonly IInputRecordService _inputRecordService;
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly IAppSettingService _appSettingService;
         private readonly IIpcBroadcastService _broadcastService;
         private readonly IWindowService _windowService;
@@ -93,6 +93,7 @@ namespace Business.Recording.Session
         public RecordingSessionService(
             IInputRecordService inputRecordService,
             IScreenshotService screenshotService,
+            IImageCodecService imageCodecService,
             IAppSettingService appSettingService,
             IIpcBroadcastService broadcastService,
             IWindowService windowService,
@@ -105,7 +106,7 @@ namespace Business.Recording.Session
             TimeProvider timeProvider)
         {
             _inputRecordService = inputRecordService;
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
             _appSettingService = appSettingService;
             _broadcastService = broadcastService;
             _windowService = windowService;
@@ -613,7 +614,7 @@ namespace Business.Recording.Session
         {
             try
             {
-                byte[] encodedMainArea = _screenshotService.Encode(screenshot.Image, ScreenshotFormatEnum.PNG, 100);
+                byte[] encodedMainArea = _imageCodecService.Encode(screenshot.Image, ScreenshotFormatEnum.PNG, 100);
                 _cache.AddPress(new RecordedPress
                 {
                     Index = index,

@@ -20,11 +20,11 @@ namespace Business.Recording.Draft
     /// </summary>
     public sealed class RecordingDraftBuilder : IRecordingDraftBuilder
     {
-        private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
 
-        public RecordingDraftBuilder(IScreenshotService screenshotService)
+        public RecordingDraftBuilder(IImageCodecService imageCodecService)
         {
-            _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
         }
 
 
@@ -40,7 +40,7 @@ namespace Business.Recording.Draft
             FlowStep? under,
             int? index)
         {
-            RecordingDraft draft = new RecordingDraft(flow, recording, screenAt, _screenshotService, under, index);
+            RecordingDraft draft = new RecordingDraft(flow, recording, screenAt, _imageCodecService, under, index);
             Dictionary<int, ReviewedActionDto> reviews = reviewed.Actions.ToDictionary(x => x.ActionIndex);
             HashSet<int> folded = new HashSet<int>();
 
