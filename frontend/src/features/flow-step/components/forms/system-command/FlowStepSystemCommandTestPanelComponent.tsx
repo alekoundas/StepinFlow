@@ -56,6 +56,23 @@ export default function FlowStepSystemCommandTestPanelComponent({ result }: Prop
         text={result.resolvedCommand}
       />
 
+      {/* What a Check Value step gets: "Result comes from" and the pattern, applied. */}
+      {!result.errorMessage && result.resultValue.length > 0 && (
+        <OutputBlock
+          label="Result"
+          text={result.resultValue}
+        />
+      )}
+
+      {!result.errorMessage && result.resultValue.length === 0 && (
+        <LabelComponent
+          text="The result is empty."
+          color="secondary"
+          size="sm"
+          className="mt-3"
+        />
+      )}
+
       {result.standardOutput.length > 0 && (
         <OutputBlock
           label="Output"
