@@ -644,10 +644,13 @@ it needs the screenshots and the monitor list that 16.1 brings.
 - [x] **A command's shell.** bash with UTF-8 on Linux, and `sh` only where bash is missing, since
       Ubuntu's `/bin/sh` is dash, which fails on some commands that work in the person's own
       terminal. PowerShell on Windows, as cmd went. Built 2026-12-10 under Commands and windows,
-      above: `Platform.Linux/Shell/ShellService`, not yet executed on Linux.
-- [ ] **One start under XWayland** (*spike*). A start without `--ozone-platform=x11` starts again
-      with it (`electron/main.ts`); `app.commandLine.appendSwitch` may set it early enough instead,
-      which would save the second start.
+      above: `Platform.Linux/Shell/ShellService`; a Custom step and Check internet worked in WSL the
+      same day.
+- [x] **One start under XWayland** (*spike*, 2026-12-10, Electron 45 in WSL). Two starts stay:
+      Chromium picks the platform before `electron/main.ts` runs, too early for
+      `app.commandLine.appendSwitch`. It also writes its pick onto the command line, so `main.ts`
+      now reads the switch's value; asking whether it was there, as it did, never caught a Wayland
+      start. WSL sets no `XDG_SESSION_TYPE`, so Electron picks X11 there by itself.
 
 Done when the app starts on Ubuntu 24.04 and Fedora, flows can be edited, closing or killing
 Electron ends the backend, and the tests and the `ldd` check pass on a Linux runner.
@@ -754,13 +757,13 @@ Then:
       the GitHub repository's page.
 - [ ] **What the deb and rpm depend on.** electron-builder lists Electron's own libraries. The
       backend adds ICU, OpenSSL, PipeWire, `libwayland-client`, libinput, libxkbcommon, libgomp
-      for USearch (`libgomp1`, `libgomp`) and libXt for SharpHook's X11 libraries (`libxt6`,
-      `libXt`), and XWayland to be safe (`xwayland`, `xorg-x11-server-Xwayland`), though GNOME and
-      KDE ship with it. Ubuntu names ICU by its version (`libicu74`), so the deb lists several.
-      WSL's minimal Ubuntu 24.04 lacks libgomp, libinput and libXt (2026-12-09); without libgomp,
-      the documentation index is not built. The `ldd` check cannot see that, as GitHub's runner
-      has gcc, which brings libgomp; its package list shows no libinput, so the check may fail
-      there on SharpHook's libraries.
+      for USearch (`libgomp1`, `libgomp`) and libXt for SharpHook's X11 libraries (`libxt6t64 |
+      libxt6`, as Ubuntu 24.04 renamed it, and `libXt`), and XWayland to be safe (`xwayland`,
+      `xorg-x11-server-Xwayland`), though GNOME and KDE ship with it. Ubuntu names ICU by its
+      version (`libicu74`), so the deb lists several. WSL's minimal Ubuntu 24.04 lacks libgomp,
+      libinput and libXt (2026-12-09); without libgomp, the documentation index is not built. The
+      `ldd` check cannot see that, as GitHub's runner has gcc, which brings libgomp; it installs
+      libinput and libXt first.
 - [ ] **The AppImage** is for systems that cannot install a deb or rpm: SteamOS, whose desktop mode
       is Plasma on Wayland, and Bazzite and Fedora Atomic, short of rebuilding their image. It gets
       the GNOME extension from extensions.gnome.org and registers its application id with the

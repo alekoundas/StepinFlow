@@ -343,10 +343,12 @@ screenshots are soft: template images made on the same PC match, ones made on an
 **StepinFlow's own windows are the exception.** Electron runs under XWayland
 (`--ozone-platform=x11`), because a native Wayland window cannot place itself over another, stay on
 top, show without taking the focus or read the cursor; the price is a blurred UI at fractional
-scaling. `npm run dev` passes the flag, and a start without it starts again with it
-(`electron/main.ts`), before the single-instance lock, so the copy with the flag is the one that
-takes it; under an AppImage the AppImage file is what starts again. If XWayland ever goes, only
-those few windows change: layer-shell on KDE, the extension on GNOME.
+scaling. `npm run dev` passes the flag, and any other start that Chromium did not put on X11 starts
+again with it (`electron/main.ts`), before the single-instance lock, so the copy with the flag is
+the one that takes it; under an AppImage the AppImage file is what starts again. Chromium picks the
+platform before `main.ts` runs, too early for `app.commandLine.appendSwitch`, and writes its pick
+onto the command line, so `main.ts` reads the switch's value. If XWayland ever goes, only those few
+windows change: layer-shell on KDE, the extension on GNOME.
 
 X11 sessions - Linux Mint's default Cinnamon, Xfce, MATE - are left out until someone asks
 (`TODO.md`). There the port would be close to one-for-one:
@@ -396,8 +398,9 @@ Electron's version for the updater comes from it, and `App.csproj` reads it as
 anything new - a script word an older app cannot read included - and major is something that stops
 working. Two jobs go first, side by side: the backend tests and the type checks on Windows, and on
 Linux the tests `backend.linux.slnf` holds and a publish of the Linux backend, with `ldd` run over
-every `.so` in it, failing on any library not found. The release job waits for both, then builds
-the Windows installer, tags the commit it built, creates the draft release, and has
+every `.so` in it, failing on any library not found. SharpHook needs libinput and libXt, which the
+Linux packages will depend on, so the job installs them first. The release job waits for both,
+then builds the Windows installer, tags the commit it built, creates the draft release, and has
 electron-builder upload to it, with the `latest.yml` that `electron-updater` reads. The draft comes first because electron-builder starts two uploads at once
 and each creates a draft when it finds none, which splits the files between them. The workflow then
 checks the tag has one release holding that file, the installer it names and the installer's

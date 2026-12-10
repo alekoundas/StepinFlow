@@ -96,6 +96,12 @@ jobs:
       - name: Publish for Linux
         run: npm run build:backend
 
+      # SharpHook's libraries need them, and the Linux packages will depend on them.
+      - name: Install libinput and libXt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libinput10 libxt6t64
+
       # A library that needs one the system lacks fails here, on a clean Ubuntu, rather than on
       # someone's PC.
       - name: Check each native library finds what it needs
