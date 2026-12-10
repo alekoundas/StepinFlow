@@ -318,10 +318,11 @@ port. Only the things `Business` calls get an interface.
 
 ### Linux
 
-Linux is for Wayland alone, and under way: `PLAN.md` phase 16. Phase 16.0 builds the app for it,
-with every adapter standing in (Ports and adapters, above); it has not run on Linux yet. The
-desktops most people have dropped X11: GNOME 50 removed its X11 session in March 2026, and Plasma
-6.8 is Wayland-only. XWayland stays, so X11 programs keep working inside a Wayland session.
+Linux is for Wayland alone, and under way: `PLAN.md` phase 16. Since phase 16.0 the app builds and
+starts there, tried on Ubuntu 24.04 and Fedora 45, with bash for a command's shell and every other
+adapter standing in (Ports and adapters, above). The desktops most people have dropped X11: GNOME
+50 removed its X11 session in March 2026, and Plasma 6.8 is Wayland-only. XWayland stays, so X11
+programs keep working inside a Wayland session.
 
 Under **Wayland** a client cannot list or control another client's windows; that is the security
 model, not a missing feature. Each need has its own way, or none:
