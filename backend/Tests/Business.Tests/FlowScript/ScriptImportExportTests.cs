@@ -482,7 +482,7 @@ namespace Business.Tests.FlowScript
             db.DiscordBots.Single().WebhookUrl = "https://discord.example/hook";
             db.SaveChanges();
 
-            FlowValidationResultDto validation = await new FlowValidationService(new FakeOcrService()).ValidateAsync(db, imported.FlowId, Ct);
+            FlowValidationResultDto validation = await new FlowValidationService(new FakeOcrService(), new FakeProcessService()).ValidateAsync(db, imported.FlowId, Ct);
             validation.Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.DISCORD_BOT_NO_WEBHOOK);
         }
 

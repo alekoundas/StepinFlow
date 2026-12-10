@@ -12,7 +12,7 @@ namespace Transport.Tests.Fakes
     {
         public static DataService For(IDbContextFactory<AppDbContext> database)
         {
-            FlowValidationService validation = new FlowValidationService(new FakeOcrService());
+            FlowValidationService validation = new FlowValidationService(new FakeOcrService(), new FakeProcessService());
             FlowChangeQueue changes = new FlowChangeQueue();
 
             return new DataService(

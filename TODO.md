@@ -40,14 +40,12 @@ the history.
       and `.osx.x64`, which go in a macOS platform project. `Platform.Shared.Tests` takes the
       Windows package on Windows and the Linux one on Linux, so its OpenCV tests fail on a Mac until
       then.
-- [ ] **A `Launch` line is this machine's.** Since 2026-10-13 a launch starts through
-      `IProcessService.Launch` - `Process.Start` with shell execute, which is the shell on Windows,
-      `open` on macOS and `xdg-open` on Linux - so starting works on all three. The command text does
-      not carry over: `chrome.exe` is `google-chrome` on Linux and `open -a "Google Chrome"` on
-      macOS, and the recording setup writes the full program file of the window's process
-      (`"C:\Program Files\...\chrome.exe"`), where on macOS the program sits inside an `.app`
-      bundle. Linux launches an installed application by its desktop file (`PLAN.md` phase 16.1),
-      which settles what a launch writes there, not what a flow made on another system carries.
+- [ ] **A `Launch` line on macOS.** A launch starts through `IProcessService.Launch` -
+      `Process.Start` with shell execute, which is `open` on macOS - and a program this machine does
+      not have is a validation error since 2026-12-10 (`LAUNCH_PROGRAM_NOT_FOUND`), fixed by picking
+      the app again. A macOS adapter's `FindProgram` has to know an application by its `.app`
+      bundle, as `open -a "Google Chrome"` does, and picking an app should write the bundle rather
+      than the program inside it, which the recording setup writes now.
 - [ ] **`Close Window` on macOS.** `IWindowService.CloseWindow` posts `WM_CLOSE` and `IsWindowOpen`
       asks `IsWindow` and `IsWindowVisible`, both Windows. macOS presses the window's close button
       through Accessibility, and a tab's close presses Cmd+W there rather than Ctrl+W.

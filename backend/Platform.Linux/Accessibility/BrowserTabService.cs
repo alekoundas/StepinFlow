@@ -5,7 +5,7 @@ using System.Drawing;
 namespace Platform.Linux.Accessibility
 {
     /// <summary>
-    /// Stands in until phase 16.3 reads a browser's tabs through AT-SPI: finds none and refuses to
+    /// Stands in until phase 16.1 reads a browser's tabs through AT-SPI: finds none and refuses to
     /// pick one.
     /// </summary>
     public sealed class BrowserTabService : IBrowserTabService

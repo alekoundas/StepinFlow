@@ -28,6 +28,7 @@ namespace Business.Flows.FlowValidationService.Rules
             IReadOnlyDictionary<int, int> templateCountByStepId,
             IReadOnlyList<FlowArea> areas,
             IReadOnlySet<string> installedReaders,
+            IReadOnlySet<string> missingPrograms,
             IReadOnlyDictionary<int, string> webhooklessBots,
             FlowValidationResultDto result)
         {
@@ -82,7 +83,7 @@ namespace Business.Flows.FlowValidationService.Rules
                         break;
 
                     case FlowStepTypeEnum.SYSTEM_COMMAND:
-                        ValidateCommand(result, step, areasById);
+                        ValidateCommand(result, step, areasById, missingPrograms);
                         break;
 
                     case FlowStepTypeEnum.WAIT:
@@ -333,7 +334,7 @@ namespace Business.Flows.FlowValidationService.Rules
             return condition != ConditionTypeEnum.IS_EMPTY && condition != ConditionTypeEnum.IS_NOT_EMPTY;
         }
 
-        private static void ValidateCommand(FlowValidationResultDto result, FlowStep step, Dictionary<int, FlowArea> areasById)
+        private static void ValidateCommand(FlowValidationResultDto result, FlowStep step, Dictionary<int, FlowArea> areasById, IReadOnlySet<string> missingPrograms)
         {
             if (step.ShellCommandMode == ShellCommandModeEnum.CUSTOM)
             {
@@ -360,7 +361,7 @@ namespace Business.Flows.FlowValidationService.Rules
 
             if (opens != null)
             {
-                ValidateLaunchOf(result, step, opens);
+                ValidateLaunchOf(result, step, opens, missingPrograms);
                 return;
             }
 
@@ -373,9 +374,23 @@ namespace Business.Flows.FlowValidationService.Rules
                     Code = FlowValidationCodeEnum.COMMAND_PARAMETER_MISSING,
                     Message = $"\"{mode.Label}\" needs a {mode.ParameterLabel.ToLowerInvariant()}.",
                 });
+
+            if (step.ShellCommandMode != ShellCommandModeEnum.LAUNCH_APP)
+                return;
+
+            string program = CommandLineHelper.SplitProgram(step.ShellCommandValue, out _);
+            if (missingPrograms.Contains(program))
+                result.Issues.Add(new FlowValidationIssueDto
+                {
+                    FlowStepId = step.Id,
+                    FlowStepName = step.Name,
+                    Severity = ValidationSeverityEnum.ERROR,
+                    Code = FlowValidationCodeEnum.LAUNCH_PROGRAM_NOT_FOUND,
+                    Message = $"This launches {program}, which is not on this machine. Change the {mode.ParameterLabel.ToLowerInvariant()}.",
+                });
         }
 
-        private static void ValidateLaunchOf(FlowValidationResultDto result, FlowStep step, FlowArea opens)
+        private static void ValidateLaunchOf(FlowValidationResultDto result, FlowStep step, FlowArea opens, IReadOnlySet<string> missingPrograms)
         {
             if (string.IsNullOrWhiteSpace(opens.LaunchCommand))
             {
@@ -401,6 +416,17 @@ namespace Business.Flows.FlowValidationService.Rules
                     Severity = ValidationSeverityEnum.ERROR,
                     Code = FlowValidationCodeEnum.LAUNCH_ARGUMENTS_ON_LINK,
                     Message = $"\"{opens.Name}\" is started by a link, and a link takes no arguments. A Steam game's are set in Steam, in its launch options.",
+                });
+
+            string picker = opens.Type == FlowAreaTypeEnum.BROWSER_TAB ? "Browser" : "Application";
+            if (missingPrograms.Contains(program))
+                result.Issues.Add(new FlowValidationIssueDto
+                {
+                    FlowStepId = step.Id,
+                    FlowStepName = step.Name,
+                    Severity = ValidationSeverityEnum.ERROR,
+                    Code = FlowValidationCodeEnum.LAUNCH_PROGRAM_NOT_FOUND,
+                    Message = $"\"{opens.Name}\" is started by {program}, which is not on this machine. On the Areas tab, pick it under {picker} while it is open, or change Started by.",
                 });
         }
     }

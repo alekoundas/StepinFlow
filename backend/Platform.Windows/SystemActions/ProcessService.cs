@@ -1,6 +1,7 @@
 using System.Diagnostics;
 
 using Core.Ports;
+using Microsoft.Win32;
 
 namespace Platform.Windows.SystemActions
 {
@@ -12,6 +13,8 @@ namespace Platform.Windows.SystemActions
     {
         // Each owns the windows of programs other than itself: File Explorer's, and the store apps'.
         private static readonly string[] SharedHosts = ["explorer", "ApplicationFrameHost"];
+
+        private const string APP_PATHS = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\";
 
         public bool Kill(int processId)
         {
@@ -117,6 +120,35 @@ namespace Platform.Windows.SystemActions
             }
         }
 
+        // As the shell looks: the path itself, else each folder on the PATH with each of PATHEXT's
+        // endings, else App Paths, where an installer registers a program it leaves off the PATH.
+        public string? FindProgram(string program)
+        {
+            if (Path.IsPathRooted(program))
+            {
+                if (File.Exists(program) || Directory.Exists(program))
+                    return program;
+
+                return null;
+            }
+
+            string[] endings = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            string[] folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            List<string> names = [program, .. endings.Select(x => program + x)];
+
+            foreach (string folder in folders)
+            {
+                foreach (string name in names)
+                {
+                    string candidate = Path.Combine(folder.Trim('"'), name);
+                    if (File.Exists(candidate))
+                        return candidate;
+                }
+            }
+
+            return FromAppPaths(program);
+        }
+
 
         // ================================================================
         // Private methods
@@ -131,6 +163,32 @@ namespace Platform.Windows.SystemActions
                 return trimmed[..^4];
 
             return trimmed;
+        }
+
+        // The person's own entries, then the machine's in both views, as a 32 bit installer writes
+        // to its own.
+        private static string? FromAppPaths(string program)
+        {
+            string name = program;
+            if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                name += ".exe";
+
+            using RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using RegistryKey machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+            RegistryKey[] roots = [Registry.CurrentUser, machine, machine32];
+
+            foreach (RegistryKey root in roots)
+            {
+                using RegistryKey? key = root.OpenSubKey(APP_PATHS + name);
+                if (key?.GetValue(null) is not string registered)
+                    continue;
+
+                string path = Environment.ExpandEnvironmentVariables(registered).Trim().Trim('"');
+                if (File.Exists(path))
+                    return path;
+            }
+
+            return null;
         }
     }
 }

@@ -48,6 +48,20 @@ namespace Business.Tests.Fakes
             return ExecutablePaths.GetValueOrDefault(processId);
         }
 
+        // The programs this machine lacks, and each one looked for. Any other is where it was asked for.
+        public HashSet<string> MissingPrograms { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public List<string> LookedFor { get; } = new List<string>();
+
+        public string? FindProgram(string program)
+        {
+            LookedFor.Add(program);
+
+            if (MissingPrograms.Contains(program))
+                return null;
+
+            return program;
+        }
+
         // Each launch as "program | arguments", why the next one fails when it should, and what the
         // program does once started - open its window, say.
         public List<string> Launched { get; } = new List<string>();

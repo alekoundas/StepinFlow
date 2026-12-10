@@ -79,9 +79,8 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 something that touches the machine. A command-line runner arrives in phase 12 as a folder beside
 `Ipc/`, not as another project.
 
-Eight test projects sit beside them in `backend/Tests/`, one per production project but
-`Platform.Linux`, whose stand-ins hold nothing to test, plus `Architecture.Tests`, which turns the
-arrows above into test failures - see §15.
+Nine test projects sit beside them in `backend/Tests/`, one per production project, plus
+`Architecture.Tests`, which turns the arrows above into test failures - see §15.
 
 ### Inside Business
 
@@ -147,7 +146,8 @@ place of SharpHook's, which there reaches only XWayland's windows. Until the res
 them, its adapters stand in: a question gets an empty answer - no monitors, no windows, the cursor
 at 0,0 - and an action throws `PlatformNotSupportedException`, saying it is not available on Linux
 yet. `ReleaseHeld` does nothing, since the engine calls it after every execution, and the global
-hook is not started. Its `ShellService` is real: a Custom command goes to bash.
+hook is not started. Its `ShellService` is real: a Custom command goes to bash. So is
+`ProcessService.FindProgram`, which looks a program up on the PATH for validation.
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -1839,7 +1839,12 @@ where a QA test's fresh profile goes. A launch with no area keeps its whole comm
 line in `ShellCommandValue`, `Launch <[ Open the notes ]> <[ notepad.exe notes.txt ]>`: two columns,
 each meaning one thing, rather than one whose meaning turned on the area. The form shows the one that
 applies and empties the other on save. An area started by a link takes no arguments
-(`LAUNCH_ARGUMENTS_ON_LINK`), since Steam passes a game's its own way. Picking an open app fills it in
+(`LAUNCH_ARGUMENTS_ON_LINK`), since Steam passes a game's its own way. A program this machine does
+not have is an error, `LAUNCH_PROGRAM_NOT_FOUND`, since 2026-12-10, so a flow from another PC or
+system says so in the editor rather than at its launch: `IProcessService.FindProgram` looks where
+Launch would - the path itself, each folder on the PATH, and on Windows PATHEXT's endings and App
+Paths, where an installer registers a program it leaves off the PATH - and what a `{{variable}}`, a
+link or a relative path starts is left to the launch. Picking an open app fills it in
 (`Lookup.launchCommand`, `LaunchCommandHelper`): the program file, or `steam://rungameid/<id>` when
 the program sits in a Steam library, the id read from the `appmanifest_<id>.acf` that names its
 folder, since a Steam game's program started on its own restarts through Steam or refuses. A library
@@ -3429,18 +3434,19 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-1795 tests, all passing, in eight projects under `backend/Tests/` - one per production project but
-`Platform.Linux`, plus `Architecture.Tests` - and six more that need a live desktop, left out unless
-asked for.
+1811 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+`Architecture.Tests` - and six more that need a live desktop, left out unless asked for. The four in
+`Platform.Linux.Tests` are skipped off Linux.
 
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 244 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
-| `Business.Tests` | 1281 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
-| `DataAccess.Tests` | 77 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
+| `Business.Tests` | 1308 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `DataAccess.Tests` | 82 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
 | `Transport.Tests` | 73 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
-| `Platform.Windows.Tests` | 1 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
+| `Platform.Windows.Tests` | 8 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
+| `Platform.Linux.Tests` | 4 | on Linux alone: a program found on the PATH or by its path, and a Windows path or name found nowhere |
 | `Platform.Shared.Tests` | 70 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, and the match-mode table in §8 on real PNGs in `Assets/` |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 

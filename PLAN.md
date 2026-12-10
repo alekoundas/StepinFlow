@@ -147,7 +147,7 @@ the Application field, launching an area, and browser tabs.
       left.
 - [ ] **A tab area on macOS and Linux.** macOS has AppleScript for Chrome and Safari - every tab's
       address, and setting the active one - and Linux has AT-SPI, which browsers support unevenly:
-      phase 16.3, below.
+      phase 16.1, below.
 - [ ] Epic's launcher has a link of its own, the way Steam's is found.
 
 ---
@@ -668,6 +668,15 @@ Then:
       review. Both list X11 and native windows together, with each one's frame and inside, so
       Resize Window's inside needs no title bar arithmetic (*unchecked*). `WindowHandle` holds
       GNOME's ids but not KWin's UUIDs, so `Platform.Linux` keeps a table.
+- [ ] **A browser's tabs by AT-SPI**, moved here from 16.3 on 2026-12-10: the browser version's
+      first two steps need its tab, a Launch that finds it or opens it and a Wait For Still Image
+      inside it. Over D-Bus, after `org.a11y.Status.IsEnabled` so that Firefox and Chromium publish
+      their trees: each tab's address, the one in front, bringing one forward and where its page
+      is, as UI Automation gives them on Windows. A native Wayland window does not know where it is
+      on screen, so the page's place in the window is added to the window's, from the compositor
+      (*spike*). The switch is the whole desktop's and some applications read it only as they
+      start, so a browser may need starting again after the first time, and browsers are a little
+      slower while it is on (*unchecked*).
 - [ ] **The same game under other names.** A process is named by its executable, and Unity's Linux
       executable ends in `.x86_64` by default (*unchecked*), so Firestone's is unlikely to be plain
       `Firestone`. Matching drops a known ending, `.exe` or `.x86_64`, and falls back on the title
@@ -677,9 +686,12 @@ Then:
 - [ ] **Processes and launching.** Kill a process kills whatever the step names, with no list of
       programs it refuses (decided 2026-12-09). Launch offers the installed applications from
       their desktop files - the system's, `~/.local`'s, Flatpak's and Snap's exports - and starts
-      the `Exec` line by the Desktop Entry spec, which brings Flatpak and Snap along. Steam's
-      library is found by folder name already; add Flatpak Steam's root,
-      `~/.var/app/com.valvesoftware.Steam`.
+      the `Exec` line by the Desktop Entry spec, which brings Flatpak and Snap along. Picking an
+      open app under Application or Browser fills Started by from its desktop file too, not from
+      the process's program, which for a Snap sits in a folder named by its revision (*unchecked*).
+      That is how a flow made on Windows gets fixed: its Started by is a Windows path, which
+      validation reports (`LAUNCH_PROGRAM_NOT_FOUND`). Steam's library is found by folder name
+      already; add Flatpak Steam's root, `~/.var/app/com.valvesoftware.Steam`.
 - [ ] **The mouse and keys.** Where the cursor is comes from the stream, and a move is the portal's
       absolute one, above. A notch goes to the portal as one discrete step and scrolls KDE's
       `WheelScrollLines` from `kcminputrc`, otherwise 3. A recorded notch is 120 on Linux too, in
@@ -789,13 +801,10 @@ the browser version alike, and Turn off stops it.
 
 ### 16.3. Linux, the rest
 
-- [ ] **What a press landed on, and a browser's tabs, by AT-SPI** over D-Bus, after
-      `org.a11y.Status.IsEnabled` so that GTK, Qt and Chromium publish their trees. A native
-      Wayland window does not know where it is on screen, so asking at a screen point works for
-      XWayland windows alone; for the rest the point goes in window coordinates, from the
-      compositor's window position (*spike*). The switch is the whole desktop's and some
-      applications read it only as they start, so a browser may need starting again after the
-      first time, and browsers are a little slower while it is on (*unchecked*).
+- [ ] **What a press landed on, by AT-SPI**, over the connection 16.1 opens for a browser's tabs,
+      whose switch GTK and Qt read too. Asking at a screen point works for XWayland windows alone;
+      for the rest the point goes in window coordinates, from the compositor's window position, as
+      a tab's page does in 16.1.
 - [ ] **Updates for deb and rpm.** electron-updater has `DebUpdater` and `RpmUpdater`, which install
       through pkexec; `allowUnverifiedLinuxPackages` is true by default, so unsigned packages
       install.

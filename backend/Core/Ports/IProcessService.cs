@@ -26,6 +26,12 @@ namespace Core.Ports
         string? GetExecutablePath(int processId);
 
         /// <summary>
+        /// The file Launch would start for the program: the one its path names, or the first of the
+        /// name on the PATH, and on Windows an App Paths entry too. Null when this machine has none.
+        /// </summary>
+        string? FindProgram(string program);
+
+        /// <summary>
         /// Starts a program, a document or a URL the way the desktop opens one, and returns at once
         /// rather than waiting for it to close. Never throws: null when it started, else why not.
         /// </summary>

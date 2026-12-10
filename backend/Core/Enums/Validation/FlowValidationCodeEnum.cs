@@ -36,6 +36,9 @@ namespace Core.Enums
         COMMAND_PARAMETER_MISSING,
         LAUNCH_ARGUMENTS_ON_LINK,
 
+        /// <summary>A launch's program is not on this machine, as in a flow from another PC or system.</summary>
+        LAUNCH_PROGRAM_NOT_FOUND,
+
         // Windows
         WINDOW_SIZE_MISSING,
 

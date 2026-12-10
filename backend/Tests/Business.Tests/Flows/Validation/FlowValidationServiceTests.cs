@@ -16,6 +16,7 @@ namespace Business.Tests.Flows.Validation
         private readonly Dictionary<int, string> _webhooklessBots = new Dictionary<int, string>();
         private bool _isQaTest;
         private readonly FakeOcrService _ocr = new FakeOcrService();
+        private readonly FakeProcessService _processes = new FakeProcessService();
 
         private FlowStep Add(FlowStepTypeEnum type, string name, FlowStep? parent = null)
         {
@@ -51,10 +52,19 @@ namespace Business.Tests.Flows.Validation
             return Add(type, string.Empty, parent);
         }
 
+        private FlowStep AddLaunch(string name, int? areaId, string commandLine)
+        {
+            FlowStep launch = Add(FlowStepTypeEnum.SYSTEM_COMMAND, name);
+            launch.ShellCommandMode = ShellCommandModeEnum.LAUNCH_APP;
+            launch.FlowAreaId = areaId;
+            launch.ShellCommandValue = commandLine;
+            return launch;
+        }
+
         private FlowValidationResultDto Validate()
         {
             List<string> names = _areas.Select(x => x.Name).Concat(_points.Select(x => x.Name)).Concat(_inputs.Select(x => x.Name)).ToList();
-            return new FlowValidationService(_ocr).Validate(_steps, _templateCounts, _areas.DistinctBy(x => x.Id).ToList(), _points, _inputs, names, _webhooklessBots, _isQaTest);
+            return new FlowValidationService(_ocr, _processes).Validate(_steps, _templateCounts, _areas.DistinctBy(x => x.Id).ToList(), _points, _inputs, names, _webhooklessBots, _isQaTest);
         }
 
         private List<FlowValidationCodeEnum> CodesOn(FlowStep step)
@@ -310,6 +320,41 @@ namespace Business.Tests.Flows.Validation
 
             CodesOn(game).ShouldContain(FlowValidationCodeEnum.LAUNCH_ARGUMENTS_ON_LINK);
             CodesOn(editor).ShouldNotContain(FlowValidationCodeEnum.LAUNCH_ARGUMENTS_ON_LINK);
+        }
+
+        // A flow from another PC or system can name a program this machine does not have: a
+        // Windows path on Linux, say.
+        [Fact]
+        public void A_launch_of_a_program_this_machine_lacks_is_an_error()
+        {
+            _processes.MissingPrograms.Add("C:\\Program Files\\Mozilla Firefox\\firefox.exe");
+            _processes.MissingPrograms.Add("notes.exe");
+            _areas.Add(new FlowArea { Id = 1, Name = "Shop", Type = FlowAreaTypeEnum.BROWSER_TAB, LaunchCommand = "\"C:\\Program Files\\Mozilla Firefox\\firefox.exe\"" });
+            _areas.Add(new FlowArea { Id = 2, Name = "Editor", Type = FlowAreaTypeEnum.APPLICATION, LaunchCommand = "editor.exe" });
+
+            FlowStep shop = AddLaunch("Launch the shop", 1, string.Empty);
+            FlowStep editor = AddLaunch("Launch the editor", 2, string.Empty);
+            FlowStep notes = AddLaunch("Launch the notes", null, "notes.exe today.txt");
+
+            Validate().Issues.Single(x => x.FlowStepId == shop.Id && x.Code == FlowValidationCodeEnum.LAUNCH_PROGRAM_NOT_FOUND)
+                .Message.ShouldBe("\"Shop\" is started by C:\\Program Files\\Mozilla Firefox\\firefox.exe, which is not on this machine. On the Areas tab, pick it under Browser while it is open, or change Started by.");
+            CodesOn(editor).ShouldNotContain(FlowValidationCodeEnum.LAUNCH_PROGRAM_NOT_FOUND);
+            Validate().Issues.Single(x => x.FlowStepId == notes.Id && x.Code == FlowValidationCodeEnum.LAUNCH_PROGRAM_NOT_FOUND)
+                .Message.ShouldBe("This launches notes.exe, which is not on this machine. Change the program and arguments.");
+        }
+
+        [Theory]
+        [InlineData("steam://rungameid/1013320")]
+        [InlineData("ms-settings:display")]
+        [InlineData("{{folder}}\\editor.exe")]
+        [InlineData("tools/editor.exe --safe")]
+        public void A_launch_known_only_when_it_happens_is_not_looked_for(string commandLine)
+        {
+            AddLaunch("Launch it", null, commandLine);
+
+            Validate();
+
+            _processes.LookedFor.ShouldBeEmpty();
         }
 
         // The script writes text between <[ and ]>, so text holding either one could not be exported.

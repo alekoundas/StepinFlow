@@ -48,6 +48,8 @@ What starts is the area's **Started by**, and the step's **Arguments** go after 
 profile and a window size for a QA test, say. An area started by a link, such as a Steam game's,
 takes no arguments (`LAUNCH_ARGUMENTS_ON_LINK`); a Steam game's are set in Steam. A launch with no
 area has a **Program and arguments** of its own instead: a script, a file or a URL, started and left.
+A program this machine does not have is an error (`LAUNCH_PROGRAM_NOT_FOUND`), as a flow made on
+another PC or system can name one; a link, a `{{variable}}` or a relative path is not checked.
 
 There is no "only when it is missing" option, because that is always so.
 

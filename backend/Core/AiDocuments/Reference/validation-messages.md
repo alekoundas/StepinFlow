@@ -71,6 +71,11 @@ opens an area that says nothing about what starts it.
 **LAUNCH_ARGUMENTS_ON_LINK** — a launch gives arguments to an area started by a link, such as a
 Steam game's, which takes none. A Steam game's are set in Steam, in its launch options.
 
+**LAUNCH_PROGRAM_NOT_FOUND** — a launch starts a program this machine does not have, as a flow made
+on another PC or system can: a Windows path on Linux, say. Picking the app under Application, or the
+browser under Browser, while it is open fills in Started by; otherwise change Started by, or the
+program and arguments of a launch with no area.
+
 ## Windows
 
 **AREA_NOT_A_WINDOW** — a window step names an area that is a monitor or a region.

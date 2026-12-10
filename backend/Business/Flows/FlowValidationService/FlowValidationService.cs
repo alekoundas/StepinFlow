@@ -18,10 +18,12 @@ namespace Business.Flows.FlowValidationService
         private const string SECRET_SET = "set";
 
         private readonly IOcrService _ocrService;
+        private readonly IProcessService _processService;
 
-        public FlowValidationService(IOcrService ocrService)
+        public FlowValidationService(IOcrService ocrService, IProcessService processService)
         {
             _ocrService = ocrService;
+            _processService = processService;
         }
 
 
@@ -96,7 +98,7 @@ namespace Business.Flows.FlowValidationService
             Dictionary<int, StepChainNode> byStepId = steps.ToDictionary(x => x.Id, x => new StepChainNode(x.Id, x.ParentFlowStepId, x.FlowStepType, x.Name, x.OrderNumber, x.SearchMode));
             ILookup<int?, FlowStep> childrenByParentId = steps.ToLookup(x => x.ParentFlowStepId);
 
-            FlowStepValidator.Validate(authored, templateCountByStepId, areas, InstalledReaders(authored), webhooklessBots, result);
+            FlowStepValidator.Validate(authored, templateCountByStepId, areas, InstalledReaders(authored), MissingPrograms(authored, areas), webhooklessBots, result);
             FlowStructureValidator.Validate(authored, everyAuthored, byStepId, childrenByParentId, flowNames, result);
             FlowPortabilityValidator.Validate(authored, areas, points, result);
             FlowInputValidator.Validate(authored, inputs, result);
@@ -127,6 +129,48 @@ namespace Business.Flows.FlowValidationService
                 .Where(x => x.IsInstalled)
                 .Select(x => x.Tag)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Looks for the programs, so only when the flow launches one. What a {{variable}}, a link or
+        // a path relative to the folder it starts in launches is only known when it launches.
+        private IReadOnlySet<string> MissingPrograms(IReadOnlyList<FlowStep> steps, IReadOnlyList<FlowArea> areas)
+        {
+            Dictionary<int, FlowArea> areasById = areas.ToDictionary(x => x.Id);
+            HashSet<string> missing = new HashSet<string>();
+
+            foreach (FlowStep step in steps.Where(x => x.FlowStepType == FlowStepTypeEnum.SYSTEM_COMMAND && x.ShellCommandMode == ShellCommandModeEnum.LAUNCH_APP))
+            {
+                string commandLine = step.ShellCommandValue;
+                if (step.FlowAreaId != null && areasById.TryGetValue(step.FlowAreaId.Value, out FlowArea? opens))
+                    commandLine = opens.LaunchCommand;
+
+                string program = CommandLineHelper.SplitProgram(commandLine, out _);
+                if (program.Length == 0 || program.Contains("{{", StringComparison.Ordinal) || IsLink(program) || IsRelative(program))
+                    continue;
+
+                if (_processService.FindProgram(program) == null)
+                    missing.Add(program);
+            }
+
+            return missing;
+        }
+
+        // steam://rungameid/1013320 or ms-settings:display. One letter before the colon is a drive.
+        private static bool IsLink(string program)
+        {
+            int colon = program.IndexOf(':');
+            if (colon < 2 || !char.IsAsciiLetter(program[0]))
+                return false;
+
+            return program[..colon].All(x => char.IsAsciiLetterOrDigit(x) || x == '+' || x == '-' || x == '.');
+        }
+
+        private static bool IsRelative(string program)
+        {
+            if (Path.IsPathRooted(program))
+                return false;
+
+            return program.Contains(Path.DirectorySeparatorChar) || program.Contains(Path.AltDirectorySeparatorChar);
         }
 
         // Where each issue sits, and in the order the tree shows them, the flow's own first. A step
