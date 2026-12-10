@@ -32,10 +32,23 @@ namespace Platform.Windows.Screen
             return _imageCodecService.Encode(ToRawImage(bmp), screenshotFormat, jpegQuality);
         }
 
+        /// <summary>
+        /// Pixels with no encode step, for the matcher. LockBits hands back the buffer the bitmap
+        /// already owns, so this is one screen copy and one memcpy.
+        /// </summary>
+        public RawImage CaptureRaw(Rectangle rect)
+        {
+            if (rect.Width <= 0 || rect.Height <= 0)
+                return new RawImage();
+
+            using Bitmap bmp = CaptureGraphics(rect);
+            return ToRawImage(bmp);
+        }
+
         public byte[] CaptureMonitor(string deviceName, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
         {
             byte[] result = [];
-            IntPtr hMon = ScreenMetrics.FindHMonitorById(deviceName);
+            IntPtr hMon = NativeScreenMetrics.FindHMonitorById(deviceName);
             byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(hMon, out int monitorWidth, out int monitorHeight);
 
             if (monitorBytes != null)
@@ -86,7 +99,7 @@ namespace Platform.Windows.Screen
 
             // Fallback for machines where per monitor capture is unavailable.
             Console.Error.WriteLine("[Screenshot] Per monitor capture failed, falling back to GDI");
-            Rectangle rect = ScreenMetrics.GetVirtualScreenBounds();
+            Rectangle rect = NativeScreenMetrics.GetVirtualScreenBounds();
             using Bitmap bmp = CaptureGraphics(rect);
 
             return _imageCodecService.Encode(ToRawImage(bmp), screenshotFormat, jpegQuality);
@@ -104,7 +117,7 @@ namespace Platform.Windows.Screen
             MonitorInfo? monitor = null;
             if (area.Type == FlowAreaTypeEnum.MONITOR)
             {
-                IReadOnlyList<MonitorInfo> monitors = ScreenMetrics.GetAllMonitors();
+                IReadOnlyList<MonitorInfo> monitors = NativeScreenMetrics.GetAllMonitors();
 
                 // Empty is the primary monitor: the one choice that means the same thing on another PC.
                 if (area.MonitorDeviceName.Length == 0)
@@ -115,7 +128,7 @@ namespace Platform.Windows.Screen
 
             if (monitor != null)
             {
-                byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(ScreenMetrics.FindHMonitorById(monitor.DeviceId), out int monitorWidth, out int monitorHeight);
+                byte[]? monitorBytes = _windowsGraphicsCaptureService.CaptureMonitorRaw(NativeScreenMetrics.FindHMonitorById(monitor.DeviceId), out int monitorWidth, out int monitorHeight);
 
                 if (monitorBytes != null)
                 {
@@ -134,14 +147,12 @@ namespace Platform.Windows.Screen
         // Private helpers
         // ================================================================
 
-        /// <summary>
-        /// Capture every monitor separately and paint the screenshots into one bitmap
-        /// laid out with the monitors' real device pixel positions.
-        /// Returns an empty array when no monitor could be captured.
-        /// </summary>
+        // Capture every monitor separately and paint the screenshots into one bitmap
+        // laid out with the monitors' real device pixel positions.
+        // Returns an empty array when no monitor could be captured.
         private byte[] CaptureVirtualScreenStitched(ScreenshotFormatEnum screenshotFormat, int jpegQuality)
         {
-            List<MonitorInfo> monitors = ScreenMetrics.GetAllMonitors()
+            List<MonitorInfo> monitors = NativeScreenMetrics.GetAllMonitors()
                 .Where(x => x.Bounds.Width > 0 && x.Bounds.Height > 0)
                 .GroupBy(x => x.DeviceId, StringComparer.OrdinalIgnoreCase)
                 .Select(x => x.First())
@@ -150,7 +161,7 @@ namespace Platform.Windows.Screen
             if (monitors.Count == 0)
                 return [];
 
-            Rectangle virtualBounds = ScreenMetrics.GetVirtualScreenBounds();
+            Rectangle virtualBounds = NativeScreenMetrics.GetVirtualScreenBounds();
             if (virtualBounds.Width <= 0 || virtualBounds.Height <= 0)
                 return [];
 
@@ -166,7 +177,7 @@ namespace Platform.Windows.Screen
 
             foreach (MonitorInfo monitor in monitors)
             {
-                byte[]? bgra = _windowsGraphicsCaptureService.CaptureMonitorRaw(ScreenMetrics.FindHMonitorById(monitor.DeviceId), out int width, out int height);
+                byte[]? bgra = _windowsGraphicsCaptureService.CaptureMonitorRaw(NativeScreenMetrics.FindHMonitorById(monitor.DeviceId), out int width, out int height);
                 if (bgra == null || width <= 0 || height <= 0)
                 {
                     Console.Error.WriteLine($"[Screenshot] Could not capture monitor {monitor.DeviceId}");
@@ -199,19 +210,6 @@ namespace Platform.Windows.Screen
                 return [];
 
             return _imageCodecService.Encode(ToRawImage(composite), screenshotFormat, jpegQuality);
-        }
-
-        /// <summary>
-        /// Pixels with no encode step, for the matcher. LockBits hands back the buffer the bitmap
-        /// already owns, so this is one screen copy and one memcpy.
-        /// </summary>
-        public RawImage CaptureRaw(Rectangle rect)
-        {
-            if (rect.Width <= 0 || rect.Height <= 0)
-                return new RawImage();
-
-            using Bitmap bmp = CaptureGraphics(rect);
-            return ToRawImage(bmp);
         }
 
         private static RawImage ToRawImage(Bitmap bmp)

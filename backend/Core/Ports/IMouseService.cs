@@ -6,9 +6,9 @@ namespace Core.Ports
 
 
     /// <summary>
-    /// What the input services need from the system itself: SharpHook drives keys and buttons the
-    /// same way everywhere, but has no cursor position to read, moves the cursor in DPI virtualized
-    /// coordinates on Windows, and does not know how far a notch of the wheel scrolls.
+    /// What the input services need from the system beyond pressing keys and buttons: where the
+    /// cursor is, a move in physical pixels, and how far a notch of the wheel scrolls.
+    /// SharpHook presses them on Windows.
     /// </summary>
     public interface IMouseService
     {

@@ -60,7 +60,7 @@ namespace Platform.Windows.Screen
 
         public WindowsGraphicsCaptureService()
         {
-            IDirect3DDevice device = Direct3D11Interop.CreateDevice(out _devicePtr, out _contextPtr);
+            IDirect3DDevice device = NativeDirect3D11.CreateDevice(out _devicePtr, out _contextPtr);
             _wrtDevice = device;
         }
 
@@ -203,7 +203,7 @@ namespace Platform.Windows.Screen
 
                 using (capturedFrame)
                 {
-                    return Direct3D11Interop.ReadStagingBytes(capturedFrame.Surface, _devicePtr, _contextPtr, width, height);
+                    return NativeDirect3D11.ReadStagingBytes(capturedFrame.Surface, _devicePtr, _contextPtr, width, height);
                 }
             }
         }

@@ -60,7 +60,7 @@ namespace App
         {
 #if WINDOWS
             // DPI aware! without it Windows virtualizes every rect to 96.
-            Platform.Windows.Native.ScreenMetrics.EnablePerMonitorDpiAwareness();
+            Platform.Windows.Native.NativeScreenMetrics.EnablePerMonitorDpiAwareness();
 #endif
 
             // Linux only, before anything writes to the data folder.

@@ -19,16 +19,17 @@ namespace App.DependencyInjection
     {
         public static void Register(IServiceCollection services)
         {
+            services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IMouseService, MouseService>();
-            services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
-            services.AddSingleton<IScreenshotService, ScreenshotService>();
             services.AddSingleton<IScreenService, ScreenService>();
             services.AddSingleton<IWindowService, WindowService>();
-            services.AddSingleton<ISystemActionService, SystemActionService>();
             services.AddSingleton<IProcessService, ProcessService>();
-            services.AddSingleton<IShellService, ShellService>();
-            services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
+            services.AddSingleton<IScreenshotService, ScreenshotService>();
+            services.AddSingleton<ISystemActionService, SystemActionService>();
+            services.AddSingleton<IScreenSharingService, ScreenSharingService>();
+            services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
+            services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
             services.AddSingleton<IWindowsGraphicsCaptureService, WindowsGraphicsCaptureService>();
         }
     }

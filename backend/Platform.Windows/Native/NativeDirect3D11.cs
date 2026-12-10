@@ -4,7 +4,7 @@ using Windows.Graphics.DirectX.Direct3D11;
 
 namespace Platform.Windows.Native
 {
-    internal static partial class Direct3D11Interop
+    internal static partial class NativeDirect3D11
     {
 
         // ================================================================

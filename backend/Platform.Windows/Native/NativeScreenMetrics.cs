@@ -11,7 +11,7 @@ namespace Platform.Windows.Native
     /// coordinate API. Without it Windows virtualizes every rect to 96 DPI and nothing lines up
     /// with the capture buffers or the low level input hook, both of which are always physical.
     /// </summary>
-    public static partial class ScreenMetrics
+    public static partial class NativeScreenMetrics
     {
         //==================================================
         // P/Invoke Process DPI awareness
