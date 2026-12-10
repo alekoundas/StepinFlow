@@ -138,9 +138,11 @@ async function startApp() {
 
 // Native on Wayland, Electron cannot place the overlay, keep a window on top, show one without the
 // focus or read the cursor, so on Linux StepinFlow runs under XWayland. npm run dev passes the flag,
-// and a start without it starts again with it: before the lock below, which the new one takes. An
-// AppImage's own path goes with this process, so the AppImage file starts instead.
-const needsXWayland = process.platform === "linux" && !app.commandLine.hasSwitch("ozone-platform");
+// and a start on anything else starts again with it: before the lock below, which the new one takes.
+// Chromium picks the platform before this runs, too early for appendSwitch, and writes its pick onto
+// the command line, so the switch's value counts, not its presence. An AppImage's own path goes with
+// this process, so the AppImage file starts instead.
+const needsXWayland = process.platform === "linux" && app.commandLine.getSwitchValue("ozone-platform") !== "x11";
 
 // A second launch leaves before it opens a window or starts a backend, and the open copy comes forward.
 if (needsXWayland) {
