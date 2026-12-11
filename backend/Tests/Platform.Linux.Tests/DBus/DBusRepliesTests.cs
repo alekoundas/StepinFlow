@@ -62,7 +62,6 @@ namespace Platform.Linux.Tests.DBus
             ScreenCastStream stream = DBusReplies.ReadStreams(results).ShouldHaveSingleItem();
 
             stream.NodeId.ShouldBe(41u);
-            stream.Id.ShouldBe("1");
             stream.Position.ShouldBe(new Point(1920, 0));
             stream.Size.ShouldBe(new Size(1280, 720));
         }

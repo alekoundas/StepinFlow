@@ -37,7 +37,7 @@ namespace Platform.Linux.DBus
             return value.GetUInt32();
         }
 
-        /// <summary>Start's streams, a(ua{sv}): each one's node, and the id, position and size the desktop gave.
+        /// <summary>Start's streams, a(ua{sv}): each one's node, and the position and size the desktop gave.
         /// ex on 2 monitor answer:
         /// [
         ///  (41, { "id": "0", "position": (0, 0),    "size": (1920, 1080), "source_type": 1 }),
@@ -64,9 +64,6 @@ namespace Platform.Linux.DBus
 
                     switch (Unwrap(entry.Key).GetString())
                     {
-                        case "id":
-                            stream.Id = property.GetString();
-                            break;
                         case "position":
                             stream.Position = new Point(Unwrap(property.GetItem(0)).GetInt32(), Unwrap(property.GetItem(1)).GetInt32());
                             break;

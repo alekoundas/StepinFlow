@@ -10,9 +10,6 @@ namespace Platform.Linux.Models
         /// <summary>The PipeWire node to receive it from.</summary>
         public uint NodeId { get; set; }
 
-        /// <summary>The desktop's own name for it, kept across restored sessions; empty before ScreenCast version 4.</summary>
-        public string Id { get; set; } = string.Empty;
-
         /// <summary>Where the monitor is in the compositor's logical space; null when the desktop did not say.</summary>
         public Point? Position { get; set; }
 
