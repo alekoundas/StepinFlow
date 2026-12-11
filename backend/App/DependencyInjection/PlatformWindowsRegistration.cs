@@ -1,8 +1,6 @@
 using Core.Ports;
 using Microsoft.Extensions.DependencyInjection;
 
-using Platform.Shared.Input;
-
 using Platform.Windows.Accessibility;
 using Platform.Windows.DesktopAccess;
 using Platform.Windows.Input;

@@ -11,9 +11,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- OpenCV for Windows, no code: OpenCvService, in Platform.Shared, is the same everywhere. -->
+    <!-- OpenCV for Windows (no code)The OpenCvService in Platform.Shared, is the same everywhere. -->
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20260627" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.13" />
+    <PackageReference Include="SharpHook" Version="8.0.3" />
   </ItemGroup>
 
   <ItemGroup>

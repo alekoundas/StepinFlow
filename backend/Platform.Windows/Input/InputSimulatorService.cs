@@ -5,7 +5,7 @@ using SharpHook.Data;
 using SharpHook.Simulation;
 using System.Drawing;
 
-namespace Platform.Shared.Input
+namespace Platform.Windows.Input
 {
     public sealed class InputSimulatorService : IInputSimulatorService, IDisposable
     {

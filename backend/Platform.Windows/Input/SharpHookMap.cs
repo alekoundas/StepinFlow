@@ -2,14 +2,14 @@ using Core.Enums;
 using Core.Enums.Business;
 using SharpHook.Data;
 
-namespace Platform.Shared.Input
+namespace Platform.Windows.Input
 {
-    // This application's vocabulary translated into the input library's, in the one place that is
-    // allowed to know the library exists. Everything above the port speaks KeyCodeEnum and
+    // This application's vocabulary translated into the input library's, for pressing keys and
+    // buttons on Windows. Everything above the port speaks KeyCodeEnum and
     // CursorButtonTypeEnum; swapping SharpHook for something else is a rewrite of this file.
     internal static class SharpHookMap
     {
-        internal static MouseButton Button(CursorButtonTypeEnum button)
+        public static MouseButton Button(CursorButtonTypeEnum button)
         {
             switch (button)
             {
@@ -19,7 +19,7 @@ namespace Platform.Shared.Input
             }
         }
 
-        internal static MouseWheelScrollDirection Wheel(CursorScrollDirectionTypeEnum direction)
+        public static MouseWheelScrollDirection Wheel(CursorScrollDirectionTypeEnum direction)
         {
             switch (direction)
             {
@@ -33,7 +33,7 @@ namespace Platform.Shared.Input
 
         // Undefined rather than an exception: a key nothing can press is a step that does nothing,
         // which the validator catches, where a throw would take down an execution mid flow.
-        internal static KeyCode Key(KeyCodeEnum key)
+        public static KeyCode Key(KeyCodeEnum key)
         {
             switch (key)
             {

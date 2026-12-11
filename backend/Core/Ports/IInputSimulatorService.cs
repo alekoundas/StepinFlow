@@ -11,7 +11,7 @@ namespace Core.Ports
     /// Driving the real mouse and keyboard.
     /// Points are absolute.
     /// 
-    /// The same on every system, over SharpHook; what each system does its own way is IMouseService.
+    /// Each system presses its own way: Windows through SharpHook, Linux through the desktop's RemoteDesktop session.
     /// </summary>
     public interface IInputSimulatorService
     {
