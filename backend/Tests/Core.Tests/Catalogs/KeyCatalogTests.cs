@@ -18,6 +18,7 @@ namespace Core.Tests.Catalogs
         [InlineData("Control+Enter", KeyCodeEnum.LeftCtrl)]
         [InlineData("Win+Tab", KeyCodeEnum.LeftMeta)]
         [InlineData("Cmd+Tab", KeyCodeEnum.LeftMeta)]
+        [InlineData("Super+Tab", KeyCodeEnum.LeftMeta)]
         [InlineData("Alt+F4", KeyCodeEnum.LeftAlt)]
         public void Each_modifier_has_its_other_names(string text, KeyCodeEnum modifier)
         {

@@ -90,6 +90,12 @@ jobs:
       - name: Download the models missing
         run: npm run models
 
+      # Platform.Linux compiles its C library, libstepinflow-screen, as it builds.
+      - name: Install what the screen library is compiled with
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev pkg-config libpipewire-0.3-dev libwayland-dev wayland-protocols
+
       - name: Backend tests
         run: npm run test:backend
 

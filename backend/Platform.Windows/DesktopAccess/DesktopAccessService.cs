@@ -18,10 +18,5 @@ namespace Platform.Windows.DesktopAccess
         {
             return false;
         }
-
-        public Task RestoreAsync(CancellationToken ct)
-        {
-            return Task.CompletedTask;
-        }
     }
 }

@@ -12,20 +12,20 @@ namespace Platform.Windows.Tests.Native
     /// A headless machine has none, so the trait leaves them out unless -p:Desktop=true asks.
     /// </summary>
     [Trait("Category", "Desktop")]
-    public sealed class LiveDesktopTests
+    public sealed class NativeLiveDesktopTests
     {
         private readonly WindowService _windows = new WindowService();
 
         // Win32 reports physical pixels only to a per-monitor aware process, as the app is.
-        public LiveDesktopTests()
+        public NativeLiveDesktopTests()
         {
-            ScreenMetrics.EnablePerMonitorDpiAwareness();
+            NativeScreenMetrics.EnablePerMonitorDpiAwareness();
         }
 
         [Fact]
         public void Every_monitor_has_bounds_and_a_dpi()
         {
-            IReadOnlyList<MonitorInfo> monitors = ScreenMetrics.GetAllMonitors();
+            IReadOnlyList<MonitorInfo> monitors = NativeScreenMetrics.GetAllMonitors();
 
             monitors.ShouldContain(x => x.IsPrimary);
             monitors.ShouldAllBe(x => x.Bounds.Width > 0 && x.Bounds.Height > 0 && x.Dpi >= 96);
@@ -93,7 +93,7 @@ namespace Platform.Windows.Tests.Native
         {
             Point at = new MouseService().CursorPosition();
 
-            ScreenMetrics.GetVirtualScreenBounds().Contains(at).ShouldBeTrue();
+            NativeScreenMetrics.GetVirtualScreenBounds().Contains(at).ShouldBeTrue();
         }
     }
 }

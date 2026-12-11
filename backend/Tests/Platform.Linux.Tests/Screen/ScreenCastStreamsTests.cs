@@ -1,0 +1,20 @@
+using Microsoft.Win32.SafeHandles;
+using Platform.Linux.Models;
+using Platform.Linux.Screen;
+
+namespace Platform.Linux.Tests.Screen
+{
+    public sealed class ScreenCastStreamsTests
+    {
+        [Fact]
+        public async Task A_start_that_shared_no_monitor_is_refused_before_PipeWire_is_reached()
+        {
+            using SafeFileHandle noDescriptor = new SafeFileHandle();
+
+            InvalidOperationException refused = await Should.ThrowAsync<InvalidOperationException>(
+                () => ScreenCastStreams.OpenAsync(noDescriptor, new List<ScreenCastStream>(), (string reason) => { }, TimeProvider.System, TestContext.Current.CancellationToken));
+
+            refused.Message.ShouldBe("No monitor was shared in the desktop's dialog.");
+        }
+    }
+}

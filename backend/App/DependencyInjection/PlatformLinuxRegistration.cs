@@ -2,7 +2,9 @@ using Core.Ports;
 using Microsoft.Extensions.DependencyInjection;
 
 using Platform.Linux.Accessibility;
+using Platform.Linux.DesktopAccess;
 using Platform.Linux.Input;
+using Platform.Linux.RemoteDesktop;
 using Platform.Linux.Screen;
 using Platform.Linux.Shell;
 using Platform.Linux.SystemActions;
@@ -17,16 +19,20 @@ namespace App.DependencyInjection
     {
         public static void Register(IServiceCollection services)
         {
+            // The one RemoteDesktop session the screenshots and the presses share; DesktopAccessService opens it.
+            services.AddSingleton<RemoteDesktopSession>();
+
+            services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IMouseService, MouseService>();
-            services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
-            services.AddSingleton<IScreenshotService, ScreenshotService>();
             services.AddSingleton<IScreenService, ScreenService>();
             services.AddSingleton<IWindowService, WindowService>();
-            services.AddSingleton<ISystemActionService, SystemActionService>();
             services.AddSingleton<IProcessService, ProcessService>();
-            services.AddSingleton<IShellService, ShellService>();
-            services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
+            services.AddSingleton<IScreenshotService, ScreenshotService>();
+            services.AddSingleton<ISystemActionService, SystemActionService>();
+            services.AddSingleton<IDesktopAccessService, DesktopAccessService>();
+            services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
+            services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
         }
     }
 }

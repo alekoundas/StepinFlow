@@ -5,6 +5,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- [LibraryImport]'s source generator emits unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,10 +15,32 @@
          slim build has no GTK, since nothing opens an OpenCV window, and needs glibc 2.28 or newer.
          Restored only on Linux: a build on Windows compiles this project and publishes nothing. -->
     <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64.slim" Version="4.13.0.20260627" Condition="$([MSBuild]::IsOSPlatform('Linux'))" />
+
+    <!-- D-Bus, for desktop access: the screen and the input, with the person's permission. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Core\Core.csproj" />
   </ItemGroup>
+
+  <!-- The C library for the screen, Native/stepinflow-screen.c, built on Linux before the C# and
+       copied beside whatever references this project. It needs gcc, pkg-config and the development
+       files of PipeWire, wayland-client and wayland-protocols. %24 is a $ that MSBuild leaves to
+       the shell. -->
+  <PropertyGroup>
+    <ScreenLibraryFolder>$(BaseIntermediateOutputPath)native/</ScreenLibraryFolder>
+    <ScreenLibrary>$(ScreenLibraryFolder)libstepinflow-screen.so</ScreenLibrary>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <None Include="$(ScreenLibrary)" Link="libstepinflow-screen.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="BuildScreenLibrary" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Inputs="Native/stepinflow-screen.c" Outputs="$(ScreenLibrary)">
+    <MakeDir Directories="$(ScreenLibraryFolder)" />
+    <Exec WorkingDirectory="$(ScreenLibraryFolder)" Command="xml=%24(pkg-config --variable=pkgdatadir wayland-protocols)/unstable/xdg-output/xdg-output-unstable-v1.xml &amp;&amp; wayland-scanner client-header %24xml xdg-output-unstable-v1-client-protocol.h &amp;&amp; wayland-scanner private-code %24xml xdg-output-unstable-v1-protocol.c" />
+    <Exec Command="gcc -shared -fPIC -O2 -Wall -Wextra -fvisibility=hidden -Wl,--no-undefined -I$(ScreenLibraryFolder) -o $(ScreenLibrary) Native/stepinflow-screen.c $(ScreenLibraryFolder)xdg-output-unstable-v1-protocol.c %24(pkg-config --cflags --libs libpipewire-0.3 wayland-client)" />
+  </Target>
 
 </Project>

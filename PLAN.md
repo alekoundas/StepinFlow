@@ -650,10 +650,6 @@ click through it. The Firestone research screen was not among the screenshots.
 - [ ] **Losing the portal mid-flow.** Both desktops show while the screen is shared, and the person
       can stop it there (*unchecked*). The session's `Closed` signal then fails the flow with a
       message that says so, rather than leaving it waiting on a screenshot.
-- [ ] **By hand: the reference flow once encoding is OpenCV's**, built 2026-12-10 (`PROJECT.md` §2,
-      What goes in Platform.Shared). Execute `Firestone.sflw` once on Windows and look at its
-      execution's screenshots: they are OpenCV's JPEGs now, and JPEG differs between libraries where
-      PNG does not.
 - [ ] **Windows through the compositor.** KDE: a KWin script loaded over D-Bus that calls back,
       nothing to install; kdotool's `windowmove` broke on Plasma 6.6, so KWin 6's names are pinned
       and each release is tried. GNOME: a Shell extension of our own - list, activate, move and

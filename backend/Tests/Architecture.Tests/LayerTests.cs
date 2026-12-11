@@ -100,7 +100,6 @@ namespace Architecture.Tests
         // 2) Libraries
         [Theory]
         [InlineData("OpenCvSharp")]
-        [InlineData("SharpHook")]
         [InlineData("LibGit2Sharp")]
         public void Only_Platform_Shared_uses_a_native_library(string library)
         {
@@ -111,6 +110,18 @@ namespace Architecture.Tests
 
             // Platform.Shared is in the list on purpose: a misspelt library would otherwise pass.
             users.ShouldBe(["Platform.Shared"]);
+        }
+
+        [Fact]
+        public void Only_Platform_Shared_and_Platform_Windows_use_SharpHook()
+        {
+            List<string> users = new[] { Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App }
+                .Where(x => x.GetReferencedAssemblies().Any(r => r.Name != null && r.Name.StartsWith("SharpHook", StringComparison.Ordinal)))
+                .Select(x => x.GetName().Name ?? string.Empty)
+                .ToList();
+
+            // The global hook is the same everywhere; the presses are each system's own, and only Windows makes them through SharpHook.
+            users.ShouldBe(["Platform.Shared", "Platform.Windows"]);
         }
 
         [Fact]

@@ -18,7 +18,7 @@ namespace Platform.Windows.Tests.Accessibility
 
         public AccessibleElementServiceTests()
         {
-            ScreenMetrics.EnablePerMonitorDpiAwareness();
+            NativeScreenMetrics.EnablePerMonitorDpiAwareness();
         }
 
         [Fact]

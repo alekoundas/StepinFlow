@@ -346,6 +346,8 @@ namespace App
             builder.Services.AddTransient<DeleteFlowExecutionsHandler>();
             builder.Services.AddTransient<GetCleanupStatusHandler>();
             builder.Services.AddTransient<StartCleanupHandler>();
+            builder.Services.AddTransient<GetDesktopAccessStatusHandler>();
+            builder.Services.AddTransient<RequestDesktopAccessHandler>();
             builder.Services.AddTransient<GetAiStatusHandler>();
             builder.Services.AddTransient<GetAiLocalModelStatusHandler>();
             builder.Services.AddTransient<FreeAiLocalModelHandler>();
@@ -373,6 +375,7 @@ namespace App
             builder.Services.AddHostedService<HostedBroadcastPipeListener>();  // Events to Electron.
             builder.Services.AddHostedService<HostedGitRepositoryService>();   // The repository folder, kept a copy of the flows.
             builder.Services.AddHostedService<HostedAiDocumentIndexService>(); // The help docs, embedded once.
+            builder.Services.AddHostedService<HostedDesktopAccessService>();   // Linux only. Desktop access grand.
             // Windows only for now: on Linux SharpHook reads X11, which hears XWayland's windows alone, until phase 16.2's hook.
             if (OperatingSystem.IsWindows())
                 builder.Services.AddHostedService<HostedSharpHookService>(); // The global input hook: hotkeys and recording.
@@ -419,6 +422,43 @@ namespace App
         }
     }
 
+
+    // Git repository.
+    // On new thread: making the repository and writing every flow is file work the host should not wait for.
+    internal sealed class HostedGitRepositoryService : BackgroundService
+    {
+        private readonly IGitRepositoryService _gitRepositoryService;
+
+        public HostedGitRepositoryService(IGitRepositoryService gitRepositoryService)
+        {
+            _gitRepositoryService = gitRepositoryService;
+        }
+
+        protected override Task ExecuteAsync(CancellationToken cancellationToken)
+        {
+            return Task.Run(() => _gitRepositoryService.StartBackgroundService(cancellationToken), cancellationToken);
+        }
+    }
+
+
+    // Linux only. Executes once. Asks for desktop access at launch.
+    internal sealed class HostedDesktopAccessService : BackgroundService
+    {
+        private readonly IDesktopAccessService _desktopAccessService;
+
+        public HostedDesktopAccessService(IDesktopAccessService desktopAccessService)
+        {
+            _desktopAccessService = desktopAccessService;
+        }
+
+        protected override Task ExecuteAsync(CancellationToken cancellationToken)
+        {
+            // The desktop answers at once where an earlier launch was granted access, and shows its dialog where not.
+            _desktopAccessService.Request();
+            return Task.CompletedTask;
+        }
+    }
+
     // Embed the docs once.
     internal sealed class HostedAiDocumentIndexService : BackgroundService
     {
@@ -451,25 +491,6 @@ namespace App
             }, cancellationToken);
         }
     }
-
-    // Git repository.
-    // On new thread: making the repository and writing every flow is file work the host should not wait for.
-    internal sealed class HostedGitRepositoryService : BackgroundService
-    {
-        private readonly IGitRepositoryService _gitRepositoryService;
-
-        public HostedGitRepositoryService(IGitRepositoryService gitRepositoryService)
-        {
-            _gitRepositoryService = gitRepositoryService;
-        }
-
-        protected override Task ExecuteAsync(CancellationToken cancellationToken)
-        {
-            return Task.Run(() => _gitRepositoryService.StartBackgroundService(cancellationToken), cancellationToken);
-        }
-    }
-
-
 
 
     // The app's start and stop.
