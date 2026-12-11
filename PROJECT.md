@@ -3591,7 +3591,7 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 1768 backend tests. Windows only so far: Linux, on Wayland, is under way
+with OpenAI on top. 1822 backend tests. Windows only so far: Linux, on Wayland, is under way
 (`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Shared.Input;
 
 using Platform.Windows.Accessibility;
+using Platform.Windows.DesktopAccess;
 using Platform.Windows.Input;
 using Platform.Windows.Screen;
 using Platform.Windows.Shell;
@@ -27,7 +28,7 @@ namespace App.DependencyInjection
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
             services.AddSingleton<IScreenshotService, ScreenshotService>();
             services.AddSingleton<ISystemActionService, SystemActionService>();
-            services.AddSingleton<IScreenSharingService, ScreenSharingService>();
+            services.AddSingleton<IDesktopAccessService, DesktopAccessService>();
             services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
             services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
             services.AddSingleton<IWindowsGraphicsCaptureService, WindowsGraphicsCaptureService>();

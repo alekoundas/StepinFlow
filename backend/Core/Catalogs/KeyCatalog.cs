@@ -50,6 +50,7 @@ namespace Core.Catalogs
             [WIN] = KeyCodeEnum.LeftMeta,
             ["meta"] = KeyCodeEnum.LeftMeta,
             ["cmd"] = KeyCodeEnum.LeftMeta,
+            ["super"] = KeyCodeEnum.LeftMeta,
         };
 
         // Every key by the name the recorder writes, and a digit as the number key. Nothing outside
