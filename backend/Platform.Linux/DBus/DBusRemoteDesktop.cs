@@ -5,7 +5,6 @@ namespace Platform.Linux.DBus
 {
     /// <summary>
     /// The desktop RemoteDesktop interface: the session, its permission dialog, and the presses.
-    /// They go without waiting for an answer.
     /// </summary>
     internal static class DBusRemoteDesktop
     {
@@ -53,55 +52,34 @@ namespace Platform.Linux.DBus
 
 
         // ================================================================
-        // Public methods: the presses, false when the connection is gone
+        // Public methods: the presses, done when the desktop answers
         // ================================================================
 
         /// <summary>A point on a monitor stream, by its PipeWire node.</summary>
-        public static bool MovePointer(DBusConnection connection, string session, uint nodeId, PointF onStream)
+        public static async Task MovePointerAsync(DBusConnection connection, string session, uint nodeId, PointF onStream)
         {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBusDesktop.DBUS_SERVICE, DBusDesktop.DBUS_OBJECT_PATH, DBUS_INTERFACE, "NotifyPointerMotionAbsolute", "oa{sv}udd", MessageFlags.NoReplyExpected);
-            writer.WriteObjectPath(session);
-            ArrayStart options = writer.WriteDictionaryStart();
-            writer.WriteDictionaryEnd(options);
-            writer.WriteUInt32(nodeId);
-            writer.WriteDouble(onStream.X);
-            writer.WriteDouble(onStream.Y);
-
-            return connection.TrySendMessage(writer.CreateMessage());
+            await connection.CallMethodAsync(MovePointerMessage(connection, session, nodeId, onStream));
         }
 
-        public static bool PressButton(DBusConnection connection, string session, int button, bool isDown)
+        public static async Task PressButtonAsync(DBusConnection connection, string session, int button, bool isDown)
         {
-            return connection.TrySendMessage(PressMessage(connection, session, "NotifyPointerButton", button, isDown));
+            await connection.CallMethodAsync(PressMessage(connection, session, "NotifyPointerButton", button, isDown));
         }
 
         /// <summary>Whole steps of the wheel: positive is down or right.</summary>
-        public static bool Scroll(DBusConnection connection, string session, bool isHorizontal, int steps)
+        public static async Task ScrollAsync(DBusConnection connection, string session, bool isHorizontal, int steps)
         {
-            uint axis = AXIS_VERTICAL;
-            if (isHorizontal)
-                axis = AXIS_HORIZONTAL;
-
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBusDesktop.DBUS_SERVICE, DBusDesktop.DBUS_OBJECT_PATH, DBUS_INTERFACE, "NotifyPointerAxisDiscrete", "oa{sv}ui", MessageFlags.NoReplyExpected);
-            writer.WriteObjectPath(session);
-            ArrayStart options = writer.WriteDictionaryStart();
-            writer.WriteDictionaryEnd(options);
-            writer.WriteUInt32(axis);
-            writer.WriteInt32(steps);
-
-            return connection.TrySendMessage(writer.CreateMessage());
+            await connection.CallMethodAsync(ScrollMessage(connection, session, isHorizontal, steps));
         }
 
-        public static bool PressKey(DBusConnection connection, string session, int keycode, bool isDown)
+        public static async Task PressKeyAsync(DBusConnection connection, string session, int keycode, bool isDown)
         {
-            return connection.TrySendMessage(PressMessage(connection, session, "NotifyKeyboardKeycode", keycode, isDown));
+            await connection.CallMethodAsync(PressMessage(connection, session, "NotifyKeyboardKeycode", keycode, isDown));
         }
 
-        public static bool PressKeysym(DBusConnection connection, string session, int keysym, bool isDown)
+        public static async Task PressKeysymAsync(DBusConnection connection, string session, int keysym, bool isDown)
         {
-            return connection.TrySendMessage(PressMessage(connection, session, "NotifyKeyboardKeysym", keysym, isDown));
+            await connection.CallMethodAsync(PressMessage(connection, session, "NotifyKeyboardKeysym", keysym, isDown));
         }
 
 
@@ -154,6 +132,35 @@ namespace Platform.Linux.DBus
             return writer.CreateMessage();
         }
 
+        private static MessageBuffer MovePointerMessage(DBusConnection connection, string session, uint nodeId, PointF onStream)
+        {
+            using MessageWriter writer = connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(DBusDesktop.DBUS_SERVICE, DBusDesktop.DBUS_OBJECT_PATH, DBUS_INTERFACE, "NotifyPointerMotionAbsolute", "oa{sv}udd");
+            writer.WriteObjectPath(session);
+            ArrayStart options = writer.WriteDictionaryStart();
+            writer.WriteDictionaryEnd(options);
+            writer.WriteUInt32(nodeId);
+            writer.WriteDouble(onStream.X);
+            writer.WriteDouble(onStream.Y);
+            return writer.CreateMessage();
+        }
+
+        private static MessageBuffer ScrollMessage(DBusConnection connection, string session, bool isHorizontal, int steps)
+        {
+            uint axis = AXIS_VERTICAL;
+            if (isHorizontal)
+                axis = AXIS_HORIZONTAL;
+
+            using MessageWriter writer = connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(DBusDesktop.DBUS_SERVICE, DBusDesktop.DBUS_OBJECT_PATH, DBUS_INTERFACE, "NotifyPointerAxisDiscrete", "oa{sv}ui");
+            writer.WriteObjectPath(session);
+            ArrayStart options = writer.WriteDictionaryStart();
+            writer.WriteDictionaryEnd(options);
+            writer.WriteUInt32(axis);
+            writer.WriteInt32(steps);
+            return writer.CreateMessage();
+        }
+
         // A button, keycode or keysym going down or up: the three take the same arguments.
         private static MessageBuffer PressMessage(DBusConnection connection, string session, string member, int code, bool isDown)
         {
@@ -162,7 +169,7 @@ namespace Platform.Linux.DBus
                 state = PRESSED;
 
             using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBusDesktop.DBUS_SERVICE, DBusDesktop.DBUS_OBJECT_PATH, DBUS_INTERFACE, member, "oa{sv}iu", MessageFlags.NoReplyExpected);
+            writer.WriteMethodCallHeader(DBusDesktop.DBUS_SERVICE, DBusDesktop.DBUS_OBJECT_PATH, DBUS_INTERFACE, member, "oa{sv}iu");
             writer.WriteObjectPath(session);
             ArrayStart options = writer.WriteDictionaryStart();
             writer.WriteDictionaryEnd(options);

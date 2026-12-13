@@ -20,7 +20,7 @@ namespace Platform.Linux.Input
         private readonly TimeProvider _timeProvider;
 
         // GNOME reads an absolute move in the stream's pixels, KDE in its logical units as the spec
-        // has it (*unchecked*: the two only differ at a scale other than 100%).
+        // has it (checked at 200%: the two only differ at a scale other than 100%).
         private readonly bool _isMoveInPixels = LinuxDesktop.IsGnome();
 
         private readonly Lock _lock = new Lock();

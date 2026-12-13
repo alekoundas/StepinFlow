@@ -3,6 +3,7 @@ using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.Screen;
 using System.Drawing;
+using System.Threading.Channels;
 using Tmds.DBus.Protocol;
 
 namespace Platform.Linux.RemoteDesktop
@@ -12,6 +13,8 @@ namespace Platform.Linux.RemoteDesktop
     /// </summary>
     public sealed class RemoteDesktopSession : IDisposable
     {
+        private const int ANSWER_WAIT_MS = 5000; // The portal answers a press in a millisecond or so; one with no answer by then is stuck.
+
         private readonly TimeProvider _timeProvider;
         private readonly string _unsupportedReason;
         private readonly CancellationTokenSource _disposing = new CancellationTokenSource();
@@ -95,6 +98,7 @@ namespace Platform.Linux.RemoteDesktop
                     _session = session;
                 }
 
+                _ = SendPressesAsync(session);
                 Console.Error.WriteLine($"[RemoteDesktop] Opened in {_timeProvider.GetElapsedTime(began).TotalMilliseconds:0} ms.");
             }
             catch
@@ -119,40 +123,40 @@ namespace Platform.Linux.RemoteDesktop
 
         /// <summary>
         /// Moves the pointer to a point on a monitor's stream, exactly as given: GNOME reads it in
-        /// the stream's pixels and KDE in its logical units (*unchecked*), so MouseService picks.
+        /// the stream's pixels and KDE in its logical units, so MouseService picks.
         /// </summary>
         public void MovePointer(SharedMonitor monitor, PointF onStream)
         {
             Session session = Opened(DBusRemoteDesktop.DEVICE_POINTER, "mouse");
-            Sent(session, DBusRemoteDesktop.MovePointer(session.Connection, session.Handle, monitor.NodeId, onStream));
+            Queued(session, () => DBusRemoteDesktop.MovePointerAsync(session.Connection, session.Handle, monitor.NodeId, onStream));
         }
 
         /// <summary>Presses or lets go of a mouse button, by its evdev code.</summary>
         public void PressButton(int button, bool isDown)
         {
             Session session = Opened(DBusRemoteDesktop.DEVICE_POINTER, "mouse");
-            Sent(session, DBusRemoteDesktop.PressButton(session.Connection, session.Handle, button, isDown));
+            Queued(session, () => DBusRemoteDesktop.PressButtonAsync(session.Connection, session.Handle, button, isDown));
         }
 
         /// <summary>Turns the wheel whole steps: positive is down or right.</summary>
         public void Scroll(bool isHorizontal, int steps)
         {
             Session session = Opened(DBusRemoteDesktop.DEVICE_POINTER, "mouse");
-            Sent(session, DBusRemoteDesktop.Scroll(session.Connection, session.Handle, isHorizontal, steps));
+            Queued(session, () => DBusRemoteDesktop.ScrollAsync(session.Connection, session.Handle, isHorizontal, steps));
         }
 
         /// <summary>Presses or lets go of a key by its evdev code, the key's place whatever the layout.</summary>
         public void PressKey(int keycode, bool isDown)
         {
             Session session = Opened(DBusRemoteDesktop.DEVICE_KEYBOARD, "keyboard");
-            Sent(session, DBusRemoteDesktop.PressKey(session.Connection, session.Handle, keycode, isDown));
+            Queued(session, () => DBusRemoteDesktop.PressKeyAsync(session.Connection, session.Handle, keycode, isDown));
         }
 
         /// <summary>Presses or lets go of whatever key types a keysym on the active layout.</summary>
         public void PressKeysym(int keysym, bool isDown)
         {
             Session session = Opened(DBusRemoteDesktop.DEVICE_KEYBOARD, "keyboard");
-            Sent(session, DBusRemoteDesktop.PressKeysym(session.Connection, session.Handle, keysym, isDown));
+            Queued(session, () => DBusRemoteDesktop.PressKeysymAsync(session.Connection, session.Handle, keysym, isDown));
         }
 
 
@@ -285,15 +289,40 @@ namespace Platform.Linux.RemoteDesktop
             return session;
         }
 
-        // Presses go without waiting for a reply: D-Bus keeps them in order, and a session that
-        // closed says so with its Closed signal. Only a connection already gone refuses one.
-        private void Sent(Session session, bool isSent)
+        // A session that ended takes no more presses.
+        private void Queued(Session session, Func<Task> press)
         {
-            if (isSent)
-                return;
+            if (!session.Presses.Writer.TryWrite(press))
+                throw new InvalidOperationException(WhyNotOpen());
+        }
 
-            Ended(session, "The connection to the desktop closed.");
-            throw new InvalidOperationException(WhyNotOpen());
+        // One press at a time: the portal takes each call on a thread of its own, so a press sent
+        // before the one ahead is answered can overtake it. It answers once it has passed a press on.
+        private async Task SendPressesAsync(Session session)
+        {
+            await foreach (Func<Task> press in session.Presses.Reader.ReadAllAsync())
+            {
+                try
+                {
+                    await press().WaitAsync(TimeSpan.FromMilliseconds(ANSWER_WAIT_MS), _timeProvider);
+                }
+                catch (DBusErrorReplyException ex)
+                {
+                    Console.Error.WriteLine("[RemoteDesktop] The desktop refused a press: " + ex.ErrorMessage);
+                }
+                catch (TimeoutException)
+                {
+                    Ended(session, "The desktop stopped answering StepinFlow's presses.");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    // The connection closed or broke. Ended does nothing for a session already over.
+                    Console.Error.WriteLine("[RemoteDesktop] A press failed: " + ex.Message);
+                    Ended(session, "The connection to the desktop closed.");
+                    return;
+                }
+            }
         }
 
         // What a screenshot or a press says while no session is open.
@@ -312,9 +341,11 @@ namespace Platform.Linux.RemoteDesktop
             return reason + " StepinFlow cannot see the screen or press keys until access is allowed from Home.";
         }
 
-        // Stops watching for Closed, tells the desktop the session is over, and drops the connection.
+        // Stops taking presses and watching for Closed, tells the desktop the session is over, and
+        // drops the connection.
         private static void CloseConnection(Session session)
         {
+            session.Presses.Writer.TryComplete();
             session.ClosedWatch?.Dispose();
             if (session.Handle.Length > 0)
                 DBusSession.Close(session.Connection, session.Handle);
@@ -353,7 +384,7 @@ namespace Platform.Linux.RemoteDesktop
         // Private types
         // ================================================================
 
-        // A session's D-Bus side, its streams, and who hears when it ends.
+        // A session's D-Bus side, its streams and presses, and who hears when it ends.
         private sealed class Session
         {
             public required DBusConnection Connection { get; init; }
@@ -364,6 +395,9 @@ namespace Platform.Linux.RemoteDesktop
             public IDisposable? ClosedWatch { get; set; }
             public bool IsEnded { get; set; }
             public string EndedReason { get; set; } = string.Empty;
+
+            // Waiting to go, in the order they were made.
+            public Channel<Func<Task>> Presses { get; } = Channel.CreateUnbounded<Func<Task>>(new UnboundedChannelOptions { SingleReader = true });
         }
     }
 }
