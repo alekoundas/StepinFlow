@@ -1,0 +1,43 @@
+using Core.Enums;
+using Core.Models.Dtos;
+using Core.Ports;
+
+namespace Platform.Windows.SystemPermission
+{
+    /// <summary>
+    /// Windows lets every program see the screen, press keys and hear the keyboard and mouse through
+    /// its hooks, so there is nothing to ask for.
+    /// </summary>
+    public sealed class SystemPermissionService : ISystemPermissionService
+    {
+        public SystemPermissionStatusDto GetStatus()
+        {
+            return new SystemPermissionStatusDto
+            {
+                IsAsked = false,
+                Desktop = new PermissionStatusDto { State = PermissionStateEnum.GRANTED },
+                Input = new PermissionStatusDto { State = PermissionStateEnum.GRANTED },
+            };
+        }
+
+        public bool RequestDesktop()
+        {
+            return false;
+        }
+
+        public bool StopDesktop()
+        {
+            return false;
+        }
+
+        public bool RequestInput()
+        {
+            return false;
+        }
+
+        public bool StopInput()
+        {
+            return false;
+        }
+    }
+}

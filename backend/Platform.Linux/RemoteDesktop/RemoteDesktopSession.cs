@@ -2,6 +2,7 @@ using Microsoft.Win32.SafeHandles;
 using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.Screen;
+using Platform.Linux.SystemPermission.Desktop;
 using System.Drawing;
 using System.Threading.Channels;
 using Tmds.DBus.Protocol;
@@ -76,7 +77,7 @@ namespace Platform.Linux.RemoteDesktop
             // The persons session bus, where the desktop services listen. each session has a connection of its own.
             string? address = DBusAddress.Session;
             if (string.IsNullOrEmpty(address))
-                throw new InvalidOperationException("This session has no D-Bus session bus, which desktop access goes through.");
+                throw new InvalidOperationException("This session has no D-Bus session bus, which desktop control goes through.");
 
             Session session = new Session { Connection = new DBusConnection(address), OnEnded = onEnded };
 
@@ -108,6 +109,30 @@ namespace Platform.Linux.RemoteDesktop
                 CloseConnection(session);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Ends the open session, as stopping it from the desktop's top bar or tray would, without
+        /// calling the onEnded OpenAsync was given. False when none is open.
+        /// </summary>
+        public bool Close()
+        {
+            Session? session;
+            lock (_lock)
+            {
+                session = _session;
+                if (session == null)
+                    return false;
+
+                session.IsEnded = true;
+                _session = null;
+                _whyEnded = string.Empty;
+            }
+
+            Console.Error.WriteLine("[RemoteDesktop] Closed by StepinFlow.");
+            session.Streams?.Close(WhyNotOpen());
+            CloseConnection(session);
+            return true;
         }
 
 
@@ -200,7 +225,7 @@ namespace Platform.Linux.RemoteDesktop
 
             // What to ask for: the keyboard and the mouse, kept until the person revokes them, and every monitor they pick.
             // The restore token from last time asks for the same answer again.
-            string restoreToken = RestoreTokenFile.Read();
+            string restoreToken = DesktopPermissionToken.Read();
             await DBusRemoteDesktop.SelectDevicesAsync(connection, session.Handle, restoreToken, ct);
             await DBusScreenCast.SelectSourcesAsync(connection, session.Handle, cursorMode, ct);
 
@@ -216,13 +241,13 @@ namespace Platform.Linux.RemoteDesktop
                 // A token works once, and Start has used it whatever the answer: the file keeps
                 // only one that can still stand in for the dialog.
                 if (restoreToken.Length > 0)
-                    RestoreTokenFile.Save(string.Empty);
+                    DesktopPermissionToken.Save(string.Empty);
 
                 throw;
             }
 
             string newRestoreToken = DBusReplies.ReadText(started, "restore_token");
-            RestoreTokenFile.Save(newRestoreToken);
+            DesktopPermissionToken.Save(newRestoreToken);
             session.Devices = DBusReplies.ReadUInt32(started, "devices");
 
             Console.Error.WriteLine($"[RemoteDesktop] Start answered in {_timeProvider.GetElapsedTime(askedAt).TotalMilliseconds:0} ms, the dialog included if it showed. "
@@ -331,14 +356,14 @@ namespace Platform.Linux.RemoteDesktop
             if (_unsupportedReason.Length > 0)
                 return _unsupportedReason;
 
-            string reason = "Desktop access is off.";
+            string reason = "Desktop control is off.";
             lock (_lock)
             {
                 if (_whyEnded.Length > 0)
                     reason = _whyEnded;
             }
 
-            return reason + " StepinFlow cannot see the screen or press keys until access is allowed from Home.";
+            return reason + " StepinFlow cannot see the screen or press keys until it is allowed on Home.";
         }
 
         // Stops taking presses and watching for Closed, tells the desktop the session is over, and

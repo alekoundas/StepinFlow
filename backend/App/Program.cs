@@ -346,8 +346,11 @@ namespace App
             builder.Services.AddTransient<DeleteFlowExecutionsHandler>();
             builder.Services.AddTransient<GetCleanupStatusHandler>();
             builder.Services.AddTransient<StartCleanupHandler>();
-            builder.Services.AddTransient<GetDesktopAccessStatusHandler>();
-            builder.Services.AddTransient<RequestDesktopAccessHandler>();
+            builder.Services.AddTransient<GetSystemPermissionStatusHandler>();
+            builder.Services.AddTransient<RequestDesktopPermissionHandler>();
+            builder.Services.AddTransient<StopDesktopPermissionHandler>();
+            builder.Services.AddTransient<RequestInputPermissionHandler>();
+            builder.Services.AddTransient<StopInputPermissionHandler>();
             builder.Services.AddTransient<GetAiStatusHandler>();
             builder.Services.AddTransient<GetAiLocalModelStatusHandler>();
             builder.Services.AddTransient<FreeAiLocalModelHandler>();
@@ -375,7 +378,7 @@ namespace App
             builder.Services.AddHostedService<HostedBroadcastPipeListener>();  // Events to Electron.
             builder.Services.AddHostedService<HostedGitRepositoryService>();   // The repository folder, kept a copy of the flows.
             builder.Services.AddHostedService<HostedAiDocumentIndexService>(); // The help docs, embedded once.
-            builder.Services.AddHostedService<HostedDesktopAccessService>();   // Linux only. Desktop access grand.
+            builder.Services.AddHostedService<HostedSystemPermissionService>(); // Linux only. Desktop control, asked for at launch.
             // Windows only for now: on Linux SharpHook reads X11, which hears XWayland's windows alone, until phase 16.2's hook.
             if (OperatingSystem.IsWindows())
                 builder.Services.AddHostedService<HostedSharpHookService>(); // The global input hook: hotkeys and recording.
@@ -441,20 +444,20 @@ namespace App
     }
 
 
-    // Linux only. Executes once. Asks for desktop access at launch.
-    internal sealed class HostedDesktopAccessService : BackgroundService
+    // Linux only. Executes once. Asks for desktop control at launch; Home asks for input monitoring once it is answered.
+    internal sealed class HostedSystemPermissionService : BackgroundService
     {
-        private readonly IDesktopAccessService _desktopAccessService;
+        private readonly ISystemPermissionService _systemPermissionService;
 
-        public HostedDesktopAccessService(IDesktopAccessService desktopAccessService)
+        public HostedSystemPermissionService(ISystemPermissionService systemPermissionService)
         {
-            _desktopAccessService = desktopAccessService;
+            _systemPermissionService = systemPermissionService;
         }
 
         protected override Task ExecuteAsync(CancellationToken cancellationToken)
         {
-            // The desktop answers at once where an earlier launch was granted access, and shows its dialog where not.
-            _desktopAccessService.Request();
+            // The desktop answers at once where an earlier launch was granted it, and shows its dialog where not.
+            _systemPermissionService.RequestDesktop();
             return Task.CompletedTask;
         }
     }

@@ -1,12 +1,13 @@
 using Core.Helpers;
 
-namespace Platform.Linux.RemoteDesktop
+namespace Platform.Linux.SystemPermission.Desktop
 {
     /// <summary>
-    /// The restore token the last start handed back, in the app data folder. With it the desktop
-    /// restores the session without its dialog; each works once, so the newest is the one to keep.
+    /// The restore token the desktop handed back the last time it granted desktop control, in the app
+    /// data folder. With it the desktop grants it again without its dialog; each works once, so the
+    /// newest is the one to keep.
     /// </summary>
-    public static class RestoreTokenFile
+    public static class DesktopPermissionToken
     {
         private const string FILE_NAME = "remote-desktop-token";
 
@@ -21,11 +22,11 @@ namespace Platform.Linux.RemoteDesktop
             }
             catch (IOException ex)
             {
-                Console.Error.WriteLine("[RemoteDesktop] The restore token could not be read: " + ex.Message);
+                Console.Error.WriteLine("[DesktopPermission] The restore token could not be read: " + ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                Console.Error.WriteLine("[RemoteDesktop] The restore token could not be read: " + ex.Message);
+                Console.Error.WriteLine("[DesktopPermission] The restore token could not be read: " + ex.Message);
             }
 
             return string.Empty;
@@ -44,11 +45,11 @@ namespace Platform.Linux.RemoteDesktop
             }
             catch (IOException ex)
             {
-                Console.Error.WriteLine("[RemoteDesktop] The restore token could not be saved: " + ex.Message);
+                Console.Error.WriteLine("[DesktopPermission] The restore token could not be saved: " + ex.Message);
             }
             catch (UnauthorizedAccessException ex)
             {
-                Console.Error.WriteLine("[RemoteDesktop] The restore token could not be saved: " + ex.Message);
+                Console.Error.WriteLine("[DesktopPermission] The restore token could not be saved: " + ex.Message);
             }
         }
 

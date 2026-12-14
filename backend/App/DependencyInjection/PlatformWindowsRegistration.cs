@@ -2,11 +2,11 @@ using Core.Ports;
 using Microsoft.Extensions.DependencyInjection;
 
 using Platform.Windows.Accessibility;
-using Platform.Windows.DesktopAccess;
 using Platform.Windows.Input;
 using Platform.Windows.Screen;
 using Platform.Windows.Shell;
 using Platform.Windows.SystemActions;
+using Platform.Windows.SystemPermission;
 using Platform.Windows.Windowing;
 
 namespace App.DependencyInjection
@@ -26,8 +26,8 @@ namespace App.DependencyInjection
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
             services.AddSingleton<IScreenshotService, ScreenshotService>();
             services.AddSingleton<ISystemActionService, SystemActionService>();
-            services.AddSingleton<IDesktopAccessService, DesktopAccessService>();
             services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
+            services.AddSingleton<ISystemPermissionService, SystemPermissionService>();
             services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
             services.AddSingleton<IWindowsGraphicsCaptureService, WindowsGraphicsCaptureService>();
         }
