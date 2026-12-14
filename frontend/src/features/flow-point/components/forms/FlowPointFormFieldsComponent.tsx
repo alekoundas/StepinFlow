@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "primereact/button";
 import { useFormContext, useWatch } from "react-hook-form";
 
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import { FormInputTextComponent } from "@/shared/components/form/FormInputTextComponent";
 import { FormInputNumberComponent } from "@/shared/components/form/FormInputNumberComponent";
@@ -10,6 +11,7 @@ import { FormDropdownComponent } from "@/shared/components/form/FormDropdownComp
 import { FormSelectButtonComponent } from "@/shared/components/form/FormSelectButtonComponent";
 import { BackendApiService } from "@/shared/services/backend-api-service";
 import { useCapturePoint } from "@/features/flow-point/hooks/use-capture-point";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 import type { FlowPointDto } from "@/shared/models/database/flow-point-dto";
 import type { FlowAreaDto } from "@/shared/models/database/flow-area-dto";
 import { AreaSizingModeEnum } from "@/shared/enums/backend/area/area-sizing-mode-enum";
@@ -50,6 +52,7 @@ export default function FlowPointFormFieldsComponent({
   const offsetMode = useWatch({ control, name: "offsetMode" });
 
   const { capturePoint, cancelCapture, isCapturing } = useCapturePoint();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const areaName = areaOptions.find((x) => x.id === flowAreaId)?.name ?? "The area";
 
@@ -182,35 +185,45 @@ export default function FlowPointFormFieldsComponent({
 
       <div className="flex gap-3 mt-2">
         <div className="flex flex-column gap-2 w-10 align-items-center justify-content-center">
-          <Button
-            type="button"
-            label={isCapturing ? "Click anywhere..." : "Capture Location"}
-            icon={isCapturing ? "pi pi-times" : "pi pi-map-marker"}
-            disabled={isDisabled}
-            onClick={isCapturing ? cancelCapture : handleCapture}
-            className={
-              isCapturing
-                ? "p-button-outlined p-button-warning"
-                : "p-button-outlined p-button-secondary"
-            }
-            tooltip={
-              isCapturing
-                ? "Click anywhere on screen to set the point, or press Escape to cancel"
-                : "Then click anywhere on screen to set the point"
-            }
-            tooltipOptions={{ position: "top" }}
-          />
+          <DisabledTooltipComponent
+            tooltip={isCapturing ? null : reason}
+            position="top"
+          >
+            <Button
+              type="button"
+              label={isCapturing ? "Click anywhere..." : "Capture Location"}
+              icon={isCapturing ? "pi pi-times" : "pi pi-map-marker"}
+              disabled={isDisabled || (!isCapturing && !isGranted)}
+              onClick={isCapturing ? cancelCapture : handleCapture}
+              className={
+                isCapturing
+                  ? "p-button-outlined p-button-warning"
+                  : "p-button-outlined p-button-secondary"
+              }
+              tooltip={
+                isCapturing
+                  ? "Click anywhere on screen to set the point, or press Escape to cancel"
+                  : "Then click anywhere on screen to set the point"
+              }
+              tooltipOptions={{ position: "top" }}
+            />
+          </DisabledTooltipComponent>
 
-          <Button
-            type="button"
-            label="Test"
-            icon="pi pi-play"
-            disabled={isCapturing}
-            onClick={handleTest}
-            className="p-button-outlined"
-            tooltip="Move the real cursor to where the flow will put it"
-            tooltipOptions={{ position: "top" }}
-          />
+          <DisabledTooltipComponent
+            tooltip={reason}
+            position="top"
+          >
+            <Button
+              type="button"
+              label="Test"
+              icon="pi pi-play"
+              disabled={isCapturing || !isGranted}
+              onClick={handleTest}
+              className="p-button-outlined"
+              tooltip="Move the real cursor to where the flow will put it"
+              tooltipOptions={{ position: "top" }}
+            />
+          </DisabledTooltipComponent>
 
           <LabelComponent
             text={pointError ?? ""}

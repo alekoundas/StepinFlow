@@ -16,6 +16,7 @@ import type { FlowTemplateDto } from "@/shared/models/database/flow-template-dto
 import { BackendApiService } from "@/shared/services/backend-api-service";
 import { FlowPartHooks } from "@/features/workflow/hooks/use-flow-parts";
 import { FlowParts } from "@/features/workflow/flow-parts";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   flowId: number;
@@ -46,6 +47,7 @@ export function FlowTemplateAddDialogComponent({
 
   const { data: templates } = FlowPartHooks.useFlowTemplates(flowId);
   const { data: uses } = FlowPartHooks.useFlowStepUses(flowId);
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const options = (templates ?? []).filter((x) => !takenIds.includes(x.id));
   const picked = options.find((x) => x.id === pickedId);
@@ -60,7 +62,7 @@ export function FlowTemplateAddDialogComponent({
   // F3 through the global hook, whichever window has the keyboard, so the cursor stays on a hover
   // or a tooltip. Stopped before the capture, since the overlay cannot listen while this does.
   useEffect(() => {
-    if (isReusing) return;
+    if (isReusing || !isGranted) return;
 
     let isListening = true;
     let unsubscribe: (() => void) | null = null;
@@ -84,7 +86,7 @@ export function FlowTemplateAddDialogComponent({
     BackendApiService.System.inputRecordHotkeyStart().catch(() => {});
 
     return stop;
-  }, [isReusing]);
+  }, [isReusing, isGranted]);
 
   const reuse = () => {
     if (!picked) return;
@@ -154,6 +156,7 @@ export function FlowTemplateAddDialogComponent({
             icon="crosshairs"
             title="Capture now (F3)"
             description="Draw a box around it on the screen. It becomes a new template of this flow. To keep a hover or a tooltip in the picture, point at it and press F3 instead of clicking here."
+            disabledReason={reason}
             onSelect={capture}
           />
 

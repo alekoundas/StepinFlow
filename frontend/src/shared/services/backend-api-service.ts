@@ -60,7 +60,7 @@ import type { AiModelDownloadEventDto } from "@/shared/models/ai-model-download-
 import type { AiChatRequestDto } from "@/shared/models/ai-chat/ai-chat-request-dto";
 import type { AiChatAvailabilityDto } from "@/shared/models/ai-chat/ai-chat-availability-dto";
 import type { CleanupStatusDto } from "@/shared/models/cleanup/cleanup-status-dto";
-import type { DesktopAccessStatusDto } from "@/shared/models/desktop-access/desktop-access-status-dto";
+import type { SystemPermissionStatusDto } from "@/shared/models/system-permission/system-permission-status-dto";
 import type { ExtractSubFlowResultDto } from "@/shared/models/database/extract-sub-flow-result-dto";
 import type { FlowScriptExportResultDto } from "@/shared/models/flow-script-export/flow-script-export-result-dto";
 import type { FlowScriptExportFolderDto } from "@/shared/models/flow-script-export/flow-script-export-folder-dto";
@@ -400,10 +400,12 @@ export const BackendApiService = {
     start: () => call<boolean>("Cleanup.start"),
   },
 
-  DesktopAccess: {
-    getStatus: () => call<DesktopAccessStatusDto>("DesktopAccess.getStatus"),
-    // Requests it and returns. DESKTOP_ACCESS_STATUS_CHANGE says how it went.
-    request: () => call<boolean>("DesktopAccess.request"),
+  SystemPermission: {
+    getStatus: () => call<SystemPermissionStatusDto>("SystemPermission.getStatus"),
+    requestDesktop: () => call<boolean>("SystemPermission.requestDesktop"),
+    stopDesktop: () => call<boolean>("SystemPermission.stopDesktop"),
+    requestInput: () => call<boolean>("SystemPermission.requestInput"),
+    stopInput: () => call<boolean>("SystemPermission.stopInput"),
   },
 
   Ai: {

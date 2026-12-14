@@ -10,7 +10,7 @@ import LastExecutedCardComponent from "@/features/home/components/LastExecutedCa
 import LocalModelCardComponent from "@/features/home/components/LocalModelCardComponent";
 import NeedsAttentionCardComponent from "@/features/home/components/NeedsAttentionCardComponent";
 import RepositoryCardComponent from "@/features/home/components/RepositoryCardComponent";
-import DesktopAccessCardComponent from "@/features/home/components/DesktopAccessCardComponent";
+import SystemPermissionCardComponent from "@/features/home/components/SystemPermissionCardComponent";
 import UpdatesCardComponent from "@/features/home/components/UpdatesCardComponent";
 import { useLastExecutedFlow } from "@/features/home/hooks/use-last-executed-flow";
 
@@ -32,7 +32,7 @@ const FIRST_CARD_FILLS: CSSProperties = {
 const CARD_RADIUS = "1rem";
 
 /**
- * What to do next and what is in the way of it: desktop access where the desktop asks for it, the
+ * What to do next and what is in the way of it: the permissions where the system asks for them, the
  * flow last executed, the flows with issues, the repository, the local model, the updates, and the
  * disk space deletes left. Each card reads what it shows for itself and keeps itself up to date, so
  * none of them waits for the others.
@@ -105,7 +105,7 @@ function PlaceholdersComponent() {
 function NewInstallComponent() {
   return (
     <>
-      <DesktopAccessCardComponent />
+      <SystemPermissionCardComponent />
       <FirstFlowCardComponent />
 
       <div style={COLUMNS}>
@@ -124,7 +124,7 @@ function NewInstallComponent() {
 function WithFlowsComponent({ flow, isExecuting }: { flow: FlowExecutionSummaryDto | undefined; isExecuting: boolean }) {
   return (
     <>
-      <DesktopAccessCardComponent />
+      <SystemPermissionCardComponent />
       <LastExecutedCardComponent
         flow={flow}
         isExecuting={isExecuting}

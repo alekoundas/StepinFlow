@@ -1,0 +1,133 @@
+import { useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BroadcastTypeEnum } from "../../../../../electron/shared/types";
+
+import { ElectronApiService } from "@/shared/services/electron-api-service";
+import { BackendApiService } from "@/shared/services/backend-api-service";
+import { useDialogStore } from "@/shared/components/modal-component/store/dialog-store";
+import { PermissionStateEnum } from "@/shared/enums/backend/permission-state-enum";
+import type { SystemPermissionStatusDto } from "@/shared/models/system-permission/system-permission-status-dto";
+import InputPermissionExplanationComponent from "@/features/system-permission/components/InputPermissionExplanationComponent";
+
+const systemPermissionKeys = {
+  status: () => ["system-permission"] as const,
+} as const;
+
+/** Both permissions. Kept current by useEvents. */
+function useStatus() {
+  return useQuery({
+    queryKey: systemPermissionKeys.status(),
+    queryFn: () => BackendApiService.SystemPermission.getStatus(),
+    staleTime: Infinity,
+  });
+}
+
+/** Each change the backend broadcasts, with both. Once, in the layout. */
+function useEvents() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const unsubscribe = ElectronApiService.BackendApi.onBroadcast((message) => {
+      if (message.type !== BroadcastTypeEnum.SYSTEM_PERMISSION_CHANGED) return;
+
+      // A read still on its way is older than the change.
+      void queryClient.cancelQueries({ queryKey: systemPermissionKeys.status() });
+      queryClient.setQueryData(systemPermissionKeys.status(), message.payload as SystemPermissionStatusDto);
+    });
+
+    return () => {
+      unsubscribe?.();
+    };
+  }, [queryClient]);
+}
+
+/**
+ * Whether both are granted, for every button that works on the screen, and the reason they are
+ * not, for the button's tooltip. Granted until the status is read, so nothing flickers off on
+ * Windows, where both always are.
+ */
+function useGranted() {
+  const { data: status } = useStatus();
+
+  const isDesktopOn = !status || status.desktop.state === PermissionStateEnum.GRANTED;
+  const isInputOn = !status || status.input.state === PermissionStateEnum.GRANTED;
+
+  let reason: string | null = null;
+  if (!isDesktopOn && !isInputOn) reason = "Needs desktop control and input monitoring. Allow them on Home.";
+  else if (!isDesktopOn) reason = "Needs desktop control. Allow it on Home.";
+  else if (!isInputOn) reason = "Needs input monitoring. Allow it on Home.";
+
+  return { isGranted: reason === null, reason };
+}
+
+/** Requests it and returns. The desktop's own dialog explains what it is. */
+function useRequestDesktop() {
+  return useMutation({
+    mutationFn: () => BackendApiService.SystemPermission.requestDesktop(),
+  });
+}
+
+function useStopDesktop() {
+  return useMutation({
+    mutationFn: () => BackendApiService.SystemPermission.stopDesktop(),
+  });
+}
+
+/** StepinFlow's explanation first, then the request, which brings up the desktop's password dialog. */
+function useAskInput() {
+  const { openConfirm } = useDialogStore();
+
+  return () =>
+    openConfirm("input-permission-explanation", {
+      headerText: "Input monitoring",
+      confirmLabel: "Continue",
+      confirmIcon: "pi pi-lock",
+      cancelLabel: "Not now",
+      children: <InputPermissionExplanationComponent />,
+      onConfirm: () => BackendApiService.SystemPermission.requestInput(),
+    });
+}
+
+/** The desktop asks for the password again, to remove the rule. */
+function useStopInput() {
+  return useMutation({
+    mutationFn: () => BackendApiService.SystemPermission.stopInput(),
+  });
+}
+
+/**
+ * Asks for input monitoring once a launch, after the desktop's dialog for desktop control is
+ * answered, so the two never show together. Once, in the layout.
+ */
+function useAskAtLaunch() {
+  const { data: status } = useStatus();
+  const askInput = useAskInput();
+  const hasAsked = useRef(false);
+
+  useEffect(() => {
+    if (hasAsked.current || !status) return;
+
+    // A NOT_GRANTED with nothing to say is launch's request for desktop control still to come.
+    const desktop = status.desktop;
+    const isAnswered =
+      desktop.state === PermissionStateEnum.GRANTED ||
+      desktop.state === PermissionStateEnum.UNSUPPORTED ||
+      (desktop.state === PermissionStateEnum.NOT_GRANTED && desktop.message !== "");
+    if (!isAnswered) return;
+
+    hasAsked.current = true;
+    if (status.isAsked && status.input.state === PermissionStateEnum.NOT_GRANTED) askInput();
+  }, [status, askInput]);
+}
+
+export const SystemPermissionHooks = {
+  keys: systemPermissionKeys,
+  useStatus,
+  useEvents,
+  useGranted,
+  useAskAtLaunch,
+  useRequestDesktop,
+  useStopDesktop,
+  useAskInput,
+  useStopInput,
+};

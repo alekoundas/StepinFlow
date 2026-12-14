@@ -8,12 +8,14 @@ import { useEffect, useState } from "react";
 import { Button } from "primereact/button";
 
 import { BackendApiService } from "@/shared/services/backend-api-service";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import type { SearchTextTestResultDto } from "@/shared/models/database/search-text-test-result-dto";
 import { FlowStepSearchTextSchema } from "@/features/flow-step/components/forms/search-text/flow-step-search-text.zod";
 import FlowStepSearchTextFormFieldsComponent from "@/features/flow-step/components/forms/search-text/FlowStepSearchTextFormFieldsComponent";
 import { FlowStepFormLayoutComponent } from "@/features/flow-step/components/forms/shared/FlowStepFormLayoutComponent";
 import FlowStepSearchTextTestPanelComponent from "@/features/flow-step/components/forms/search-text/FlowStepSearchTextTestPanelComponent";
 import { OcrLanguageHooks } from "@/features/settings/hooks/use-ocr-languages";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   formMode: FormMode;
@@ -43,6 +45,7 @@ export default function FlowStepSearchTextFormComponent({
   } = form;
 
   const [isTesting, setIsTesting] = useState(false);
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
   const [testResult, setTestResult] = useState<SearchTextTestResultDto | null>(null);
 
   useEffect(() => {
@@ -86,17 +89,22 @@ export default function FlowStepSearchTextFormComponent({
           onCancel={onCancel}
           baseValues={defaultValues}
           testAction={
-            <Button
-              type="button"
-              label={isTesting ? "Reading..." : "Test now"}
-              icon="pi pi-play"
-              loading={isTesting}
-              disabled={!isValid || isTesting}
-              onClick={handleTest}
-              outlined
-              tooltip="Reads the area now so you can see what Windows makes of it"
-              tooltipOptions={{ position: "top" }}
-            />
+            <DisabledTooltipComponent
+              tooltip={reason}
+              position="top"
+            >
+              <Button
+                type="button"
+                label={isTesting ? "Reading..." : "Test now"}
+                icon="pi pi-play"
+                loading={isTesting}
+                disabled={!isValid || isTesting || !isGranted}
+                onClick={handleTest}
+                outlined
+                tooltip="Reads the area now so you can see what Windows makes of it"
+                tooltipOptions={{ position: "top" }}
+              />
+            </DisabledTooltipComponent>
           }
         >
           <FlowStepSearchTextFormFieldsComponent

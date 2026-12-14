@@ -5,6 +5,7 @@ import { Button } from "primereact/button";
 import { SelectButton } from "primereact/selectbutton";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import { FormDropdownComponent } from "@/shared/components/form/FormDropdownComponent";
 import { useDialogStore } from "@/shared/components/modal-component/store/dialog-store";
@@ -13,6 +14,7 @@ import { FlowPointDto } from "@/shared/models/database/flow-point-dto";
 import { FlowAreaDto } from "@/shared/models/database/flow-area-dto";
 import FlowPointFormComponent from "@/features/flow-point/components/forms/FlowPointFormComponent";
 import { useFlowPointMutations } from "@/features/flow-point/hooks/use-flow-point";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 import type { FlowStepCursorZod } from "@/features/flow-step/components/forms/cursor/flow-step-cursor.zod";
 
 type CursorForm = z.infer<typeof FlowStepCursorZod.FlowStepCursorSchema>;
@@ -50,6 +52,7 @@ export default function FlowStepCursorLocationFieldsComponent({
   const { control, setValue } = useFormContext();
   const { openForm, closeAll } = useDialogStore();
   const { createFlowPointMutation } = useFlowPointMutations();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
   const [testError, setTestError] = useState<string | null>(null);
 
   // A location created from here should still be anchorable to an area, so the flow's areas
@@ -201,16 +204,21 @@ export default function FlowStepCursorLocationFieldsComponent({
                   tooltipOptions={{ position: "top" }}
                 />
 
-                <Button
-                  type="button"
-                  icon="pi pi-play"
-                  label="Test"
-                  onClick={handleTest}
-                  disabled={!flowPointId}
-                  className="p-button-outlined"
-                  tooltip="Move the real cursor to where the flow will put it"
-                  tooltipOptions={{ position: "top" }}
-                />
+                <DisabledTooltipComponent
+                  tooltip={reason}
+                  position="top"
+                >
+                  <Button
+                    type="button"
+                    icon="pi pi-play"
+                    label="Test"
+                    onClick={handleTest}
+                    disabled={!flowPointId || !isGranted}
+                    className="p-button-outlined"
+                    tooltip="Move the real cursor to where the flow will put it"
+                    tooltipOptions={{ position: "top" }}
+                  />
+                </DisabledTooltipComponent>
               </>
             }
           />

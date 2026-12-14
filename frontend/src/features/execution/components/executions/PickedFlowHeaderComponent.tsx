@@ -4,6 +4,7 @@ import { Button } from "primereact/button";
 import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import type { FlowExecutionSummaryDto } from "@/shared/models/database/flow-execution-summary-dto";
 import OutcomeStripComponent from "@/features/execution/components/executions/OutcomeStripComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   summary: FlowExecutionSummaryDto;
@@ -17,9 +18,14 @@ interface Props {
 /** The flow picked on the left, and the ways on from here: its editor, its execution page, and clearing out its executions. */
 export default function PickedFlowHeaderComponent({ summary, isExecuting, isAnotherExecuting, onDeleteExecutions }: Props) {
   const navigate = useNavigate();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   let deletable = summary.executionCount;
   if (isExecuting) deletable -= 1;
+
+  let executeTooltip: string | null = null;
+  if (!isExecuting) executeTooltip = reason;
+  if (isAnotherExecuting) executeTooltip = "Another flow is executing";
 
   return (
     <div className="flex align-items-center flex-wrap gap-3">
@@ -46,13 +52,13 @@ export default function PickedFlowHeaderComponent({ summary, isExecuting, isAnot
           outlined
           onClick={() => navigate(`/workflow/${summary.flowId}`)}
         />
-        <DisabledTooltipComponent tooltip={isAnotherExecuting ? "Another flow is executing" : null}>
+        <DisabledTooltipComponent tooltip={executeTooltip}>
           <Button
             type="button"
             label={isExecuting ? "Executing" : "Execute"}
             icon={isExecuting ? "pi pi-spin pi-spinner" : "pi pi-play"}
             size="small"
-            disabled={isAnotherExecuting}
+            disabled={isAnotherExecuting || (!isExecuting && !isGranted)}
             onClick={() => navigate(`/execution/${summary.flowId}`)}
           />
         </DisabledTooltipComponent>

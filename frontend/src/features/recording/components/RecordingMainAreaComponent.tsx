@@ -14,6 +14,8 @@ import { TitleMatchModeEnum } from "@/shared/enums/backend/area/title-match-mode
 import { FlowAreaTypeEnum } from "@/shared/enums/backend/flow-area-type.enum";
 import { FlowAreaDto } from "@/shared/models/database/flow-area-dto";
 import { BackendApiService } from "@/shared/services/backend-api-service";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 const MUTED: CSSProperties = { color: "var(--text-color-secondary)" };
 
@@ -51,6 +53,7 @@ export default function RecordingMainAreaComponent({ flowId, onSaved, onCancel }
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const areaType = useWatch({ control: form.control, name: "areaType" });
 
@@ -152,14 +155,16 @@ export default function RecordingMainAreaComponent({ flowId, onSaved, onCancel }
             >
               It is saved as the flow's main area as you press it.
             </span>
-            <Button
-              type="submit"
-              label="Record now"
-              icon="pi pi-circle-fill"
-              severity="danger"
-              loading={isSaving}
-              disabled={!form.formState.isValid || isSaving}
-            />
+            <DisabledTooltipComponent tooltip={reason}>
+              <Button
+                type="submit"
+                label="Record now"
+                icon="pi pi-circle-fill"
+                severity="danger"
+                loading={isSaving}
+                disabled={!form.formState.isValid || isSaving || !isGranted}
+              />
+            </DisabledTooltipComponent>
           </div>
         </div>
       </form>

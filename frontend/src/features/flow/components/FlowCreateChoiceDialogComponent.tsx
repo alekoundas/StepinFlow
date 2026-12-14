@@ -2,6 +2,7 @@ import { Dialog } from "primereact/dialog";
 
 import LabelComponent from "@/shared/components/LabelComponent";
 import { ChoiceCardComponent } from "@/shared/components/ChoiceCardComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface IFlowCreateChoiceDialogProps {
   onManual: () => void;
@@ -21,6 +22,8 @@ export function FlowCreateChoiceDialogComponent({
   onRecord,
   onClose,
 }: IFlowCreateChoiceDialogProps) {
+  const { reason } = SystemPermissionHooks.useGranted();
+
   const choose = (act: () => void) => {
     onClose?.();
     act();
@@ -53,6 +56,7 @@ export function FlowCreateChoiceDialogComponent({
           title="Record it"
           tag="Beta"
           description="Do the task once. Every click and keystroke is captured, and you say what each one should become."
+          disabledReason={reason}
           onSelect={() => choose(onRecord)}
         />
       </div>

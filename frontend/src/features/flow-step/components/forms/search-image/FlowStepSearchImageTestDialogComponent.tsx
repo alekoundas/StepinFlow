@@ -12,6 +12,7 @@ import { FlowStepSearchImageTestRowComponent } from "@/features/flow-step/compon
 import { FlowStepSearchImageTestViewerComponent } from "@/features/flow-step/components/forms/search-image/FlowStepSearchImageTestViewerComponent";
 import { FlowStepSearchImageTestPatchComponent } from "@/features/flow-step/components/forms/search-image/FlowStepSearchImageTestPatchComponent";
 import { ImageSearchTest, type ImageSearchTestRun } from "@/features/flow-step/components/forms/search-image/image-search-test";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   isVisible: boolean;
@@ -45,6 +46,7 @@ export default function FlowStepSearchImageTestDialogComponent({
   onHide,
 }: Props) {
   const [picked, setPicked] = useState<number | null>(null);
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const used = ImageSearchTest.usedIndexes(result, run.searchMode);
   const selected = Math.min(picked ?? used[0] ?? 0, result.images.length - 1);
@@ -54,14 +56,17 @@ export default function FlowStepSearchImageTestDialogComponent({
     isCurrent ? images[index].accuracy : run.images[index].accuracy;
 
   const testAgain = (
-    <Button
-      type="button"
-      label="Test again"
-      icon="pi pi-refresh"
-      loading={isTesting}
-      outlined
-      onClick={onTestAgain}
-    />
+    <DisabledTooltipComponent tooltip={reason}>
+      <Button
+        type="button"
+        label="Test again"
+        icon="pi pi-refresh"
+        loading={isTesting}
+        disabled={!isGranted}
+        outlined
+        onClick={onTestAgain}
+      />
+    </DisabledTooltipComponent>
   );
 
   return (

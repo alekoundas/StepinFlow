@@ -1,10 +1,12 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "primereact/button";
 
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import StatusPillComponent from "@/shared/components/StatusPillComponent";
 import type { FlowExecutionSummaryDto } from "@/shared/models/database/flow-execution-summary-dto";
 import { DayAndTime } from "@/shared/utils/day-and-time";
 import HomeHeroComponent from "@/features/home/components/HomeHeroComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   flow: FlowExecutionSummaryDto | undefined;
@@ -14,6 +16,7 @@ interface Props {
 /** Execute goes to the flow's execution page and stops there: starting it is that page's button. */
 export default function LastExecutedCardComponent({ flow, isExecuting }: Props) {
   const navigate = useNavigate();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   if (!flow)
     return (
@@ -47,13 +50,16 @@ export default function LastExecutedCardComponent({ flow, isExecuting }: Props) 
       eyebrow={eyebrow}
       title={flow.flowName}
     >
-      <Button
-        type="button"
-        label={isExecuting ? "View execution" : "Execute"}
-        icon={isExecuting ? "pi pi-eye" : "pi pi-play"}
-        size="large"
-        onClick={() => navigate(`/execution/${flow.flowId}`)}
-      />
+      <DisabledTooltipComponent tooltip={isExecuting ? null : reason}>
+        <Button
+          type="button"
+          label={isExecuting ? "View execution" : "Execute"}
+          icon={isExecuting ? "pi pi-eye" : "pi pi-play"}
+          size="large"
+          disabled={!isExecuting && !isGranted}
+          onClick={() => navigate(`/execution/${flow.flowId}`)}
+        />
+      </DisabledTooltipComponent>
     </HomeHeroComponent>
   );
 }

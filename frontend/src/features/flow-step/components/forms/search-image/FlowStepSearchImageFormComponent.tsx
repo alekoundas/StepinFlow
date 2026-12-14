@@ -18,6 +18,7 @@ import type { ImageSearchTestResultDto } from "@/shared/models/database/image-se
 import { useWindowOverlay } from "@/windows/overlay/hooks/use-window-overlay";
 import { useWindowImageEditor } from "@/windows/image-editor/hooks/use-window-image-editor";
 import { useDialogStore } from "@/shared/components/modal-component/store/dialog-store";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import { FlowStepSearchImageSchema } from "@/features/flow-step/components/forms/search-image/flow-step-search-image.zod";
 import FlowStepSearchImageFormFieldsComponent from "@/features/flow-step/components/forms/search-image/FlowStepSearchImageFormFieldsComponent";
 import { FlowStepTemplateListComponent } from "@/features/flow-step/components/forms/search-image/FlowStepTemplateListComponent";
@@ -29,6 +30,7 @@ import { FlowPartHooks } from "@/features/workflow/hooks/use-flow-parts";
 import { FlowParts } from "@/features/workflow/flow-parts";
 import { FlowHooks } from "@/features/flow/hooks/use-flow";
 import { FlowAreaScaling } from "@/features/flow-area/flow-area-scaling";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 import { isImageEditorPoint } from "@/windows/image-editor/utils/is-image-editor-point";
 import type { ImageSearchTestImageDto } from "@/shared/models/database/image-search-test-image-dto";
 import type { ImageSearchTestRun } from "@/features/flow-step/components/forms/search-image/image-search-test";
@@ -102,6 +104,7 @@ export default function FlowStepSearchImageFormComponent({
   const { openWindow, isWindowOpen } = useWindowOverlay();
   const { openImageEditor } = useWindowImageEditor();
   const { openCustom } = useDialogStore();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   // Which other steps link to each picture, as the flow was last saved.
   const { data: uses } = FlowPartHooks.useFlowStepUses(defaultValues.rootId || null);
@@ -355,17 +358,22 @@ export default function FlowStepSearchImageFormComponent({
           baseValues={defaultValues}
           testAction={
             <div className="flex gap-2">
-              <Button
-                type="button"
-                label="Test now"
-                icon="pi pi-play"
-                loading={isTesting}
-                disabled={images.length === 0}
-                onClick={handleTest}
-                outlined
-                tooltip="Searches the live screen without clicking anything"
-                tooltipOptions={{ position: "top" }}
-              />
+              <DisabledTooltipComponent
+                tooltip={reason}
+                position="top"
+              >
+                <Button
+                  type="button"
+                  label="Test now"
+                  icon="pi pi-play"
+                  loading={isTesting}
+                  disabled={images.length === 0 || !isGranted}
+                  onClick={handleTest}
+                  outlined
+                  tooltip="Searches the live screen without clicking anything"
+                  tooltipOptions={{ position: "top" }}
+                />
+              </DisabledTooltipComponent>
 
               <Button
                 type="button"

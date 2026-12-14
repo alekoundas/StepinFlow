@@ -1,13 +1,16 @@
 import { useNavigate } from "react-router-dom";
 import { Button } from "primereact/button";
 
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import { useRecordingStore } from "@/features/recording/store/recording-store";
 import HomeHeroComponent from "@/features/home/components/HomeHeroComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 /** A new install has nothing to execute or fix yet, so Home leads with how to get a first flow. */
 export default function FirstFlowCardComponent() {
   const navigate = useNavigate();
   const { setTarget, setCreateAsSubFlow } = useRecordingStore();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const record = () => {
     setTarget(undefined);
@@ -28,14 +31,17 @@ export default function FirstFlowCardComponent() {
         size="large"
         onClick={() => navigate("/flows/new")}
       />
-      <Button
-        type="button"
-        label="Record a flow (Beta)"
-        icon="pi pi-video"
-        size="large"
-        outlined
-        onClick={record}
-      />
+      <DisabledTooltipComponent tooltip={reason}>
+        <Button
+          type="button"
+          label="Record a flow (Beta)"
+          icon="pi pi-video"
+          size="large"
+          outlined
+          disabled={!isGranted}
+          onClick={record}
+        />
+      </DisabledTooltipComponent>
       <Button
         type="button"
         label="Import a flow"

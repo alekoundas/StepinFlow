@@ -20,6 +20,8 @@ import { FormInputTextComponent } from "@/shared/components/form/FormInputTextCo
 import { TitleMatchModeEnum } from "@/shared/enums/backend/area/title-match-mode-enum";
 import { FlowAreaTypeEnum } from "@/shared/enums/backend/flow-area-type.enum";
 import { BackendApiService } from "@/shared/services/backend-api-service";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 // import { AI_OFF, useAiStatus } from "@/features/ai/hooks/use-ai";
 
 const MUTED: CSSProperties = { color: "var(--text-color-secondary)" };
@@ -64,6 +66,7 @@ export default function RecordingSetupComponent({ isSubFlow, onCreated, onCancel
 
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const areaType = useWatch({ control: form.control, name: "areaType" });
 
@@ -196,14 +199,16 @@ export default function RecordingSetupComponent({ isSubFlow, onCreated, onCancel
             >
               Record now saves the flow first, so the name is kept for it.
             </span>
-            <Button
-              type="submit"
-              label="Record now"
-              icon="pi pi-circle-fill"
-              severity="danger"
-              loading={isCreating}
-              disabled={!form.formState.isValid || isCreating}
-            />
+            <DisabledTooltipComponent tooltip={reason}>
+              <Button
+                type="submit"
+                label="Record now"
+                icon="pi pi-circle-fill"
+                severity="danger"
+                loading={isCreating}
+                disabled={!form.formState.isValid || isCreating || !isGranted}
+              />
+            </DisabledTooltipComponent>
           </div>
         </div>
       </form>

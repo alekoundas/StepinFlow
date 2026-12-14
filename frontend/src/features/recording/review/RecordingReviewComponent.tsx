@@ -15,6 +15,7 @@ import { Clock } from "@/shared/utils/clock";
 import ReviewActionDetailComponent from "@/features/recording/review/ReviewActionDetailComponent";
 import ReviewActionListComponent from "@/features/recording/review/ReviewActionListComponent";
 import { Review, type ActionReview } from "@/features/recording/review/review";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 const MUTED: CSSProperties = { color: "var(--text-color-secondary)" };
 
@@ -51,6 +52,7 @@ export default function RecordingReviewComponent({
   onGenerate,
 }: Props) {
   const listed = Review.listedActions(result);
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const [reviews, setReviews] = useState<Record<number, ActionReview>>(() => Review.initialReviews(result));
   const [selectedIndex, setSelectedIndex] = useState(listed[0]?.index ?? 0);
@@ -94,14 +96,16 @@ export default function RecordingReviewComponent({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            label="Record again"
-            onClick={onRecordAgain}
-            disabled={isContinuing}
-            severity="secondary"
-            text
-          />
+          <DisabledTooltipComponent tooltip={reason}>
+            <Button
+              type="button"
+              label="Record again"
+              onClick={onRecordAgain}
+              disabled={isContinuing || !isGranted}
+              severity="secondary"
+              text
+            />
+          </DisabledTooltipComponent>
           {!isQaTest && (
             <Button
               type="button"

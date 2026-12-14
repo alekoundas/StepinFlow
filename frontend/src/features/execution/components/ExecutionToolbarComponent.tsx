@@ -14,6 +14,7 @@ import { ExecutionHooks } from "@/features/execution/hooks/use-execution";
 import { useDebuggerKeys } from "@/features/execution/hooks/use-debugger-keys";
 import { useFlowValidation } from "@/features/flow/hooks/use-flow-validation";
 import type { ExecutionStartDto } from "@/shared/models/execution-start-dto";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   flowId: number;
@@ -57,6 +58,7 @@ export default function ExecutionToolbarComponent({ flowId }: Props) {
   // The same answer Start is refused on, so the button and the backend cannot disagree.
   const { data: validation } = useFlowValidation(flowId);
   const hasErrors = validation?.hasErrors ?? false;
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const isIdle = engineState === EngineStateEnum.FINISHED;
   const isPaused = engineState === EngineStateEnum.PAUSED;
@@ -116,13 +118,13 @@ export default function ExecutionToolbarComponent({ flowId }: Props) {
         />
 
         <DisabledTooltipComponent
-          tooltip={hasErrors ? "Fix the errors in this flow before executing it" : null}
+          tooltip={reason ?? (hasErrors ? "Fix the errors in this flow before executing it" : null)}
         >
           <Button
             label="Start"
             icon="pi pi-play"
             size="small"
-            disabled={hasErrors}
+            disabled={hasErrors || !isGranted}
             onClick={handleStart}
           />
         </DisabledTooltipComponent>

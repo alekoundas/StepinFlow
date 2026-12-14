@@ -3,6 +3,7 @@ import { Button } from "primereact/button";
 import { Message } from "primereact/message";
 import { Panel } from "primereact/panel";
 
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import { BackendApiService } from "@/shared/services/backend-api-service";
 import { ElectronApiService } from "@/shared/services/electron-api-service";
@@ -14,6 +15,7 @@ import {
 import { AppSettingKindEnum } from "@/shared/enums/backend/app-setting-kind-enum";
 import type { AppSettingDto } from "@/shared/models/database/app-setting-dto";
 import { AppSettingHooks } from "@/features/settings/hooks/use-app-settings";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 import { toHotkeyDisplay } from "@/shared/utils/hotkey";
 
 // The hook's names for the keys a gesture may hold: either side of Ctrl, Alt, Shift and Win.
@@ -61,6 +63,7 @@ export default function HotkeysPanelComponent({
 }: Props) {
   const { data: all = [] } = AppSettingHooks.useAppSettings();
   const { setSettingMutation } = AppSettingHooks.useAppSettingMutations();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const hotkeys = all.filter(
     (x) =>
@@ -166,7 +169,12 @@ export default function HotkeysPanelComponent({
     setError(null);
     setHeldKeys([]);
     setCapturingKey(setting.key);
-    await BackendApiService.System.inputRecordHotkeyStart();
+    try {
+      await BackendApiService.System.inputRecordHotkeyStart();
+    } catch (err) {
+      setCapturingKey(null);
+      setError(err instanceof Error ? err.message : "StepinFlow cannot hear the keyboard.");
+    }
   };
 
   const cancel = async () => {
@@ -252,13 +260,15 @@ export default function HotkeysPanelComponent({
                     )}
                   </span>
 
-                  <Button
-                    type="button"
-                    label="Rebind"
-                    onClick={() => void rebind(setting)}
-                    disabled={capturingKey !== null}
-                    className="p-button-outlined p-button-sm"
-                  />
+                  <DisabledTooltipComponent tooltip={reason}>
+                    <Button
+                      type="button"
+                      label="Rebind"
+                      onClick={() => void rebind(setting)}
+                      disabled={capturingKey !== null || !isGranted}
+                      className="p-button-outlined p-button-sm"
+                    />
+                  </DisabledTooltipComponent>
 
                   <Button
                     type="button"

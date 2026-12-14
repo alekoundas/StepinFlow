@@ -3,6 +3,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Button } from "primereact/button";
 import { Tag } from "primereact/tag";
 
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import { FormInputTextComponent } from "@/shared/components/form/FormInputTextComponent";
 import { FormSelectButtonComponent } from "@/shared/components/form/FormSelectButtonComponent";
@@ -12,6 +13,7 @@ import { KeyboardModes } from "@/features/flow-step/components/forms/keyboard/ke
 import { useCaptureCombination } from "@/features/flow-step/hooks/use-capture-combination";
 import { FlowStepInputPickerComponent } from "@/features/flow-step/components/forms/keyboard/FlowStepInputPickerComponent";
 import { KeyCombination } from "@/features/flow-step/key-combination";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   // The flow whose inputs the text can type.
@@ -30,6 +32,7 @@ export default function FlowStepKeyboardFormFieldsComponent({
 
   const { captureCombination, cancelCapture, isCapturing, heldKeys } =
     useCaptureCombination();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   const isCombination = mode === KeyboardInputTypeEnum.COMBINATION;
 
@@ -128,14 +131,16 @@ export default function FlowStepKeyboardFormFieldsComponent({
                   />
                 )}
 
-                <Button
-                  type="button"
-                  label={combination ? "Record again" : "Record keys"}
-                  icon="pi pi-circle-fill"
-                  onClick={record}
-                  disabled={isDisabled}
-                  className="p-button-outlined"
-                />
+                <DisabledTooltipComponent tooltip={reason}>
+                  <Button
+                    type="button"
+                    label={combination ? "Record again" : "Record keys"}
+                    icon="pi pi-circle-fill"
+                    onClick={record}
+                    disabled={isDisabled || !isGranted}
+                    className="p-button-outlined"
+                  />
+                </DisabledTooltipComponent>
               </>
             )}
           </div>

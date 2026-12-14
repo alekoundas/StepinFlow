@@ -19,6 +19,7 @@ import { ExecutionHooks } from "@/features/execution/hooks/use-execution";
 import { useIsExecuting } from "@/features/execution/hooks/use-is-executing";
 import UncommittedBadgeComponent from "@/features/repository/components/UncommittedBadgeComponent";
 import { RepositoryFormat } from "@/features/repository/repository-format";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 const MUTED: CSSProperties = { color: "var(--text-color-secondary)" };
 
@@ -46,6 +47,7 @@ export function FlowDataTableComponent({
 
   // One flow executes at a time: its row opens it as it goes, and no other row can start one.
   const isExecuting = useIsExecuting();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
   const { data: engine } = ExecutionHooks.useExecutionState();
 
   // Undefined until they arrive, so a row does not say "Never executed" for a moment first.
@@ -113,13 +115,17 @@ export function FlowDataTableComponent({
             const isAnotherExecuting = isExecuting && engine?.flowId !== row.id;
             const label = isRowExecuting ? "Executing" : "Execute";
 
+            let executeTooltip: string | null = null;
+            if (!isRowExecuting) executeTooltip = reason;
+            if (isAnotherExecuting) executeTooltip = "Another flow is executing";
+
             return (
               // The menu's items are in a portal, and React still bubbles their clicks up to the row.
               <div
                 className="flex align-items-center justify-content-end gap-1"
                 onClick={(e) => e.stopPropagation()}
               >
-                <DisabledTooltipComponent tooltip={isAnotherExecuting ? "Another flow is executing" : null}>
+                <DisabledTooltipComponent tooltip={executeTooltip}>
                   <Button
                     type="button"
                     label={label}
@@ -128,7 +134,7 @@ export function FlowDataTableComponent({
                     severity="secondary"
                     outlined
                     aria-label={`${label} ${row.name}`}
-                    disabled={isAnotherExecuting}
+                    disabled={isAnotherExecuting || (!isRowExecuting && !isGranted)}
                     onClick={() => navigate(`/execution/${row.id}`)}
                   />
                 </DisabledTooltipComponent>

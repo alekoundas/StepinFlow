@@ -9,6 +9,7 @@ import { FormInputFloatComponent } from "@/shared/components/form/FormInputFloat
 import { FormInputCheckboxComponent } from "@/shared/components/form/FormInputCheckboxComponent";
 import { FormDropdownComponent } from "@/shared/components/form/FormDropdownComponent";
 import { FormSelectButtonComponent } from "@/shared/components/form/FormSelectButtonComponent";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import { BackendApiService } from "@/shared/services/backend-api-service";
 import type { LookupItemDto } from "@/shared/models/lazy-data/lookup-item.dto";
@@ -18,6 +19,7 @@ import { AreaSizingModeEnum } from "@/shared/enums/backend/area/area-sizing-mode
 import { useWindowOverlay } from "@/windows/overlay/hooks/use-window-overlay";
 import WindowMatchFieldsComponent from "@/shared/components/form/WindowMatchFieldsComponent";
 import FlowAreaScalesWithFieldComponent from "@/features/flow-area/components/forms/FlowAreaScalesWithFieldComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   // Areas this one may sit inside. Only top level ones, and never itself.
@@ -51,6 +53,7 @@ export default function FlowAreaFormFieldsComponent({
   const ignoreWindowBorders = useWatch({ control, name: "ignoreWindowBorders" });
 
   const { openWindow, isWindowOpen } = useWindowOverlay();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
 
   /**
    * Picking from a dropdown names the area, so a list of them is readable without opening each
@@ -295,17 +298,22 @@ export default function FlowAreaFormFieldsComponent({
           />
 
           <div className="flex gap-3">
-            <Button
-              type="button"
-              label={isWindowOpen ? "Selecting..." : "Capture Area"}
-              icon="pi pi-crop"
-              loading={isWindowOpen}
-              disabled={isWindowOpen || isDisabled}
-              onClick={handleCapture}
-              className="p-button-outlined p-button-secondary mb-3"
-              tooltip="Click and drag to select a region of your screen"
-              tooltipOptions={{ position: "top" }}
-            />
+            <DisabledTooltipComponent
+              tooltip={reason}
+              position="top"
+            >
+              <Button
+                type="button"
+                label={isWindowOpen ? "Selecting..." : "Capture Area"}
+                icon="pi pi-crop"
+                loading={isWindowOpen}
+                disabled={isWindowOpen || isDisabled || !isGranted}
+                onClick={handleCapture}
+                className="p-button-outlined p-button-secondary mb-3"
+                tooltip="Click and drag to select a region of your screen"
+                tooltipOptions={{ position: "top" }}
+              />
+            </DisabledTooltipComponent>
 
             <LabelComponent
               text={captureError ?? ""}

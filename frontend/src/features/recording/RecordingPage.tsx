@@ -8,6 +8,7 @@ import { Panel } from "primereact/panel";
 import { ProgressBar } from "primereact/progressbar";
 
 import { BroadcastTypeEnum, type IpcBroadcastMessage } from "../../../../electron/shared/types";
+import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import PageComponent from "@/shared/components/PageComponent";
 import { BackendApiService } from "@/shared/services/backend-api-service";
@@ -33,6 +34,7 @@ import { useRecordingStore } from "@/features/recording/store/recording-store";
 import { useWorkflowStore } from "@/features/workflow/store/workflow-store";
 import { FlowHooks } from "@/features/flow/hooks/use-flow";
 import { AiHooks } from "@/features/ai/hooks/use-ai";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 import type { FlowScriptErrorDto } from "@/shared/models/flow-script-error-dto";
 import type { RevisionProblem } from "@/features/recording/check/RecordingCheckComponent";
 
@@ -91,6 +93,7 @@ export default function RecordingPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { target, createAsSubFlow, setupFlowId, setSetupFlowId, reset } = useRecordingStore();
+  const { isGranted: isPermitted, reason: permissionReason } = SystemPermissionHooks.useGranted();
   const { setSelectedTreeNode } = useWorkflowStore();
   const { openConfirm } = useDialogStore();
   const { data: isAiConfigured } = AiHooks.useAiStatus();
@@ -551,13 +554,16 @@ export default function RecordingPage() {
       {recordingFlowId !== undefined && !result && (
         <div className="flex align-items-center justify-content-end flex-wrap gap-2">
           {!progress && (
-            <Button
-              type="button"
-              label="Record now"
-              icon="pi pi-circle-fill"
-              onClick={() => void openBar(recordingFlowId, setupFlowId)}
-              severity="danger"
-            />
+            <DisabledTooltipComponent tooltip={permissionReason}>
+              <Button
+                type="button"
+                label="Record now"
+                icon="pi pi-circle-fill"
+                disabled={!isPermitted}
+                onClick={() => void openBar(recordingFlowId, setupFlowId)}
+                severity="danger"
+              />
+            </DisabledTooltipComponent>
           )}
 
           {progress && (

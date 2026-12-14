@@ -7,6 +7,7 @@ import { useFlowValidation } from "@/features/flow/hooks/use-flow-validation";
 import { useWorkflowStore } from "@/features/workflow/store/workflow-store";
 import RepositoryChipComponent from "@/features/repository/components/RepositoryChipComponent";
 import { FlowValidation } from "@/features/flow/flow-validation";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   flow: FlowDto | undefined;
@@ -25,6 +26,11 @@ interface Props {
 export function WorkflowHeaderComponent({ flow, isExecuting, isAnotherExecuting, onExport, onExecute }: Props) {
   const { data: validation } = useFlowValidation(flow?.id ?? null);
   const { setActiveTab, setScriptView } = useWorkflowStore();
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
+
+  let executeTooltip: string | null = null;
+  if (!isExecuting) executeTooltip = reason;
+  if (isAnotherExecuting) executeTooltip = "Another flow is executing";
 
   const showChanges = () => {
     setActiveTab("script");
@@ -87,12 +93,12 @@ export function WorkflowHeaderComponent({ flow, isExecuting, isAnotherExecuting,
           severity="secondary"
           outlined
         />
-        <DisabledTooltipComponent tooltip={isAnotherExecuting ? "Another flow is executing" : null}>
+        <DisabledTooltipComponent tooltip={executeTooltip}>
           <Button
             label={isExecuting ? "Executing" : "Execute"}
             icon={isExecuting ? "pi pi-spin pi-spinner" : "pi pi-play"}
             onClick={onExecute}
-            disabled={!flow || isAnotherExecuting}
+            disabled={!flow || isAnotherExecuting || (!isExecuting && !isGranted)}
           />
         </DisabledTooltipComponent>
       </div>

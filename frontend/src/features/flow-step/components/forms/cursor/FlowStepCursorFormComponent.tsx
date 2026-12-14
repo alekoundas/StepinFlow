@@ -15,6 +15,7 @@ import { FlowStepTypeEnum } from "@/shared/enums/backend/flow-step-types-enum";
 import { FlowStepCursorZod } from "@/features/flow-step/components/forms/cursor/flow-step-cursor.zod";
 import { CursorModes, type CursorMode } from "@/features/flow-step/components/forms/cursor/cursor-modes";
 import FlowStepCursorFormFieldsComponent from "@/features/flow-step/components/forms/cursor/FlowStepCursorFormFieldsComponent";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
 
 interface Props {
   formMode: FormMode;
@@ -61,6 +62,7 @@ export default function FlowStepCursorFormComponent({
   const flowPointEndId = useWatch({ control, name: "flowPointEndId" });
 
   const [isTesting, setIsTesting] = useState(false);
+  const { isGranted, reason } = SystemPermissionHooks.useGranted();
   const [testError, setTestError] = useState<string | null>(null);
 
   // A step result exists only while the flow executes, so only saved locations can be tested.
@@ -153,6 +155,7 @@ export default function FlowStepCursorFormComponent({
   let testTooltip = "Moves the cursor now, the way the flow will";
   if (!canTest) testTooltip = "A step result exists only while the flow executes: test with saved locations";
   else if (isDrag) testTooltip = "Does the drag now, the way the flow will";
+  if (reason) testTooltip = reason;
 
   return (
     <FormProvider {...form}>
@@ -172,7 +175,7 @@ export default function FlowStepCursorFormComponent({
                 label={isTesting ? "Testing..." : "Test now"}
                 icon="pi pi-play"
                 loading={isTesting}
-                disabled={!canTest || isTesting}
+                disabled={!canTest || isTesting || !isGranted}
                 onClick={runTest}
                 outlined
                 tooltip={testTooltip}
