@@ -601,7 +601,7 @@ a Wayland API wants logical ones.
 
 **Two virtual machines**, one with GNOME and one with KDE (decided 2026-12-09), from 16.1 on: they
 have the portals, PipeWire and the compositors, and their virtual keyboard and mouse are input
-devices the recorder can read. Both of Firestone's versions run in the KDE one.
+devices the hook can read. Both of Firestone's versions run in the KDE one.
 
 Marked *spike*: to try on Linux before anything is built on it. Marked *unchecked*: from knowledge,
 not checked against documentation.
@@ -621,35 +621,104 @@ Expedition's 0.96 at contrast 0.90; the forever loop finds them on a later pass.
 game darkens them, and the colour check refuses them at contrast 0.56 to 0.60, so the flow does not
 click through it. The Firestone research screen was not among the screenshots.
 
-- [ ] **The desktop picks the adapters** once at startup: `XDG_CURRENT_DESKTOP` gives KWin's or
-      GNOME's window adapter. An X11 session, or a desktop with neither, gets a plain message on
-      Home rather than a first step that fails.
-- [ ] **One portal session for the screen and the input.** RemoteDesktop with ScreenCast's monitors
-      in the same session: one dialog for both, `persist_mode=2`, and the new `restore_token` saved
-      after every start, since each works once. The application id is registered with the portal
-      first, so the permission is the app's (*unchecked*). KDE remembers it, with fixes as recent
-      as May 2026; from which GNOME version is not confirmed, so Ubuntu 24.04's GNOME 46 may ask at
-      every start. Moves by `NotifyPointerMotionAbsolute` in the stream's coordinates, exact where
-      uinput cannot place at all; SharpHook 8 has no absolute move on Wayland. `ConnectToEIS` and
-      libei once KDE has it; GNOME does.
+- [ ] **System Action is the machine's power and session, next** once both permissions show on
+      every page and the scratch flow executes on both virtual machines (decided 2026-12-13).
+      Monitor off and Monitor on go: Monitor off can only be a flow's last step, as any input wakes
+      the screens, the flow's own included, and on Linux each desktop would need code of its own.
+      Shutdown in and Cancel shutdown move from System Command into System Action, beside Lock and
+      Sleep, so System Command keeps Custom, Launch app, Kill process, Is process running and Check
+      internet. Shutdown in's delay goes in `WaitForMilliseconds`, the Wait step's field, and the
+      script writes it the way it writes a Wait's time. System Action stays a leaf, with no Success
+      or Failure: Cancel shutdown with nothing scheduled is done, and a refused Shutdown in fails
+      the step with the system's reason. A migration carries the rows over: a Monitor off or on
+      step is deleted, and a Shutdown in or Cancel shutdown command becomes a System Action, its
+      seconds turned into milliseconds; what becomes of the steps under such a command's branches
+      is settled when it is built. The reference database has none of either. The form, the step
+      names, the script keywords, the AI's documents and the golden flow follow.
+- [ ] **Both permissions show on every page**: desktop access, decided 2026-12-13, and input
+      listening, required since 2026-12-14. Launch asks for both, the desktop's dialog first, then
+      StepinFlow's explanation and the password. Home's card has a row for each: its name, whether
+      it is on, and Request or Stop. Stop on desktop access ends the session and forgets the restore
+      token, so Request shows the desktop's dialog again, where other monitors can be picked; Stop
+      on input listening stops the hook, since a device already open stays readable, and removes the
+      rule with the password again. Until both are granted, a banner above every page names what is
+      missing and leads to Home's card, and what needs the screen or the hook is disabled with a
+      tooltip saying why: Execute and the debugger, Record, cutting a template image, picking an
+      area or a point, the step forms' Test buttons, an area's preview, the Keyboard step's key
+      capture and the hotkey settings. One hook gives them the state, both granted or not; the
+      backend's refusals, one per permission, stay behind it, for a button that is missed and for
+      access that ends between a click and its use. The app is not held on Home: editing needs
+      neither, X11 never gets them, and a redirect would lose an unsaved form. The monitor picker
+      offers only Primary until desktop access, as listing the monitors throws before it, and an
+      execution stops as soon as either ends, since without the hook its stop hotkey hears nothing.
+      Windows has both always, so the card and the banner never show there; macOS will need two as
+      well, Screen Recording and Accessibility.
+- [ ] **Input listening is a udev rule**, moved from 16.2 on 2026-12-14, as cutting a template image
+      and picking a point need the hook too. No portal lets one application hear another's input, so
+      the hook reads the input devices. Request explains what allowing means - StepinFlow sees every
+      key typed in every application, passwords included - and Allow brings up the desktop's own
+      password dialog (pkexec). That writes a one-line udev rule giving the signed-in person the
+      keyboard and mouse devices, and applies it; Stop removes it the same way. The file is
+      `70-stepinflow-input.rules`: its name has to sort before systemd's `73-seat-late.rules`, or
+      the grant is silently never applied. Whether it works without a sign-out is a *spike*.
+- [ ] **What input listening opens.** The rule gives the devices to the person's whole session, not
+      only to StepinFlow, so any program they run could read their keys, and the explanation says
+      so; on Windows any program can, without asking. Narrowing it to StepinFlow takes a small
+      privileged service that only StepinFlow talks to, as keyd and input-remapper have: later, if
+      ever. The `input` group gives the same access and needs a sign-out.
+- [ ] **The hook on libinput**, the same hook as on Windows (decided 2026-12-14): the overlay, Pick
+      a point, F3 in Add a template, the key captures, Record and the hotkeys listen through it, and
+      none reads its own window. SharpHook 8's libinput mode is set once at startup, before any
+      other SharpHook call (`SetLinuxMode`), inside `Platform.Shared`, and the hook starts once
+      input listening is granted. No fallback to X11's: XRecord would hear XWayland windows without
+      the rule, but not a browser, and hearing some applications and not others would confuse. The
+      hotkeys reach the window in front too, as on Windows, and need no GlobalShortcuts portal,
+      which would have wanted GNOME 48 and a dialog per hotkey.
+- [ ] **Each press placed by the stream's cursor.** On Wayland SharpHook 8 gives a press no
+      position: its buttons come at (0, 0) and its movement only relative. So the backend gives each
+      press and drag it passes on the stream's cursor, which needs desktop access too, and the
+      overlay's rectangle follows the mouse at the stream's rate. What the portal sends never
+      reaches the devices, so the hook cannot mistake StepinFlow's own presses for the person's. A
+      notch is 120 on Linux too, in SharpHook 8, as on Windows. Tried by hand on the virtual
+      machines and a real PC: CI machines have no keyboard or mouse devices, and VMware's mouse
+      reports where it is, as a drawing tablet does, where a real one reports only movement
+      (*unchecked*).
+- [ ] **The stream stays awake while the hook listens** (decided 2026-12-14). It pauses five seconds
+      after its last use, and the next screenshot wakes it, but a press needs the cursor where it is
+      as it is pressed, so the call that starts a listening mode - the overlay, Pick a point, Add a
+      template for F3, a recording - holds the stream awake until its stop, and then the pause takes
+      over. Awake, it sends only the cursor while nothing on screen changes. Listening has the
+      cursor every 50 ms, 20 times a second. An execution's rate, 10 today, is set from what 5, 10
+      and 20 cost in CPU over a long Firestone execution on the virtual machines: a lower rate lets
+      a screenshot be older, up to 200 ms at 5, where Windows takes each one as the step asks.
+      Whether a live stream changes its rate by renegotiating, or has to connect again, in the same
+      session and with no dialog, is a *spike*. The C library copies every image as it arrives, read
+      or not; it is to keep the newest buffer instead and copy only when a screenshot asks.
+- [ ] **A way out of the overlay**, on both systems. Its hint gets a Cancel button beside "ESC to
+      cancel", for when the hook goes quiet, and a press on it starts no selection. The backend
+      refuses a listening mode while the hook is not running, where today it answers yes and the
+      overlay waits for presses that never come, as it did in the first Linux build.
+- [ ] **A monitor area naming a monitor this PC lacks** fails validation, as a missing program does
+      (`LAUNCH_PROGRAM_NOT_FOUND`), so Start refuses the flow until the area is given a monitor
+      again; Primary, the empty name, is never flagged (decided 2026-12-13). Today it fails at the
+      step, "Monitor ... is not connected". On Linux the monitors are the ones shared in the dialog,
+      named by their connector, `DP-1`, so a flow made on Windows gets the error there, and the
+      check waits for desktop access, before which no monitor is known. On Windows an undocked
+      laptop's flow gets it too.
+- [ ] **The desktop picks the window adapter** once at startup: `XDG_CURRENT_DESKTOP` gives KWin's
+      or GNOME's.
+- [ ] **Desktop access on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
+      answer across a reboot, and KDE Plasma 6.8 across a restart of StepinFlow (2026-12-13). From
+      which GNOME version this holds is not confirmed, so 46 may ask at every start.
 - [ ] **Text on a layout that has it**, decided 2026-12-09, with no paste. Text goes to the portal
-      as keysyms, and both compositors look them up on the active layout alone (*unchecked*), so a
-      character it lacks - Latin while Greek is active - is not typed. Typing finds, with xkbcommon
-      over the compositor's keymap, a configured layout that has every character, switches to it -
-      through the GNOME extension, or `setLayout` on KDE's `org.kde.keyboard` - types, and switches
-      back. A character no configured layout has, an emoji say, fails the step and names it.
-- [ ] **The C library.** Takes the portal's descriptor and node and keeps the newest image to copy
-      out, in shared-memory BGRx, so no DMA-BUF and no read back from the GPU. The stream asks for
-      at most 10 screenshots a second: the desktop copies one off the graphics card whenever the
-      screen changes, which in a game is all the time, and the recorder takes one every 250 ms. It
-      is paused while nothing executes or records. The library also reads `wl_output` (name,
-      scale) and `xdg-output` (logical place and size) for the monitors, both callback APIs, and
-      the keymap. The cursor's position comes from the stream's metadata, with no extension.
-      Connector names (`DP-1`) are the `DeviceId`, and a flow naming a Windows monitor falls back
-      to the primary. `scripts/build-backend.mjs` builds it on Linux, before the publish.
-- [ ] **Losing the portal mid-flow.** Both desktops show while the screen is shared, and the person
-      can stop it there (*unchecked*). The session's `Closed` signal then fails the flow with a
-      message that says so, rather than leaving it waiting on a screenshot.
+      as keysyms, which both compositors look up on the active layout. For a character it lacks -
+      Latin while Greek is active - GNOME types nothing, and KWin swaps in a keymap of its own that
+      has it, yet é and ψ typed nothing on either desktop (2026-12-13). Typing finds, with
+      xkbcommon over the compositor's keymap, which the C library reads beside the monitors, a
+      configured layout that has every character, switches to it - through the GNOME extension,
+      or `setLayout` on KDE's `org.kde.keyboard` - types, and switches back. A character no
+      configured layout has, an emoji say, fails the step and names it. KDE's stuck Shift is in
+      `TODO.md`.
 - [ ] **Windows through the compositor.** KDE: a KWin script loaded over D-Bus that calls back,
       nothing to install; kdotool's `windowmove` broke on Plasma 6.6, so KWin 6's names are pinned
       and each release is tried. GNOME: a Shell extension of our own - list, activate, move and
@@ -687,17 +756,10 @@ click through it. The Firestone research screen was not among the screenshots.
       That is how a flow made on Windows gets fixed: its Started by is a Windows path, which
       validation reports (`LAUNCH_PROGRAM_NOT_FOUND`). Steam's library is found by folder name
       already; add Flatpak Steam's root, `~/.var/app/com.valvesoftware.Steam`.
-- [ ] **The mouse and keys.** Where the cursor is comes from the stream, and a move is the portal's
-      absolute one, above. A notch goes to the portal as one discrete step and scrolls KDE's
-      `WheelScrollLines` from `kcminputrc`, otherwise 3. A recorded notch is 120 on Linux too, in
-      SharpHook 8, as on Windows. A double click's 40 ms is well inside the toolkits' 400. A
-      `super` alias beside `meta` and `cmd` in `KeyCatalog`.
 - [ ] **System actions.** logind over D-Bus: `Session.Lock`, `Manager.Suspend`, and
-      `ScheduleShutdown` with `CancelScheduledShutdown`, which `shutdown +m` itself uses. Monitor
-      off: Mutter's `DisplayConfig` power saving on GNOME, KWin's DPMS on KDE, as
-      `kscreen-doctor --dpms off` does (*spike*). And keep-awake, missing on every system, since a
-      locked screen stops capture everywhere: `powerSaveBlocker.start("prevent-display-sleep")`
-      while a flow executes covers all three.
+      `ScheduleShutdown` with `CancelScheduledShutdown`, which `shutdown +m` itself uses. And
+      keep-awake, missing on every system, since a locked screen stops capture everywhere:
+      `powerSaveBlocker.start("prevent-display-sleep")` while a flow executes covers all three.
 - [ ] **Commands without a shell**, built for Windows on 2026-12-10 (`PROJECT.md` §8, The step
       types). On Linux `ProcessService.IsRunning` sees no program running, and `KillAll`,
       `ScheduleShutdown` and `CancelShutdown` throw: they come with the process and system action
@@ -714,10 +776,13 @@ click through it. The Firestone research screen was not among the screenshots.
       Super, Win or Cmd; `/usr/bin/app` where Windows shows `C:\Program Files\...`; and bash where
       Windows says PowerShell.
 - [ ] **Packages.** deb, rpm and an AppImage, all three in the first release. No Flatpak or strict
-      Snap: their sandbox hides other applications' processes and the input devices recording
+      Snap: their sandbox hides other applications' processes and the input devices the hook
       reads. One application id throughout, `com.AlexPs.Stepinflow` from `package.json`, for the
-      desktop file's name, D-Bus, the GNOME extension, AppArmor and the portal. `StartupWMClass`
-      matching Electron's X11 class, PNG icons, and `--ozone-platform=x11` in the `Exec` line
+      desktop file's name, D-Bus, the GNOME extension, AppArmor and the portal, whose
+      `Registry.Register` looks the id up in the installed desktop files: without one it answers
+      "App info not found", and KDE's notice names whatever started StepinFlow - Konsole, from a
+      terminal (2026-12-13). `StartupWMClass` matching Electron's X11 class, PNG icons, and
+      `--ozone-platform=x11` in the `Exec` line
       (`linux.executableArgs`) and the AppImage's arguments, so only a start from a terminal starts
       twice. The deb's maintainer is `author`, now
       `StepinFlow.app@gmail.com`, and electron-builder wants `homepage` on Linux (*unchecked*):
@@ -734,10 +799,11 @@ click through it. The Firestone research screen was not among the screenshots.
 - [ ] **The AppImage** is for systems that cannot install a deb or rpm: SteamOS, whose desktop mode
       is Plasma on Wayland, and Bazzite and Fedora Atomic, short of rebuilding their image. It gets
       the GNOME extension from extensions.gnome.org and registers its application id with the
-      portal itself, as no desktop file starts it. It has to start on a plain Ubuntu 24.04, which
-      lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam Deck's `deck` user
-      has no password until one is set, which the recording opt-in asks for. It carries libgomp,
-      which a minimal Ubuntu lacks.
+      portal itself, as no desktop file starts it - but registering looks the id up in the
+      installed desktop files, so it needs a way round that (*spike*). It has to start on a plain
+      Ubuntu 24.04, which lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam
+      Deck's `deck` user has no password until one is set, which input listening asks for. It
+      carries libgomp, which a minimal Ubuntu lacks.
 - [ ] **The sandbox on Ubuntu 24.04 and later.** AppArmor refuses the unprivileged user namespaces
       Electron's sandbox needs. The deb installs a profile allowing `userns`, as Ubuntu ships for VS
       Code, Slack and Signal; the AppImage starts with `--no-sandbox`, said in its notes.
@@ -747,34 +813,14 @@ click through it. The Firestone research screen was not among the screenshots.
       `check-release.mjs` checks `latest-linux.yml` and the AppImage too.
 
 Done when the Firestone flow executes on GNOME 50 and KDE Plasma 6.8 - the Steam build and the
-browser version - after one permission dialog that a restart does not bring back, and the overlay
-lines up at 125% and 200% in both XWayland scaling modes on both desktops and shows over a
-fullscreen game on KDE, where an active fullscreen window sits above the windows kept on top.
+browser version - after the desktop's dialog and the password, neither of which a restart brings
+back. Cutting a template image, picking a point and the hotkeys work there as on Windows, and Stop
+on Home ends each permission. The overlay lines up at 125% and 200% in both XWayland scaling modes
+on both desktops and shows over a fullscreen game on KDE, where an active fullscreen window sits
+above the windows kept on top.
 
-### 16.2. Recording and hotkeys
+### 16.2. Recording
 
-- [ ] **Hotkeys by the GlobalShortcuts portal**, GNOME 48 and KDE 6 on. GNOME confirms each in a
-      dialog of its own, so the hotkeys panel says the desktop has the last word.
-- [ ] **Recording takes an opt-in.** No portal lets one application hear another's input, so the
-      recorder reads the input devices, through SharpHook 8's libinput mode, once the person allows
-      it. Starting a recording without it explains what allowing means - StepinFlow sees every key
-      typed in every application, passwords included - and Allow brings up the desktop's own
-      password dialog (pkexec). That writes a one-line udev rule giving the signed-in person the
-      keyboard and mouse devices, and applies it; Turn off removes it the same way. The file is
-      `70-stepinflow-input.rules`: its name has to sort before systemd's `73-seat-late.rules`, or
-      the grant is silently never applied. Whether it works without a sign-out is a *spike*.
-- [ ] **What the opt-in opens.** The rule gives the devices to the person's whole session, not only
-      to StepinFlow, so any program they run could read their keys, and the warning says so.
-      Narrowing it to StepinFlow takes a small privileged service that only StepinFlow talks to, as
-      keyd and input-remapper have: later, if ever. The `input` group gives the same access and
-      needs a sign-out.
-- [ ] **No fallback to X11's recording.** SharpHook's XRecord would hear XWayland windows without
-      the opt-in, but not a browser, and recording some applications and not others would confuse.
-      The mode is set once at startup, before any other SharpHook call (`SetLinuxMode`), inside
-      `Platform.Shared`.
-- [ ] **Each press placed by the stream's cursor**, since the input devices know no screen
-      position, so recording needs the session from 16.1 too. What the portal sends never reaches
-      the devices, so the recorder cannot mistake StepinFlow's own presses for the person's.
 - [ ] **Keys as the layout types them.** By SharpHook 8's own documentation, Wayland gives no typed
       characters and libinput no repeated key-downs. So `Platform.Linux` turns key codes into
       characters with xkbcommon, as typing does (16.1): the keymap from the C library, the active
@@ -790,10 +836,9 @@ fullscreen game on KDE, where an active fullscreen window sits above the windows
       out of what it reads and compares, and erases it from a template image cut over it, as the
       image editor's eraser does. The gesture window finds the cursor through the backend, since
       `getCursorScreenPoint` is right under XWayland only over an X11 window.
-- [ ] **Tried on a real PC**, since CI machines have no keyboard or mouse devices to read.
 
-Done when a recording on GNOME 50 and KDE Plasma 6.8, after the opt-in, hears the Steam build and
-the browser version alike, and Turn off stops it.
+Done when a recording on GNOME 50 and KDE Plasma 6.8 hears the Steam build and the browser version
+alike.
 
 ### 16.3. Linux, the rest
 

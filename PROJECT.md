@@ -68,9 +68,9 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 |---|---|---|---|
 | `Core` | `net10.0` | Models, DTOs, enums, ports, pure logic | — |
 | `DataAccess` | `net10.0` | `AppDbContext`, configurations, migrations | Core |
-| `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV for matching and encoding, the global hook and simulated input | Core |
-| `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, WinRT, GDI+ | Core |
-| `Platform.Linux` | `net10.0` | What touches the machine the Linux way; stand-ins until the rest of phase 16 | Core |
+| `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV for matching and encoding, the global hook | Core |
+| `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, WinRT, GDI+, and simulated input through SharpHook | Core |
+| `Platform.Linux` | `net10.0` | What touches the machine the Linux way: screenshots and input through the desktop's portals, and a C library for PipeWire and Wayland; stand-ins for the rest until phase 16 writes it | Core |
 | `Business` | `net10.0` | The features: execution, search, the flow script, validation, AI | Core, DataAccess |
 | `Transport` | `net10.0` | The IPC pipes, the dispatcher and one handler per action | Business |
 | `App` | `net10.0-windows` and `net10.0` | Host, DI, composition root | all, each platform project in its own framework |
@@ -129,9 +129,10 @@ system. `Business` consumes the interface and never sees the implementation.
 Core/Ports/IScreenshotService        →  Platform.Windows/Screen/ScreenshotService
 Core/Ports/IImageCodecService        →  Platform.Shared/Imaging/ImageCodecService
 Core/Ports/IScreenService            →  Platform.Windows/Screen/ScreenService
-Core/Ports/IInputSimulatorService    →  Platform.Shared/Input/InputSimulatorService
+Core/Ports/IInputSimulatorService    →  Platform.Windows/Input/InputSimulatorService
 Core/Ports/IInputRecordService       →  Platform.Shared/Input/InputRecordService
 Core/Ports/IMouseService             →  Platform.Windows/Input/MouseService
+Core/Ports/IDesktopAccessService     →  Platform.Linux/DesktopAccess/DesktopAccessService
 Core/Ports/IWindowService            →  Platform.Windows/Windowing/WindowService
 Core/Ports/IOcrService               →  Platform.Shared/Ocr/PaddleOcrService
 Core/Ports/ISystemActionService      →  Platform.Windows/SystemActions/SystemActionService
@@ -142,14 +143,16 @@ Core/Ports/IGitService               →  Platform.Shared/Git/GitService
 Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
 
-On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`, and its input simulator in
-place of SharpHook's, which there reaches only XWayland's windows. Until the rest of phase 16 writes
-them, its adapters stand in: a question gets an empty answer - no monitors, no windows, the cursor
-at 0,0 - and an action throws `PlatformNotSupportedException`, saying it is not available on Linux
-yet. `ReleaseHeld` does nothing, since the engine calls it after every execution, and the global
+On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`. Its screenshots, monitors,
+cursor and input are real, through one session with the desktop (Linux, below); Windows' desktop
+access adapter always answers granted, as there is nothing to ask for. Until the rest of phase 16
+writes them, the other Linux adapters stand in: a question gets an empty answer - no windows,
+nothing under a point - and an action throws `PlatformNotSupportedException`, saying it is not
+available on Linux yet: focusing, moving, resizing and closing a window, capturing one, starting
+and ending programs, locking, sleeping and shutting down, and choosing a browser tab. The global
 hook is not started. Its `ShellService` is real: a Custom command goes to bash. So is
 `ProcessService.FindProgram`, which looks a program up on the PATH for validation. PNG and JPEG work
-there already, since encoding is `Platform.Shared`'s (below).
+there too, since encoding is `Platform.Shared`'s (below).
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -190,21 +193,25 @@ constrain the target framework, so they stay in `Business`.
 ### What goes in Platform.Shared
 
 An adapter that touches the machine the same way on Windows, macOS and Linux: git through
-LibGit2Sharp, template matching through OpenCvSharp, and the global hook and simulated input through
-SharpHook. LibGit2Sharp and SharpHook carry their native library for each system, so nothing has to
-be installed; OpenCV's comes from the platform projects: `OpenCvSharp4.runtime.win` in
-`Platform.Windows`, and in `Platform.Linux` the slim `OpenCvSharp4.official.runtime.linux-x64`,
-restored only on Linux, which leaves out GTK, since nothing opens an OpenCV window, and needs glibc
-2.28 or newer. It targets plain `net10.0`, depends on `Core` alone and takes the banned-API list
-every project but the platform projects takes; the architecture tests hold it to that, and to being
-the only project that uses the three libraries. Under Wayland SharpHook reaches only XWayland's
-windows, so on Linux simulated input comes from `Platform.Linux`, and the global hook waits for
-phase 16.2.
+LibGit2Sharp, template matching through OpenCvSharp, and the global hook, which the recorder and the
+gestures listen to, through SharpHook. LibGit2Sharp and SharpHook carry their native library for
+each system, so nothing has to be installed; OpenCV's comes from the platform projects:
+`OpenCvSharp4.runtime.win` in `Platform.Windows`, and in `Platform.Linux` the slim
+`OpenCvSharp4.official.runtime.linux-x64`, restored only on Linux, which leaves out GTK, since
+nothing opens an OpenCV window, and needs glibc 2.28 or newer. It targets plain `net10.0`, depends
+on `Core` alone and takes the banned-API list every project but the platform projects takes; the
+architecture tests hold it to that, to being the only project that uses LibGit2Sharp and
+OpenCvSharp, and to sharing SharpHook with `Platform.Windows` alone. Under Wayland SharpHook reaches
+only XWayland's windows, so the presses a step makes are each system's own: `Platform.Windows`
+makes them through SharpHook and `Platform.Linux` through the desktop (Linux, below). The global
+hook waits for phase 16.1 there, which reads the input devices through SharpHook's libinput mode
+once the person allows it.
 
-What the input services cannot do through SharpHook - read where the cursor is, move it in physical
-pixels, and know how far a notch of the wheel scrolls - is `IMouseService`, which `Platform.Windows`
-implements over `NativeCursor` and `NativeWheel`. It is in `Core/Ports` with the rest, since neither
-platform project may reference the other.
+What the input simulator cannot do through SharpHook - read where the cursor is, move it in
+physical pixels, and know how far a notch of the wheel scrolls - is `IMouseService`, which
+`Platform.Windows` implements over `NativeCursor` and `NativeWheel` and `Platform.Linux` over the
+desktop's session. It is in `Core/Ports` with the rest, since the recorder in `Platform.Shared` asks
+it how far a notch scrolls, and no platform project may reference another.
 
 **PNG and JPEG encoding is here too**, behind a port of its own, `IImageCodecService`, so a
 screenshot adapter only produces BGRA pixels. Windows' `ScreenshotService` encodes its captures
@@ -329,10 +336,11 @@ port. Only the things `Business` calls get an interface.
 ### Linux
 
 Linux is for Wayland alone, and under way: `PLAN.md` phase 16. Since phase 16.0 the app builds and
-starts there, tried on Ubuntu 24.04 and Fedora 45, with bash for a command's shell and every other
-adapter standing in (Ports and adapters, above). The desktops most people have dropped X11: GNOME
-50 removed its X11 session in March 2026, and Plasma 6.8 is Wayland-only. XWayland stays, so X11
-programs keep working inside a Wayland session.
+starts there, tried on Ubuntu 24.04 and Fedora 45, with bash for a command's shell. Since 16.1's
+first part its screenshots and input are real on GNOME and KDE, tried on GNOME 50 and KDE Plasma
+6.8, and the rest still stands in (Ports and adapters, above). The desktops most people have
+dropped X11: GNOME 50 removed its X11 session in March 2026, and Plasma 6.8 is Wayland-only.
+XWayland stays, so X11 programs keep working inside a Wayland session.
 
 Under **Wayland** a client cannot list or control another client's windows; that is the security
 model, not a missing feature. Each need has its own way, or none:
@@ -340,10 +348,56 @@ model, not a missing feature. Each need has its own way, or none:
 | Need | Wayland |
 |---|---|
 | Screenshots | `xdg-desktop-portal`'s ScreenCast over PipeWire, behind one consent dialog a restore token remembers |
-| Input | the RemoteDesktop portal, in the same session and dialog; libei where the compositor has it |
-| Hotkeys | the GlobalShortcuts portal, from GNOME 48 and KDE 6 |
+| Input | the RemoteDesktop portal, in the same session and dialog |
+| Hotkeys, picking and recording | no portal: the input devices through SharpHook's libinput mode, after an admin password once; each press placed by the screen's stream |
 | Windows | the compositor alone: a KWin script on KDE, a Shell extension on GNOME |
-| Recording the person | no portal: the input devices, read after an opt-in with an admin password |
+
+**One session for the screen and the input.** At launch StepinFlow asks the RemoteDesktop portal
+for one session with ScreenCast's monitors in it, so one dialog grants both, and Home's
+Desktop access card shows until it is granted, its Allow access asking again. An X11 session, or a
+desktop that is neither GNOME nor KDE, gets the card with the reason instead. Until access is
+granted a screenshot or a press fails and points to Home. The session asks the desktop to keep the
+answer (`persist_mode` 2), and saves the restore token each start gives back, in the app data
+folder's `remote-desktop-token`, since a token works once; a start that fails with one clears it,
+so the next shows the dialog. GNOME 50 and Plasma 6.8 both start silently with it. The application
+id is registered with the portal first (`Registry.Register`), which looks the id up in the
+installed desktop files and fails until a package installs one; meanwhile KDE's notice names
+whatever started StepinFlow, Konsole from a terminal.
+
+**Screenshots are cut from the screen's streams.** A C library of our own,
+`Platform.Linux/Native/stepinflow-screen.c`, takes the portal's PipeWire descriptor and each
+monitor's node, and keeps the newest image of each in shared memory as BGRx, so nothing is read
+back from the graphics card. The streams ask for at most 10 images a second, as the desktop copies
+one off the graphics card whenever the screen changes, which in a game is all the time. They pause
+once no screenshot has been asked for in 5 seconds, and the next screenshot resumes them. The
+library also reads Wayland's `wl_output` and `xdg-output` for each monitor's connector name, scale
+and logical place. A monitor's `DeviceId` is its connector, `DP-1`, or `stream-0` where the desktop
+names none, and `CaptureMonitor` finds nothing for a name no shared monitor has. Wayland has no
+primary monitor, so the primary is the one at the logical origin, where desktops put it. A
+monitor's physical size is its stream's image and its corner its logical corner times the largest
+scale among them, so no two overlap whatever their scales. `Platform.Linux.csproj` compiles the
+library as it builds on Linux, with gcc, pkg-config and the development files of PipeWire and
+Wayland.
+
+**Presses go through the same session.** A move is the portal's absolute one, on the stream of the
+monitor holding the point: GNOME reads it in the stream's pixels and KDE in logical units, as the
+specification has it, which differ only at a scale other than 100%. Where the cursor is comes from
+the streams' cursor metadata, an image or two behind, so for 300 ms after a move it is where the
+move put it; with no stream showing it and no move yet, a step that needs it fails and says so.
+Keys go by their place, as evdev codes, and so do buttons. A notch of the wheel is one discrete
+step, 20 ms apart, and scrolls as far as KDE's `WheelScrollLines` in `kdeglobals` says, or three
+lines. Text goes as keysyms, which the compositor looks up on the active layout, so a character it
+lacks types nothing (`PLAN.md` 16.1), and on KDE an input method can leave Shift held (`TODO.md`).
+The presses go one at a time, each waiting for the portal's answer: the portal takes each call on a
+thread of its own, so a press sent before the one ahead was answered could overtake it, which
+scrambled typed text on KDE. A press unanswered after 5 seconds ends the session, as does a broken
+connection. The dialog lets the person untick the keyboard or the mouse, and a press for one left
+out fails and names it.
+
+**Losing the session.** Both desktops show while the screen is shared, and the person can stop it
+there. The session's `Closed` signal ends it: the next screenshot or press fails with the reason,
+and Home's card comes back with it, to ask again. A session that ended took its held keys with it,
+so the keys an execution leaves held are let go only while it is open.
 
 **One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
 every window its input, XWayland's included, so an X11 program's window is on the portal's
@@ -409,8 +463,10 @@ Electron's version for the updater comes from it, and `App.csproj` reads it as
 anything new - a script word an older app cannot read included - and major is something that stops
 working. Two jobs go first, side by side: the backend tests and the type checks on Windows, and on
 Linux the tests `backend.linux.slnf` holds and a publish of the Linux backend, with `ldd` run over
-every `.so` in it, failing on any library not found. SharpHook needs libinput and libXt, which the
-Linux packages will depend on, so the job installs them first. The release job waits for both,
+every `.so` in it, failing on any library not found. Before the tests it installs gcc, pkg-config
+and the development files of PipeWire and Wayland, which the screen library is compiled with
+(Linux, above), and before the `ldd` check libinput and libXt, which SharpHook needs and the Linux
+packages will depend on. The release job waits for both,
 then builds the Windows installer, tags the commit it built, creates the draft release, and has
 electron-builder upload to it, with the `latest.yml` that `electron-updater` reads. The draft comes first because electron-builder starts two uploads at once
 and each creates a draft when it finds none, which splits the files between them. The workflow then
@@ -674,8 +730,9 @@ status URL. The result is a request rather than one more broadcast because it ca
 which every window would be sent, and a window that missed it would never get it.
 
 The hosted services are registered together in `Program.cs`, in the order they start:
-`HostedLifecycleService`, the request and broadcast pipe listeners, the repository, the docs index and
-the SharpHook global hook. Only the database is waited for; the rest start side by side. The app's
+`HostedLifecycleService`, the request and broadcast pipe listeners, the repository, the docs index,
+the desktop access request, which only Linux makes, and on Windows the SharpHook global hook. Only
+the database is waited for; the rest start side by side. The app's
 start and its stop are one service, since `IHostedLifecycleService` runs every `StartingAsync` before
 any service starts and every `StoppingAsync` before any stops, whatever the order: the database
 first, and an execution stopped before the pipes go. The hook runs for the whole process lifetime. It is an `EventLoopGlobalHook`: its
@@ -3444,19 +3501,20 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-1822 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
-`Architecture.Tests` - and six more that need a live desktop, left out unless asked for. The four in
-`Platform.Linux.Tests` are skipped off Linux.
+1891 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+`Architecture.Tests` - and six more that need a live desktop, left out unless asked for. Some in
+`Platform.Linux.Tests` skip where they cannot hold: four look programs up on Linux, two need a
+GNOME or KDE session on Wayland, and four need a machine without one, so Windows skips six.
 
 | project | tests | what it holds |
 | --- | --- | --- |
-| `Core.Tests` | 244 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
+| `Core.Tests` | 245 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
 | `Business.Tests` | 1308 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 82 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
-| `Transport.Tests` | 73 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
+| `Transport.Tests` | 75 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 8 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 4 | on Linux alone: a program found on the PATH or by its path, and a Windows path or name found nowhere |
+| `Platform.Linux.Tests` | 70 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere |
 | `Platform.Shared.Tests` | 81 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
@@ -3556,8 +3614,9 @@ architecture rule that is false today failed and named every class that broke it
 
 ### The architecture tests
 
-Seven layer rules, one per project but `App`, each naming what it may not depend on; no OpenCvSharp,
-SharpHook or LibGit2Sharp outside `Platform.Shared`; `Core` using nothing but the framework; and no `Services`
+Seven layer rules, one per project but `App`, each naming what it may not depend on; no OpenCvSharp
+or LibGit2Sharp outside `Platform.Shared`, and SharpHook only there and in `Platform.Windows`;
+`Core` using nothing but the framework; and no `Services`
 namespace coming back into `Business`. A reference to `Platform.Windows` from a plain `net10.0`
 project does not build at all, but `Platform.Shared` and `Platform.Linux` are plain `net10.0` too:
 `Business` reaching for either would build, and these rules are what stop it.

@@ -73,13 +73,23 @@ the history.
         letting the rest through, as sxhkd does.
       - X11's auto-repeat sends a fake key-up before each repeated key-down, at the same timestamp,
         so `InputRecordService` would drop a key-up followed at once by a key-down of the same key.
-      - Monitor off by DPMS. XCB through our own `LibraryImport`s rather than Xlib, whose default
-        error handler ends the process on BadWindow, and the XCB extension libraries as package
-        dependencies, since `libxcb-res0` is not on every desktop.
+      - XCB through our own `LibraryImport`s rather than Xlib, whose default error handler ends the
+        process on BadWindow, and the XCB extension libraries as package dependencies, since
+        `libxcb-res0` is not on every desktop.
 - [ ] **Linux on arm64.** Phase 16 builds Linux for x64 alone. USearch has no Linux arm64 build,
       and the documents index is small enough for a plain scan with
       `TensorPrimitives.CosineSimilarity`, which drops it on every system. OpenCV takes
       `OpenCvSharp4.runtime.linux-arm64`.
+- [ ] **Shift sticks on KDE while an input method is on**, left for KDE to fix (decided
+      2026-12-13). On Plasma 6.8 a capital or a symbol typed as a keysym can come out unshifted,
+      and Shift can then stay held for the keys after it. KWin sets Shift in its own state around
+      the key instead of pressing it, and an input method - Plasma Keyboard, on by default in
+      recent Plasma (*unchecked*) - hands the key back once Shift is unset: bugs.kde.org 519973
+      and 520990. The fix, KWin's merge request 10117, is open and unreviewed since October, and
+      KWin's master still has the same code. GNOME presses a real Shift and AltGr itself. If KDE's
+      fix does not come, two ways round it: typing presses Shift and AltGr as real keys, which
+      takes the keymap that typing on a layout reads (`PLAN.md` phase 16.1), or libei through
+      `ConnectToEIS`, which KDE's portal has had since Plasma 6.1 and its developers point to.
 - [ ] **A check failure and a harness failure are not the same thing, and the report will need to
       say which.** `SEARCH_IMAGE`, `SEARCH_TEXT` and `CHECK_VALUE` failing means the product under
       test is broken. `SYSTEM_COMMAND` and `WINDOW_FOCUS` / `WINDOW_RESIZE` / `WINDOW_RELOCATE` /
