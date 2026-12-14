@@ -650,12 +650,12 @@ click through it. The Firestone research screen was not among the screenshots.
       none reads its own window. SharpHook 8's libinput mode is set once at startup, before any
       other SharpHook call (`SetLinuxMode`), inside `Platform.Shared`, and the hook starts once
       input monitoring is granted and stops with its Stop, since a device already open stays
-      readable after the rule is gone. Input monitoring is then On only while the hook runs, so
-      `IInputRecordService.IsHookRunning` and the handlers' second check go. No fallback to
-      X11's: XRecord would hear XWayland windows without the rule, but not a browser, and hearing
-      some applications and not others would confuse. The hotkeys reach the window in front too,
-      as on Windows, and need no GlobalShortcuts portal, which would have wanted GNOME 48 and a
-      dialog per hotkey.
+      readable after the rule is gone. The handlers' check of the permission then covers the
+      hook; until it is built, the overlay, Pick a point and the key captures on Linux wait for
+      presses that never come. No fallback to X11's: XRecord would hear XWayland windows without
+      the rule, but not a browser, and hearing some applications and not others would confuse.
+      The hotkeys reach the window in front too, as on Windows, and need no GlobalShortcuts
+      portal, which would have wanted GNOME 48 and a dialog per hotkey.
 - [ ] **Each press placed by the stream's cursor.** On Wayland SharpHook 8 gives a press no
       position: its buttons come at (0, 0) and its movement only relative. So the backend gives each
       press and drag it passes on the stream's cursor, which needs desktop control too, and the

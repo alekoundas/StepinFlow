@@ -132,7 +132,7 @@ Core/Ports/IScreenService            →  Platform.Windows/Screen/ScreenService
 Core/Ports/IInputSimulatorService    →  Platform.Windows/Input/InputSimulatorService
 Core/Ports/IInputRecordService       →  Platform.Shared/Input/InputRecordService
 Core/Ports/IMouseService             →  Platform.Windows/Input/MouseService
-Core/Ports/IDesktopAccessService     →  Platform.Linux/DesktopAccess/DesktopAccessService
+Core/Ports/ISystemPermissionService  →  Platform.Linux/SystemPermission/SystemPermissionService
 Core/Ports/IWindowService            →  Platform.Windows/Windowing/WindowService
 Core/Ports/IOcrService               →  Platform.Shared/Ocr/PaddleOcrService
 Core/Ports/ISystemActionService      →  Platform.Windows/SystemActions/SystemActionService
@@ -353,16 +353,17 @@ model, not a missing feature. Each need has its own way, or none:
 | Windows | the compositor alone: a KWin script on KDE, a Shell extension on GNOME |
 
 **One session for the screen and the input.** At launch StepinFlow asks the RemoteDesktop portal
-for one session with ScreenCast's monitors in it, so one dialog grants both, and Home's
-Desktop access card shows until it is granted, its Allow access asking again. An X11 session, or a
-desktop that is neither GNOME nor KDE, gets the card with the reason instead. Until access is
-granted a screenshot or a press fails and points to Home. The session asks the desktop to keep the
-answer (`persist_mode` 2), and saves the restore token each start gives back, in the app data
-folder's `remote-desktop-token`, since a token works once; a start that fails with one clears it,
-so the next shows the dialog. GNOME 50 and Plasma 6.8 both start silently with it. The application
-id is registered with the portal first (`Registry.Register`), which looks the id up in the
-installed desktop files and fails until a package installs one; meanwhile KDE's notice names
-whatever started StepinFlow, Konsole from a terminal.
+for one session with ScreenCast's monitors in it, so one dialog grants both: desktop control, the
+first of the two permissions (below). An X11 session, or a desktop that is neither GNOME nor KDE,
+gets the reason on Home's card instead. Until it is granted a screenshot or a press fails and
+points to Home. The session asks the desktop to keep the answer (`persist_mode` 2), and saves the
+restore token each start gives back, in the app data folder's `remote-desktop-token`, since a
+token works once; a start that fails with one clears it, so the next shows the dialog. GNOME 50 and
+Plasma 6.8 both start silently with it. Stop on Home closes the session and empties the token
+file, so Request shows the dialog again, where other monitors can be picked. The application id is
+registered with the portal first (`Registry.Register`), which looks the id up in the installed
+desktop files and fails until a package installs one; meanwhile KDE's notice names whatever
+started StepinFlow, Konsole from a terminal.
 
 **Screenshots are cut from the screen's streams.** A C library of our own,
 `Platform.Linux/Native/stepinflow-screen.c`, takes the portal's PipeWire descriptor and each
@@ -396,8 +397,49 @@ out fails and names it.
 
 **Losing the session.** Both desktops show while the screen is shared, and the person can stop it
 there. The session's `Closed` signal ends it: the next screenshot or press fails with the reason,
-and Home's card comes back with it, to ask again. A session that ended took its held keys with it,
-so the keys an execution leaves held are let go only while it is open.
+desktop control shows Off on Home's card, and the banner comes back. A session that ended took its
+held keys with it, so the keys an execution leaves held are let go only while it is open.
+
+**Input monitoring is a udev rule**, the second permission. No portal lets one application hear
+another's input, so the hook reads the input devices, which only root may open. Request shows
+StepinFlow's explanation - it hears every key typed in every application, passwords included, and
+the devices open to every program the person runs - and then pkexec, the desktop's own password
+dialog, runs a short script as root. The script writes
+`/etc/udev/rules.d/70-stepinflow-input.rules`, which tags the keyboards, mice and touchpads
+`uaccess`, so logind gives the signed-in person access to them, then reloads udev's rules and
+replays the input devices through them. The name has to sort
+before systemd's `73-seat-late.rules`, which acts on the tag, or the grant is silently never
+applied. The permission is on when a full keyboard opens for reading: Escape, the digits and the
+first rows of letters, the test udev itself uses, so a power button or a remote's media keys do not
+count. Stop removes the rule the same way and takes each device's access back with `setfacl`, as
+what the tag gave would otherwise stay until a sign-out; if the keyboard still opens, as it does for
+an account in the `input` group, the card says so. pkexec ends with 126 when its dialog is closed
+and 127 when the password is refused or no dialog could be shown, and the card says which. Whether
+the grant applies without a sign-out is open (`PLAN.md` 16.1).
+
+**Both permissions show on every page.** Home's Permissions card has a row for each - its name, On
+or Off, and Request or Stop - and launch asks for both, the desktop's dialog first, then the
+explanation and the password. One port, `ISystemPermissionService`, has both. Its requests are
+`SystemPermission.getStatus`, which answers with both, and `requestDesktop`, `stopDesktop`,
+`requestInput` and `stopInput`, which return at once; every change of either is broadcast as
+`SYSTEM_PERMISSION_CHANGED`, with both. On Linux, `SystemPermission/` holds the service and a
+folder for each permission: `Desktop/` has `DesktopPermission` and the restore token's file, and
+`Input/` has `InputPermission` and the device check. Until both are on, a banner above every page
+but Home names what is missing and leads to the card, and what needs the screen or the hook is
+disabled with a tooltip saying why: Execute, Record, Capture Area, Capture Location, Capture now in
+Add a template, the step forms' Test buttons, the Keyboard step's Record keys and the hotkeys'
+Rebind. One hook, `SystemPermissionHooks.useGranted`, gives them the state. The backend refuses as
+well, for a button that is missed and for a permission that ends between a click and its use: Start
+execution and Start recording name the permission that is off, and the overlay, Pick a point, the
+key captures and recording are refused while input monitoring is off; on Linux, where the hook is
+not built yet (`PLAN.md` 16.1), they wait for presses that never come. Until desktop control the
+monitor picker offers only Primary, as no monitor is known before it. Stop on the card stops a flow
+executing first, so it ends as stopped. The desktop ending the session ends one at its next
+screenshot or press, as an error that says why, so the engine needs no word of the change. The app
+is not held on Home: editing needs neither, and a redirect would lose an unsaved form. Windows has
+both always and reports them as never asked (`IsAsked`), so neither the card nor the banner shows
+there. macOS will need two as well, Screen Recording and Accessibility; it says nothing when one is
+taken away, so its adapters will check before each use, to fail the same way.
 
 **One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
 every window its input, XWayland's included, so an X11 program's window is on the portal's
@@ -731,7 +773,7 @@ which every window would be sent, and a window that missed it would never get it
 
 The hosted services are registered together in `Program.cs`, in the order they start:
 `HostedLifecycleService`, the request and broadcast pipe listeners, the repository, the docs index,
-the desktop access request, which only Linux makes, and on Windows the SharpHook global hook. Only
+the desktop control request, which only Linux makes, and on Windows the SharpHook global hook. Only
 the database is waited for; the rest start side by side. The app's
 start and its stop are one service, since `IHostedLifecycleService` runs every `StartingAsync` before
 any service starts and every `StoppingAsync` before any stops, whatever the order: the database
@@ -2997,6 +3039,8 @@ were flows: a new install showed Needs attention, then took it away once the sum
 empty, and the cards it mounted on the guess put their requests ahead of the summaries, back when the
 request pipe answered one at a time.
 
+- Permissions leads, on Linux alone: desktop control and input monitoring, a row each with Request
+  or Stop (§"Linux").
 - The hero is the flow last executed, from the executions list's summaries, which leave out a flow
   the branch hid. Execute opens `/execution/:flowId` and stops there, since starting is that page's
   button. While an execution is going it says View execution. With no flows at all it is Build a
