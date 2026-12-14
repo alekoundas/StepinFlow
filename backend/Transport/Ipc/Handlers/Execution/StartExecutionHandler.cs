@@ -5,14 +5,16 @@ using Core.Enums;
 using Core.Helpers;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using Core.Ports;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 
 namespace Transport.Ipc.Handlers
 {
     /// <summary>
-    /// Starts an execution, unless the flow or a sub-flow it calls has a validation error. Refused
-    /// here, with the reason, before the engine is asked - the engine executes whatever it is given.
+    /// Starts an execution, unless a permission is missing, or the flow or a sub-flow it calls has a
+    /// validation error. Refused here, with the reason, before the engine is asked - the engine
+    /// executes whatever it is given.
     /// </summary>
     public class StartExecutionHandler
     {
@@ -20,17 +22,26 @@ namespace Transport.Ipc.Handlers
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IFlowValidationService _flowValidationService;
         private readonly IDebuggerHotkeyService _debuggerHotkeyService;
+        private readonly ISystemPermissionService _systemPermissionService;
 
-        public StartExecutionHandler(IExecutionEngine executionEngine, IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, IDebuggerHotkeyService debuggerHotkeyService)
+        public StartExecutionHandler(IExecutionEngine executionEngine, IDbContextFactory<AppDbContext> dbContextFactory, IFlowValidationService flowValidationService, IDebuggerHotkeyService debuggerHotkeyService, ISystemPermissionService systemPermissionService)
         {
             _executionEngine = executionEngine;
             _dbContextFactory = dbContextFactory;
             _flowValidationService = flowValidationService;
             _debuggerHotkeyService = debuggerHotkeyService;
+            _systemPermissionService = systemPermissionService;
         }
 
         public async Task<ResultDto<int>> HandleAsync(ExecutionStartDto dto, CancellationToken ct)
         {
+            SystemPermissionStatusDto permissions = _systemPermissionService.GetStatus();
+            if (permissions.Desktop.State != PermissionStateEnum.GRANTED)
+                return ResultDto<int>.Failure("Desktop control is off, so a flow cannot see the screen or press keys. Allow it from Home.");
+
+            if (permissions.Input.State != PermissionStateEnum.GRANTED)
+                return ResultDto<int>.Failure("Input monitoring is off, so no hotkey could pause or stop a flow. Allow it from Home.");
+
             string? refusal = await RefusalAsync(dto.FlowId, ct);
             if (refusal != null)
                 return ResultDto<int>.Failure(refusal);

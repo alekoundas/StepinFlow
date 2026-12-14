@@ -1,3 +1,4 @@
+using Core.Enums;
 using Core.Models.Business;
 using Core.Ports;
 using Core.Models.Dtos;
@@ -7,15 +8,21 @@ namespace Transport.Ipc.Handlers
     public class GetLookupMonitorHandler
     {
         private readonly IScreenService _screenService;
+        private readonly ISystemPermissionService _systemPermissionService;
 
-        public GetLookupMonitorHandler(IScreenService screenService)
+        public GetLookupMonitorHandler(IScreenService screenService, ISystemPermissionService systemPermissionService)
         {
             _screenService = screenService;
+            _systemPermissionService = systemPermissionService;
         }
 
         public async Task<ResultDto<LookupResponseDto>> HandleAsync(LookupRequestDto dto, CancellationToken ct)
         {
-            IReadOnlyList<MonitorInfo> monitors = _screenService.GetAllMonitors();
+            // Linux names the monitors only once desktop control is on. Until then, only the choice that needs none.
+            IReadOnlyList<MonitorInfo> monitors = [];
+            if (_systemPermissionService.GetStatus().Desktop.State == PermissionStateEnum.GRANTED)
+                monitors = _screenService.GetAllMonitors();
+
             MonitorInfo? primary = monitors.FirstOrDefault(x => x.IsPrimary);
 
             List<LookupItemDto> items = monitors.Select(monitor =>
@@ -24,7 +31,7 @@ namespace Transport.Ipc.Handlers
                     Value = monitor.DeviceId,
                     Label = monitor.FriendlyName,
                     Description = $"{monitor.Bounds.Width}×{monitor.Bounds.Height} @ ({monitor.Bounds.X}, {monitor.Bounds.Y})",
-                    ExtraData = new
+                    ExtraData = new 
                     {
                         DeviceName = monitor.DeviceId,
                         IsPrimary = monitor.IsPrimary,

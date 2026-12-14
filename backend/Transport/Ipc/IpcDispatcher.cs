@@ -235,9 +235,12 @@ namespace Transport.Ipc
                 "Cleanup.getStatus" => SideBySide(() => Handler<GetCleanupStatusHandler>().HandleAsync(ct)),
                 "Cleanup.start" => InTurn(() => Handler<StartCleanupHandler>().HandleAsync(ct)),
 
-                // Desktop access
-                "DesktopAccess.getStatus" => SideBySide(() => Handler<GetDesktopAccessStatusHandler>().HandleAsync(ct)),
-                "DesktopAccess.request" => InTurn(() => Handler<RequestDesktopAccessHandler>().HandleAsync(ct)),
+                // System permission
+                "SystemPermission.getStatus" => SideBySide(() => Handler<GetSystemPermissionStatusHandler>().HandleAsync(ct)),
+                "SystemPermission.requestDesktop" => InTurn(() => Handler<RequestDesktopPermissionHandler>().HandleAsync(ct)),
+                "SystemPermission.stopDesktop" => InTurn(() => Handler<StopDesktopPermissionHandler>().HandleAsync(ct)),
+                "SystemPermission.requestInput" => InTurn(() => Handler<RequestInputPermissionHandler>().HandleAsync(ct)),
+                "SystemPermission.stopInput" => InTurn(() => Handler<StopInputPermissionHandler>().HandleAsync(ct)),
 
                 // Ai
                 "Ai.getStatus" => SideBySide(() => Handler<GetAiStatusHandler>().HandleAsync(ct)),
