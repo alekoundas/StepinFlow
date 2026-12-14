@@ -10,6 +10,8 @@ import { AiChatHooks } from "@/features/ai/hooks/use-ai-chat";
 import { useAiChatStore } from "@/features/ai/store/ai-chat-store";
 import { AiHooks } from "@/features/ai/hooks/use-ai";
 import { RepositoryHooks } from "@/features/repository/hooks/use-repository";
+import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
+import SystemPermissionBannerComponent from "@/features/system-permission/components/SystemPermissionBannerComponent";
 import { AppSettingHooks } from "@/features/settings/hooks/use-app-settings";
 import { AppSettingKeyEnum } from "@/shared/enums/backend/app-setting-key-enum";
 import { AiCloudProviderEnum } from "@/shared/enums/backend/ai/ai-cloud-provider-enum";
@@ -33,6 +35,8 @@ export default function AppLayout() {
   const toggleAiChat = useAiChatStore((state) => state.toggle);
   RepositoryHooks.useRepositoryEvents();
   AiChatHooks.useAiChatEvents();
+  SystemPermissionHooks.useEvents();
+  SystemPermissionHooks.useAskAtLaunch();
 
   const isNarrow = NARROW_PATHS.some((x) => pathname.startsWith(x));
 
@@ -117,8 +121,9 @@ export default function AppLayout() {
         <AiModelComponent isNarrow={isNarrow} />
       </nav>
 
-      <main className="flex-1 min-w-0 h-screen">
-        <ScrollPanel className="h-full">
+      <main className="flex flex-column flex-1 min-w-0 h-screen">
+        <SystemPermissionBannerComponent />
+        <ScrollPanel className="flex-1 min-h-0">
           <Outlet />
         </ScrollPanel>
       </main>

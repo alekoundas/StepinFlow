@@ -68,6 +68,11 @@ namespace Business.Tests.Fakes
             throw new NotImplementedException();
         }
 
+        public bool IsHookRunning()
+        {
+            return true;
+        }
+
         public Task<bool> StartRecordingOverlayAsync()
         {
             throw new NotImplementedException();

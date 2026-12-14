@@ -13,6 +13,7 @@ namespace Transport.Tests.Execution
         private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeExecutionEngine _engine = new FakeExecutionEngine();
         private readonly FakeDebuggerHotkeyService _hotkeys = new FakeDebuggerHotkeyService();
+        private readonly FakeSystemPermissionService _permissions = new FakeSystemPermissionService();
 
         public void Dispose()
         {
@@ -26,7 +27,7 @@ namespace Transport.Tests.Execution
 
         private Task<ResultDto<int>> StartAsync(int flowId)
         {
-            return new StartExecutionHandler(_engine, _database, new FlowValidationService(new FakeOcrService(), new FakeProcessService()), _hotkeys).HandleAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            return new StartExecutionHandler(_engine, _database, new FlowValidationService(new FakeOcrService(), new FakeProcessService()), _hotkeys, _permissions).HandleAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
         }
 
         private int Seed(string name, FlowStep step)
@@ -43,6 +44,32 @@ namespace Transport.Tests.Execution
             db.SaveChanges();
 
             return flow.Id;
+        }
+
+        [Fact]
+        public async Task Without_desktop_control_nothing_starts()
+        {
+            int flowId = Seed("Fine", new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, Name = "Wait", WaitForMilliseconds = 100 });
+            _permissions.DesktopState = PermissionStateEnum.NOT_GRANTED;
+
+            ResultDto<int> started = await StartAsync(flowId);
+
+            started.IsSuccess.ShouldBeFalse();
+            started.ErrorMessage.ShouldBe("Desktop control is off, so a flow cannot see the screen or press keys. Allow it from Home.");
+            _engine.StartedFlowId.ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task Without_input_monitoring_nothing_starts()
+        {
+            int flowId = Seed("Fine", new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, Name = "Wait", WaitForMilliseconds = 100 });
+            _permissions.InputState = PermissionStateEnum.WAITING;
+
+            ResultDto<int> started = await StartAsync(flowId);
+
+            started.IsSuccess.ShouldBeFalse();
+            started.ErrorMessage.ShouldBe("Input monitoring is off, so no hotkey could pause or stop a flow. Allow it from Home.");
+            _engine.StartedFlowId.ShouldBe(0);
         }
 
         [Fact]

@@ -40,7 +40,7 @@ namespace Platform.Linux.Tests.RemoteDesktop
             Assert.SkipUnless(_session.UnsupportedReason().Length == 0, SUPPORTED_HERE);
 
             foreach (Action use in Uses())
-                Should.Throw<InvalidOperationException>(use).Message.ShouldBe("Desktop access is off. StepinFlow cannot see the screen or press keys until access is allowed from Home.");
+                Should.Throw<InvalidOperationException>(use).Message.ShouldBe("Desktop control is off. StepinFlow cannot see the screen or press keys until it is allowed on Home.");
         }
 
         [Fact]

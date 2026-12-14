@@ -635,33 +635,12 @@ click through it. The Firestone research screen was not among the screenshots.
       seconds turned into milliseconds; what becomes of the steps under such a command's branches
       is settled when it is built. The reference database has none of either. The form, the step
       names, the script keywords, the AI's documents and the golden flow follow.
-- [ ] **Both permissions show on every page**: desktop access, decided 2026-12-13, and input
-      listening, required since 2026-12-14. Launch asks for both, the desktop's dialog first, then
-      StepinFlow's explanation and the password. Home's card has a row for each: its name, whether
-      it is on, and Request or Stop. Stop on desktop access ends the session and forgets the restore
-      token, so Request shows the desktop's dialog again, where other monitors can be picked; Stop
-      on input listening stops the hook, since a device already open stays readable, and removes the
-      rule with the password again. Until both are granted, a banner above every page names what is
-      missing and leads to Home's card, and what needs the screen or the hook is disabled with a
-      tooltip saying why: Execute and the debugger, Record, cutting a template image, picking an
-      area or a point, the step forms' Test buttons, an area's preview, the Keyboard step's key
-      capture and the hotkey settings. One hook gives them the state, both granted or not; the
-      backend's refusals, one per permission, stay behind it, for a button that is missed and for
-      access that ends between a click and its use. The app is not held on Home: editing needs
-      neither, X11 never gets them, and a redirect would lose an unsaved form. The monitor picker
-      offers only Primary until desktop access, as listing the monitors throws before it, and an
-      execution stops as soon as either ends, since without the hook its stop hotkey hears nothing.
-      Windows has both always, so the card and the banner never show there; macOS will need two as
-      well, Screen Recording and Accessibility.
-- [ ] **Input listening is a udev rule**, moved from 16.2 on 2026-12-14, as cutting a template image
-      and picking a point need the hook too. No portal lets one application hear another's input, so
-      the hook reads the input devices. Request explains what allowing means - StepinFlow sees every
-      key typed in every application, passwords included - and Allow brings up the desktop's own
-      password dialog (pkexec). That writes a one-line udev rule giving the signed-in person the
-      keyboard and mouse devices, and applies it; Stop removes it the same way. The file is
-      `70-stepinflow-input.rules`: its name has to sort before systemd's `73-seat-late.rules`, or
-      the grant is silently never applied. Whether it works without a sign-out is a *spike*.
-- [ ] **What input listening opens.** The rule gives the devices to the person's whole session, not
+- [ ] **Both permissions on the virtual machines**, built 2026-12-14 (`PROJECT.md` §2, Linux).
+      Whether input monitoring's rule applies without a sign-out, by the replay of the input devices
+      through it (*spike*); whether Stop's `setfacl` takes the devices back at once, or logind gives
+      them back at the next seat change while udev's tag stays (*spike*); and whether pkexec and
+      setfacl come with Ubuntu, Fedora and SteamOS (*unchecked*).
+- [ ] **What input monitoring opens.** The rule gives the devices to the person's whole session, not
       only to StepinFlow, so any program they run could read their keys, and the explanation says
       so; on Windows any program can, without asking. Narrowing it to StepinFlow takes a small
       privileged service that only StepinFlow talks to, as keyd and input-remapper have: later, if
@@ -670,13 +649,16 @@ click through it. The Firestone research screen was not among the screenshots.
       a point, F3 in Add a template, the key captures, Record and the hotkeys listen through it, and
       none reads its own window. SharpHook 8's libinput mode is set once at startup, before any
       other SharpHook call (`SetLinuxMode`), inside `Platform.Shared`, and the hook starts once
-      input listening is granted. No fallback to X11's: XRecord would hear XWayland windows without
-      the rule, but not a browser, and hearing some applications and not others would confuse. The
-      hotkeys reach the window in front too, as on Windows, and need no GlobalShortcuts portal,
-      which would have wanted GNOME 48 and a dialog per hotkey.
+      input monitoring is granted and stops with its Stop, since a device already open stays
+      readable after the rule is gone. Input monitoring is then On only while the hook runs, so
+      `IInputRecordService.IsHookRunning` and the handlers' second check go. No fallback to
+      X11's: XRecord would hear XWayland windows without the rule, but not a browser, and hearing
+      some applications and not others would confuse. The hotkeys reach the window in front too,
+      as on Windows, and need no GlobalShortcuts portal, which would have wanted GNOME 48 and a
+      dialog per hotkey.
 - [ ] **Each press placed by the stream's cursor.** On Wayland SharpHook 8 gives a press no
       position: its buttons come at (0, 0) and its movement only relative. So the backend gives each
-      press and drag it passes on the stream's cursor, which needs desktop access too, and the
+      press and drag it passes on the stream's cursor, which needs desktop control too, and the
       overlay's rectangle follows the mouse at the stream's rate. What the portal sends never
       reaches the devices, so the hook cannot mistake StepinFlow's own presses for the person's. A
       notch is 120 on Linux too, in SharpHook 8, as on Windows. Tried by hand on the virtual
@@ -695,19 +677,17 @@ click through it. The Firestone research screen was not among the screenshots.
       session and with no dialog, is a *spike*. The C library copies every image as it arrives, read
       or not; it is to keep the newest buffer instead and copy only when a screenshot asks.
 - [ ] **A way out of the overlay**, on both systems. Its hint gets a Cancel button beside "ESC to
-      cancel", for when the hook goes quiet, and a press on it starts no selection. The backend
-      refuses a listening mode while the hook is not running, where today it answers yes and the
-      overlay waits for presses that never come, as it did in the first Linux build.
+      cancel", for when the hook goes quiet, and a press on it starts no selection.
 - [ ] **A monitor area naming a monitor this PC lacks** fails validation, as a missing program does
       (`LAUNCH_PROGRAM_NOT_FOUND`), so Start refuses the flow until the area is given a monitor
       again; Primary, the empty name, is never flagged (decided 2026-12-13). Today it fails at the
       step, "Monitor ... is not connected". On Linux the monitors are the ones shared in the dialog,
       named by their connector, `DP-1`, so a flow made on Windows gets the error there, and the
-      check waits for desktop access, before which no monitor is known. On Windows an undocked
+      check waits for desktop control, before which no monitor is known. On Windows an undocked
       laptop's flow gets it too.
 - [ ] **The desktop picks the window adapter** once at startup: `XDG_CURRENT_DESKTOP` gives KWin's
       or GNOME's.
-- [ ] **Desktop access on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
+- [ ] **Desktop control on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
       answer across a reboot, and KDE Plasma 6.8 across a restart of StepinFlow (2026-12-13). From
       which GNOME version this holds is not confirmed, so 46 may ask at every start.
 - [ ] **Text on a layout that has it**, decided 2026-12-09, with no paste. Text goes to the portal
@@ -802,7 +782,7 @@ click through it. The Firestone research screen was not among the screenshots.
       portal itself, as no desktop file starts it - but registering looks the id up in the
       installed desktop files, so it needs a way round that (*spike*). It has to start on a plain
       Ubuntu 24.04, which lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam
-      Deck's `deck` user has no password until one is set, which input listening asks for. It
+      Deck's `deck` user has no password until one is set, which input monitoring asks for. It
       carries libgomp, which a minimal Ubuntu lacks.
 - [ ] **The sandbox on Ubuntu 24.04 and later.** AppArmor refuses the unprivileged user namespaces
       Electron's sandbox needs. The deb installs a profile allowing `userns`, as Ubuntu ships for VS

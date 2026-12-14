@@ -29,8 +29,11 @@ namespace Transport.Tests.Ipc
         [InlineData("Repository.push", false)]
         [InlineData("Ai.getStatus", false)]
         [InlineData("Cleanup.getStatus", false)]
-        [InlineData("DesktopAccess.getStatus", false)]
-        [InlineData("DesktopAccess.request", true)]
+        [InlineData("SystemPermission.getStatus", false)]
+        [InlineData("SystemPermission.requestDesktop", true)]
+        [InlineData("SystemPermission.stopDesktop", true)]
+        [InlineData("SystemPermission.requestInput", true)]
+        [InlineData("SystemPermission.stopInput", true)]
         public void Each_action_takes_its_lane(string action, bool waitsItsTurn)
         {
             IpcCall call = _dispatcher.Prepare(new IpcRequest { Action = action, CorrelationId = "1" }, Ct);

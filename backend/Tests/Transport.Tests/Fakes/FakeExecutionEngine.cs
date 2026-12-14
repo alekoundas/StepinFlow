@@ -4,10 +4,11 @@ using Core.Models.Dtos;
 
 namespace Transport.Tests.Fakes
 {
-    /// <summary>Records whether it was asked to start, and starts nothing. Says an execution is going, and what it uses, as a test sets it.</summary>
+    /// <summary>Records whether it was asked to start or stop, and starts nothing. Says an execution is going, and what it uses, as a test sets it.</summary>
     public sealed class FakeExecutionEngine : IExecutionEngine
     {
         public bool WasStarted { get; private set; }
+        public bool WasStopped { get; private set; }
 
         public int ExecutionId { get; set; } = 1;
         public int StartedFlowId { get; private set; }
@@ -37,6 +38,7 @@ namespace Transport.Tests.Fakes
 
         public bool Stop()
         {
+            WasStopped = true;
             return false;
         }
 
