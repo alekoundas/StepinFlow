@@ -59,6 +59,14 @@ namespace Platform.Shared.Tests.Input
             {
                 return 0;
             }
+
+            public void StartFollowingCursor()
+            {
+            }
+
+            public void StopFollowingCursor()
+            {
+            }
         }
     }
 }

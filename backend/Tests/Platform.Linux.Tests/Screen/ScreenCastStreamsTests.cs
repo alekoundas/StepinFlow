@@ -12,7 +12,7 @@ namespace Platform.Linux.Tests.Screen
             using SafeFileHandle noDescriptor = new SafeFileHandle();
 
             InvalidOperationException refused = await Should.ThrowAsync<InvalidOperationException>(
-                () => ScreenCastStreams.OpenAsync(noDescriptor, new List<ScreenCastStream>(), (string reason) => { }, TimeProvider.System, TestContext.Current.CancellationToken));
+                () => ScreenCastStreams.OpenAsync(noDescriptor, new List<ScreenCastStream>(), (string reason) => { }, () => false, TimeProvider.System, TestContext.Current.CancellationToken));
 
             refused.Message.ShouldBe("No monitor was shared in the desktop's dialog.");
         }

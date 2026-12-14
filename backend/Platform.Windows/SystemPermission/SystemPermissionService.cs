@@ -20,6 +20,11 @@ namespace Platform.Windows.SystemPermission
             };
         }
 
+        // The hook starts with the app, HostedSharpHookService's.
+        public void StartAtLaunch()
+        {
+        }
+
         public bool RequestDesktop()
         {
             return false;

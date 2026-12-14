@@ -5,6 +5,7 @@ using Core.Models.Business;
 using SharpHook;
 using SharpHook.Data;
 using SharpHook.Providers;
+using System.Drawing;
 
 namespace Platform.Shared.Input
 {
@@ -18,6 +19,9 @@ namespace Platform.Shared.Input
     public sealed class InputRecordService : IInputRecordService, IDisposable
     {
         private readonly GestureGlobalHook _hook = new GestureGlobalHook();
+
+        // Wayland's hook gives a press no position: only the screen's stream knows where the pointer is.
+        private readonly bool _isPositionFromStream = OperatingSystem.IsLinux();
 
         // The key the next typed character came from.
         private KeyCodeEnum? _lastPressedKey;
@@ -75,6 +79,7 @@ namespace Platform.Shared.Input
             _hook.MouseReleased += OnMouseReleased;
             _hook.MousePressed += OnMousePressed;
             _hook.MouseDragged += OnMouseDragged; // Only captures new cursor location when btn is pressed
+            _hook.MouseDraggedRelative += OnMouseDragged; // Wayland's, with no position
             _hook.MouseMoved += OnMouseMoved;
             _hook.MouseWheel += OnMouseWheel;
             _hook.KeyPressed += OnKeyPressed;
@@ -103,9 +108,24 @@ namespace Platform.Shared.Input
         // Global methods
         // ================================================================
 
-        /// <summary>Started once, as the app starts. Goes on until it is cancelled.</summary>
+        /// <summary>
+        /// Runs the hook until it is cancelled, and it can run again after: from launch on Windows,
+        /// and on Linux while input monitoring is on. Throws why when the hook cannot start.
+        /// </summary>
         public async Task StartGlobalHookAsync(CancellationToken ct)
         {
+            if (ct.IsCancellationRequested)
+                return;
+
+            // Wayland gives a program no hook, so on Linux it reads the input devices through
+            // libinput. Chosen before SharpHook loads a backend, which then stays for the process.
+            if (OperatingSystem.IsLinux() && UioHookProvider.Instance.GetLoadedLinuxBackend() == LinuxBackend.None)
+            {
+                UioHookResult chosen = UioHookProvider.Instance.SetLinuxMode(LinuxMode.Wayland);
+                if (chosen != UioHookResult.Success)
+                    Console.Error.WriteLine($"[Input] SharpHook keeps its own choice of backend: {chosen}");
+            }
+
             // Off by default since SharpHook 8, and a recording keeps each typed character.
             UioHookProvider.Instance.KeyTypedEnabled = true;
 
@@ -157,10 +177,14 @@ namespace Platform.Shared.Input
 
         // Idempotent for the same mode. Stopping is fire and forget from the caller's side, so a
         // reopen can reach us before the previous stop did; refusing that would leave the new
-        // session with no events at all.
+        // session with no events at all. Every mode follows the cursor, so a press is placed where
+        // it happened; the capture F3 starts wants the screen as it is now, too.
         private bool StartRecording(int mode)
         {
             int previousMode = Interlocked.CompareExchange(ref _recordingMode, mode, ModeNone);
+            if (previousMode == ModeNone)
+                _mouse.StartFollowingCursor();
+
             return previousMode == ModeNone || previousMode == mode;
         }
 
@@ -169,7 +193,31 @@ namespace Platform.Shared.Input
 
         private bool StopRecording(int mode)
         {
-            return Interlocked.CompareExchange(ref _recordingMode, ModeNone, mode) == mode;
+            bool isStopped = Interlocked.CompareExchange(ref _recordingMode, ModeNone, mode) == mode;
+            if (isStopped)
+                _mouse.StopFollowingCursor();
+
+            return isStopped;
+        }
+
+        // Where a mouse event happened, in physical pixels: where the hook says, or on Wayland, where
+        // it says nothing, where the screen's stream last showed the pointer. Null, with why, where
+        // nothing knows, as with desktop control off; the event is then dropped.
+        private Point? PositionOf(int x, int y, out string why)
+        {
+            why = string.Empty;
+            if (!_isPositionFromStream)
+                return new Point(x, y);
+
+            try
+            {
+                return _mouse.CursorPosition();
+            }
+            catch (InvalidOperationException ex)
+            {
+                why = ex.Message;
+                return null;
+            }
         }
 
         private void Publish(RecordedInput recordedInput)
@@ -204,6 +252,13 @@ namespace Platform.Shared.Input
             if (buttonType == null)
                 return;
 
+            Point? position = PositionOf(e.Data.X, e.Data.Y, out string why);
+            if (position == null)
+            {
+                Console.Error.WriteLine("[Input] A press is dropped: " + why);
+                return;
+            }
+
             // Held back by the hook, so the application never got it.
             RecordingGestureEnum? gesture = null;
             if ((e.RawEvent.Mask & EventMask.SuppressEvent) != EventMask.None)
@@ -215,8 +270,8 @@ namespace Platform.Shared.Input
             Publish(new RecordedInput
             {
                 Type = RecordedInputTypeEnum.BUTTON_DOWN,
-                PhysicalX = e.Data.X,
-                PhysicalY = e.Data.Y,
+                PhysicalX = position.Value.X,
+                PhysicalY = position.Value.Y,
                 CursorButtonType = buttonType,
                 Gesture = gesture,
             });
@@ -235,11 +290,18 @@ namespace Platform.Shared.Input
             if (_gestureByButton.Remove(buttonType.Value, out RecordingGestureEnum pressedAs))
                 gesture = pressedAs;
 
+            Point? position = PositionOf(e.Data.X, e.Data.Y, out string why);
+            if (position == null)
+            {
+                Console.Error.WriteLine("[Input] A release is dropped: " + why);
+                return;
+            }
+
             Publish(new RecordedInput
             {
                 Type = RecordedInputTypeEnum.BUTTON_UP,
-                PhysicalX = e.Data.X,
-                PhysicalY = e.Data.Y,
+                PhysicalX = position.Value.X,
+                PhysicalY = position.Value.Y,
                 CursorButtonType = buttonType,
                 Gesture = gesture,
             });
@@ -253,11 +315,16 @@ namespace Platform.Shared.Input
             if (!TryPassThrottle(ref _lastDragBroadcastTicks, DragThrottleTicks, _timeProvider.GetUtcNow().UtcDateTime.Ticks))
                 return;
 
+            // Dropped quietly: a drag comes up to sixty times a second.
+            Point? position = PositionOf(e.Data.X, e.Data.Y, out string _);
+            if (position == null)
+                return;
+
             Publish(new RecordedInput
             {
                 Type = RecordedInputTypeEnum.CURSOR_DRAG,
-                PhysicalX = e.Data.X,
-                PhysicalY = e.Data.Y,
+                PhysicalX = position.Value.X,
+                PhysicalY = position.Value.Y,
                 CursorButtonType = null,
             });
         }
@@ -280,12 +347,18 @@ namespace Platform.Shared.Input
                 return;
 
             bool isHorizontal = e.Data.Direction == MouseWheelScrollDirection.Horizontal;
+            Point? position = PositionOf(e.Data.X, e.Data.Y, out string why);
+            if (position == null)
+            {
+                Console.Error.WriteLine("[Input] A scroll is dropped: " + why);
+                return;
+            }
 
             Publish(new RecordedInput
             {
                 Type = RecordedInputTypeEnum.CURSOR_SCROLL,
-                PhysicalX = e.Data.X,
-                PhysicalY = e.Data.Y,
+                PhysicalX = position.Value.X,
+                PhysicalY = position.Value.Y,
                 ScrollDirection = MapScrollDirection(rotation, isHorizontal),
                 ScrollRotation = Math.Abs(rotation),
                 ScrollUnitsPerNotch = UnitsPerNotch(e.Data, isHorizontal),

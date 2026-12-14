@@ -17,7 +17,12 @@ namespace Transport.Ipc.Handlers
 
         public async Task<ResultDto<bool>> HandleAsync(CancellationToken ct)
         {
-            if (_systemPermissionService.GetStatus().Input.State != PermissionStateEnum.GRANTED)
+            // On Linux a press's place comes from the screen's stream.
+            SystemPermissionStatusDto permissions = _systemPermissionService.GetStatus();
+            if (permissions.Desktop.State != PermissionStateEnum.GRANTED)
+                return ResultDto<bool>.Failure("Desktop control is off, so StepinFlow cannot see where the pointer is. Allow it from Home.");
+
+            if (permissions.Input.State != PermissionStateEnum.GRANTED)
                 return ResultDto<bool>.Failure("Input monitoring is off, so StepinFlow cannot hear the keyboard and mouse. Allow it from Home.");
 
             bool result = await _inputRecordService.StartRecordingPointCaptureAsync();

@@ -23,6 +23,10 @@ namespace Transport.Tests.Fakes
             };
         }
 
+        public void StartAtLaunch()
+        {
+        }
+
         public bool RequestDesktop()
         {
             return false;

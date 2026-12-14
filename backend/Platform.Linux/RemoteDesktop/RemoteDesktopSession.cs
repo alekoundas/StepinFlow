@@ -27,6 +27,9 @@ namespace Platform.Linux.RemoteDesktop
         private string _whyEnded = string.Empty;
         private bool _isDisposed;
 
+        // How many follow the pointer. While any do, the streams stay awake, at the listening rate.
+        private int _pointerFollowers;
+
         public RemoteDesktopSession(TimeProvider timeProvider)
         {
             _timeProvider = timeProvider;
@@ -147,6 +150,27 @@ namespace Platform.Linux.RemoteDesktop
         }
 
         /// <summary>
+        /// Keeps the streams awake, at the listening rate, until the matching stop, so their cursor
+        /// metadata is current for the presses the hook hears. Counted, and holds for streams a later
+        /// session opens.
+        /// </summary>
+        public void StartFollowingPointer()
+        {
+            Interlocked.Increment(ref _pointerFollowers);
+
+            ScreenCastStreams? streams;
+            lock (_lock)
+                streams = _session?.Streams;
+
+            streams?.Follow();
+        }
+
+        public void StopFollowingPointer()
+        {
+            Interlocked.Decrement(ref _pointerFollowers);
+        }
+
+        /// <summary>
         /// Moves the pointer to a point on a monitor's stream, exactly as given: GNOME reads it in
         /// the stream's pixels and KDE in its logical units, so MouseService picks.
         /// </summary>
@@ -260,7 +284,13 @@ namespace Platform.Linux.RemoteDesktop
         private async Task OpenStreamsAsync(Session session, List<ScreenCastStream> streams, CancellationToken ct)
         {
             using (SafeFileHandle pipeWire = await DBusScreenCast.OpenPipeWireRemoteAsync(session.Connection, session.Handle))
-                session.Streams = await ScreenCastStreams.OpenAsync(pipeWire, streams, (string reason) => Ended(session, reason), _timeProvider, ct);
+                session.Streams = await ScreenCastStreams.OpenAsync(pipeWire, streams, (string reason) => Ended(session, reason), IsPointerFollowed, _timeProvider, ct);
+        }
+
+        // Whether anything follows the pointer; the streams ask.
+        private bool IsPointerFollowed()
+        {
+            return Volatile.Read(ref _pointerFollowers) > 0;
         }
 
         // The desktop closed the session, or its connection or a stream failed.

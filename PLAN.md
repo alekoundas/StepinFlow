@@ -645,39 +645,20 @@ click through it. The Firestone research screen was not among the screenshots.
       so; on Windows any program can, without asking. Narrowing it to StepinFlow takes a small
       privileged service that only StepinFlow talks to, as keyd and input-remapper have: later, if
       ever. The `input` group gives the same access and needs a sign-out.
-- [ ] **The hook on libinput**, the same hook as on Windows (decided 2026-12-14): the overlay, Pick
-      a point, F3 in Add a template, the key captures, Record and the hotkeys listen through it, and
-      none reads its own window. SharpHook 8's libinput mode is set once at startup, before any
-      other SharpHook call (`SetLinuxMode`), inside `Platform.Shared`, and the hook starts once
-      input monitoring is granted and stops with its Stop, since a device already open stays
-      readable after the rule is gone. The handlers' check of the permission then covers the
-      hook; until it is built, the overlay, Pick a point and the key captures on Linux wait for
-      presses that never come. No fallback to X11's: XRecord would hear XWayland windows without
-      the rule, but not a browser, and hearing some applications and not others would confuse.
-      The hotkeys reach the window in front too, as on Windows, and need no GlobalShortcuts
-      portal, which would have wanted GNOME 48 and a dialog per hotkey.
-- [ ] **Each press placed by the stream's cursor.** On Wayland SharpHook 8 gives a press no
-      position: its buttons come at (0, 0) and its movement only relative. So the backend gives each
-      press and drag it passes on the stream's cursor, which needs desktop control too, and the
-      overlay's rectangle follows the mouse at the stream's rate. What the portal sends never
-      reaches the devices, so the hook cannot mistake StepinFlow's own presses for the person's. A
-      notch is 120 on Linux too, in SharpHook 8, as on Windows. Tried by hand on the virtual
-      machines and a real PC: CI machines have no keyboard or mouse devices, and VMware's mouse
-      reports where it is, as a drawing tablet does, where a real one reports only movement
-      (*unchecked*).
-- [ ] **The stream stays awake while the hook listens** (decided 2026-12-14). It pauses five seconds
-      after its last use, and the next screenshot wakes it, but a press needs the cursor where it is
-      as it is pressed, so the call that starts a listening mode - the overlay, Pick a point, Add a
-      template for F3, a recording - holds the stream awake until its stop, and then the pause takes
-      over. Awake, it sends only the cursor while nothing on screen changes. Listening has the
-      cursor every 50 ms, 20 times a second. An execution's rate, 10 today, is set from what 5, 10
-      and 20 cost in CPU over a long Firestone execution on the virtual machines: a lower rate lets
-      a screenshot be older, up to 200 ms at 5, where Windows takes each one as the step asks.
-      Whether a live stream changes its rate by renegotiating, or has to connect again, in the same
-      session and with no dialog, is a *spike*. The C library copies every image as it arrives, read
-      or not; it is to keep the newest buffer instead and copy only when a screenshot asks.
-- [ ] **A way out of the overlay**, on both systems. Its hint gets a Cancel button beside "ESC to
-      cancel", for when the hook goes quiet, and a press on it starts no selection.
+- [ ] **The hook and the stream on the virtual machines**, built 2026-12-14 (`PROJECT.md` §2,
+      Linux). Whether SharpHook 8's libinput mode hears the keys and buttons on both desktops once
+      input monitoring is on - F3 in Add a template, ESC and a drag in the overlay, Pick a point, a
+      recording, the hotkeys - and whether a hook that cannot start turns the permission off with
+      why. Whether a press lands where it happened, placed by the stream's cursor, on VMware's
+      mouse, which reports where it is as a drawing tablet does, and on a real PC's, which reports
+      only movement (*unchecked*); and whether a notch is 120 there, as on Windows (*unchecked*).
+      CI machines have no keyboard or mouse devices, so this is tried by hand. Whether a live
+      stream changes its rate by renegotiating, in the same session and with no dialog (*spike*):
+      the log says "At most 20 images a second" as the overlay opens and 10 two seconds after it
+      closes, and a screenshot taken across the change still has its image. An execution's rate, 10
+      today, is set from what 5, 10 and 20 cost in CPU over a long Firestone execution: a lower rate
+      lets a screenshot be older, up to 200 ms at 5, where Windows takes each one as the step asks.
+      The overlay's Cancel closes it on both systems, and a press on it starts no selection.
 - [ ] **A monitor area naming a monitor this PC lacks** fails validation, as a missing program does
       (`LAUNCH_PROGRAM_NOT_FOUND`), so Start refuses the flow until the area is given a monitor
       again; Primary, the empty name, is never flagged (decided 2026-12-13). Today it fails at the

@@ -1,5 +1,4 @@
-﻿using AutoMapper;
-using Core.Enums;
+﻿using Core.Enums;
 using Core.Ports;
 using Core.Models.Dtos;
 
@@ -7,20 +6,23 @@ namespace Transport.Ipc.Handlers
 {
     public class SystemInputRecordOverlayStartHandler
     {
-        private readonly IMapper _mapper;
         private readonly IInputRecordService _inputRecordService;
         private readonly ISystemPermissionService _systemPermissionService;
 
-        public SystemInputRecordOverlayStartHandler(IMapper mapper, IInputRecordService inputRecordService, ISystemPermissionService systemPermissionService)
+        public SystemInputRecordOverlayStartHandler(IInputRecordService inputRecordService, ISystemPermissionService systemPermissionService)
         {
-            _mapper = mapper;
-            _inputRecordService= inputRecordService;
+            _inputRecordService = inputRecordService;
             _systemPermissionService = systemPermissionService;
         }
 
         public async Task<ResultDto<bool>> HandleAsync(CancellationToken ct)
         {
-            if (_systemPermissionService.GetStatus().Input.State != PermissionStateEnum.GRANTED)
+            // On Linux a press's place comes from the screen's stream.
+            SystemPermissionStatusDto permissions = _systemPermissionService.GetStatus();
+            if (permissions.Desktop.State != PermissionStateEnum.GRANTED)
+                return ResultDto<bool>.Failure("Desktop control is off, so StepinFlow cannot see the screen. Allow it from Home.");
+
+            if (permissions.Input.State != PermissionStateEnum.GRANTED)
                 return ResultDto<bool>.Failure("Input monitoring is off, so StepinFlow cannot hear the keyboard and mouse. Allow it from Home.");
 
             bool result = await _inputRecordService.StartRecordingOverlayAsync();

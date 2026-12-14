@@ -378,8 +378,8 @@ namespace App
             builder.Services.AddHostedService<HostedBroadcastPipeListener>();  // Events to Electron.
             builder.Services.AddHostedService<HostedGitRepositoryService>();   // The repository folder, kept a copy of the flows.
             builder.Services.AddHostedService<HostedAiDocumentIndexService>(); // The help docs, embedded once.
-            builder.Services.AddHostedService<HostedSystemPermissionService>(); // Linux only. Desktop control, asked for at launch.
-            // Windows only for now: on Linux SharpHook reads X11, which hears XWayland's windows alone, until phase 16.2's hook.
+            builder.Services.AddHostedService<HostedSystemPermissionService>(); // Linux only. Desktop control asked for, and the hook started where input monitoring is on.
+            // On Linux the hook runs while input monitoring is on, which SystemPermissionService starts and stops.
             if (OperatingSystem.IsWindows())
                 builder.Services.AddHostedService<HostedSharpHookService>(); // The global input hook: hotkeys and recording.
 
@@ -444,7 +444,8 @@ namespace App
     }
 
 
-    // Linux only. Executes once. Asks for desktop control at launch; Home asks for input monitoring once it is answered.
+    // Linux only. Executes once. Asks for desktop control at launch, and starts the hook where input monitoring is on;
+    // Home asks for input monitoring once desktop control is answered.
     internal sealed class HostedSystemPermissionService : BackgroundService
     {
         private readonly ISystemPermissionService _systemPermissionService;
@@ -456,8 +457,7 @@ namespace App
 
         protected override Task ExecuteAsync(CancellationToken cancellationToken)
         {
-            // The desktop answers at once where an earlier launch was granted it, and shows its dialog where not.
-            _systemPermissionService.RequestDesktop();
+            _systemPermissionService.StartAtLaunch();
             return Task.CompletedTask;
         }
     }

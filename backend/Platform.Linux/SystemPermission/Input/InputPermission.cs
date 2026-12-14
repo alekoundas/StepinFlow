@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Core.Enums;
 using Core.Models.Dtos;
+using Core.Ports;
 using Platform.Linux.RemoteDesktop;
 
 namespace Platform.Linux.SystemPermission.Input
@@ -11,7 +12,8 @@ namespace Platform.Linux.SystemPermission.Input
     /// input devices only once they are opened up to it. Request writes a udev rule that opens them to
     /// whoever is signed in at the screen, as Linux already opens the sound card and the webcam to
     /// them, and Stop removes it. Both run as root through pkexec, which asks for an admin password in
-    /// the desktop's own dialog. Granted while a full keyboard opens for reading.
+    /// the desktop's own dialog. Granted while a full keyboard opens for reading. The hook runs while
+    /// it is granted: Stop stops it, as a device already open stays readable after the rule is gone.
     /// </summary>
     public sealed class InputPermission
     {
@@ -47,17 +49,22 @@ namespace Platform.Linux.SystemPermission.Input
         private const int PKEXEC_DISMISSED = 126;
         private const int PKEXEC_NOT_AUTHORIZED = 127;
 
+        private readonly IInputRecordService _inputRecordService;
         private readonly Action _onChanged;
 
-        // Guards the state and its message.
+        // Guards the state, its message and the hook's stop.
         private readonly Lock _lock = new Lock();
 
         private PermissionStateEnum _state = PermissionStateEnum.NOT_GRANTED;
         private string _message = string.Empty;
 
+        // Stops the hook; set while it runs.
+        private CancellationTokenSource? _listening;
+
         /// <summary>onChanged is called after every change, on the thread that made it, and must return at once.</summary>
-        public InputPermission(Action onChanged)
+        public InputPermission(IInputRecordService inputRecordService, Action onChanged)
         {
+            _inputRecordService = inputRecordService;
             _onChanged = onChanged;
 
             string unsupportedReason = LinuxDesktop.UnsupportedReason();
@@ -117,15 +124,44 @@ namespace Platform.Linux.SystemPermission.Input
             return true;
         }
 
+        /// <summary>Starts the hook where input monitoring is on already, as at launch.</summary>
+        public void ListenIfGranted()
+        {
+            lock (_lock)
+            {
+                if (_state != PermissionStateEnum.GRANTED)
+                    return;
+            }
+
+            Listen();
+        }
+
+        /// <summary>Stops the hook, as when StepinFlow closes; it runs on a thread that would keep the app open.</summary>
+        public void StopListening()
+        {
+            CancellationTokenSource? listening;
+            lock (_lock)
+            {
+                listening = _listening;
+                _listening = null;
+            }
+
+            listening?.Cancel();
+        }
+
 
         // ================================================================
         // Private methods
         // ================================================================
 
-        // Writes the rule and checks the keyboard opens. Never throws.
+        // Writes the rule, unless the keyboard opens already, as after the hook failed, and starts the
+        // hook once it opens. Never throws.
         private async Task RequestAsync()
         {
-            string failure = await AsRootAsync(WRITE_SCRIPT, RULE);
+            string failure = string.Empty;
+            if (!InputDevices.KeyboardOpens())
+                failure = await AsRootAsync(WRITE_SCRIPT, RULE);
+
             bool opens = InputDevices.KeyboardOpens();
 
             lock (_lock)
@@ -143,6 +179,9 @@ namespace Platform.Linux.SystemPermission.Input
                         _message = "The rule is in place, but the keyboard does not open yet. Signing out and back in applies it.";
                 }
             }
+
+            if (opens)
+                Listen();
 
             _onChanged();
         }
@@ -169,6 +208,55 @@ namespace Platform.Linux.SystemPermission.Input
                 }
             }
 
+            if (!opens)
+                StopListening();
+
+            _onChanged();
+        }
+
+        // Starts the hook, unless it runs already. One that cannot start, or ends by itself, turns
+        // input monitoring off with why, and Request starts it again without the password.
+        private void Listen()
+        {
+            CancellationTokenSource listening;
+            lock (_lock)
+            {
+                if (_listening != null)
+                    return;
+
+                listening = new CancellationTokenSource();
+                _listening = listening;
+            }
+
+            _ = ListenAsync(listening);
+        }
+
+        private async Task ListenAsync(CancellationTokenSource listening)
+        {
+            string why = "StepinFlow stopped hearing the keyboard and mouse. Request starts it again.";
+            try
+            {
+                await _inputRecordService.StartGlobalHookAsync(listening.Token);
+            }
+            catch (Exception ex)
+            {
+                why = "The keyboard opens, but StepinFlow could not listen to it: " + ex.Message + " Request tries again.";
+            }
+
+            lock (_lock)
+            {
+                if (_listening == listening)
+                    _listening = null;
+
+                // Stopped on purpose: by Stop, or as StepinFlow closes.
+                if (listening.IsCancellationRequested || _state != PermissionStateEnum.GRANTED)
+                    return;
+
+                _state = PermissionStateEnum.NOT_GRANTED;
+                _message = why;
+            }
+
+            Console.Error.WriteLine("[InputPermission] " + why);
             _onChanged();
         }
 

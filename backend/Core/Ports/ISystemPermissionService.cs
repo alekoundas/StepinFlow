@@ -14,6 +14,13 @@ namespace Core.Ports
         SystemPermissionStatusDto GetStatus();
 
         /// <summary>
+        /// Once, as the app starts: asks for desktop control, which the desktop answers at once where
+        /// it remembers the person allowing it, and starts hearing the keyboard and mouse where input
+        /// monitoring is on already.
+        /// </summary>
+        void StartAtLaunch();
+
+        /// <summary>
         /// Starts the request and returns: the desktop's dialog shows, unless the desktop remembers the
         /// person allowing it. False when it is on, being requested, or not available here.
         /// </summary>

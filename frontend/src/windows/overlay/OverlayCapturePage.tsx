@@ -15,6 +15,7 @@
 
 import { ElectronApiService } from "@/shared/services/electron-api-service";
 import type { Point, Rectangle } from "electron";
+import { Button } from "primereact/button";
 import {
   useCallback,
   useEffect,
@@ -96,6 +97,29 @@ function physicalToLogicalRect(
   };
 }
 
+// How far around Cancel a press still counts as on it: on Linux a press is placed by the screen's
+// stream, a few pixels behind a moving pointer.
+const CANCEL_PRESS_MARGIN = 8;
+
+// Whether a press the hook heard, in physical absolute coords, landed on the element in this window.
+function isPressOn(
+  element: HTMLElement | null,
+  physical: Point,
+  monitor: Monitor | null,
+): boolean {
+  if (!element || !monitor) return false;
+
+  const x = (physical.x - monitor.physicalBounds.x) * monitor.ratioX;
+  const y = (physical.y - monitor.physicalBounds.y) * monitor.ratioY;
+  const box = element.getBoundingClientRect();
+  return (
+    x >= box.left - CANCEL_PRESS_MARGIN &&
+    x <= box.right + CANCEL_PRESS_MARGIN &&
+    y >= box.top - CANCEL_PRESS_MARGIN &&
+    y <= box.bottom + CANCEL_PRESS_MARGIN
+  );
+}
+
 function sendResult(rect: Rectangle | null) {
   ElectronApiService.Overlay.signalCloseWindow(rect);
 }
@@ -130,6 +154,11 @@ export default function OverlayCapturePage() {
   const [endPhys, setEndPhys] = useState<Point | null>(null);
 
   const [monitor, setMonitor] = useState<Monitor | null>(null);
+  const monitorRef = useRef<Monitor | null>(null);
+
+  // Cancel in the hint. The hook hears a press on it too, and a selection started there would
+  // hide the button before its click lands.
+  const cancelRef = useRef<HTMLSpanElement | null>(null);
 
   // Parent search area the selection has to stay inside, when there is one. Kept in a ref as
   // well because the broadcast listener is registered once and never sees later state.
@@ -149,11 +178,13 @@ export default function OverlayCapturePage() {
       .then((res: SignalReadyResponse | null) => {
         if (!res) return;
 
-        setMonitor({
+        const shown: Monitor = {
           physicalBounds: res.physicalBounds,
           ratioX: res.logicalWidth / res.physicalBounds.width,
           ratioY: res.logicalHeight / res.physicalBounds.height,
-        });
+        };
+        monitorRef.current = shown;
+        setMonitor(shown);
         parentSearchAreaBoundsRef.current = res.parentSearchAreaBounds;
         setParentSearchAreaBounds(res.parentSearchAreaBounds);
         setParentAreaName(res.parentAreaName);
@@ -185,6 +216,8 @@ export default function OverlayCapturePage() {
         // the release of a Redraw click land as the end of a drag that never started.
         if (event.payload.type === "BUTTON_DOWN") {
           if (phaseRef.current !== "idle") return;
+          const pressed: Point = { x: event.payload.physicalX, y: event.payload.physicalY };
+          if (isPressOn(cancelRef.current, pressed, monitorRef.current)) return;
           setStartPhys(pt);
           setEndPhys(pt);
           setPhase("dragging");
@@ -313,9 +346,10 @@ export default function OverlayCapturePage() {
         />
       )}
 
-      {/*========   Display Hint Banner (top of every monitor)   ========*/}
+      {/*========   Display Hint Banner (top of every monitor), with a way out that needs no key   ========*/}
       {phase === "idle" && (
         <div
+          className="flex align-items-center gap-3"
           style={{
             position: "absolute",
             top: 16,
@@ -325,16 +359,27 @@ export default function OverlayCapturePage() {
             color: "rgba(255,255,255,0.6)",
             fontSize: 13,
             fontFamily: "sans-serif",
-            padding: "6px 16px",
+            padding: "6px 6px 6px 16px",
             borderRadius: 8,
             pointerEvents: "none",
             whiteSpace: "nowrap",
           }}
         >
-          {parentSearchAreaBounds && parentAreaName
-            ? `Click and drag inside "${parentAreaName}"`
-            : "Click and drag to select a screen area"}
-          &nbsp;·&nbsp; ESC to cancel
+          <span>
+            {parentSearchAreaBounds && parentAreaName
+              ? `Click and drag inside "${parentAreaName}"`
+              : "Click and drag to select a screen area"}
+            &nbsp;·&nbsp; ESC to cancel
+          </span>
+          <span ref={cancelRef} style={{ pointerEvents: "auto" }}>
+            <Button
+              label="Cancel"
+              size="small"
+              severity="secondary"
+              text
+              onClick={handleCancel}
+            />
+          </span>
         </div>
       )}
     </div>

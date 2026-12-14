@@ -85,5 +85,16 @@ namespace Platform.Linux.Input
         {
             return ScrollSettings.LinesPerNotch() ?? LINES_PER_NOTCH;
         }
+
+        // The cursor metadata is only as fresh as the stream's last image, so the streams stay awake.
+        public void StartFollowingCursor()
+        {
+            _session.StartFollowingPointer();
+        }
+
+        public void StopFollowingCursor()
+        {
+            _session.StopFollowingPointer();
+        }
     }
 }

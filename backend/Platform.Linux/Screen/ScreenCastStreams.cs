@@ -10,20 +10,24 @@ namespace Platform.Linux.Screen
     /// What an open session's ScreenCast streams show, one per shared monitor: the newest image of
     /// each, which the C library keeps, and where the pointer is from their cursor metadata. They
     /// pause after a few seconds unused, so the desktop stops copying images off the graphics card,
-    /// and the next screenshot resumes them.
+    /// and the next screenshot resumes them. While the hook listens they follow the pointer: awake,
+    /// at twice the rate, so a press is placed where it happened.
     /// </summary>
     public sealed class ScreenCastStreams
     {
         private const int MAX_FPS = 10;
+        private const int FOLLOWING_FPS = 20;
         private const int FIRST_IMAGE_TIMEOUT_MS = 5_000;
         private const int FRESH_IMAGE_TIMEOUT_MS = 1_000;
         private const int IDLE_PAUSE_MS = 5_000;
+        private const int RATE_SETTLE_MS = 2_000; // A stop that a start follows, as F3 opening the overlay, keeps the rate.
         private const int POLL_MS = 10;
 
         private readonly nint _screen;
         private readonly List<ScreenCastStream> _streams;
         private readonly ulong[] _sequenceAtResume;
         private readonly Action<string> _onFailed;
+        private readonly Func<bool> _isFollowed;
         private readonly TimeProvider _timeProvider;
 
         // Guards the rest and every call into the C library, so closing never meets a copy.
@@ -34,15 +38,18 @@ namespace Platform.Linux.Screen
         private ITimer? _idleTimer;
         private bool _isPaused;
         private long _lastUse;
+        private long _lastFollowed;
+        private int _maxFps = MAX_FPS;
         private bool _isClosed;
         private string _whyClosed = string.Empty;
 
-        private ScreenCastStreams(nint screen, List<ScreenCastStream> streams, Action<string> onFailed, TimeProvider timeProvider)
+        private ScreenCastStreams(nint screen, List<ScreenCastStream> streams, Action<string> onFailed, Func<bool> isFollowed, TimeProvider timeProvider)
         {
             _screen = screen;
             _streams = streams;
             _sequenceAtResume = new ulong[streams.Count];
             _onFailed = onFailed;
+            _isFollowed = isFollowed;
             _timeProvider = timeProvider;
         }
 
@@ -53,9 +60,10 @@ namespace Platform.Linux.Screen
 
         /// <summary>
         /// Receives the streams through PipeWire, from the descriptor OpenPipeWireRemote gave, and
-        /// waits for each one's first image. onFailed hears, with why, when a stream fails later.
+        /// waits for each one's first image. onFailed hears, with why, when a stream fails later;
+        /// isFollowed says whether anything follows the pointer.
         /// </summary>
-        public static async Task<ScreenCastStreams> OpenAsync(SafeHandle pipeWire, List<ScreenCastStream> streams, Action<string> onFailed, TimeProvider timeProvider, CancellationToken ct)
+        public static async Task<ScreenCastStreams> OpenAsync(SafeHandle pipeWire, List<ScreenCastStream> streams, Action<string> onFailed, Func<bool> isFollowed, TimeProvider timeProvider, CancellationToken ct)
         {
             if (streams.Count == 0)
                 throw new InvalidOperationException("No monitor was shared in the desktop's dialog.");
@@ -64,7 +72,7 @@ namespace Platform.Linux.Screen
             if (screen == 0)
                 throw new InvalidOperationException("PipeWire could not be reached for the screen: " + error);
 
-            ScreenCastStreams opened = new ScreenCastStreams(screen, streams, onFailed, timeProvider);
+            ScreenCastStreams opened = new ScreenCastStreams(screen, streams, onFailed, isFollowed, timeProvider);
             try
             {
                 foreach (ScreenCastStream stream in streams)
@@ -173,6 +181,24 @@ namespace Platform.Linux.Screen
             return null;
         }
 
+        /// <summary>
+        /// Wakes the streams and raises them to the listening rate, as something starts following the
+        /// pointer. The idle tick keeps them so while isFollowed says, then lowers the rate.
+        /// </summary>
+        public void Follow()
+        {
+            Use();
+
+            lock (_lock)
+            {
+                if (_isClosed)
+                    return;
+
+                _lastFollowed = _timeProvider.GetTimestamp();
+                SetMaxFps(FOLLOWING_FPS);
+            }
+        }
+
         /// <summary>Stops the streams; every call after throws why. Closing again only changes the why.</summary>
         public void Close(string why)
         {
@@ -210,13 +236,17 @@ namespace Platform.Linux.Screen
             }
         }
 
-        // The monitors from the first images, and the idle pause from now.
+        // The monitors from the first images, and the idle pause from now. Something may follow the
+        // pointer already, as when desktop control is allowed while the overlay is open.
         private void Begin()
         {
             lock (_lock)
             {
                 RefreshLayout();
                 _lastUse = _timeProvider.GetTimestamp();
+                _lastFollowed = _lastUse;
+                if (_isFollowed())
+                    SetMaxFps(FOLLOWING_FPS);
 
                 foreach (SharedMonitor monitor in _monitors)
                     Console.Error.WriteLine($"[ScreenCast] {monitor.DeviceId}: node {monitor.NodeId}, logical {monitor.LogicalBounds}, physical {monitor.Bounds}.");
@@ -347,19 +377,52 @@ namespace Platform.Linux.Screen
             NativeScreen.Close(_screen);
         }
 
-        // Each second: pauses the streams once they have gone five seconds unused.
+        // Each second: keeps the streams awake while something follows the pointer, lowers the rate
+        // two seconds after the last one stopped, and pauses them once they have gone five seconds
+        // unused.
         private void OnIdleTick(object? state)
         {
             lock (_lock)
             {
-                if (_isClosed || _isPaused)
+                if (_isClosed)
                     return;
+
+                if (_isFollowed())
+                {
+                    _lastFollowed = _timeProvider.GetTimestamp();
+                    _lastUse = _lastFollowed;
+                    return;
+                }
+
+                if (_isPaused)
+                    return;
+
+                if (_maxFps != MAX_FPS && _timeProvider.GetElapsedTime(_lastFollowed).TotalMilliseconds >= RATE_SETTLE_MS)
+                    SetMaxFps(MAX_FPS);
+
                 if (_timeProvider.GetElapsedTime(_lastUse).TotalMilliseconds < IDLE_PAUSE_MS)
                     return;
 
                 NativeScreen.SetActive(_screen, false);
                 _isPaused = true;
             }
+        }
+
+        // Under _lock. Each stream asks for its format again with the new cap, in the same session and
+        // with no dialog. Kept at the old rate where the streams refuse.
+        private void SetMaxFps(int maxFps)
+        {
+            if (_maxFps == maxFps)
+                return;
+
+            if (NativeScreen.SetMaxFps(_screen, maxFps) < 0)
+            {
+                Console.Error.WriteLine($"[ScreenCast] The streams stay at {_maxFps} images a second: {maxFps} was refused.");
+                return;
+            }
+
+            Console.Error.WriteLine($"[ScreenCast] At most {maxFps} images a second.");
+            _maxFps = maxFps;
         }
     }
 }

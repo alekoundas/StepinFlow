@@ -24,5 +24,14 @@ namespace Platform.Windows.Input
         {
             return NativeWheel.ScrollPerNotch(isHorizontal);
         }
+
+        // GetCursorPos and the hook always know where the cursor is.
+        public void StartFollowingCursor()
+        {
+        }
+
+        public void StopFollowingCursor()
+        {
+        }
     }
 }

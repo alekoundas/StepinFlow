@@ -44,9 +44,18 @@ struct stream {
     int state;
     char error[256];
 
-    // The newest image as the stream sent it, rows of width * 4 bytes.
+    // The newest image: a buffer held back from the stream until a newer one comes, so an image is
+    // copied only when a screenshot asks for it. Its rows start at held_pixels, held_stride apart.
+    struct pw_buffer *held;
+    const uint8_t *held_pixels;
+    int held_stride;
+
+    // The newest image copied out, rows of width * 4 bytes, where the stream took the held buffer
+    // back, as on a new format.
     uint8_t *pixels;
     size_t capacity;
+    bool is_copied;
+
     int width;
     int height;
     uint32_t video_format;
@@ -175,8 +184,11 @@ static void on_param_changed(void *data, uint32_t id, const struct spa_pod *para
     pw_stream_update_params(stream->pw_stream, params, 4);
 }
 
-static void keep_image(struct stream *stream, struct spa_buffer *buffer)
+// Holds the buffer as the newest image and returns the one it replaces, for the caller to give back
+// to the stream; returns the buffer itself where its image does not fit in it.
+static struct pw_buffer *hold_image(struct stream *stream, struct pw_buffer *newest)
 {
+    struct spa_buffer *buffer = newest->buffer;
     struct spa_data *data = &buffer->datas[0];
     int width = (int)stream->format.size.width;
     int height = (int)stream->format.size.height;
@@ -193,35 +205,56 @@ static void keep_image(struct stream *stream, struct spa_buffer *buffer)
 
     int stride = data->chunk->stride > 0 ? data->chunk->stride : (int)stream->format.size.width * 4;
     if (width <= 0 || height <= 0 || left < 0 || top < 0)
-        return;
+        return newest;
 
     size_t end = (size_t)data->chunk->offset + (size_t)(top + height - 1) * (size_t)stride + (size_t)(left + width) * 4;
     if (end > data->maxsize)
-        return;
-
-    const uint8_t *source = (const uint8_t *)data->data + data->chunk->offset + (size_t)top * (size_t)stride + (size_t)left * 4;
-    size_t row = (size_t)width * 4;
-    size_t needed = row * (size_t)height;
+        return newest;
 
     pthread_mutex_lock(&stream->lock);
 
-    if (stream->capacity < needed) {
-        uint8_t *grown = realloc(stream->pixels, needed);
-        if (grown == NULL) {
-            pthread_mutex_unlock(&stream->lock);
-            return;
-        }
-        stream->pixels = grown;
-        stream->capacity = needed;
-    }
-
-    for (int y = 0; y < height; y++)
-        memcpy(stream->pixels + (size_t)y * row, source + (size_t)y * (size_t)stride, row);
-
+    struct pw_buffer *replaced = stream->held;
+    stream->held = newest;
+    stream->held_pixels = (const uint8_t *)data->data + data->chunk->offset + (size_t)top * (size_t)stride + (size_t)left * 4;
+    stream->held_stride = stride;
     stream->width = width;
     stream->height = height;
     stream->video_format = stream->format.format;
     stream->sequence++;
+
+    pthread_mutex_unlock(&stream->lock);
+    return replaced;
+}
+
+// The stream takes its buffers back on a new format, as a new rate brings: the held image is copied
+// out first, so a screenshot still has it until the next one comes.
+static void on_remove_buffer(void *data, struct pw_buffer *buffer)
+{
+    struct stream *stream = data;
+
+    pthread_mutex_lock(&stream->lock);
+
+    if (stream->held == buffer) {
+        size_t row = (size_t)stream->width * 4;
+        size_t needed = row * (size_t)stream->height;
+
+        if (stream->capacity < needed) {
+            uint8_t *grown = realloc(stream->pixels, needed);
+            if (grown != NULL) {
+                stream->pixels = grown;
+                stream->capacity = needed;
+            }
+        }
+
+        stream->is_copied = stream->capacity >= needed;
+        if (stream->is_copied) {
+            for (int y = 0; y < stream->height; y++)
+                memcpy(stream->pixels + (size_t)y * row, stream->held_pixels + (size_t)y * (size_t)stream->held_stride, row);
+        }
+
+        stream->held = NULL;
+        stream->held_pixels = NULL;
+    }
 
     pthread_mutex_unlock(&stream->lock);
 }
@@ -259,16 +292,21 @@ static void on_process(void *data)
     struct spa_meta_header *header = spa_buffer_find_meta_data(buffer, SPA_META_Header, sizeof(*header));
     bool corrupted = header != NULL && (header->flags & SPA_META_HEADER_FLAG_CORRUPTED);
     struct spa_data *image = &buffer->datas[0];
-    if (!corrupted && image->data != NULL && image->chunk->size > 0 && !(image->chunk->flags & SPA_CHUNK_FLAG_CORRUPTED))
-        keep_image(stream, buffer);
 
-    pw_stream_queue_buffer(stream->pw_stream, newest);
+    // Held until a newer image comes; what it replaces, or a buffer with no image, goes back.
+    struct pw_buffer *given_back = newest;
+    if (!corrupted && image->data != NULL && image->chunk->size > 0 && !(image->chunk->flags & SPA_CHUNK_FLAG_CORRUPTED))
+        given_back = hold_image(stream, newest);
+
+    if (given_back != NULL)
+        pw_stream_queue_buffer(stream->pw_stream, given_back);
 }
 
 static const struct pw_stream_events stream_events = {
     PW_VERSION_STREAM_EVENTS,
     .state_changed = on_state_changed,
     .param_changed = on_param_changed,
+    .remove_buffer = on_remove_buffer,
     .process = on_process,
 };
 
@@ -319,6 +357,24 @@ EXPORT struct screen *sflw_screen_open(int fd, char *error, int error_size)
     return screen;
 }
 
+// Any 32-bit layout the CPU can read as it is, at most max_fps images a second: a game changes the
+// screen all the time, and each image is a copy off the graphics card.
+static const struct spa_pod *enum_format(struct spa_pod_builder *builder, int max_fps)
+{
+    return spa_pod_builder_add_object(builder,
+        SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
+        SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
+        SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
+        SPA_FORMAT_VIDEO_format, SPA_POD_CHOICE_ENUM_Id(5,
+            SPA_VIDEO_FORMAT_BGRx, SPA_VIDEO_FORMAT_BGRx, SPA_VIDEO_FORMAT_BGRA,
+            SPA_VIDEO_FORMAT_RGBx, SPA_VIDEO_FORMAT_RGBA),
+        SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(
+            &SPA_RECTANGLE(1920, 1080), &SPA_RECTANGLE(1, 1), &SPA_RECTANGLE(16384, 16384)),
+        SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&SPA_FRACTION(0, 1)),
+        SPA_FORMAT_VIDEO_maxFramerate, SPA_POD_CHOICE_RANGE_Fraction(
+            &SPA_FRACTION(max_fps, 1), &SPA_FRACTION(1, 1), &SPA_FRACTION(max_fps, 1)));
+}
+
 // Starts receiving one of the ScreenCast streams, by its node id, at most max_fps images a second.
 // Returns the stream's index, or -1.
 EXPORT int sflw_screen_add_stream(struct screen *screen, uint32_t node_id, int max_fps)
@@ -347,23 +403,10 @@ EXPORT int sflw_screen_add_stream(struct screen *screen, uint32_t node_id, int m
     }
     pw_stream_add_listener(stream->pw_stream, &stream->listener, &stream_events, stream);
 
-    // Any 32-bit layout the CPU can read as it is; the frame rate is capped, as a game changes the
-    // screen all the time and each image is a copy off the graphics card.
     uint8_t buffer[1024];
     struct spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
     const struct spa_pod *params[1];
-    params[0] = spa_pod_builder_add_object(&builder,
-        SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat,
-        SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video),
-        SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw),
-        SPA_FORMAT_VIDEO_format, SPA_POD_CHOICE_ENUM_Id(5,
-            SPA_VIDEO_FORMAT_BGRx, SPA_VIDEO_FORMAT_BGRx, SPA_VIDEO_FORMAT_BGRA,
-            SPA_VIDEO_FORMAT_RGBx, SPA_VIDEO_FORMAT_RGBA),
-        SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(
-            &SPA_RECTANGLE(1920, 1080), &SPA_RECTANGLE(1, 1), &SPA_RECTANGLE(16384, 16384)),
-        SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(&SPA_FRACTION(0, 1)),
-        SPA_FORMAT_VIDEO_maxFramerate, SPA_POD_CHOICE_RANGE_Fraction(
-            &SPA_FRACTION(max_fps, 1), &SPA_FRACTION(1, 1), &SPA_FRACTION(max_fps, 1)));
+    params[0] = enum_format(&builder, max_fps);
 
     int result = pw_stream_connect(stream->pw_stream, PW_DIRECTION_INPUT, node_id,
         PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS, params, 1);
@@ -417,6 +460,27 @@ EXPORT void sflw_screen_set_active(struct screen *screen, int active)
     pw_thread_loop_unlock(screen->loop);
 }
 
+// Asks every stream for at most max_fps images a second from now on: each offers its formats again,
+// which agrees a new one in the same session, with no dialog. 0, or -1 where a stream refused.
+EXPORT int sflw_screen_set_max_fps(struct screen *screen, int max_fps)
+{
+    if (screen == NULL || max_fps < 1)
+        return -1;
+
+    int result = 0;
+    pw_thread_loop_lock(screen->loop);
+    for (int i = 0; i < screen->stream_count; i++) {
+        uint8_t buffer[1024];
+        struct spa_pod_builder builder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+        const struct spa_pod *params[1];
+        params[0] = enum_format(&builder, max_fps);
+        if (pw_stream_update_params(screen->streams[i].pw_stream, params, 1) < 0)
+            result = -1;
+    }
+    pw_thread_loop_unlock(screen->loop);
+    return result;
+}
+
 // The newest image's size, and how many images have come so far: 0 means none yet.
 EXPORT uint64_t sflw_screen_image(struct screen *screen, int index, int *width, int *height)
 {
@@ -448,8 +512,16 @@ EXPORT uint64_t sflw_screen_copy(struct screen *screen, int index, int x, int y,
     struct stream *stream = &screen->streams[index];
     pthread_mutex_lock(&stream->lock);
 
+    // The held buffer, or the copy made as the stream took it back.
+    const uint8_t *pixels = stream->held_pixels;
+    size_t stride = (size_t)stream->held_stride;
+    if (stream->held == NULL) {
+        pixels = stream->is_copied ? stream->pixels : NULL;
+        stride = (size_t)stream->width * 4;
+    }
+
     uint64_t sequence = stream->sequence;
-    if (sequence == 0) {
+    if (sequence == 0 || pixels == NULL) {
         pthread_mutex_unlock(&stream->lock);
         return 0;
     }
@@ -464,7 +536,7 @@ EXPORT uint64_t sflw_screen_copy(struct screen *screen, int index, int x, int y,
     int count = to_x - from_x;
 
     for (int row = from_y; row < to_y && count > 0; row++) {
-        const uint8_t *source = stream->pixels + ((size_t)row * (size_t)stream->width + (size_t)from_x) * 4;
+        const uint8_t *source = pixels + (size_t)row * stride + (size_t)from_x * 4;
         uint8_t *target = destination + ((size_t)(row - y) * (size_t)width + (size_t)(from_x - x)) * 4;
 
         if (!swap && !opaque) {

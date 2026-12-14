@@ -27,7 +27,10 @@ namespace Core.Ports
         public void StartListeningForKeys();
         public void StopListeningForKeys();
 
-        /// <summary>Started once, as the app starts. Goes on until it is cancelled.</summary>
+        /// <summary>
+        /// Runs the hook until it is cancelled, and it can run again after: from launch on Windows,
+        /// and on Linux while input monitoring is on. Throws why when the hook cannot start.
+        /// </summary>
         public Task StartGlobalHookAsync(CancellationToken ct);
 
         public Task<bool> StartRecordingAllAsync();

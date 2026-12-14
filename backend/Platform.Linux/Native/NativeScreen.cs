@@ -31,6 +31,9 @@ namespace Platform.Linux.Native
         [LibraryImport(LIBRARY, EntryPoint = "sflw_screen_set_active")]
         private static partial void sflw_screen_set_active(nint screen, int active);
 
+        [LibraryImport(LIBRARY, EntryPoint = "sflw_screen_set_max_fps")]
+        private static partial int sflw_screen_set_max_fps(nint screen, int maxFps);
+
         [LibraryImport(LIBRARY, EntryPoint = "sflw_screen_image")]
         private static partial ulong sflw_screen_image(nint screen, int index, out int width, out int height);
 
@@ -88,6 +91,12 @@ namespace Platform.Linux.Native
         public static void SetActive(nint screen, bool isActive)
         {
             sflw_screen_set_active(screen, isActive ? 1 : 0);
+        }
+
+        /// <summary>Every stream at most maxFps images a second from now on, by asking for its format again. -1 when one refused.</summary>
+        public static int SetMaxFps(nint screen, int maxFps)
+        {
+            return sflw_screen_set_max_fps(screen, maxFps);
         }
 
         /// <summary>How many images have come so far, 0 for none, and the newest one's size.</summary>

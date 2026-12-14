@@ -150,9 +150,9 @@ writes them, the other Linux adapters stand in: a question gets an empty answer 
 nothing under a point - and an action throws `PlatformNotSupportedException`, saying it is not
 available on Linux yet: focusing, moving, resizing and closing a window, capturing one, starting
 and ending programs, locking, sleeping and shutting down, and choosing a browser tab. The global
-hook is not started. Its `ShellService` is real: a Custom command goes to bash. So is
-`ProcessService.FindProgram`, which looks a program up on the PATH for validation. PNG and JPEG work
-there too, since encoding is `Platform.Shared`'s (below).
+hook runs while input monitoring is on (Linux, below). Its `ShellService` is real: a Custom command
+goes to bash. So is `ProcessService.FindProgram`, which looks a program up on the PATH for
+validation. PNG and JPEG work there too, since encoding is `Platform.Shared`'s (below).
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -204,8 +204,8 @@ architecture tests hold it to that, to being the only project that uses LibGit2S
 OpenCvSharp, and to sharing SharpHook with `Platform.Windows` alone. Under Wayland SharpHook reaches
 only XWayland's windows, so the presses a step makes are each system's own: `Platform.Windows`
 makes them through SharpHook and `Platform.Linux` through the desktop (Linux, below). The global
-hook waits for phase 16.1 there, which reads the input devices through SharpHook's libinput mode
-once the person allows it.
+hook is the same on both: on Linux it reads the input devices through SharpHook's libinput mode,
+chosen before SharpHook loads a backend (`SetLinuxMode`), once the person allows it.
 
 What the input simulator cannot do through SharpHook - read where the cursor is, move it in
 physical pixels, and know how far a notch of the wheel scrolls - is `IMouseService`, which
@@ -367,11 +367,16 @@ started StepinFlow, Konsole from a terminal.
 
 **Screenshots are cut from the screen's streams.** A C library of our own,
 `Platform.Linux/Native/stepinflow-screen.c`, takes the portal's PipeWire descriptor and each
-monitor's node, and keeps the newest image of each in shared memory as BGRx, so nothing is read
-back from the graphics card. The streams ask for at most 10 images a second, as the desktop copies
-one off the graphics card whenever the screen changes, which in a game is all the time. They pause
-once no screenshot has been asked for in 5 seconds, and the next screenshot resumes them. The
-library also reads Wayland's `wl_output` and `xdg-output` for each monitor's connector name, scale
+monitor's node, and holds back the newest image of each, in shared memory as BGRx, so nothing is
+read back from the graphics card: it gives the one before back to the stream, and copies only what
+a screenshot asks for. When a stream takes its buffers back, as on a new format, the held image is
+copied out first. The streams ask for at most 10 images a second, as the desktop copies one off the
+graphics card whenever the screen changes, which in a game is all the time. They pause once no
+screenshot has been asked for in 5 seconds, and the next screenshot resumes them. While the hook
+listens - the overlay, Pick a point, Add a template for F3, a recording - they stay awake at 20 a
+second, so a press is placed where it happened (below), and go back to 10 two seconds after the
+last listener stops. A stream changes its rate by offering its formats again, which agrees a new
+one in the same session, with no dialog (`PLAN.md` 16.1). The library also reads Wayland's `wl_output` and `xdg-output` for each monitor's connector name, scale
 and logical place. A monitor's `DeviceId` is its connector, `DP-1`, or `stream-0` where the desktop
 names none, and `CaptureMonitor` finds nothing for a name no shared monitor has. Wayland has no
 primary monitor, so the primary is the one at the logical origin, where desktops put it. A
@@ -417,6 +422,22 @@ an account in the `input` group, the card says so. pkexec ends with 126 when its
 and 127 when the password is refused or no dialog could be shown, and the card says which. Whether
 the grant applies without a sign-out is open (`PLAN.md` 16.1).
 
+**The hook runs while input monitoring is on**, the same hook as on Windows: the overlay, Pick a
+point, F3 in Add a template, the key captures, Record and the hotkeys listen through it, and none
+reads its own window. `InputPermission` starts it once the permission is on, at launch or after
+Request, and stops it with Stop, since a device already open stays readable after the rule is gone.
+A hook that cannot start, or ends by itself, turns the permission off with why, and Request starts
+it again with no password while the keyboard still opens. libinput gives a press no place - its
+buttons come at (0, 0) and its movement only relative - so `InputRecordService` places each press,
+release, drag and scroll where `IMouseService` says the pointer is: the streams' cursor metadata,
+every 50 ms while the hook listens (above). An event with no known place is dropped, and a press or
+a scroll logs why. What the portal sends never reaches the devices, so the hook cannot mistake
+StepinFlow's own presses for the person's. libinput has no typed characters, so a recording keeps
+keys without their text until phase 16.2. There is no fallback to X11's XRecord, which would hear
+XWayland's windows without the rule but not a browser: hearing some applications and not others
+would confuse. The hotkeys reach the window in front too, as on Windows, and need no
+GlobalShortcuts portal, which would have wanted GNOME 48 and a dialog per hotkey.
+
 **Both permissions show on every page.** Home's Permissions card has a row for each - its name, On
 or Off, and Request or Stop - and launch asks for both, the desktop's dialog first, then the
 explanation and the password. One port, `ISystemPermissionService`, has both. Its requests are
@@ -430,10 +451,10 @@ disabled with a tooltip saying why: Execute, Record, Capture Area, Capture Locat
 Add a template, the step forms' Test buttons, the Keyboard step's Record keys and the hotkeys'
 Rebind. One hook, `SystemPermissionHooks.useGranted`, gives them the state. The backend refuses as
 well, for a button that is missed and for a permission that ends between a click and its use: Start
-execution and Start recording name the permission that is off, and the overlay, Pick a point, the
-key captures and recording are refused while input monitoring is off; on Linux, where the hook is
-not built yet (`PLAN.md` 16.1), they wait for presses that never come. Until desktop control the
-monitor picker offers only Primary, as no monitor is known before it. Stop on the card stops a flow
+execution and Start recording name the permission that is off, the overlay, Pick a point, the key
+captures and recording are refused while input monitoring is off, and the overlay and Pick a point
+while desktop control is, which places their presses on Linux. Until desktop control the monitor
+picker offers only Primary, as no monitor is known before it. Stop on the card stops a flow
 executing first, so it ends as stopped. The desktop ending the session ends one at its next
 screenshot or press, as an error that says why, so the engine needs no word of the change. The app
 is not held on Home: editing needs neither, and a redirect would lose an unsaved form. Windows has
@@ -474,8 +495,8 @@ X11 sessions - Linux Mint's default Cinnamon, Xfce, MATE - are left out until so
 
 Project references resolve at **build** time, not runtime: the adapters `App` binds are those of
 the framework it was built for. Inside one framework the backend asks which system it is on in
-three places, through `OperatingSystem`: the pipes' path, the data folder's mode and whether the
-input hook starts.
+four places, through `OperatingSystem`: the pipes' path, the data folder's mode, whether the input
+hook starts with the app, and in `InputRecordService` the hook's backend and where a press is.
 
 `npm run build` builds the renderer into `dist/frontend/`, the backend into `dist/backend/` and
 Electron into `dist/electron/`, with `protobuf.proto` beside the code that reads it. The backend is
@@ -773,11 +794,13 @@ which every window would be sent, and a window that missed it would never get it
 
 The hosted services are registered together in `Program.cs`, in the order they start:
 `HostedLifecycleService`, the request and broadcast pipe listeners, the repository, the docs index,
-the desktop control request, which only Linux makes, and on Windows the SharpHook global hook. Only
+the permissions at launch, which only Linux asks for - desktop control, and the hook where input
+monitoring is on - and on Windows the SharpHook global hook. Only
 the database is waited for; the rest start side by side. The app's
 start and its stop are one service, since `IHostedLifecycleService` runs every `StartingAsync` before
 any service starts and every `StoppingAsync` before any stops, whatever the order: the database
-first, and an execution stopped before the pipes go. The hook runs for the whole process lifetime. It is an `EventLoopGlobalHook`: its
+first, and an execution stopped before the pipes go. On Windows the hook runs for the whole process
+lifetime, and on Linux while input monitoring is on. It is an `EventLoopGlobalHook`: its
 handlers run on one thread of their own, one at a time and in the order the inputs came, so the
 hook itself is never held up and a recording keeps their order.
 
@@ -3348,7 +3371,9 @@ bottom, with a cloned monitor counted once - and each window turns physical pixe
 its monitor's two sizes, one ratio per axis (`overlay-capture-handler.ts`). That holds however
 Electron counts its pixels, in both of XWayland's scaling modes too, where `screenToDipRect`, which
 it replaced, is Windows' alone. If the counts differ, the capture ends as if cancelled and the log
-says why.
+says why. The hint at the top of each monitor has Cancel beside "ESC to cancel", a way out that
+needs no key, for when the hook goes quiet. The hook hears a press on it too, so one there starts
+no selection, which would hide the button before its click.
 
 A template is cut from the screenshots the overlay showed, not grabbed from the screen after
 confirming. Windows can still be fading the overlay out by then, and a fresh grab caught the
