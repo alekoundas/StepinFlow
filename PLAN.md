@@ -635,30 +635,36 @@ click through it. The Firestone research screen was not among the screenshots.
       seconds turned into milliseconds; what becomes of the steps under such a command's branches
       is settled when it is built. The reference database has none of either. The form, the step
       names, the script keywords, the AI's documents and the golden flow follow.
-- [ ] **Both permissions on the virtual machines**, built 2026-12-14 (`PROJECT.md` §2, Linux).
-      Whether input monitoring's rule applies without a sign-out, by the replay of the input devices
-      through it (*spike*); whether Stop's `setfacl` takes the devices back at once, or logind gives
-      them back at the next seat change while udev's tag stays (*spike*); and whether pkexec and
-      setfacl come with Ubuntu, Fedora and SteamOS (*unchecked*).
+- [ ] **Both permissions on the virtual machines**, built 2026-12-14 (`PROJECT.md` §2, Linux). On
+      Fedora 45 KDE (2026-12-15) input monitoring's rule applies without a sign-out, by the replay
+      of the input devices through it, and Stop takes the devices back at once. The first try, on
+      2026-12-14, showed no password dialog: the start onto XWayland had given StepinFlow no new
+      privileges, so pkexec stayed the person; that start goes through a shell since. Still open:
+      both permissions on Ubuntu's GNOME; whether pkexec and setfacl come with Ubuntu and SteamOS
+      (*unchecked*), as they do with Fedora; and whether Stop holds once another account has been
+      at the screen, as logind then hands the devices out again and udev's tag may still be on
+      them (*spike*).
 - [ ] **What input monitoring opens.** The rule gives the devices to the person's whole session, not
       only to StepinFlow, so any program they run could read their keys, and the explanation says
       so; on Windows any program can, without asking. Narrowing it to StepinFlow takes a small
       privileged service that only StepinFlow talks to, as keyd and input-remapper have: later, if
       ever. The `input` group gives the same access and needs a sign-out.
 - [ ] **The hook and the stream on the virtual machines**, built 2026-12-14 (`PROJECT.md` §2,
-      Linux). Whether SharpHook 8's libinput mode hears the keys and buttons on both desktops once
-      input monitoring is on - F3 in Add a template, ESC and a drag in the overlay, Pick a point, a
-      recording, the hotkeys - and whether a hook that cannot start turns the permission off with
-      why. Whether a press lands where it happened, placed by the stream's cursor, on VMware's
-      mouse, which reports where it is as a drawing tablet does, and on a real PC's, which reports
-      only movement (*unchecked*); and whether a notch is 120 there, as on Windows (*unchecked*).
-      CI machines have no keyboard or mouse devices, so this is tried by hand. Whether a live
-      stream changes its rate by renegotiating, in the same session and with no dialog (*spike*):
-      the log says "At most 20 images a second" as the overlay opens and 10 two seconds after it
-      closes, and a screenshot taken across the change still has its image. An execution's rate, 10
-      today, is set from what 5, 10 and 20 cost in CPU over a long Firestone execution: a lower rate
-      lets a screenshot be older, up to 200 ms at 5, where Windows takes each one as the step asks.
-      The overlay's Cancel closes it on both systems, and a press on it starts no selection.
+      Linux). On Fedora 45 KDE (2026-12-15) SharpHook 8's libinput mode hears F3 in Add a template,
+      ESC, Cancel and a drag in the overlay, Pick a point and the debugger's keys, and a press on
+      VMware's mouse, which reports where it is as a drawing tablet does, lands where it happened.
+      The overlay asks the live stream for 20 images a second, and for 10 two seconds after it
+      closes, in the same session and with no dialog; the log says what was asked, not what KWin
+      delivers (*spike*). After a Move the arrow stays on the host's mouse until that moves, as
+      VMware draws it there, yet the pointer moved: the target shows hover and a click lands on it.
+      Still open: all of it on GNOME; a recording; where a press lands and where the arrow is on a
+      real PC's mouse, which reports only movement (*unchecked*); whether a notch is 120 there, as
+      on Windows (*unchecked*); whether a hook that cannot start turns the permission off with why;
+      whether a screenshot taken across a rate change still has its image; and the overlay's Cancel
+      on Windows. CI machines have no keyboard or mouse devices, so this is tried by hand. An
+      execution's rate, 10 today, is set from what 5, 10 and 20 cost in CPU over a long Firestone
+      execution: a lower rate lets a screenshot be older, up to 200 ms at 5, where Windows takes
+      each one as the step asks.
 - [ ] **A monitor area naming a monitor this PC lacks** fails validation, as a missing program does
       (`LAUNCH_PROGRAM_NOT_FOUND`), so Start refuses the flow until the area is given a monitor
       again; Primary, the empty name, is never flagged (decided 2026-12-13). Today it fails at the

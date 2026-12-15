@@ -264,6 +264,12 @@ namespace Platform.Linux.SystemPermission.Input
         // sentence for the person.
         private static async Task<string> AsRootAsync(string script, string argument)
         {
+            if (HasNoNewPrivileges())
+            {
+                Console.Error.WriteLine("[InputPermission] StepinFlow has no new privileges, so pkexec cannot become root.");
+                return "The program that started StepinFlow keeps it from ever becoming admin, so no password dialog can show. Start StepinFlow from a terminal or the app menu instead, then try again.";
+            }
+
             ProcessStartInfo startInfo = new ProcessStartInfo
             {
                 FileName = "pkexec",
@@ -308,6 +314,20 @@ namespace Platform.Linux.SystemPermission.Input
             {
                 Console.Error.WriteLine("[InputPermission] pkexec could not start: " + ex.Message);
                 return "This system has no pkexec, which asks for the admin password. Install it, then try again.";
+            }
+        }
+
+        // Linux's no-new-privileges flag: no process can drop it, every child keeps it, and a setuid
+        // program such as pkexec stays the person under it.
+        private static bool HasNoNewPrivileges()
+        {
+            try
+            {
+                return File.ReadLines("/proc/self/status").Any(x => x.StartsWith("NoNewPrivs:", StringComparison.Ordinal) && x.EndsWith('1'));
+            }
+            catch (IOException)
+            {
+                return false;
             }
         }
     }

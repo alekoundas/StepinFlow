@@ -12,6 +12,7 @@ import { app, ipcMain } from "electron";
 import { IPC_CHANNELS } from "../../shared/channels.js";
 import type { BackendStatus } from "../../shared/types.js";
 import { getBackendStatus } from "../services/backend-status-service.js";
+import { relaunchOnLinux } from "../../linux-relaunch.js";
 
 export function registerElectronProcessHandler(): void {
   ipcMain.handle(IPC_CHANNELS.ELECTRON_PROCESS_GET_ID, (): number => process.pid);
@@ -19,9 +20,12 @@ export function registerElectronProcessHandler(): void {
   ipcMain.handle(IPC_CHANNELS.BACKEND_STATUS_GET, (): BackendStatus => getBackendStatus());
 
   ipcMain.handle(IPC_CHANNELS.ELECTRON_PROCESS_RELAUNCH, (): void => {
-    // An AppImage unpacks to a folder that goes when this process does, so it is started from the
-    // file the user opened.
-    app.relaunch({ execPath: process.env.APPIMAGE });
+    if (process.platform === "linux") {
+      relaunchOnLinux(process.argv.slice(1));
+      return;
+    }
+
+    app.relaunch();
     app.exit(0);
   });
 }

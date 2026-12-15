@@ -419,8 +419,11 @@ first rows of letters, the test udev itself uses, so a power button or a remote'
 count. Stop removes the rule the same way and takes each device's access back with `setfacl`, as
 what the tag gave would otherwise stay until a sign-out; if the keyboard still opens, as it does for
 an account in the `input` group, the card says so. pkexec ends with 126 when its dialog is closed
-and 127 when the password is refused or no dialog could be shown, and the card says which. Whether
-the grant applies without a sign-out is open (`PLAN.md` 16.1).
+and 127 when the password is refused or no dialog could be shown, and the card says which. Under
+Linux's no-new-privileges flag pkexec cannot become root at all, so StepinFlow looks for the flag
+first and the card asks for a start from a terminal or the app menu: a process passes the flag to
+everything it starts, and Electron's own relaunch sets it (below). Whether the grant applies
+without a sign-out is open (`PLAN.md` 16.1).
 
 **The hook runs while input monitoring is on**, the same hook as on Windows: the overlay, Pick a
 point, F3 in Add a template, the key captures, Record and the hotkeys listen through it, and none
@@ -473,10 +476,14 @@ screenshots are soft: template images made on the same PC match, ones made on an
 top, show without taking the focus or read the cursor; the price is a blurred UI at fractional
 scaling. `npm run dev` passes the flag, and any other start that Chromium did not put on X11 starts
 again with it (`electron/main.ts`), before the single-instance lock, so the copy with the flag is
-the one that takes it; under an AppImage the AppImage file is what starts again. Chromium picks the
-platform before `main.ts` runs, too early for `app.commandLine.appendSwitch`, and writes its pick
-onto the command line, so `main.ts` reads the switch's value. If XWayland ever goes, only those few
-windows change: layer-shell on KDE, the extension on GNOME.
+the one that takes it; under an AppImage the AppImage file is what starts again. It starts through
+a shell that waits for the old copy to exit (`electron/linux-relaunch.ts`), not `app.relaunch()`:
+Chromium starts that copy with Linux's no-new-privileges flag, which no process can drop and every
+child keeps, so pkexec - input monitoring's, the updater's - and a flow's `sudo` could never become
+root. Chromium picks the platform before `main.ts` runs, too early for
+`app.commandLine.appendSwitch`, and writes its pick onto the command line, so `main.ts` reads the
+switch's value. If XWayland ever goes, only those few windows change: layer-shell on KDE, the
+extension on GNOME.
 
 X11 sessions - Linux Mint's default Cinnamon, Xfce, MATE - are left out until someone asks
 (`TODO.md`). There the port would be close to one-for-one:
@@ -694,8 +701,9 @@ Opening StepinFlow while it is open brings its window forward. The new copy find
 single-instance lock taken and leaves before it opens a window or starts a backend, since a second
 backend would share the database and the pipe names. The lock lives in Electron's data folder, which
 the dev build keeps apart from a release's (`%APPDATA%\Electron` and `%APPDATA%\stepinflow` on
-Windows), so the dev build and the installed app can still be open together. Try again is unaffected:
-`app.relaunch()` starts the new copy only once the old one has exited.
+Windows), so the dev build and the installed app can still be open together. Try again is
+unaffected: the new copy starts only once the old one has exited, through `app.relaunch()`, and on
+Linux through the same shell as the start onto XWayland.
 
 **Closing.** Electron holds the window's close, and its own quit, until the backend it started has
 left (`main.ts`). The window says Closing… meanwhile: `STOPPING`, which `BackendGateComponent` draws

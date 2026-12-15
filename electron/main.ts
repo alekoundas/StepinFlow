@@ -21,6 +21,7 @@ import { registerWhatsNewHandler } from "./ipc/handlers/whats-new-handler.js";
 import { startAutoUpdaterChecks } from "./ipc/services/auto-updater-service.js";
 import { BackendStateEnum } from "./shared/types.js";
 import { IS_DEVELOPING, loadPage, PRELOAD_PATH } from "./app-paths.js";
+import { relaunchOnLinux } from "./linux-relaunch.js";
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -140,14 +141,12 @@ async function startApp() {
 // focus or read the cursor, so on Linux StepinFlow runs under XWayland. npm run dev passes the flag,
 // and a start on anything else starts again with it: before the lock below, which the new one takes.
 // Chromium picks the platform before this runs, too early for appendSwitch, and writes its pick onto
-// the command line, so the switch's value counts, not its presence. An AppImage's own path goes with
-// this process, so the AppImage file starts instead.
+// the command line, so the switch's value counts, not its presence.
 const needsXWayland = process.platform === "linux" && app.commandLine.getSwitchValue("ozone-platform") !== "x11";
 
 // A second launch leaves before it opens a window or starts a backend, and the open copy comes forward.
 if (needsXWayland) {
-  app.relaunch({ execPath: process.env.APPIMAGE, args: [...process.argv.slice(1), "--ozone-platform=x11"] });
-  app.exit(0);
+  relaunchOnLinux([...process.argv.slice(1), "--ozone-platform=x11"]);
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
