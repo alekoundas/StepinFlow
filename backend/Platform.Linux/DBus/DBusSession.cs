@@ -22,7 +22,7 @@ namespace Platform.Linux.DBus
                 (Notification<bool> notification) =>
                 {
                     if (notification.HasValue)
-                        onEnded("Access was stopped from the desktop.");
+                        onEnded("The desktop ended StepinFlow's access: someone stopped it there, or the screen was locked.");
                     else
                         onEnded("The connection to the desktop closed.");
                 },

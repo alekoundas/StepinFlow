@@ -60,7 +60,18 @@ namespace Core.Tests.Helpers
             FlowStepNameHelper.NameOf(new FlowStep { FlowStepType = FlowStepTypeEnum.WINDOW_RELOCATE, FlowPoint = new FlowPoint { Name = "Left half" } }).ShouldBe("Move window");
             FlowStepNameHelper.NameOf(new FlowStep { FlowStepType = FlowStepTypeEnum.WINDOW_CLOSE }).ShouldBe("Close window");
             FlowStepNameHelper.NameOf(new FlowStep { FlowStepType = FlowStepTypeEnum.WINDOW_CLOSE, IsCloseForced = true }).ShouldBe("Close window, forced");
-            FlowStepNameHelper.NameOf(new FlowStep { FlowStepType = FlowStepTypeEnum.SYSTEM_ACTION, SystemActionType = SystemActionTypeEnum.MONITOR_OFF }).ShouldBe("Monitor off");
+        }
+
+        // The delay is a shutdown's alone, whatever another action still holds in the field.
+        [Theory]
+        [InlineData(SystemActionTypeEnum.LOCK_WORKSTATION, 90_000, "Lock workstation")]
+        [InlineData(SystemActionTypeEnum.SLEEP_PC, 0, "Sleep PC")]
+        [InlineData(SystemActionTypeEnum.SHUTDOWN_IN, 90_000, "Shut down in 1m 30s")]
+        [InlineData(SystemActionTypeEnum.SHUTDOWN_IN, 0, "Shut down")]
+        [InlineData(SystemActionTypeEnum.CANCEL_SHUTDOWN, 90_000, "Cancel shutdown")]
+        public void A_system_action_says_what_it_does_and_a_shutdown_how_long_until_then(SystemActionTypeEnum action, int milliseconds, string name)
+        {
+            FlowStepNameHelper.NameOf(new FlowStep { FlowStepType = FlowStepTypeEnum.SYSTEM_ACTION, SystemActionType = action, WaitForMilliseconds = milliseconds }).ShouldBe(name);
         }
 
         // Nothing points at either, so the name only labels the tree.

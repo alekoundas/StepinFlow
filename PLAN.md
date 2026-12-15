@@ -621,30 +621,22 @@ Expedition's 0.96 at contrast 0.90; the forever loop finds them on a later pass.
 game darkens them, and the colour check refuses them at contrast 0.56 to 0.60, so the flow does not
 click through it. The Firestone research screen was not among the screenshots.
 
-- [ ] **System Action is the machine's power and session, next** once both permissions show on
-      every page and the scratch flow executes on both virtual machines (decided 2026-12-13).
-      Monitor off and Monitor on go: Monitor off can only be a flow's last step, as any input wakes
-      the screens, the flow's own included, and on Linux each desktop would need code of its own.
-      Shutdown in and Cancel shutdown move from System Command into System Action, beside Lock and
-      Sleep, so System Command keeps Custom, Launch app, Kill process, Is process running and Check
-      internet. Shutdown in's delay goes in `WaitForMilliseconds`, the Wait step's field, and the
-      script writes it the way it writes a Wait's time. System Action stays a leaf, with no Success
-      or Failure: Cancel shutdown with nothing scheduled is done, and a refused Shutdown in fails
-      the step with the system's reason. A migration carries the rows over: a Monitor off or on
-      step is deleted, and a Shutdown in or Cancel shutdown command becomes a System Action, its
-      seconds turned into milliseconds; what becomes of the steps under such a command's branches
-      is settled when it is built. The reference database has none of either. The form, the step
-      names, the script keywords, the AI's documents and the golden flow follow.
-- [ ] **Both permissions on the virtual machines**, built 2026-12-14 and tried on Fedora 45 KDE and
-      Ubuntu 26.04 GNOME on 2026-12-15 (`PROJECT.md` §2, Linux). The first try, on 2026-12-14,
-      showed no password dialog: the start onto XWayland had given StepinFlow no new privileges, so
-      pkexec stayed the person; that start goes through a shell since. Still open: whether SteamOS
-      has pkexec and setfacl (*unchecked*), as Fedora and Ubuntu have; on Ubuntu, whether sharing
-      with Allow Remote Interaction off is refused and the card names the switch (built
-      2026-12-15); and whether locking the screen ends desktop control on GNOME (*spike*). It does
-      not on KDE, though another account taking the screen does. If it does on GNOME, a PC that
-      locks itself needs Request before its next execution; bringing the session back from the kept
-      answer, once the screen is the person's again, is proposed.
+- [ ] **System Action on the virtual machines**, built 2026-12-15 (`PROJECT.md` §8, The step types,
+      and §2, Linux). On Fedora 45 KDE that day Lock and Sleep worked, the next step executed once
+      awake, and a second shutdown was refused and the first cancelled. Left, after what that day's
+      try made us fix: on both, a real Shut down in, also after a Sleep, and whether the desktop
+      says that it is coming, as Windows does; on Ubuntu 26.04 GNOME, desktop control coming back
+      after a Lock and after a Sleep, and a shutdown held back by the terminal naming it; on Fedora,
+      desktop control coming back after Switch User. On a Windows PC: that Sleep is done only once
+      the PC is awake (*unchecked*).
+- [ ] **GNOME's screen going blank ends desktop control**, as a lock does, so a flow that only
+      watches for longer than the blank delay, 5 minutes unless the person changed it, stops at its
+      next screenshot. Its own clicks and keys count as activity, by mutter's source (*unchecked*).
+      An execution could ask the desktop not to go idle while it lasts, through the portal's
+      Inhibit; whether KDE keeps the session while the screen is off is *unchecked*.
+- [ ] **Input monitoring on SteamOS**: whether it has pkexec and setfacl (*unchecked*), as Fedora 45
+      KDE and Ubuntu 26.04 GNOME have. Both permissions are built and tried on those two
+      (2026-12-15).
 - [ ] **What input monitoring opens.** The rule gives the devices to the person's whole session, not
       only to StepinFlow, so any program they run could read their keys, and the explanation says
       so; on Windows any program can, without asking. Narrowing it to StepinFlow takes a small
@@ -724,14 +716,11 @@ click through it. The Firestone research screen was not among the screenshots.
       That is how a flow made on Windows gets fixed: its Started by is a Windows path, which
       validation reports (`LAUNCH_PROGRAM_NOT_FOUND`). Steam's library is found by folder name
       already; add Flatpak Steam's root, `~/.var/app/com.valvesoftware.Steam`.
-- [ ] **System actions.** logind over D-Bus: `Session.Lock`, `Manager.Suspend`, and
-      `ScheduleShutdown` with `CancelScheduledShutdown`, which `shutdown +m` itself uses. And
-      keep-awake, missing on every system, since a locked screen stops capture everywhere:
+- [ ] **Keep-awake**, missing on every system, since a locked screen stops capture everywhere:
       `powerSaveBlocker.start("prevent-display-sleep")` while a flow executes covers all three.
 - [ ] **Commands without a shell**, built for Windows on 2026-12-10 (`PROJECT.md` §8, The step
-      types). On Linux `ProcessService.IsRunning` sees no program running, and `KillAll`,
-      `ScheduleShutdown` and `CancelShutdown` throw: they come with the process and system action
-      adapters here. Check internet, .NET's `Ping`, worked in WSL.
+      types). On Linux `ProcessService.IsRunning` sees no program running and `KillAll` throws: they
+      come with the process adapter here. Check internet, .NET's `Ping`, worked in WSL.
 - [ ] **Template images under fractional scaling.** At 125% or 150% the compositor enlarges an
       XWayland window, so the portal's screenshots of it are soft, StepinFlow's own included, while
       native Wayland windows stay sharp. Template images made on the same PC match, blurred alike;

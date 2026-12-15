@@ -1,16 +1,20 @@
-using Core.Enums;
-
 namespace Core.Ports
 {
-    // Dependency Inversion Principle(DIP)
+    /// <summary>
+    /// Locks, sleeps and shuts down the PC. Each one answers null when it is done, else why not, for
+    /// the step to show; only cancelling throws.
+    /// </summary>
     public interface ISystemActionService
     {
-        void Run(SystemActionTypeEnum action);
+        Task<string?> LockAsync(CancellationToken ct);
 
-        /// <summary>Schedules the PC to shut down after the delay. Never throws: null when it is scheduled, else why not.</summary>
-        string? ScheduleShutdown(TimeSpan delay);
+        /// <summary>Answers once the PC is awake again, so the next step does not execute on its way to sleep.</summary>
+        Task<string?> SleepAsync(CancellationToken ct);
 
-        /// <summary>Calls off a scheduled shutdown. Never throws: null when one was called off, else why not.</summary>
-        string? CancelShutdown();
+        /// <summary>Shuts the PC down after the delay, without waiting for it. Refused while a shutdown is scheduled already.</summary>
+        Task<string?> ScheduleShutdownAsync(TimeSpan delay, CancellationToken ct);
+
+        /// <summary>Calls off the scheduled shutdown. Done too when none is scheduled.</summary>
+        Task<string?> CancelShutdownAsync(CancellationToken ct);
     }
 }

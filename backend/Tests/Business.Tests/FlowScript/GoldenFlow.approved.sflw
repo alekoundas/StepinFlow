@@ -417,9 +417,11 @@ System          LOCK_WORKSTATION
 
 System          SLEEP_PC
 
-System          MONITOR_OFF
+System          SHUTDOWN_IN 60000ms
 
-System          MONITOR_ON
+System          SHUTDOWN_IN 0ms
+
+System          CANCEL_SHUTDOWN
 
 ## Shell
 
@@ -442,14 +444,6 @@ Shell           <[ Shell IS_PROCESS_RUNNING other value ]>   IS_PROCESS_RUNNING 
 Shell           <[ Shell CHECK_INTERNET ]>   CHECK_INTERNET <[  ]>
 
 Shell           <[ Shell CHECK_INTERNET other value ]>   CHECK_INTERNET <[ a value it takes no notice of ]>
-
-Shell           <[ Shell SHUTDOWN_IN ]>   SHUTDOWN_IN <[ 60 ]>
-
-Shell           <[ Shell SHUTDOWN_IN other value ]>   SHUTDOWN_IN <[  ]>
-
-Shell           <[ Shell CANCEL_SHUTDOWN ]>   CANCEL_SHUTDOWN <[  ]>
-
-Shell           <[ Shell CANCEL_SHUTDOWN other value ]>   CANCEL_SHUTDOWN <[ a value it takes no notice of ]>
 
 Shell           <[  ]>   KILL_PROCESS <[ chrome.exe ]>
 

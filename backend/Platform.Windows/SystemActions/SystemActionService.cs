@@ -1,5 +1,4 @@
 using Core.Ports;
-using Core.Enums;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -8,14 +7,12 @@ using System.Runtime.InteropServices;
 namespace Platform.Windows.SystemActions
 {
     /// <summary>
-    /// Windows does these through an API call, and a shutdown through shutdown.exe, which turns on
-    /// the privilege a shutdown takes and shows Windows' own notice of it.
+    /// Locks and sleeps through an API call, and shuts down through shutdown.exe, which turns on the
+    /// privilege a shutdown takes and shows Windows' own notice of it.
     /// </summary>
     public sealed partial class SystemActionService : ISystemActionService
     {
-
-        [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
-        private static partial IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeoutMs, out IntPtr result);
+        private const int ERROR_NO_SHUTDOWN_IN_PROGRESS = 1116;
 
         [LibraryImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -29,49 +26,46 @@ namespace Platform.Windows.SystemActions
             [MarshalAs(UnmanagedType.Bool)] bool disableWakeEvent);
 
 
-        private const int HWND_BROADCAST = 0xFFFF;
-        private const uint WM_SYSCOMMAND = 0x0112;
-        private const int SC_MONITORPOWER = 0xF170;
+        // ================================================================
+        // Public methods
+        // ================================================================
 
-        private const int MONITOR_ON = -1;
-        private const int MONITOR_OFF = 2;
-
-        private const uint SMTO_ABORTIFHUNG = 0x0002;
-
-
-        public void Run(SystemActionTypeEnum action)
+        public Task<string?> LockAsync(CancellationToken ct)
         {
-            switch (action)
-            {
-                case SystemActionTypeEnum.LOCK_WORKSTATION:
-                    LockWorkStation();
-                    break;
+            if (LockWorkStation())
+                return Task.FromResult<string?>(null);
 
-                case SystemActionTypeEnum.SLEEP_PC:
-                    SetSuspendState(false, true, false);
-                    break;
-
-                case SystemActionTypeEnum.MONITOR_OFF:
-                    SetMonitorPower(MONITOR_OFF);
-                    break;
-
-                case SystemActionTypeEnum.MONITOR_ON:
-                    SetMonitorPower(MONITOR_ON);
-                    break;
-            }
+            return Task.FromResult<string?>(new Win32Exception().Message);
         }
 
+        // The call itself returns once the PC is awake again.
+        public Task<string?> SleepAsync(CancellationToken ct)
+        {
+            if (SetSuspendState(false, true, false))
+                return Task.FromResult<string?>(null);
+
+            return Task.FromResult<string?>(new Win32Exception().Message);
+        }
 
         // A delay above 0 forces programs closed, as shutdown /s /t always did.
-        public string? ScheduleShutdown(TimeSpan delay)
+        public async Task<string?> ScheduleShutdownAsync(TimeSpan delay, CancellationToken ct)
         {
-            string seconds = ((long)delay.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-            return Shutdown("/s", "/t", seconds);
+            string seconds = Math.Ceiling(delay.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+
+            int error = await ShutdownAsync(["/s", "/t", seconds], ct);
+            if (error == 0)
+                return null;
+
+            return new Win32Exception(error).Message;
         }
 
-        public string? CancelShutdown()
+        public async Task<string?> CancelShutdownAsync(CancellationToken ct)
         {
-            return Shutdown("/a");
+            int error = await ShutdownAsync(["/a"], ct);
+            if (error == 0 || error == ERROR_NO_SHUTDOWN_IN_PROGRESS)
+                return null;
+
+            return new Win32Exception(error).Message;
         }
 
 
@@ -79,13 +73,8 @@ namespace Platform.Windows.SystemActions
         // Private methods
         // ================================================================
 
-        private static void SetMonitorPower(int state)
-        {
-            SendMessageTimeout(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, state, SMTO_ABORTIFHUNG, 1000, out _);
-        }
-
-        // Its exit code is the Windows error code, 1116 for nothing to call off, whose message says why.
-        private static string? Shutdown(params string[] arguments)
+        // Its exit code is the Windows error code, 0 when it did as it was told.
+        private static async Task<int> ShutdownAsync(string[] arguments, CancellationToken ct)
         {
             ProcessStartInfo startInfo = new ProcessStartInfo
             {
@@ -103,21 +92,16 @@ namespace Platform.Windows.SystemActions
             {
                 using Process process = new Process { StartInfo = startInfo };
                 process.Start();
-                process.StandardOutput.ReadToEnd();
-                process.StandardError.ReadToEnd();
-                process.WaitForExit();
+                await process.StandardOutput.ReadToEndAsync(ct);
+                await process.StandardError.ReadToEndAsync(ct);
+                await process.WaitForExitAsync(ct);
 
-                if (process.ExitCode == 0)
-                    return null;
-
-                return new Win32Exception(process.ExitCode).Message;
+                return process.ExitCode;
             }
-            catch (Exception ex)
+            catch (Win32Exception ex)
             {
-                return ex.Message;
+                return ex.NativeErrorCode;
             }
         }
-
-        
     }
 }

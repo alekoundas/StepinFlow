@@ -124,6 +124,36 @@ namespace DataAccess.Tests
             return db.FlowSteps.Max(x => x.Id);
         }
 
+        /// <summary>
+        /// A step since the drop of a command's shell, at the top of the flow when it has no parent.
+        /// Its words are text, so they can be ones the enums no longer have.
+        /// </summary>
+        public static int StepWithoutShell(AppDbContext db, int flowId, int? parentFlowStepId, string flowStepType, string name, int orderNumber,
+            string shellCommandMode, string shellCommandValue, string systemActionType, int? flowStepReferenceId, bool isDisabled)
+        {
+            int? topLevelFlowId = null;
+            if (parentFlowStepId == null)
+                topLevelFlowId = flowId;
+
+            db.Database.ExecuteSqlRaw(@"
+                INSERT INTO FlowSteps (FlowId, RootId, ParentFlowStepId, FlowStepType, Name, OrderNumber, ShellCommandMode, ShellCommandValue,
+                    SystemActionType, FlowStepReferenceId, IsDisabled,
+                    CodeComment, ConditionText, ConditionTextEnd, CreatedOn, EndExecutionAsSuccess, IsLoopInfinite, KeyboardInputText,
+                    LoopCount, MaxMatches, Message, OcrLanguage, PollIntervalMilliseconds, ResultExtractPattern, ShellResultSource,
+                    ShellWorkingDirectory, SearchMode, ShellSuccessExitCodes, TemplateMatchMode,
+                    TimeoutMilliseconds, WaitForMilliseconds, WaitForMillisecondsMax, WindowHeight, WindowWidth, ShellArguments, IsCloseForced)
+                VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7},
+                    {8}, {9}, {10},
+                    '', '', '', '2026-12-12', 0, 0, '',
+                    0, 0, '', '', 0, '', 'STDOUT',
+                    '', 'FIND_BEST', '0', 'SHAPE',
+                    0, 0, 0, 0, 0, '', 0);",
+                topLevelFlowId!, flowId, parentFlowStepId!, flowStepType, name, orderNumber, shellCommandMode, shellCommandValue,
+                systemActionType, flowStepReferenceId!, isDisabled);
+
+            return db.FlowSteps.Max(x => x.Id);
+        }
+
         private static bool HasColumn(AppDbContext db, string table, string column)
         {
             return db.Database

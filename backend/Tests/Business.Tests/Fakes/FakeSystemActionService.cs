@@ -1,38 +1,37 @@
-using Core.Enums;
 using Core.Ports;
+using System.Globalization;
 
 namespace Business.Tests.Fakes
 {
+    /// <summary>Does nothing to the PC: keeps what it was asked, and refuses the next one when told to.</summary>
     public sealed class FakeSystemActionService : ISystemActionService
     {
-        public List<SystemActionTypeEnum> Ran { get; } = new List<SystemActionTypeEnum>();
+        public List<string> Asked { get; } = new List<string>();
+        public string? WhyNot { get; set; }
 
-        // Each shutdown scheduled, each called off, and why the next one fails when it should.
-        public List<TimeSpan> ShutdownsScheduled { get; } = new List<TimeSpan>();
-        public int ShutdownsCancelled { get; private set; }
-        public string? ShutdownError { get; set; }
-
-        public void Run(SystemActionTypeEnum action)
+        public Task<string?> LockAsync(CancellationToken ct)
         {
-            Ran.Add(action);
+            Asked.Add("lock");
+            return Task.FromResult(WhyNot);
         }
 
-        public string? ScheduleShutdown(TimeSpan delay)
+        public Task<string?> SleepAsync(CancellationToken ct)
         {
-            if (ShutdownError != null)
-                return ShutdownError;
-
-            ShutdownsScheduled.Add(delay);
-            return null;
+            Asked.Add("sleep");
+            return Task.FromResult(WhyNot);
         }
 
-        public string? CancelShutdown()
+        public Task<string?> ScheduleShutdownAsync(TimeSpan delay, CancellationToken ct)
         {
-            if (ShutdownError != null)
-                return ShutdownError;
+            string seconds = delay.TotalSeconds.ToString(CultureInfo.InvariantCulture);
+            Asked.Add($"shut down in {seconds}s");
+            return Task.FromResult(WhyNot);
+        }
 
-            ShutdownsCancelled++;
-            return null;
+        public Task<string?> CancelShutdownAsync(CancellationToken ct)
+        {
+            Asked.Add("cancel the shutdown");
+            return Task.FromResult(WhyNot);
         }
     }
 }

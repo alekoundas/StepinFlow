@@ -19,7 +19,7 @@ namespace Platform.Linux.Tests.SystemPermission
 
         public SystemPermissionServiceTests()
         {
-            _permissions = new SystemPermissionService(_session, _broadcast, new SilentInputRecordService());
+            _permissions = new SystemPermissionService(_session, _broadcast, new SilentInputRecordService(), TimeProvider.System);
         }
 
         [Fact]

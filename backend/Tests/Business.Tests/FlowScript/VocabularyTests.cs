@@ -301,6 +301,7 @@ namespace Business.Tests.FlowScript
         [InlineData("800ms", 800)]
         [InlineData("0ms", 0)]
         [InlineData("800", null)]
+        [InlineData("-800ms", null)]
         [InlineData("15s", null)]
         [InlineData("1.5ms", null)]
         [InlineData("ms", null)]
@@ -312,6 +313,23 @@ namespace Business.Tests.FlowScript
                 schema.Diagnostics.ShouldHaveSingleItem().Code.ShouldBe(DiagnosticCodeEnum.TOKEN_UNEXPECTED);
             else
                 schema.Steps.Single().WaitForMilliseconds.ShouldBe(milliseconds.Value);
+        }
+
+        // Never a delay of none, which would shut the PC down at once.
+        [Theory]
+        [InlineData("SHUTDOWN_IN 90000ms", 90000)]
+        [InlineData("SHUTDOWN_IN 0ms", 0)]
+        [InlineData("SHUTDOWN_IN", null)]
+        [InlineData("SHUTDOWN_IN -5ms", null)]
+        [InlineData("SLEEP_PC 5ms", null)]
+        public void A_shutdown_says_how_long_until_then_and_no_other_action_does(string text, int? milliseconds)
+        {
+            FlowScriptSchema schema = Read("Steps:\nSystem " + text);
+
+            if (milliseconds == null)
+                schema.Diagnostics.ShouldHaveSingleItem().Code.ShouldBe(DiagnosticCodeEnum.TOKEN_UNEXPECTED);
+            else
+                (schema.Steps.Single().SystemActionType, schema.Steps.Single().WaitForMilliseconds).ShouldBe((SystemActionTypeEnum.SHUTDOWN_IN, milliseconds.Value));
         }
 
         [Theory]

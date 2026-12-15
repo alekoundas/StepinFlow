@@ -16,6 +16,9 @@ namespace Platform.Linux.RemoteDesktop
     {
         private const int ANSWER_WAIT_MS = 5000; // The portal answers a press in a millisecond or so; one with no answer by then is stuck.
 
+        private const string UNTIL_ALLOWED = " StepinFlow cannot see the screen or press keys until it is allowed on Home.";
+        private const string OFF = "Desktop control is off." + UNTIL_ALLOWED;
+
         private readonly TimeProvider _timeProvider;
         private readonly string _unsupportedReason;
         private readonly CancellationTokenSource _disposing = new CancellationTokenSource();
@@ -24,7 +27,7 @@ namespace Platform.Linux.RemoteDesktop
         private readonly Lock _lock = new Lock();
 
         private Session? _session;
-        private string _whyEnded = string.Empty;
+        private string _whyNotOpen = OFF;
         private bool _isDisposed;
 
         // How many follow the pointer. While any do, the streams stay awake, at the listening rate.
@@ -68,7 +71,7 @@ namespace Platform.Linux.RemoteDesktop
                 if (_session != null)
                     throw new InvalidOperationException("A session is open already.");
 
-                _whyEnded = string.Empty;
+                _whyNotOpen = OFF;
             }
 
             if (_unsupportedReason.Length > 0)
@@ -129,13 +132,23 @@ namespace Platform.Linux.RemoteDesktop
 
                 session.IsEnded = true;
                 _session = null;
-                _whyEnded = string.Empty;
+                _whyNotOpen = OFF;
             }
 
             Console.Error.WriteLine("[RemoteDesktop] Closed by StepinFlow.");
             session.Streams?.Close(WhyNotOpen());
             CloseConnection(session);
             return true;
+        }
+
+        /// <summary>
+        /// What every screenshot and press throws from now on, until the next opening: for once it is
+        /// known why the desktop ended the session, as the desktop does not say.
+        /// </summary>
+        public void SetWhyNotOpen(string why)
+        {
+            lock (_lock)
+                _whyNotOpen = why;
         }
 
 
@@ -321,7 +334,7 @@ namespace Platform.Linux.RemoteDesktop
                     return;
 
                 _session = null;
-                _whyEnded = reason;
+                _whyNotOpen = reason + UNTIL_ALLOWED;
             }
 
             Console.Error.WriteLine("[RemoteDesktop] The session ended: " + reason);
@@ -387,14 +400,8 @@ namespace Platform.Linux.RemoteDesktop
             if (_unsupportedReason.Length > 0)
                 return _unsupportedReason;
 
-            string reason = "Desktop control is off.";
             lock (_lock)
-            {
-                if (_whyEnded.Length > 0)
-                    reason = _whyEnded;
-            }
-
-            return reason + " StepinFlow cannot see the screen or press keys until it is allowed on Home.";
+                return _whyNotOpen;
         }
 
         // Stops taking presses and watching for Closed, tells the desktop the session is over, and

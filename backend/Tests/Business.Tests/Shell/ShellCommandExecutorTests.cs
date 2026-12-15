@@ -8,20 +8,19 @@ using static Business.Tests.TestToken;
 namespace Business.Tests.Shell
 {
     /// <summary>
-    /// Custom goes to the system's shell; every other mode to the port that does it, exiting 0 when
-    /// it did what it says and 1 when not. The success codes, the result source and the pattern
-    /// apply to both alike.
+    /// Custom goes to the system's shell; every other mode is done without one, exiting 0 when it
+    /// did what it says and 1 when not. The success codes, the result source and the pattern apply to
+    /// both alike.
     /// </summary>
     public sealed class ShellCommandExecutorTests
     {
         private readonly FakeShellService _shell = new FakeShellService();
         private readonly FakeProcessService _processes = new FakeProcessService();
-        private readonly FakeSystemActionService _systemActions = new FakeSystemActionService();
 
         private async Task<ShellCommandResultDto> ExecuteAsync(ShellCommandModeEnum mode, string value, int timeoutMilliseconds = 0,
             string successExitCodes = "0", ShellResultSourceEnum resultSource = ShellResultSourceEnum.STDOUT, string resultExtractPattern = "")
         {
-            ShellCommandExecutor executor = new ShellCommandExecutor(_shell, _processes, _systemActions);
+            ShellCommandExecutor executor = new ShellCommandExecutor(_shell, _processes);
 
             return await executor.ExecuteAsync(new ShellCommandRequest
             {
@@ -120,12 +119,9 @@ namespace Business.Tests.Shell
 
             foreach (ShellCommandModeEnum mode in Enum.GetValues<ShellCommandModeEnum>().Where(x => x != ShellCommandModeEnum.LAUNCH_APP && x != ShellCommandModeEnum.CUSTOM))
             {
-                string value = mode switch
-                {
-                    ShellCommandModeEnum.CHECK_INTERNET => "127.0.0.1",
-                    ShellCommandModeEnum.SHUTDOWN_IN => "60",
-                    _ => "chrome.exe",
-                };
+                string value = "chrome.exe";
+                if (mode == ShellCommandModeEnum.CHECK_INTERNET)
+                    value = "127.0.0.1";
 
                 ShellCommandResultDto result = await ExecuteAsync(mode, value);
 
@@ -219,46 +215,6 @@ namespace Business.Tests.Shell
                 x => x.IsSuccess.ShouldBeFalse(),
                 x => x.ExitCode.ShouldBe(1),
                 x => x.StandardError.ShouldStartWith("stepinflow.invalid could not be reached"));
-        }
-
-        [Fact]
-        public async Task Shut_down_in_schedules_it_after_the_seconds_given()
-        {
-            ShellCommandResultDto result = await ExecuteAsync(ShellCommandModeEnum.SHUTDOWN_IN, "90");
-
-            result.IsSuccess.ShouldBeTrue();
-            _systemActions.ShutdownsScheduled.ShouldBe([TimeSpan.FromSeconds(90)]);
-        }
-
-        [Fact]
-        public async Task Shut_down_in_refuses_what_is_not_a_number_of_seconds()
-        {
-            ShellCommandResultDto result = await ExecuteAsync(ShellCommandModeEnum.SHUTDOWN_IN, "soon");
-
-            result.ErrorMessage.ShouldBe("\"soon\" is not a whole number of seconds.");
-            _systemActions.ShutdownsScheduled.ShouldBeEmpty();
-        }
-
-        [Fact]
-        public async Task Cancel_shutdown_fails_saying_why_when_there_is_none_to_call_off()
-        {
-            _systemActions.ShutdownError = "Unable to abort the system shutdown because no shutdown was in progress.";
-
-            ShellCommandResultDto result = await ExecuteAsync(ShellCommandModeEnum.CANCEL_SHUTDOWN, string.Empty);
-
-            result.ShouldSatisfyAllConditions(
-                x => x.IsSuccess.ShouldBeFalse(),
-                x => x.ExitCode.ShouldBe(1),
-                x => x.StandardError.ShouldBe("Unable to abort the system shutdown because no shutdown was in progress."));
-        }
-
-        [Fact]
-        public async Task Cancel_shutdown_calls_off_the_one_scheduled()
-        {
-            ShellCommandResultDto result = await ExecuteAsync(ShellCommandModeEnum.CANCEL_SHUTDOWN, string.Empty);
-
-            result.IsSuccess.ShouldBeTrue();
-            _systemActions.ShutdownsCancelled.ShouldBe(1);
         }
     }
 }

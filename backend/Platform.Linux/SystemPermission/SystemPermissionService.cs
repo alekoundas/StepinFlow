@@ -18,10 +18,10 @@ namespace Platform.Linux.SystemPermission
         private readonly DesktopPermission _desktop;
         private readonly InputPermission _input;
 
-        public SystemPermissionService(RemoteDesktopSession session, IIpcBroadcastService broadcast, IInputRecordService inputRecordService)
+        public SystemPermissionService(RemoteDesktopSession session, IIpcBroadcastService broadcast, IInputRecordService inputRecordService, TimeProvider timeProvider)
         {
             _broadcast = broadcast;
-            _desktop = new DesktopPermission(session, Broadcast);
+            _desktop = new DesktopPermission(session, new PersonPresence(timeProvider), Broadcast);
             _input = new InputPermission(inputRecordService, Broadcast);
         }
 
@@ -84,6 +84,7 @@ namespace Platform.Linux.SystemPermission
 
         public void Dispose()
         {
+            _desktop.StopWaitingForReturn();
             _input.StopListening();
         }
     }

@@ -460,7 +460,7 @@ explanation and the password. One port, `ISystemPermissionService`, has both. It
 `SystemPermission.getStatus`, which answers with both, and `requestDesktop`, `stopDesktop`,
 `requestInput` and `stopInput`, which return at once; every change of either is broadcast as
 `SYSTEM_PERMISSION_CHANGED`, with both. On Linux, `SystemPermission/` holds the service and a
-folder for each permission: `Desktop/` has `DesktopPermission` and the restore token's file, and
+folder for each: `Desktop/` has `DesktopPermission`, `PersonPresence` and the token's file, and
 `Input/` has `InputPermission` and the device check. Until both are on, a banner above every page
 but Home names what is missing and leads to the card, and what needs the screen or the hook is
 disabled with a tooltip saying why: Execute, Record, Capture Area, Capture Location, Capture now in
