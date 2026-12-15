@@ -3,11 +3,6 @@ import { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command
 import { ShellResultSourceEnum } from "@/shared/enums/backend/shell/shell-result-source-enum";
 import { CODE_COMMENT_SCHEMA } from "@/features/flow-step/components/forms/shared/code-comment.zod";
 
-// The backend catalog decides which modes take a parameter. The schema cannot read it, so the
-// handful that take none are listed here; anything new defaults to requiring one, which shows up
-// as a field asking for a value rather than as a command that silently renders wrong.
-const MODES_WITHOUT_PARAMETER: ShellCommandModeEnum[] = [ShellCommandModeEnum.CANCEL_SHUTDOWN];
-
 export const FlowStepSystemCommandSchema = z
   .object({
     codeComment: CODE_COMMENT_SCHEMA,
@@ -52,8 +47,6 @@ export const FlowStepSystemCommandSchema = z
       }
       return;
     }
-
-    if (MODES_WITHOUT_PARAMETER.includes(data.shellCommandMode)) return;
 
     // A launch of an area starts what the area is started by. The validator says when that is
     // nothing.

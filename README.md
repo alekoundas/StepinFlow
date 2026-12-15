@@ -133,7 +133,7 @@ a flow handles its own problems rather than stopping.
 | | Search Text | OCR a region, optionally extracting with a regex |
 | **Decision** | Check Value | Test what an earlier step produced |
 | **System** | Command | Execute a shell command and check its exit code |
-| | System Action | Sleep, lock, shut down and similar |
+| | System Action | Lock the PC, put it to sleep, shut it down, or cancel that shutdown |
 | | Notify | Post a message to Discord |
 
 A move or a drag can be positioned from a **named point**, a **found image**, or **another step's
@@ -195,7 +195,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**1822 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**1972 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.

@@ -1,6 +1,7 @@
 import { FlowStepTypeEnum } from "@/shared/enums/backend/flow-step-types-enum";
 import { SearchModeEnum } from "@/shared/enums/backend/search-mode-enum";
 import { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command-mode-enum";
+import { SystemActionTypeEnum } from "@/shared/enums/backend/system-action-type-enum";
 import { KeyboardKeyActionTypeEnum } from "@/shared/enums/backend/keyboard-key-action-type-enum";
 import type { TreeNodeDto } from "@/shared/models/tree-node-dto";
 import type { TreeNodeDetailDto } from "@/shared/models/tree-node-detail-dto";
@@ -201,7 +202,13 @@ export const buildFlowStepTreeDetail = (node: TreeNodeDto): FlowStepTreeDetail =
     }
 
     case FlowStepTypeEnum.SYSTEM_ACTION:
-      return { text: readable(detail.systemActionType), chips: [] };
+      return {
+        text: readable(detail.systemActionType),
+        chips:
+          detail.systemActionType === SystemActionTypeEnum.SHUTDOWN_IN
+            ? [{ text: duration(detail.waitForMilliseconds) }]
+            : [],
+      };
 
     case FlowStepTypeEnum.END_EXECUTION:
       return {

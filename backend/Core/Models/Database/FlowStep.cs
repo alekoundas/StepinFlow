@@ -14,6 +14,7 @@ namespace Core.Models.Database
         public bool IsDisabled { get; set; }
 
 
+        // WAIT, SYSTEM_ACTION (how long until it shuts down)
         public int WaitForMilliseconds { get; set; }
         public int WaitForMillisecondsMax { get; set; }
         public int TimeoutMilliseconds { get; set; }

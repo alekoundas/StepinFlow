@@ -144,15 +144,15 @@ Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
 
 On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`. Its screenshots, monitors,
-cursor and input are real, through one session with the desktop (Linux, below); Windows' desktop
-access adapter always answers granted, as there is nothing to ask for. Until the rest of phase 16
-writes them, the other Linux adapters stand in: a question gets an empty answer - no windows,
-nothing under a point - and an action throws `PlatformNotSupportedException`, saying it is not
-available on Linux yet: focusing, moving, resizing and closing a window, capturing one, starting
-and ending programs, locking, sleeping and shutting down, and choosing a browser tab. The global
-hook runs while input monitoring is on (Linux, below). Its `ShellService` is real: a Custom command
-goes to bash. So is `ProcessService.FindProgram`, which looks a program up on the PATH for
-validation. PNG and JPEG work there too, since encoding is `Platform.Shared`'s (below).
+cursor and input are real, through one session with the desktop, and so is its
+`SystemActionService`, through logind (Linux, below); Windows' desktop access adapter always answers
+granted, as there is nothing to ask for. Until the rest of phase 16 writes them, the other Linux
+adapters stand in: a question gets an empty answer - no windows, nothing under a point - and an
+action throws `PlatformNotSupportedException`, saying it is not available on Linux yet: focusing,
+moving, resizing and closing a window, capturing one, starting and ending programs, and choosing a
+browser tab. The global hook runs while input monitoring is on (Linux, below). Its `ShellService` is
+real: a Custom command goes to bash. So is `ProcessService.FindProgram`, which looks a program up on
+the PATH for validation. PNG and JPEG work there too, since encoding is `Platform.Shared`'s (below).
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -278,7 +278,7 @@ no banned symbol, so it is reported as an unused `using` rather than as a ban.
 
 One deviation, an `.editorconfig` section beside every other: `RegexHelper` names `Regex`, because
 it is where the ban points. `ShellCommandExecutor` was the other until 2026-12-10, when its
-commands moved behind `IShellService`, `IProcessService` and `ISystemActionService`.
+commands moved behind ports.
 
 It names **one file**, not its folder, because every banned symbol shares the one diagnostic id:
 switching it off excuses all of them wherever it reaches. The executor's, written as
@@ -399,14 +399,22 @@ thread of its own, so a press sent before the one ahead was answered could overt
 scrambled typed text on KDE. A press unanswered after 5 seconds ends the session, as does a broken
 connection. The dialog lets the person leave out the keyboard or the mouse, GNOME's with one switch
 for both, Allow Remote Interaction. An answer without both counts as refused, and is not kept, as
-it would come back at every start without the dialog; Home's card says what to allow.
+it would come back at every start without the dialog; Home's card says what to allow (2026-12-15).
 
 **Losing the session.** Both desktops show while the screen is shared, and the person can stop it
 there. The session's `Closed` signal ends it: the next screenshot or press fails with the reason,
-desktop control shows Off on Home's card, and the banner comes back. KDE closes it too when another
-account takes the screen, as with Switch User, though not when the screen locks (2026-12-15), and it
-stays off until requested again. A session that ended took its held keys with it, so the keys an
-execution leaves held are let go only while it is open.
+desktop control shows Off on Home's card, and the banner comes back. A session that ended took its
+held keys with it, so the keys an execution leaves held are let go only while it is open.
+
+**It comes back after a lock.** GNOME ends the session every time the screen locks or goes blank, a
+Lock or Sleep step's lock included, and opens none until the screen is unlocked. KDE keeps it
+through a lock and ends it when another account takes the screen, as with Switch User (2026-12-15).
+`Closed` does not say which it was, so `PersonPresence` asks logind whether the person left: the
+screen locked or idle, which the desktop tells logind, or another account in front. It asks for two
+seconds, as GNOME says it a moment after the session ended. If they left, the card and the steps say
+that the desktop lets no program see the screen meanwhile, and desktop control is requested again
+within a second of their return, the restore token answering for the dialog. If not, they stopped it
+themselves, and it stays off until they request it.
 
 **Input monitoring is a udev rule**, the second permission. No portal lets one application hear
 another's input, so the hook reads the input devices, which only root may open. Request shows
@@ -469,6 +477,23 @@ is not held on Home: editing needs neither, and a redirect would lose an unsaved
 both always and reports them as never asked (`IsAsked`), so neither the card nor the banner shows
 there. macOS will need two as well, Screen Recording and Accessibility; it says nothing when one is
 taken away, so its adapters will check before each use, to fail the same way.
+
+**Locking, sleeping and shutting down go through logind** (`DBusLogind`), the part of systemd that
+knows who is signed in, which the desktops' own Suspend and Power Off ask too. It is on the system
+bus, not on the person's own, and takes each from whoever is at the PC without a password. Lock goes
+to the session `auto`: an app started from the desktop's menu belongs to no session, so `self` fails
+for it. logind answers Sleep before the PC sleeps, so StepinFlow waits for its `PrepareForSleep`
+signal to say true, then false. A second shutdown would replace the first without a word, so
+StepinFlow looks first and refuses, a scheduled restart included, as Windows does. It goes by the
+time in `ScheduledShutdown`, as a sleep leaves its own name there with the time 0. A sleep also
+drops a shutdown that was scheduled.
+
+**A program can hold back a sleep or a shutdown**, through a lock it takes at logind. Only an admin
+password gets past one, so the step fails and names the program with its reason. GNOME's session
+manager takes one lock for every program that asked it, in its own name, so `DBusGnomeSession` asks
+it which did. Ubuntu's terminal asks while something is running in it, by its source. On Windows a
+shutdown with a delay closes programs by force instead. The tests talk to stand-ins for logind and
+the session manager on a private bus, never to the real ones.
 
 **One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
 every window its input, XWayland's included, so an X11 program's window is on the portal's
@@ -1969,12 +1994,26 @@ holds to: Launch had none, and threw the first time one executed.
 
 **Only Custom has a shell**, since 2026-12-10: `IShellService` executes it, PowerShell 5.1 on
 Windows and bash on Linux, so a step names no shell, and `CommandsThroughPowerShell` handed each
-saved cmd command to cmd as `cmd /c '<command>'`. Every other mode is done by StepinFlow through a
-port - `IProcessService.IsRunning` and `KillAll`, `ISystemActionService.ScheduleShutdown` and
-`CancelShutdown`, and .NET's `Ping` - and exits 0 when it did what it says and 1 when not, so the
-step's success codes, result source and pattern read it as they read a command. Read clipboard and
-Write clipboard went the same day, their steps turned into the `Get-Clipboard` and `Set-Clipboard`
-commands they executed: copying and pasting is a keyboard step's job.
+saved cmd command to cmd as `cmd /c '<command>'`. Every other mode is done by StepinFlow itself -
+`IProcessService.IsRunning` and `KillAll`, and .NET's `Ping` - and exits 0 when it did what it says
+and 1 when not, so the step's success codes, result source and pattern read it as they read a
+command. Read clipboard and Write clipboard went the same day, their steps turned into the
+`Get-Clipboard` and `Set-Clipboard` commands they executed: copying and pasting is a keyboard step's
+job.
+
+**A System Action asks one thing of the PC itself**, through `ISystemActionService`: lock, sleep,
+shut down after a delay, or cancel that shutdown. It is a leaf. When the system refuses, or on Linux
+a program holds it back (§2, Linux), the step shows as failed with the reason and the flow carries
+on, since there is nothing to branch on. Sleep is done once the PC is awake again, so the next step
+never executes on its way to sleep.
+The delay is the Wait step's `WaitForMilliseconds`, `System SHUTDOWN_IN 60000ms` in the script, and
+0 is at once. One shutdown can be scheduled, so a second is refused until the first is cancelled;
+cancelling with none scheduled is done. Both shutdown actions were System Command modes until
+2026-12-15. The `ShutdownAsSystemAction` migration turned those steps over: what was under their
+Success comes out right after them, disabled if the shutdown was, and what was under their Failure
+goes. Seconds that were a `{{variable}}`, or more than the delay's 24.8 days, stay a command,
+`shutdown /s /t {{variable}}`, with its branches. Monitor off and Monitor on went the same day,
+their steps with them: any input wakes the screens, the flow's own included.
 
 **An application area says what starts it**, since 2026-11-01: `FlowArea.LaunchCommand`, **Started
 by** on its form and `started by <[ … ]>` on its line in the script. A launch of an area starts
@@ -3583,21 +3622,22 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-1891 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+1972 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and six more that need a live desktop, left out unless asked for. Some in
-`Platform.Linux.Tests` skip where they cannot hold: four look programs up on Linux, two need a
-GNOME or KDE session on Wayland, and four need a machine without one, so Windows skips six.
+`Platform.Linux.Tests` skip where they cannot hold: four look programs up on Linux, twenty-two start
+a D-Bus bus of their own, three need a GNOME or KDE session on Wayland, and others a machine without
+one, so Windows skips twenty-nine.
 
 | project | tests | what it holds |
 | --- | --- | --- |
-| `Core.Tests` | 245 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
-| `Business.Tests` | 1308 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
-| `DataAccess.Tests` | 82 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
+| `Core.Tests` | 250 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
+| `Business.Tests` | 1314 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
-| `Transport.Tests` | 75 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
+| `Transport.Tests` | 85 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 8 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 70 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere |
-| `Platform.Shared.Tests` | 81 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
+| `Platform.Linux.Tests` | 110 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone |
+| `Platform.Shared.Tests` | 84 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
 ```bash
@@ -3732,7 +3772,7 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 1822 backend tests. Windows only so far: Linux, on Wayland, is under way
+with OpenAI on top. 1972 backend tests. Windows only so far: Linux, on Wayland, is under way
 (`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.

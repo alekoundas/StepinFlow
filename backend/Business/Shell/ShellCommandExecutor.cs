@@ -21,13 +21,11 @@ namespace Business.Shell
 
         private readonly IShellService _shellService;
         private readonly IProcessService _processService;
-        private readonly ISystemActionService _systemActionService;
 
-        public ShellCommandExecutor(IShellService shellService, IProcessService processService, ISystemActionService systemActionService)
+        public ShellCommandExecutor(IShellService shellService, IProcessService processService)
         {
             _shellService = shellService;
             _processService = processService;
-            _systemActionService = systemActionService;
         }
 
         public async Task<ShellCommandResultDto> ExecuteAsync(ShellCommandRequest request, CancellationToken ct = default)
@@ -102,12 +100,6 @@ namespace Business.Shell
                 case ShellCommandModeEnum.CHECK_INTERNET:
                     return await CheckInternetAsync(request.Value.Trim(), request.TimeoutMilliseconds, ct);
 
-                case ShellCommandModeEnum.SHUTDOWN_IN:
-                    return ShutDownIn(request.Value.Trim());
-
-                case ShellCommandModeEnum.CANCEL_SHUTDOWN:
-                    return Outcome(_systemActionService.CancelShutdown());
-
                 case ShellCommandModeEnum.CUSTOM:
                     return await _shellService.ExecuteAsync(request.Value, request.WorkingDirectory, ct);
 
@@ -122,7 +114,11 @@ namespace Business.Shell
             if (!_processService.IsRunning(name))
                 return new ShellOutput(1, string.Empty, $"No process named {name} is running.");
 
-            return Outcome(_processService.KillAll(name));
+            string? notEnded = _processService.KillAll(name);
+            if (notEnded != null)
+                return new ShellOutput(1, string.Empty, notEnded);
+
+            return new ShellOutput(0, string.Empty, string.Empty);
         }
 
         private ShellOutput IsProcessRunning(string name)
@@ -155,23 +151,6 @@ namespace Business.Shell
                 // A name that does not resolve, mostly.
                 return new ShellOutput(1, string.Empty, $"{host} could not be reached: {ex.InnerException?.Message ?? ex.Message}");
             }
-        }
-
-        private ShellOutput ShutDownIn(string value)
-        {
-            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int seconds))
-                throw new FormatException($"\"{value}\" is not a whole number of seconds.");
-
-            return Outcome(_systemActionService.ScheduleShutdown(TimeSpan.FromSeconds(seconds)));
-        }
-
-        // A port's answer: null when it was done, else why not.
-        private static ShellOutput Outcome(string? notDone)
-        {
-            if (notDone != null)
-                return new ShellOutput(1, string.Empty, notDone);
-
-            return new ShellOutput(0, string.Empty, string.Empty);
         }
 
         private static bool IsSuccessExitCode(string successExitCodes, int exitCode)

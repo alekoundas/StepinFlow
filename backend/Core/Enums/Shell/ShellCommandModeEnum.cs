@@ -10,8 +10,6 @@
         KILL_PROCESS,
         IS_PROCESS_RUNNING,
         CHECK_INTERNET,
-        SHUTDOWN_IN,
-        CANCEL_SHUTDOWN,
         LAUNCH_APP,
     }
 }

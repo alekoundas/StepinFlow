@@ -168,15 +168,13 @@ namespace Business.FlowScript.Catalogs
             // System
             new ScriptKeyword("LOCK_WORKSTATION", SystemActionTypeEnum.LOCK_WORKSTATION),
             new ScriptKeyword("SLEEP_PC", SystemActionTypeEnum.SLEEP_PC),
-            new ScriptKeyword("MONITOR_OFF", SystemActionTypeEnum.MONITOR_OFF),
-            new ScriptKeyword("MONITOR_ON", SystemActionTypeEnum.MONITOR_ON),
+            new ScriptKeyword("SHUTDOWN_IN", SystemActionTypeEnum.SHUTDOWN_IN),
+            new ScriptKeyword("CANCEL_SHUTDOWN", SystemActionTypeEnum.CANCEL_SHUTDOWN),
 
             // Command 
             new ScriptKeyword("KILL_PROCESS", ShellCommandModeEnum.KILL_PROCESS),
             new ScriptKeyword("IS_PROCESS_RUNNING", ShellCommandModeEnum.IS_PROCESS_RUNNING),
             new ScriptKeyword("CHECK_INTERNET", ShellCommandModeEnum.CHECK_INTERNET),
-            new ScriptKeyword("SHUTDOWN_IN", ShellCommandModeEnum.SHUTDOWN_IN),
-            new ScriptKeyword("CANCEL_SHUTDOWN", ShellCommandModeEnum.CANCEL_SHUTDOWN),
 
             // FlowArea
             new ScriptKeyword("dpi", ScalesWithEnum.DPI),

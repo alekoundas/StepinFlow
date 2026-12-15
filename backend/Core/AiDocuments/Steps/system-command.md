@@ -18,8 +18,6 @@ Rather than typing a command, pick a preset and fill in its one parameter:
 | `KILL_PROCESS` | Process name, with or without `.exe` |
 | `IS_PROCESS_RUNNING` | Process name, with or without `.exe` |
 | `CHECK_INTERNET` | Host to reach |
-| `SHUTDOWN_IN` | Seconds |
-| `CANCEL_SHUTDOWN` | — |
 | `CUSTOM` | The whole command |
 
 The step stores the preset and its parameter, never a command. StepinFlow does what a preset says
@@ -32,6 +30,8 @@ running. To close one window and let its application save first, use `Close Wind
 
 `CHECK_INTERNET` succeeds only when the host itself answers a ping, within 5 seconds or the step's
 own timeout. A router answering that the host is unreachable is a failure.
+
+Shutting the PC down, locking it and putting it to sleep are a `SYSTEM_ACTION` step's.
 
 There is no clipboard preset: copying and pasting is a keyboard step's job, `Press <[ Ctrl+C ]>`
 and `Press <[ Ctrl+V ]>`. To check what was copied, a `CUSTOM` step executing `Get-Clipboard` puts

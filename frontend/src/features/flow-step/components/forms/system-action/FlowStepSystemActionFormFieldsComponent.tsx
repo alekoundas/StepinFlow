@@ -1,9 +1,9 @@
 import { useWatch, useFormContext } from "react-hook-form";
-import { Message } from "primereact/message";
 
+import { FormInputNumberComponent } from "@/shared/components/form/FormInputNumberComponent";
 import { FormSelectButtonComponent } from "@/shared/components/form/FormSelectButtonComponent";
-import LabelComponent from "@/shared/components/LabelComponent";
 import { SystemActionTypeEnum } from "@/shared/enums/backend/system-action-type-enum";
+import { humanizeMilliseconds } from "@/shared/utils/humanize-milliseconds";
 import { SYSTEM_ACTIONS } from "@/features/flow-step/components/forms/system-action/system-actions";
 
 interface Props {
@@ -15,6 +15,7 @@ export default function FlowStepSystemActionFormFieldsComponent({
 }: Props) {
   const { control } = useFormContext();
   const systemActionType = useWatch({ control, name: "systemActionType" });
+  const delay = useWatch({ control, name: "waitForMilliseconds" }) as number | undefined;
 
   return (
     <>
@@ -29,16 +30,15 @@ export default function FlowStepSystemActionFormFieldsComponent({
         isDisabled={isDisabled}
       />
 
-      {systemActionType === SystemActionTypeEnum.MONITOR_OFF && (
-        <Message
-          severity="info"
-          className="w-full justify-content-start mt-3"
-          content={
-            <LabelComponent
-              size="sm"
-              text="Any mouse or keyboard input wakes the screens again, including input this flow sends. Put this step last."
-            />
-          }
+      {systemActionType === SystemActionTypeEnum.SHUTDOWN_IN && (
+        <FormInputNumberComponent
+          fieldName="waitForMilliseconds"
+          label="Shut down in (ms)"
+          hintText={humanizeMilliseconds(delay) || "At once"}
+          min={0}
+          max={2147483647} // signed int32 Max
+          isRequired={true}
+          isDisabled={isDisabled}
         />
       )}
     </>

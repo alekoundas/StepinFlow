@@ -164,7 +164,7 @@ namespace Core.Catalogs
                 nameof(FlowStep.TimeoutMilliseconds),
             ],
 
-            [FlowStepTypeEnum.SYSTEM_ACTION] = [nameof(FlowStep.SystemActionType)],
+            [FlowStepTypeEnum.SYSTEM_ACTION] = [nameof(FlowStep.SystemActionType), nameof(FlowStep.WaitForMilliseconds)],
 
             [FlowStepTypeEnum.NOTIFY] =
             [

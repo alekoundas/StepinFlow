@@ -204,7 +204,7 @@ namespace Business.FlowScript.Import.Parsers
             string unit = ScriptKeywordCatalog.GetTextOfKeyword(ScriptSymbolEnum.MILLISECONDS);
 
             int? value = Integer(WithoutUnit(unit));
-            if (value == null)
+            if (value == null || value < 0)
                 throw Unexpected($"a number ending in {Quoted(unit)}");
 
             IncreaseIndex();

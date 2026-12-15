@@ -535,6 +535,7 @@ Click
 Press       <[ Ctrl ]>   release
 Scroll      down 3
 Wait        800ms
+System      SHUTDOWN_IN 60000ms
 ```
 
 **Every step is a line.** These lines carry no name: a step like them is named by what it does,
@@ -555,6 +556,9 @@ keys anywhere below it is the `KEYS_NOT_RELEASED` warning, and whatever is still
 execution ends - however it ends - is let go, so a flow that fails between the two lines does not
 leave Ctrl down on the machine. A press may name a modifier on its own too: `Press <[ Win ]>` opens
 the Start menu.
+
+**`System` asks one thing of the PC itself**: `LOCK_WORKSTATION`, `SLEEP_PC`, `CANCEL_SHUTDOWN`, or
+`SHUTDOWN_IN` with how long until it shuts down. The flow carries on meanwhile.
 
 **`Launch` starts something and carries on.** Unlike `Shell`, it does not wait for it to close. After
 its name it is written one of two ways:

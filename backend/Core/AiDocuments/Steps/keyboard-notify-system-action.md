@@ -39,11 +39,22 @@ database in readable form.
 
 ## System Action
 
-`SYSTEM_ACTION` performs one machine action: `LOCK_WORKSTATION`, `SLEEP_PC`, `MONITOR_OFF` or
-`MONITOR_ON`.
+`SYSTEM_ACTION` asks one thing of the PC itself:
 
-It is always a leaf: no output, no branches, no timeout. These actions do not report a meaningful
-result, so there is nothing to branch on.
+| | what it does |
+|---|---|
+| `LOCK_WORKSTATION` | locks the screen |
+| `SLEEP_PC` | puts the PC to sleep. The next step executes once it is awake again |
+| `SHUTDOWN_IN` | shuts the PC down after a delay, and the flow carries on meanwhile. A delay of 0 is at once |
+| `CANCEL_SHUTDOWN` | calls off a shutdown that has not happened yet. With none scheduled, nothing is left to do and the step succeeds |
+
+It is always a leaf: no output, no branches, no timeout. When the system refuses, the step fails
+with the reason and the flow carries on. Only one shutdown can be scheduled, so a second
+`SHUTDOWN_IN` is refused until the first is cancelled. On Linux a program can hold back a sleep or a
+shutdown, as a terminal does while something is running in it, and the reason names it.
+
+Nothing can be seen or clicked behind a locked screen, and a PC often wakes up locked, so lock and
+sleep belong after the steps that need the desktop.
 
 ## Notify
 

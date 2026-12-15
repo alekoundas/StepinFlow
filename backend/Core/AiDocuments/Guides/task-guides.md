@@ -53,7 +53,7 @@ inputs, so to reuse steps across flows, extract them to a sub-flow instead.
 
 A cursor, wait, keyboard, window or system action step has no name to type. The app names it from
 its own settings each time it is saved: "Double right click", "Wait 2s", "Type {{email}}", "Focus
-chrome", "Monitor off". A second one is numbered ("Click 2", "Wait 2s (2)"). Where a Move or a Drag
+chrome", "Sleep PC". A second one is numbered ("Click 2", "Wait 2s (2)"). Where a Move or a Drag
 goes is shown beside its name in the tree rather than in it, so renaming a search or a saved
 location never leaves a step with a stale name. Changing a step's settings renames it, which starts
 its execution history over.

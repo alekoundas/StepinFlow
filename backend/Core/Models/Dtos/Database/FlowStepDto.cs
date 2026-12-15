@@ -14,7 +14,7 @@ namespace Core.Models.Dtos
         public int OrderNumber { get; set; }
 
 
-        // WAIT
+        // WAIT, SYSTEM_ACTION (how long until it shuts down)
         public int WaitForMilliseconds { get; set; }
         public int WaitForMillisecondsMax { get; set; }
 

@@ -1,8 +1,8 @@
 export const SystemActionTypeEnum = {
   LOCK_WORKSTATION: "LOCK_WORKSTATION",
   SLEEP_PC: "SLEEP_PC",
-  MONITOR_OFF: "MONITOR_OFF",
-  MONITOR_ON: "MONITOR_ON",
+  SHUTDOWN_IN: "SHUTDOWN_IN",
+  CANCEL_SHUTDOWN: "CANCEL_SHUTDOWN",
 } as const;
 
 export type SystemActionTypeEnum =

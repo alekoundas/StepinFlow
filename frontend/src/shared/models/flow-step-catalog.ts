@@ -182,8 +182,8 @@ const FLOW_STEP_CATALOG: FlowStepCatalogEntry[] = [
     group: FlowStepGroupEnum.SYSTEM,
     label: "System Action",
     iconName: "power-off",
-    description: "Lock, sleep, or turn the screens off.",
-    searchWords: "monitor power",
+    description: "Lock the PC, put it to sleep or shut it down.",
+    searchWords: "shutdown power off suspend cancel",
   },
   {
     flowStepType: FlowStepTypeEnum.NOTIFY,

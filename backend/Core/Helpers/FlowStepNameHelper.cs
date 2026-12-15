@@ -67,7 +67,7 @@ namespace Core.Helpers
                     return WaitName(step);
 
                 case FlowStepTypeEnum.SYSTEM_ACTION:
-                    return SystemActionName(step.SystemActionType);
+                    return SystemActionName(step);
 
                 case FlowStepTypeEnum.CURSOR_CLICK:
                     return ClickName(step);
@@ -132,16 +132,24 @@ namespace Core.Helpers
             return $"Wait {Duration(step.WaitForMilliseconds)}";
         }
 
-        private static string SystemActionName(SystemActionTypeEnum action)
+        private static string SystemActionName(FlowStep step)
         {
-            return action switch
+            return step.SystemActionType switch
             {
                 SystemActionTypeEnum.LOCK_WORKSTATION => "Lock workstation",
                 SystemActionTypeEnum.SLEEP_PC => "Sleep PC",
-                SystemActionTypeEnum.MONITOR_OFF => "Monitor off",
-                SystemActionTypeEnum.MONITOR_ON => "Monitor on",
+                SystemActionTypeEnum.SHUTDOWN_IN => ShutdownName(step.WaitForMilliseconds),
+                SystemActionTypeEnum.CANCEL_SHUTDOWN => "Cancel shutdown",
                 _ => "System action",
             };
+        }
+
+        private static string ShutdownName(int delayMilliseconds)
+        {
+            if (delayMilliseconds <= 0)
+                return "Shut down";
+
+            return $"Shut down in {Duration(delayMilliseconds)}";
         }
 
         // A left click is just a click; the other buttons say which.

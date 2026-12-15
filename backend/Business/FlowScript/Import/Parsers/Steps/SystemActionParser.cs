@@ -12,12 +12,18 @@ namespace Business.FlowScript.Import.Parsers.Steps
 
         public override FlowStep Parse()
         {
-            // System  LOCK_WORKSTATION
+            // System  LOCK_WORKSTATION | System  SHUTDOWN_IN 60000ms
             ExpectKeyword(FlowStepTypeEnum.SYSTEM_ACTION);
-            SystemActionTypeEnum action = ExtractKeyword<SystemActionTypeEnum>();
+            FlowStep step = new FlowStep() { FlowStepType = FlowStepTypeEnum.SYSTEM_ACTION };
+
+            step.SystemActionType = ExtractKeyword<SystemActionTypeEnum>();
+
+            if (step.SystemActionType == SystemActionTypeEnum.SHUTDOWN_IN)
+                step.WaitForMilliseconds = ExtractMilliseconds();
+
             ExpectEnd();
 
-            return new FlowStep() { FlowStepType = FlowStepTypeEnum.SYSTEM_ACTION, SystemActionType = action };
+            return step;
         }
     }
 }

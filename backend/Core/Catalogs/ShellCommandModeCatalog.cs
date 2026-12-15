@@ -55,25 +55,6 @@ namespace Core.Catalogs
                 ParameterPlaceholder = "1.1.1.1",
                 ParameterDefault = "1.1.1.1",
             },
-            new ShellCommandModeDto
-            {
-                Mode = ShellCommandModeEnum.SHUTDOWN_IN,
-                Label = "Shut down in",
-                Description = "Schedules a shutdown. Cancel shutdown calls it off.",
-                SummaryTemplate = "Shuts the PC down in {0} seconds",
-                HasParameter = true,
-                ParameterLabel = "Seconds",
-                ParameterPlaceholder = "60",
-                ParameterDefault = "60",
-                IsConfirmationRequired = true,
-            },
-            new ShellCommandModeDto
-            {
-                Mode = ShellCommandModeEnum.CANCEL_SHUTDOWN,
-                Label = "Cancel shutdown",
-                Description = "Calls off a shutdown that has not happened yet.",
-                SummaryTemplate = "Calls off a scheduled shutdown",
-            },
             // Started by its step rather than executed here: see SystemCommandStepWorker.
             new ShellCommandModeDto
             {

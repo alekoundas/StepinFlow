@@ -25,7 +25,7 @@ export class FlowStepDto {
   flowStepType: FlowStepTypeEnum = FlowStepTypeEnum.FAILURE;
   orderNumber: number = -1;
 
-  // WAIT
+  // WAIT, SYSTEM_ACTION (how long until it shuts down)
   waitForMilliseconds: number = 0;
 
   /** Upper bound of the random range. 0 waits exactly waitForMilliseconds. */
