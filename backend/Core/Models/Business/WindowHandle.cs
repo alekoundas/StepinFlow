@@ -3,8 +3,8 @@ namespace Core.Models.Business
     /// <summary>
     /// A window, as the adapter that found it knows it.
     ///
-    /// Opaque on purpose: a Win32 HWND here, an X11 window id under Linux - 64 bits in one and 32
-    /// in the other. Nothing outside the adapter may interpret one, it is carried and handed back.
+    /// Opaque on purpose: a Win32 HWND on Windows, and on KDE a number the adapter gave to KWin's own
+    /// id. Nothing outside the adapter may interpret one, it is carried and handed back.
     /// A type rather than an nint so that the compiler enforces what the comment used to ask for:
     /// a monitor handle cannot be passed where a window is wanted, and neither can arithmetic.
     /// </summary>

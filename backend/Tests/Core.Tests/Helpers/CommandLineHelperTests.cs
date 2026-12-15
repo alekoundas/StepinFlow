@@ -23,5 +23,17 @@ namespace Core.Tests.Helpers
             CommandLineHelper.SplitProgram("\"C:\\Program Files\\App", out string rest).ShouldBe("C:\\Program Files\\App");
             rest.ShouldBeEmpty();
         }
+
+        [Theory]
+        [InlineData("steam://rungameid/1013320", true)]
+        [InlineData("https://www.saucedemo.com", true)]
+        [InlineData("ms-settings:display", true)]
+        [InlineData("C:\\Tools\\app.exe", false)]
+        [InlineData("/home/someone/notes: today", false)]
+        [InlineData("firefox", false)]
+        public void A_link_names_what_opens_it_before_a_colon(string program, bool isLink)
+        {
+            CommandLineHelper.IsLink(program).ShouldBe(isLink);
+        }
     }
 }

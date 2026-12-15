@@ -34,5 +34,18 @@ namespace Core.Helpers
             arguments = text[(space + 1)..].Trim();
             return text[..space];
         }
+
+        /// <summary>
+        /// Whether the program is a link, which the desktop opens: steam://rungameid/1013320 or
+        /// ms-settings:display. One letter before the colon is a drive.
+        /// </summary>
+        public static bool IsLink(string program)
+        {
+            int colon = program.IndexOf(':');
+            if (colon < 2 || !char.IsAsciiLetter(program[0]))
+                return false;
+
+            return program[..colon].All(x => char.IsAsciiLetterOrDigit(x) || x == '+' || x == '-' || x == '.');
+        }
     }
 }

@@ -94,6 +94,39 @@ namespace Platform.Linux.Screen
             return new Point(monitor.Bounds.X + streamPixel.X, monitor.Bounds.Y + streamPixel.Y);
         }
 
+        /// <summary>A window in the compositor's logical space, in physical pixels, by the monitor showing most of it.</summary>
+        public static Rectangle ToPhysical(IReadOnlyList<SharedMonitor> monitors, RectangleF logical)
+        {
+            SharedMonitor monitor = MonitorOf(monitors, logical);
+            SizeF scale = ScaleOf(monitor);
+
+            // Each edge on its own, so two windows side by side still meet.
+            return Rectangle.FromLTRB(
+                monitor.Bounds.X + Rounded((logical.Left - monitor.LogicalBounds.X) * scale.Width),
+                monitor.Bounds.Y + Rounded((logical.Top - monitor.LogicalBounds.Y) * scale.Height),
+                monitor.Bounds.X + Rounded((logical.Right - monitor.LogicalBounds.X) * scale.Width),
+                monitor.Bounds.Y + Rounded((logical.Bottom - monitor.LogicalBounds.Y) * scale.Height));
+        }
+
+        /// <summary>A point in physical pixels in the compositor's logical space. Off every monitor, as the primary one would go on.</summary>
+        public static PointF ToLogical(IReadOnlyList<SharedMonitor> monitors, Point physical)
+        {
+            SharedMonitor monitor = MonitorAt(monitors, physical) ?? PrimaryOf(monitors);
+            SizeF scale = ScaleOf(monitor);
+
+            return new PointF(
+                monitor.LogicalBounds.X + (physical.X - monitor.Bounds.X) / scale.Width,
+                monitor.LogicalBounds.Y + (physical.Y - monitor.Bounds.Y) / scale.Height);
+        }
+
+        /// <summary>A size in physical pixels in the compositor's logical space, for a window there, by the monitor showing most of it.</summary>
+        public static SizeF ToLogical(IReadOnlyList<SharedMonitor> monitors, Size physical, RectangleF window)
+        {
+            SizeF scale = ScaleOf(MonitorOf(monitors, window));
+
+            return new SizeF(physical.Width / scale.Width, physical.Height / scale.Height);
+        }
+
         /// <summary>The rectangle covering every monitor, in physical pixels; empty with none.</summary>
         public static Rectangle VirtualBounds(IReadOnlyList<SharedMonitor> monitors)
         {
@@ -114,6 +147,41 @@ namespace Platform.Linux.Screen
         // ================================================================
         // Private methods
         // ================================================================
+
+        // The monitor showing most of a window, or the primary one when none shows any.
+        private static SharedMonitor MonitorOf(IReadOnlyList<SharedMonitor> monitors, RectangleF logical)
+        {
+            SharedMonitor showing = PrimaryOf(monitors);
+            float most = 0;
+
+            foreach (SharedMonitor monitor in monitors)
+            {
+                RectangleF shown = RectangleF.Intersect(monitor.LogicalBounds, logical);
+                if (shown.Width * shown.Height > most)
+                {
+                    most = shown.Width * shown.Height;
+                    showing = monitor;
+                }
+            }
+
+            return showing;
+        }
+
+        private static SharedMonitor PrimaryOf(IReadOnlyList<SharedMonitor> monitors)
+        {
+            return monitors.First(x => x.IsPrimary);
+        }
+
+        // How many physical pixels a logical one is.
+        private static SizeF ScaleOf(SharedMonitor monitor)
+        {
+            return new SizeF(monitor.Bounds.Width / (float)monitor.LogicalBounds.Width, monitor.Bounds.Height / (float)monitor.LogicalBounds.Height);
+        }
+
+        private static int Rounded(float pixels)
+        {
+            return (int)MathF.Round(pixels, MidpointRounding.AwayFromZero);
+        }
 
         // The Wayland monitor a stream shows: the one at the stream's place, or the only one when
         // there is one of each. Null when none matches.

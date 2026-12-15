@@ -22,10 +22,22 @@ namespace App.DependencyInjection
             // The one RemoteDesktop session the screenshots and the presses share; SystemPermissionService opens it for desktop control.
             services.AddSingleton<RemoteDesktopSession>();
 
+            services.AddSingleton<ProcessTable>();
+
+            // On Wayland only the desktop sees every program's windows, and each has a way of its own to ask it.
+            if (LinuxDesktop.IsGnome())
+            {
+                services.AddSingleton<IWindowService, GnomeWindowService>();
+            }
+            else
+            {
+                services.AddSingleton<KWinScript>();
+                services.AddSingleton<IWindowService, KWinWindowService>();
+            }
+
             services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IMouseService, MouseService>();
             services.AddSingleton<IScreenService, ScreenService>();
-            services.AddSingleton<IWindowService, WindowService>();
             services.AddSingleton<IProcessService, ProcessService>();
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
             services.AddSingleton<IScreenshotService, ScreenshotService>();

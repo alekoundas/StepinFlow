@@ -24,6 +24,11 @@
     <ProjectReference Include="..\Core\Core.csproj" />
   </ItemGroup>
 
+  <!-- Executed by KDE's window manager, not here: see KWinScript. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Windowing\kwin-windows.js" LogicalName="kwin-windows.js" />
+  </ItemGroup>
+
   <!-- The C library for the screen, Native/stepinflow-screen.c, built on Linux before the C# and
        copied beside whatever references this project. It needs gcc, pkg-config and the development
        files of PipeWire, wayland-client and wayland-protocols. %24 is a $ that MSBuild leaves to

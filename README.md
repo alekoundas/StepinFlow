@@ -195,7 +195,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**1972 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**2080 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -314,9 +314,11 @@ In active development, and not yet released. On Windows the builder, recorder, i
 search, sub-flows, validation, notifications, the execution engine with its debugger, and the AI
 assistant all work.
 
-Linux, on Wayland, is under way ([PLAN.md](PLAN.md), phase 16). The first step is in: `App` has a
-Linux build beside the Windows one, with every adapter a stand-in until screenshots, input and
-windows are written. Nothing has run on a Linux machine yet.
+Linux, on Wayland, is under way ([PLAN.md](PLAN.md), phase 16). On GNOME and KDE it takes
+screenshots, moves the mouse, types, listens for its hotkeys, starts and ends programs, and locks,
+sleeps and shuts down the PC; on KDE it also finds, moves, resizes and closes windows. Tried on
+Ubuntu 26.04's GNOME and Fedora 45's KDE. GNOME's windows, browser tabs, recording and the packages
+are next.
 
 The flow script round-trips both ways — export, import, export again, byte identical — from the
 editor's Export and the Import page, which reads a file and says what it would do before saving

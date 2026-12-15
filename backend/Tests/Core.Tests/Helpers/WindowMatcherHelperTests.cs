@@ -27,6 +27,17 @@ namespace Core.Tests.Helpers
             WindowNameMatchHelper.Matches("Swag Labs", "firefox", query).ShouldBeFalse();
         }
 
+        // A flow made on Windows, executed on Linux, and the other way round.
+        [Theory]
+        [InlineData("Firestone", "Firestone.x86_64")]
+        [InlineData("Firestone", "firestone.exe")]
+        [InlineData("Firestone.x86_64", "Firestone")]
+        [InlineData("Firestone.x86_64", "Firestone.exe")]
+        public void A_process_matches_with_or_without_its_programs_ending(string processName, string wanted)
+        {
+            WindowNameMatchHelper.Matches("Firestone", processName, new WindowQuery { ProcessName = wanted }).ShouldBeTrue();
+        }
+
         [Fact]
         public void An_empty_query_matches_any_window_with_a_title()
         {

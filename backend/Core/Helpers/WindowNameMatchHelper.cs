@@ -14,13 +14,14 @@ namespace Core.Helpers
     {
         /// <summary>
         /// A blank process name or title pattern matches anything, so a query that fills in neither matches every window rather than none.
+        /// A process matches with or without its program's ending: see <see cref="ProcessNameHelper"/>.
         /// </summary>
         public static bool Matches(string title, string processName, WindowQuery query)
         {
             if (string.IsNullOrWhiteSpace(title))
                 return false;
 
-            if (!string.IsNullOrWhiteSpace(query.ProcessName) && !string.Equals(processName, query.ProcessName, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(query.ProcessName) && !IsProcessMatch(processName, query.ProcessName))
                 return false;
 
             if (!string.IsNullOrWhiteSpace(query.TitlePattern) && !IsTitleMatch(title, query.TitlePattern, query.TitleMatchMode))
@@ -46,6 +47,16 @@ namespace Core.Helpers
                 default:
                     return title.Contains(pattern, StringComparison.OrdinalIgnoreCase);
             }
+        }
+
+
+        // ================================================================
+        // Private methods
+        // ================================================================
+
+        private static bool IsProcessMatch(string processName, string wanted)
+        {
+            return string.Equals(ProcessNameHelper.WithoutEnding(processName), ProcessNameHelper.WithoutEnding(wanted), StringComparison.OrdinalIgnoreCase);
         }
     }
 }

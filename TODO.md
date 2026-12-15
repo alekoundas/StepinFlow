@@ -51,12 +51,12 @@ the history.
       through Accessibility, and a tab's close presses Cmd+W there rather than Ctrl+W.
       `ProcessService.Kill` is .NET's and works on every system, but its list of programs holding
       others' windows - Explorer, `ApplicationFrameHost` - is Windows', and macOS needs its own.
-      Linux's is `PLAN.md` phase 16.1.
+      KDE's is built, and GNOME's is `PLAN.md` phase 16.1.
 - [ ] **`Resize Window`'s inside on macOS.** Since 2026-11-17 a resize of an application whose area
       leaves out the title bar and borders sets the inside: `WindowService.ResizeWindow` adds on the
       difference between `GetWindowRect` and `GetClientRect`, both Windows. On macOS
       Accessibility's size is the whole window, title bar included, so the title bar's height has to
-      come off. Linux's is `PLAN.md` phase 16.1.
+      come off. KDE's is built, and GNOME's is `PLAN.md` phase 16.1.
 - [ ] **X11 sessions, only if Mint users ask.** Linux is planned for Wayland alone (`PLAN.md` phase
       16), which leaves out the desktops still on X11, with no portals or compositor to talk to:
       Linux Mint's default Cinnamon (Mint 22.3 alone is 8.18% of Steam's Linux users), Xfce and

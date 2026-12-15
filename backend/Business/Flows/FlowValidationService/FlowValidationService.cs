@@ -145,7 +145,7 @@ namespace Business.Flows.FlowValidationService
                     commandLine = opens.LaunchCommand;
 
                 string program = CommandLineHelper.SplitProgram(commandLine, out _);
-                if (program.Length == 0 || program.Contains("{{", StringComparison.Ordinal) || IsLink(program) || IsRelative(program))
+                if (program.Length == 0 || program.Contains("{{", StringComparison.Ordinal) || CommandLineHelper.IsLink(program) || IsRelative(program))
                     continue;
 
                 if (_processService.FindProgram(program) == null)
@@ -153,16 +153,6 @@ namespace Business.Flows.FlowValidationService
             }
 
             return missing;
-        }
-
-        // steam://rungameid/1013320 or ms-settings:display. One letter before the colon is a drive.
-        private static bool IsLink(string program)
-        {
-            int colon = program.IndexOf(':');
-            if (colon < 2 || !char.IsAsciiLetter(program[0]))
-                return false;
-
-            return program[..colon].All(x => char.IsAsciiLetterOrDigit(x) || x == '+' || x == '-' || x == '.');
         }
 
         private static bool IsRelative(string program)

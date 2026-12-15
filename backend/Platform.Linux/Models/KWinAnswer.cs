@@ -1,0 +1,12 @@
+namespace Platform.Linux.Models
+{
+    /// <summary>What came of a request to StepinFlow's script in KWin.</summary>
+    public class KWinAnswer
+    {
+        /// <summary>The windows it was about, as they are after it. Empty when there is no such window.</summary>
+        public List<KWinWindow> Windows { get; set; } = new List<KWinWindow>();
+
+        /// <summary>Why the script could not do it. Empty when it did.</summary>
+        public string Error { get; set; } = string.Empty;
+    }
+}

@@ -149,10 +149,64 @@ namespace Platform.Linux.Tests.Screen
             monitors.ShouldHaveSingleItem().DeviceId.ShouldBe("stream-0");
         }
 
+        // At 200% on the left of one at 100%: 2560 pixels wide, in 1280 logical ones.
+        [Theory]
+        [InlineData(100, 50, 600, 400, 200, 100, 1200, 800)]
+        [InlineData(1300, 50, 600, 400, 2580, 50, 600, 400)]
+        [InlineData(1100, 50, 600, 400, 2380, 50, 600, 400)]
+        [InlineData(900, 50, 600, 400, 1800, 100, 1200, 800)]
+        [InlineData(-900, 50, 600, 400, -1800, 100, 1200, 800)]
+        public void A_window_is_measured_by_the_monitor_showing_most_of_it(int x, int y, int width, int height, int left, int top, int physicalWidth, int physicalHeight)
+        {
+            MonitorLayout.ToPhysical(TwoScales(), new RectangleF(x, y, width, height)).ShouldBe(new Rectangle(left, top, physicalWidth, physicalHeight));
+        }
+
+        // 333 logical pixels are 416.25 physical ones.
+        [Fact]
+        public void At_125_percent_windows_side_by_side_still_meet()
+        {
+            List<SharedMonitor> monitors = MonitorLayout.Build(
+                [Stream(41, new Rectangle(0, 0, 1536, 864))],
+                [new Size(1920, 1080)],
+                []);
+
+            Rectangle left = MonitorLayout.ToPhysical(monitors, new RectangleF(0, 0, 333, 864));
+            Rectangle right = MonitorLayout.ToPhysical(monitors, new RectangleF(333, 0, 1203, 864));
+
+            left.Right.ShouldBe(right.Left);
+            right.Right.ShouldBe(1920);
+            left.Height.ShouldBe(1080);
+        }
+
+        [Theory]
+        [InlineData(1000, 400, 500, 200)]
+        [InlineData(2600, 10, 1320, 10)]
+        [InlineData(-100, 40, -50, 20)]
+        public void A_point_goes_back_to_where_the_compositor_has_it(int x, int y, int logicalX, int logicalY)
+        {
+            MonitorLayout.ToLogical(TwoScales(), new Point(x, y)).ShouldBe(new PointF(logicalX, logicalY));
+        }
+
+        [Theory]
+        [InlineData(100, 800, 450)]
+        [InlineData(1300, 1600, 900)]
+        public void A_size_goes_back_by_the_monitor_the_window_is_on(int x, int logicalWidth, int logicalHeight)
+        {
+            MonitorLayout.ToLogical(TwoScales(), new Size(1600, 900), new RectangleF(x, 50, 600, 400)).ShouldBe(new SizeF(logicalWidth, logicalHeight));
+        }
+
 
         // ================================================================
         // Private methods
         // ================================================================
+
+        private static List<SharedMonitor> TwoScales()
+        {
+            return MonitorLayout.Build(
+                [Stream(41, new Rectangle(0, 0, 1280, 720)), Stream(42, new Rectangle(1280, 0, 1920, 1080))],
+                [new Size(2560, 1440), new Size(1920, 1080)],
+                []);
+        }
 
         private static ScreenCastStream Stream(uint nodeId, Rectangle logical)
         {

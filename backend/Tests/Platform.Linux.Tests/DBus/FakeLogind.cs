@@ -1,5 +1,3 @@
-using Core.Models.Business;
-using Platform.Linux.Shell;
 using Tmds.DBus.Protocol;
 
 namespace Platform.Linux.Tests.DBus
@@ -13,19 +11,21 @@ namespace Platform.Linux.Tests.DBus
         private const string DBUS_MANAGER = "org.freedesktop.login1.Manager";
         private const string SESSION_PATH = "/org/freedesktop/login1/session/auto";
 
-        private readonly string _busProcessId;
+        private readonly TestBus _bus;
         private readonly DBusConnection _connection;
         private readonly List<Inhibitor> _inhibitors = new List<Inhibitor>();
         private readonly TaskCompletionSource _asleep = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        private FakeLogind(string busAddress, string busProcessId)
+        private FakeLogind(TestBus bus)
         {
-            _busProcessId = busProcessId;
-            _connection = new DBusConnection(busAddress);
-            BusAddress = busAddress;
+            _bus = bus;
+            _connection = new DBusConnection(bus.Address);
         }
 
-        public string BusAddress { get; }
+        public string BusAddress
+        {
+            get { return _bus.Address; }
+        }
 
         /// <summary>Each call but a read, as its object and its method.</summary>
         public List<string> Asked { get; } = new List<string>();
@@ -66,13 +66,7 @@ namespace Platform.Linux.Tests.DBus
         /// <summary>Skips the test where no bus can be made for it, as on Windows.</summary>
         public static async Task<FakeLogind> StartAsync()
         {
-            Assert.SkipUnless(File.Exists("/usr/bin/dbus-daemon"), "Only where dbus-daemon is installed, as on Linux.");
-
-            // Into the background, saying its address and its process id on a line each.
-            ShellOutput bus = await new ShellService().ExecuteAsync("dbus-daemon --session --fork --print-address=1 --print-pid=1", string.Empty, CancellationToken.None);
-            string[] lines = bus.StandardOutput.Split('\n');
-
-            FakeLogind logind = new FakeLogind(lines[0], lines[1]);
+            FakeLogind logind = new FakeLogind(await TestBus.StartAsync());
             await logind._connection.ConnectAsync();
             logind._connection.AddMethodHandler(logind);
             await logind._connection.RequestNameAsync("org.freedesktop.login1", RequestNameOptions.None);
@@ -164,7 +158,7 @@ namespace Platform.Linux.Tests.DBus
         public async ValueTask DisposeAsync()
         {
             _connection.Dispose();
-            await new ShellService().ExecuteAsync($"kill {_busProcessId}", string.Empty, CancellationToken.None);
+            await _bus.DisposeAsync();
         }
 
 

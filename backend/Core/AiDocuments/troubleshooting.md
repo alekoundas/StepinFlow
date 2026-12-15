@@ -78,9 +78,9 @@ others - after downloading it in Settings. A step with no language reads with La
 ## A window step does not find its window
 
 A window step finds its window through the window area it names, so check that area on the Areas
-tab: the process name is the executable name without `.exe`, and the title pattern is matched with
-the mode chosen there — a title that changes as the app is used will not match `EQUALS`. Test the
-match from the area's form.
+tab: the process name is the program's own, with or without its `.exe` or `.x86_64`, so one name
+finds a game on Windows and on Linux, and the title pattern is matched with the mode chosen there —
+a title that changes as the app is used will not match `EQUALS`. Test the match from the area's form.
 
 Where several windows match, the frontmost one wins.
 

@@ -621,19 +621,10 @@ Expedition's 0.96 at contrast 0.90; the forever loop finds them on a later pass.
 game darkens them, and the colour check refuses them at contrast 0.56 to 0.60, so the flow does not
 click through it. The Firestone research screen was not among the screenshots.
 
-- [ ] **System Action on the virtual machines**, built 2026-12-15 (`PROJECT.md` §8, The step types,
-      and §2, Linux). On Fedora 45 KDE that day Lock and Sleep worked, the next step executed once
-      awake, and a second shutdown was refused and the first cancelled. Left, after what that day's
-      try made us fix: on both, a real Shut down in, also after a Sleep, and whether the desktop
-      says that it is coming, as Windows does; on Ubuntu 26.04 GNOME, desktop control coming back
-      after a Lock and after a Sleep, and a shutdown held back by the terminal naming it; on Fedora,
-      desktop control coming back after Switch User. On a Windows PC: that Sleep is done only once
-      the PC is awake (*unchecked*).
-- [ ] **GNOME's screen going blank ends desktop control**, as a lock does, so a flow that only
-      watches for longer than the blank delay, 5 minutes unless the person changed it, stops at its
-      next screenshot. Its own clicks and keys count as activity, by mutter's source (*unchecked*).
-      An execution could ask the desktop not to go idle while it lasts, through the portal's
-      Inhibit; whether KDE keeps the session while the screen is off is *unchecked*.
+- [ ] **What is left to try of KDE's windows**, built and working on Fedora 45 KDE (2026-12-15,
+      `PROJECT.md` §2, Linux): a resize of a full-screen window; Move and Close Window on an X11
+      program, which `env QT_QPA_PLATFORM=xcb kwrite` makes of KWrite (*unchecked*); and Close
+      Window on a program that asks whether to save, which has to fail as still open.
 - [ ] **Input monitoring on SteamOS**: whether it has pkexec and setfacl (*unchecked*), as Fedora 45
       KDE and Ubuntu 26.04 GNOME have. Both permissions are built and tried on those two
       (2026-12-15).
@@ -665,8 +656,6 @@ click through it. The Firestone research screen was not among the screenshots.
       named by their connector, `DP-1`, so a flow made on Windows gets the error there, and the
       check waits for desktop control, before which no monitor is known. On Windows an undocked
       laptop's flow gets it too.
-- [ ] **The desktop picks the window adapter** once at startup: `XDG_CURRENT_DESKTOP` gives KWin's
-      or GNOME's.
 - [ ] **Desktop control on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
       answer across a reboot, and KDE Plasma 6.8 across a restart of StepinFlow (2026-12-13). From
       which GNOME version this holds is not confirmed, so 46 may ask at every start.
@@ -679,17 +668,14 @@ click through it. The Firestone research screen was not among the screenshots.
       or `setLayout` on KDE's `org.kde.keyboard` - types, and switches back. A character no
       configured layout has, an emoji say, fails the step and names it. KDE's stuck Shift is in
       `TODO.md`.
-- [ ] **Windows through the compositor.** KDE: a KWin script loaded over D-Bus that calls back,
-      nothing to install; kdotool's `windowmove` broke on Plasma 6.6, so KWin 6's names are pinned
-      and each release is tried. GNOME: a Shell extension of our own - list, activate, move and
+- [ ] **Windows on GNOME**, through a Shell extension of our own - list, activate, move and
       resize, close, the pointer, the keyboard layout - over D-Bus, on long-stable Meta calls,
       shipped in the deb and rpm; the first enable takes a sign-out, as GNOME on Wayland cannot
       reload its shell. It is also on extensions.gnome.org, which the AppImage needs: StepinFlow
       asks GNOME Shell to install it (`InstallRemoteExtension`), and GNOME asks in its own dialog
       and loads it at once, with no sign-out (*spike*). Each new version can wait days for GNOME's
-      review. Both list X11 and native windows together, with each one's frame and inside, so
-      Resize Window's inside needs no title bar arithmetic (*unchecked*). `WindowHandle` holds
-      GNOME's ids but not KWin's UUIDs, so `Platform.Linux` keeps a table.
+      review. It lists X11 and native windows together, with each one's frame and inside
+      (*unchecked*), as KWin does for KDE's (`PROJECT.md` §2, Linux).
 - [ ] **A browser's tabs by AT-SPI**, moved here from 16.3 on 2026-12-10: the browser version's
       first two steps need its tab, a Launch that finds it or opens it and a Wait For Still Image
       inside it. Over D-Bus, after `org.a11y.Status.IsEnabled` so that Firefox and Chromium publish
@@ -699,28 +685,16 @@ click through it. The Firestone research screen was not among the screenshots.
       (*spike*). The switch is the whole desktop's and some applications read it only as they
       start, so a browser may need starting again after the first time, and browsers are a little
       slower while it is on (*unchecked*).
-- [ ] **The same game under other names.** A process is named by its executable, and Unity's Linux
-      executable ends in `.x86_64` by default: Firestone's is `Firestone.x86_64`, checked on
-      2026-12-10. Matching drops a known ending, `.exe` or `.x86_64`, and falls back on the title
-      and the window's class: `WM_CLASS`, or a native window's app id, which both compositors
-      report (*unchecked*). `/proc/<pid>/comm` is cut at 15 characters, Firestone's to
-      `Firestone.x86_6`, so a name that long is read from the first argument in `cmdline`: Steam's
-      wrappers around a game, the Steam Linux Runtime's container included, carry its path in their
-      later ones. Steam puts `SteamAppId` in a game's environment (*unchecked*).
-- [ ] **Processes and launching.** Kill a process kills whatever the step names, with no list of
-      programs it refuses (decided 2026-12-09). Launch offers the installed applications from
-      their desktop files - the system's, `~/.local`'s, Flatpak's and Snap's exports - and starts
-      the `Exec` line by the Desktop Entry spec, which brings Flatpak and Snap along. Picking an
-      open app under Application or Browser fills Started by from its desktop file too, not from
-      the process's program, which for a Snap sits in a folder named by its revision (*unchecked*).
+- [ ] **Launching from desktop files.** Launch offers the installed applications from their
+      desktop files - the system's, `~/.local`'s, Flatpak's and Snap's exports - and starts the
+      `Exec` line by the Desktop Entry spec, which brings Flatpak and Snap along. Picking an open
+      app under Application or Browser fills Started by from its desktop file too, not from the
+      process's program, which for a Snap sits in a folder named by its revision (*unchecked*).
       That is how a flow made on Windows gets fixed: its Started by is a Windows path, which
       validation reports (`LAUNCH_PROGRAM_NOT_FOUND`). Steam's library is found by folder name
-      already; add Flatpak Steam's root, `~/.var/app/com.valvesoftware.Steam`.
-- [ ] **Keep-awake**, missing on every system, since a locked screen stops capture everywhere:
-      `powerSaveBlocker.start("prevent-display-sleep")` while a flow executes covers all three.
-- [ ] **Commands without a shell**, built for Windows on 2026-12-10 (`PROJECT.md` §8, The step
-      types). On Linux `ProcessService.IsRunning` sees no program running and `KillAll` throws: they
-      come with the process adapter here. Check internet, .NET's `Ping`, worked in WSL.
+      already; add Flatpak Steam's root, `~/.var/app/com.valvesoftware.Steam`. Steam puts
+      `SteamAppId` in a game's environment (*unchecked*), for a game that neither its process nor
+      its window's class names.
 - [ ] **Template images under fractional scaling.** At 125% or 150% the compositor enlarges an
       XWayland window, so the portal's screenshots of it are soft, StepinFlow's own included, while
       native Wayland windows stay sharp. Template images made on the same PC match, blurred alike;
@@ -729,6 +703,11 @@ click through it. The Firestone research screen was not among the screenshots.
       GNOME's `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried
       first. KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476),
       which a Shape and colour check would refuse.
+- [ ] **The data folder where `~/.local/share` is missing.** .NET gives an empty path for a folder
+      that is not there, so the database and the rest go into a `StepinFlow` folder wherever the app
+      was started from, and a start from elsewhere begins empty. Seen 2026-12-15, starting the
+      packed backend with a bare home folder. `PathHelper` has to ask for the folder to be made
+      (`SpecialFolderOption.Create`).
 - [ ] **Words in the UI.** The preload says the platform once, and a small map per platform gives
       Super, Win or Cmd; `/usr/bin/app` where Windows shows `C:\Program Files\...`; and bash where
       Windows says PowerShell.
@@ -760,7 +739,8 @@ click through it. The Firestone research screen was not among the screenshots.
       installed desktop files, so it needs a way round that (*spike*). It has to start on a plain
       Ubuntu 24.04, which lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam
       Deck's `deck` user has no password until one is set, which input monitoring asks for. It
-      carries libgomp, which a minimal Ubuntu lacks.
+      carries libgomp, which a minimal Ubuntu lacks. An AppImage sets `LD_LIBRARY_PATH` for itself,
+      which the programs a flow launches would inherit (*unchecked*).
 - [ ] **The sandbox on Ubuntu 24.04 and later.** AppArmor refuses the unprivileged user namespaces
       Electron's sandbox needs. The deb installs a profile allowing `userns`, as Ubuntu ships for VS
       Code, Slack and Signal; the AppImage starts with `--no-sandbox`, said in its notes.

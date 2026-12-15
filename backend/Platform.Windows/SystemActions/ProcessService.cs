@@ -1,5 +1,6 @@
 using System.Diagnostics;
 
+using Core.Helpers;
 using Core.Ports;
 using Microsoft.Win32;
 
@@ -41,7 +42,7 @@ namespace Platform.Windows.SystemActions
 
         public bool IsRunning(string name)
         {
-            Process[] processes = Process.GetProcessesByName(ProgramName(name));
+            Process[] processes = ProcessesOf(name);
 
             foreach (Process process in processes)
                 process.Dispose();
@@ -52,7 +53,7 @@ namespace Platform.Windows.SystemActions
         // As taskkill /F did: every process of the name, and none of what they started.
         public string? KillAll(string name)
         {
-            Process[] processes = Process.GetProcessesByName(ProgramName(name));
+            Process[] processes = ProcessesOf(name);
             int refused = 0;
             string reason = string.Empty;
 
@@ -154,15 +155,14 @@ namespace Platform.Windows.SystemActions
         // Private methods
         // ================================================================
 
-        // A process is named by its program without .exe, which a step may give either way.
-        private static string ProgramName(string name)
+        // .NET takes a blank name for every process there is, and a variable can come out blank.
+        private static Process[] ProcessesOf(string name)
         {
-            string trimmed = name.Trim();
+            string program = ProcessNameHelper.WithoutEnding(name);
+            if (program.Length == 0)
+                return [];
 
-            if (trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                return trimmed[..^4];
-
-            return trimmed;
+            return Process.GetProcessesByName(program);
         }
 
         // The person's own entries, then the machine's in both views, as a 32 bit installer writes

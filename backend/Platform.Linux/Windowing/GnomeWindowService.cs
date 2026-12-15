@@ -5,11 +5,12 @@ using System.Drawing;
 namespace Platform.Linux.Windowing
 {
     /// <summary>
-    /// Stands in until phase 16.1 asks the compositor: finds no window and refuses to change one.
+    /// Stands in until phase 16.1's extension for GNOME Shell: finds no window and refuses to change
+    /// one.
     /// </summary>
-    public sealed class WindowService : IWindowService
+    public sealed class GnomeWindowService : IWindowService
     {
-        private const string NOT_ON_LINUX_YET = "Focusing, moving, resizing and closing windows is not available on Linux yet.";
+        private const string NOT_ON_GNOME_YET = "Focusing, moving, resizing and closing windows is not available on GNOME yet.";
 
         public IReadOnlyList<WindowHandle> FindWindows(WindowQuery query)
         {
@@ -53,22 +54,22 @@ namespace Platform.Linux.Windowing
 
         public bool FocusWindow(WindowHandle handle)
         {
-            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
+            throw new PlatformNotSupportedException(NOT_ON_GNOME_YET);
         }
 
         public bool ResizeWindow(WindowHandle handle, int width, int height, bool ignoreWindowBorders)
         {
-            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
+            throw new PlatformNotSupportedException(NOT_ON_GNOME_YET);
         }
 
         public bool MoveWindow(WindowHandle handle, int x, int y)
         {
-            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
+            throw new PlatformNotSupportedException(NOT_ON_GNOME_YET);
         }
 
         public bool CloseWindow(WindowHandle handle)
         {
-            throw new PlatformNotSupportedException(NOT_ON_LINUX_YET);
+            throw new PlatformNotSupportedException(NOT_ON_GNOME_YET);
         }
 
         public bool IsWindowOpen(WindowHandle handle)

@@ -37,6 +37,26 @@ namespace Platform.Windows.Tests.SystemActions
             _processes.FindProgram("msedge").ShouldNotBeNull();
         }
 
+        [Fact]
+        public void A_program_is_running_under_its_name_with_or_without_its_ending()
+        {
+            string program = Path.GetFileName(Environment.ProcessPath!);
+
+            _processes.IsRunning(program).ShouldBeTrue();
+            _processes.IsRunning(Path.GetFileNameWithoutExtension(program)).ShouldBeTrue();
+            _processes.IsRunning("no-such-program.exe").ShouldBeFalse();
+        }
+
+        // .NET takes a blank name for every process there is, which a kill would then end.
+        [Theory]
+        [InlineData("")]
+        [InlineData(" ")]
+        [InlineData(".exe")]
+        public void A_blank_name_is_no_program(string name)
+        {
+            _processes.IsRunning(name).ShouldBeFalse();
+        }
+
         // A flow made on Linux names its programs as Linux does.
         [Theory]
         [InlineData("google-chrome")]

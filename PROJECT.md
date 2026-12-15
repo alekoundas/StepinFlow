@@ -70,7 +70,7 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 | `DataAccess` | `net10.0` | `AppDbContext`, configurations, migrations | Core |
 | `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV for matching and encoding, the global hook | Core |
 | `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, WinRT, GDI+, and simulated input through SharpHook | Core |
-| `Platform.Linux` | `net10.0` | What touches the machine the Linux way: screenshots and input through the desktop's portals, and a C library for PipeWire and Wayland; stand-ins for the rest until phase 16 writes it | Core |
+| `Platform.Linux` | `net10.0` | What touches the machine the Linux way: screenshots and input through the desktop's portals, programs through `/proc`, KDE's windows through KWin, and a C library for PipeWire and Wayland; stand-ins for the rest until phase 16 writes it | Core |
 | `Business` | `net10.0` | The features: execution, search, the flow script, validation, AI | Core, DataAccess |
 | `Transport` | `net10.0` | The IPC pipes, the dispatcher and one handler per action | Business |
 | `App` | `net10.0-windows` and `net10.0` | Host, DI, composition root | all, each platform project in its own framework |
@@ -144,15 +144,15 @@ Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
 
 On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`. Its screenshots, monitors,
-cursor and input are real, through one session with the desktop, and so is its
-`SystemActionService`, through logind (Linux, below); Windows' desktop access adapter always answers
-granted, as there is nothing to ask for. Until the rest of phase 16 writes them, the other Linux
-adapters stand in: a question gets an empty answer - no windows, nothing under a point - and an
-action throws `PlatformNotSupportedException`, saying it is not available on Linux yet: focusing,
-moving, resizing and closing a window, capturing one, starting and ending programs, and choosing a
-browser tab. The global hook runs while input monitoring is on (Linux, below). Its `ShellService` is
-real: a Custom command goes to bash. So is `ProcessService.FindProgram`, which looks a program up on
-the PATH for validation. PNG and JPEG work there too, since encoding is `Platform.Shared`'s (below).
+cursor and input are real, through one session with the desktop, and so are locking, sleeping and
+shutting down, programs, and KDE's windows (Linux, below). `App` picks the window adapter once, by
+`XDG_CURRENT_DESKTOP`: `KWinWindowService`, or on GNOME `GnomeWindowService`. Until the rest of
+phase 16 writes them, that one and the browser tabs' adapter stand in: a question gets an empty
+answer - no windows, nothing under a point - and an action throws `PlatformNotSupportedException`,
+saying it is not available there yet. The global hook runs while input monitoring is on (Linux,
+below). A Custom command goes to bash (`ShellService`). PNG and JPEG work there too, since encoding
+is `Platform.Shared`'s (below). Windows' desktop access adapter always answers granted, as there is
+nothing to ask for.
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -171,7 +171,7 @@ Falsifiable form: *would removing it let the project drop `-windows` or a `.runt
 A window handle crosses the port as `WindowHandle`, a `readonly record struct` over an `nint`. It
 is the opaque pointer of C, with the compiler enforcing what the comment used to ask for: nothing
 outside the adapter can interpret one, a monitor handle cannot be passed where a window is wanted,
-and the Linux XID - 32 bits rather than a pointer - has one place to live instead of every call
+and KDE's UUID, which has no room in one, has one place to become a number instead of every call
 site.
 
 ```
@@ -311,16 +311,16 @@ with Windows, and before the split it could not be tested without Chrome actuall
 
 ```
 Core/Ports/IWindowService                 FindWindows, GetWindowBounds, Focus, Move, Resize, Close
-Core/Helpers/WindowMatcherHelper          Matches(title, processName, WindowQuery) — pure
+Core/Helpers/WindowNameMatchHelper        Matches(title, processName, WindowQuery) — pure
 Platform.Windows/Windowing/WindowService  the P/Invoke, and only that
 ```
 
-`WindowMatcherHelper` sits in `Core` rather than `Business` because it is part of what the port
+`WindowNameMatchHelper` sits in `Core` rather than `Business` because it is part of what the port
 promises. `IWindowService.FindWindows(WindowQuery)` is declared in `Core`, so what makes a window
 match a query is the port's contract and not one adapter's opinion — otherwise `CONTAINS` could end
-up case-sensitive on one platform and not on another. Its only caller today is the Windows adapter,
-which is the usual argument for moving a helper to its consumer; it does not apply to something a
-second adapter would have to reimplement identically.
+up case-sensitive on one platform and not on another. At first its only caller was the Windows
+adapter, which is the usual argument for moving a helper to its consumer; KDE's adapter is the
+second, and matches by the same rule without a copy of it.
 
 Keeping it above the adapter is also what makes it testable with nothing open, including the case
 this codebase documents as the reason process name exists at all: `CONTAINS "Notepad"` does match
@@ -337,10 +337,11 @@ port. Only the things `Business` calls get an interface.
 
 Linux is for Wayland alone, and under way: `PLAN.md` phase 16. Since phase 16.0 the app builds and
 starts there, tried on Ubuntu 24.04 and Fedora 45, with bash for a command's shell. Since 16.1's
-first part its screenshots and input are real on GNOME and KDE, tried on GNOME 50 and KDE Plasma
-6.8, and the rest still stands in (Ports and adapters, above). The desktops most people have
-dropped X11: GNOME 50 removed its X11 session in March 2026, and Plasma 6.8 is Wayland-only.
-XWayland stays, so X11 programs keep working inside a Wayland session.
+first parts its screenshots, input, programs and system actions are real on GNOME and KDE, and its
+windows on KDE, tried on GNOME 50 and KDE Plasma 6.8 (2026-12-15); the rest stands in (Ports and
+adapters, above). The desktops most people have dropped X11: GNOME 50 removed its X11 session in
+March 2026, and Plasma 6.8 is Wayland-only. XWayland stays, so X11 programs keep working inside a
+Wayland session.
 
 Under **Wayland** a client cannot list or control another client's windows; that is the security
 model, not a missing feature. Each need has its own way, or none:
@@ -414,7 +415,11 @@ screen locked or idle, which the desktop tells logind, or another account in fro
 seconds, as GNOME says it a moment after the session ended. If they left, the card and the steps say
 that the desktop lets no program see the screen meanwhile, and desktop control is requested again
 within a second of their return, the restore token answering for the dialog. If not, they stopped it
-themselves, and it stays off until they request it.
+themselves, and it stays off until they request it. Tried on both desktops.
+
+**An execution does not keep the screen awake**, on any system (decided 2026-12-15). So on GNOME a
+flow that only watches for longer than the blank delay, 5 minutes unless changed, stops at its next
+screenshot. Its own clicks and keys count as activity, by mutter's source.
 
 **Input monitoring is a udev rule**, the second permission. No portal lets one application hear
 another's input, so the hook reads the input devices, which only root may open. Request shows
@@ -486,7 +491,8 @@ for it. logind answers Sleep before the PC sleeps, so StepinFlow waits for its `
 signal to say true, then false. A second shutdown would replace the first without a word, so
 StepinFlow looks first and refuses, a scheduled restart included, as Windows does. It goes by the
 time in `ScheduledShutdown`, as a sleep leaves its own name there with the time 0. A sleep also
-drops a shutdown that was scheduled.
+drops a shutdown that was scheduled. All four actions work on GNOME 50 and KDE Plasma 6.8, a
+shutdown after a sleep included (2026-12-15).
 
 **A program can hold back a sleep or a shutdown**, through a lock it takes at logind. Only an admin
 password gets past one, so the step fails and names the program with its reason. GNOME's session
@@ -494,6 +500,44 @@ manager takes one lock for every program that asked it, in its own name, so `DBu
 it which did. Ubuntu's terminal asks while something is running in it, by its source. On Windows a
 shutdown with a delay closes programs by force instead. The tests talk to stand-ins for logind and
 the session manager on a private bus, never to the real ones.
+
+**Windows on KDE go through a script in KWin**, its window manager. The first time a window is asked
+about, `KWinScript` has KWin load `kwin-windows.js` over the session bus, where it stays until
+StepinFlow closes, so nothing is installed. No program can call a script in KWin, so the script
+calls StepinFlow, which holds that call until there is something to do: the request is the call's
+answer, and the script's next call says what came of it. KWin gives up on a call after 25 seconds
+and tells the script nothing, so one with nothing to do is answered after 20, and a script that has
+heard nothing for 30, as after a crash, has KWin take it out. Each loading has a connection of its
+own, so what a lost script still says reaches nobody. A KWin that does not answer within 5 seconds
+ends an execution with that as the reason, and the next request loads the script again. Scripts see
+what KWin's version gives them, and kdotool's `windowmove` broke on Plasma 6.6, so each release
+needs trying: 6.8 has been, on native windows and on Firestone's X11 one (2026-12-15). What 6.0 to
+6.2 lack has a way round it in the script. The tests have Node execute the real script on made-up
+windows, behind a stand-in for KWin on a private bus.
+
+**A window is found by its process's name, or else by its class** - X11's `WM_CLASS`, a native
+window's application id - which is what is left when the process is another account's or inside a
+Flatpak (*unchecked*). Its title never stands in for its program: a file manager showing a folder
+named Firestone has the game's name in its own. KWin places windows in logical units, so
+`MonitorLayout` turns them into physical pixels by the monitor showing most of the window. That
+takes desktop control, which shares the monitors; finding, focusing and closing a window do not.
+Before it is moved or resized a window is taken out of the taskbar, full screen, maximised and its
+tile, where its size is not its own, and StepinFlow waits until it is back where it was. A native
+window has its new size only once its program has drawn itself, so a resize waits up to half a
+second for it, then sets it once more around the title bar and borders the window has by then.
+
+**A process is named by its program, without `.exe` or `.x86_64`** (`ProcessNameHelper`), on every
+system and on both sides of a comparison: Unity ends its Linux programs in `.x86_64`, and a flow
+that says Firestone finds it on both. `ProcessTable` reads the names from `/proc`. The kernel cuts
+one at 15 bytes, Firestone's to `Firestone.x86_6`, so a name that long is read from the command
+line: the first argument whose file begins with it, as Steam's wrappers around a game carry its path
+in their own later ones.
+
+**Launch hands a link, a folder or a document to `xdg-open`**, which the desktop opens it with, and
+starts a program in a session of its own, so that it outlives StepinFlow, as on Windows. A file is
+a program when it begins as one, with ELF's mark or `#!`: on a drive of Windows' every file may
+execute, and a shell would take a text file for a script. Steam's link starts Firestone on KDE, and
+a folder and a web address open on GNOME (2026-12-15).
 
 **One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
 every window its input, XWayland's included, so an X11 program's window is on the portal's
@@ -1997,7 +2041,9 @@ Windows and bash on Linux, so a step names no shell, and `CommandsThroughPowerSh
 saved cmd command to cmd as `cmd /c '<command>'`. Every other mode is done by StepinFlow itself -
 `IProcessService.IsRunning` and `KillAll`, and .NET's `Ping` - and exits 0 when it did what it says
 and 1 when not, so the step's success codes, result source and pattern read it as they read a
-command. Read clipboard and Write clipboard went the same day, their steps turned into the
+command. Kill a process refuses no program by its name (decided 2026-12-09), but a name that comes
+out blank, its `{{variable}}` being empty, is no program: .NET takes one for every process there is.
+Read clipboard and Write clipboard went the same day, their steps turned into the
 `Get-Clipboard` and `Set-Clipboard` commands they executed: copying and pasting is a keyboard step's
 job.
 
@@ -2092,13 +2138,13 @@ let go of its profile lock and remove its own temp files, and `IsWindowOpen` - `
 "save changes?" box, unless `FlowStep.IsCloseForced` (`WindowCloseForced`, a column defaulting to
 false): then `IProcessService.Kill` ends the window's own process and its tree, found by
 `GetProcessId` before the close, never every process of the name the way `Shell KILL_PROCESS`
-(`IProcessService.KillAll`) does; Explorer and `ApplicationFrameHost`, which own other programs' windows, are
-left alone. A `BROWSER_TAB` closes only its tab: the browser is focused with the tab in front, and
-only once `FocusWindow` says it is in front is Ctrl+W pressed, since it goes to whatever is; the tab
-is gone when the window is or its tab count drops. A tab is never forced - its process is the whole
-browser - and `then force` on one is `CLOSE_FORCED_ON_TAB`. Windows only: macOS closes through
-Accessibility's close button and wants Cmd+W for a tab, and Linux has `WM_DELETE_WINDOW` under X11
-and no general way under Wayland.
+(`IProcessService.KillAll`) does; Explorer and `ApplicationFrameHost`, which own other programs'
+windows, are left alone, as are Plasma's shell, KWin and GNOME Shell on Linux. A `BROWSER_TAB`
+closes only its tab: the browser is focused with the tab in front, and only once `FocusWindow` says
+it is in front is Ctrl+W pressed, since it goes to whatever is; the tab is gone when the window is
+or its tab count drops. A tab is never forced - its process is the whole browser - and `then force`
+on one is `CLOSE_FORCED_ON_TAB`. On KDE KWin closes the window, the same way, and GNOME waits for
+phase 16.1's extension. macOS closes through Accessibility's close button and wants Cmd+W for a tab.
 
 **A disabled step is skipped**, since 2026-11-04: `FlowStep.IsDisabled` (`StepIsDisabled`, a column
 defaulting to false), and `Disabled` ahead of the step's line in the script, `Disabled Wait  800ms`,
@@ -3622,21 +3668,22 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-1972 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2080 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and six more that need a live desktop, left out unless asked for. Some in
-`Platform.Linux.Tests` skip where they cannot hold: four look programs up on Linux, twenty-two start
-a D-Bus bus of their own, three need a GNOME or KDE session on Wayland, and others a machine without
-one, so Windows skips twenty-nine.
+`Platform.Linux.Tests` skip where they cannot hold: fourteen find, start and end programs on Linux,
+seventy-two start a D-Bus bus of their own, three need a GNOME or KDE session on Wayland, and others
+a machine without one, so Windows skips eighty-nine. Those of KDE's windows also need Node and
+`dbus-send`.
 
 | project | tests | what it holds |
 | --- | --- | --- |
-| `Core.Tests` | 250 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, command lines - the key names and the recording gestures |
+| `Core.Tests` | 267 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures |
 | `Business.Tests` | 1314 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
 | `Transport.Tests` | 85 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
-| `Platform.Windows.Tests` | 8 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 110 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone |
+| `Platform.Windows.Tests` | 12 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
+| `Platform.Linux.Tests` | 197 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener; KDE's windows through the real script, which Node executes on made-up windows behind a stand-in for KWin - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a KWin that is missing, refuses the script, does not answer or comes back; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone |
 | `Platform.Shared.Tests` | 84 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
@@ -3772,7 +3819,7 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 1972 backend tests. Windows only so far: Linux, on Wayland, is under way
+with OpenAI on top. 2080 backend tests. Windows only so far: Linux, on Wayland, is under way
 (`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.

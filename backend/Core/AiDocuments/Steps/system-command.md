@@ -15,8 +15,8 @@ Rather than typing a command, pick a preset and fill in its one parameter:
 
 | Preset | Parameter |
 |---|---|
-| `KILL_PROCESS` | Process name, with or without `.exe` |
-| `IS_PROCESS_RUNNING` | Process name, with or without `.exe` |
+| `KILL_PROCESS` | Process name, with or without its ending, `.exe` or `.x86_64` |
+| `IS_PROCESS_RUNNING` | Process name, with or without its ending, `.exe` or `.x86_64` |
 | `CHECK_INTERNET` | Host to reach |
 | `CUSTOM` | The whole command |
 

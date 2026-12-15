@@ -13,14 +13,14 @@ namespace Platform.Linux.Screen
     /// </summary>
     public sealed class ScreenshotService : IScreenshotService
     {
-        private const string NO_WINDOWS_YET = "Capturing a window is not available on Linux yet: it comes with the window adapters.";
-
         private readonly RemoteDesktopSession _session;
+        private readonly IWindowService _windowService;
         private readonly IImageCodecService _imageCodecService;
 
-        public ScreenshotService(RemoteDesktopSession session, IImageCodecService imageCodecService)
+        public ScreenshotService(RemoteDesktopSession session, IWindowService windowService, IImageCodecService imageCodecService)
         {
             _session = session;
+            _windowService = windowService;
             _imageCodecService = imageCodecService;
         }
 
@@ -48,9 +48,20 @@ namespace Platform.Linux.Screen
             return _imageCodecService.Encode(_session.Streams().Capture(bounds), screenshotFormat, jpegQuality);
         }
 
+        // Cut out of the screen, so with whatever covers the window. Empty when no title matches.
         public byte[] CaptureAppWindow(string appWindowName, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
         {
-            throw new PlatformNotSupportedException(NO_WINDOWS_YET);
+            WindowHandle window = _windowService.FindWindow(new WindowQuery
+            {
+                TitlePattern = appWindowName,
+                TitleMatchMode = TitleMatchModeEnum.CONTAINS,
+            });
+
+            Rectangle bounds = _windowService.GetWindowBounds(window, ignoreWindowBorders: false);
+            if (bounds.IsEmpty)
+                return [];
+
+            return _imageCodecService.Encode(_session.Streams().Capture(bounds), screenshotFormat, jpegQuality);
         }
 
         // Empty when no shared monitor has the name, as on Windows.
