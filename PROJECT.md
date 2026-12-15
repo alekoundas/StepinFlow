@@ -397,13 +397,16 @@ lacks types nothing (`PLAN.md` 16.1), and on KDE an input method can leave Shift
 The presses go one at a time, each waiting for the portal's answer: the portal takes each call on a
 thread of its own, so a press sent before the one ahead was answered could overtake it, which
 scrambled typed text on KDE. A press unanswered after 5 seconds ends the session, as does a broken
-connection. The dialog lets the person untick the keyboard or the mouse, and a press for one left
-out fails and names it.
+connection. The dialog lets the person leave out the keyboard or the mouse, GNOME's with one switch
+for both, Allow Remote Interaction. An answer without both counts as refused, and is not kept, as
+it would come back at every start without the dialog; Home's card says what to allow.
 
 **Losing the session.** Both desktops show while the screen is shared, and the person can stop it
 there. The session's `Closed` signal ends it: the next screenshot or press fails with the reason,
-desktop control shows Off on Home's card, and the banner comes back. A session that ended took its
-held keys with it, so the keys an execution leaves held are let go only while it is open.
+desktop control shows Off on Home's card, and the banner comes back. KDE closes it too when another
+account takes the screen, as with Switch User, though not when the screen locks (2026-12-15), and it
+stays off until requested again. A session that ended took its held keys with it, so the keys an
+execution leaves held are let go only while it is open.
 
 **Input monitoring is a udev rule**, the second permission. No portal lets one application hear
 another's input, so the hook reads the input devices, which only root may open. Request shows
@@ -422,8 +425,10 @@ an account in the `input` group, the card says so. pkexec ends with 126 when its
 and 127 when the password is refused or no dialog could be shown, and the card says which. Under
 Linux's no-new-privileges flag pkexec cannot become root at all, so StepinFlow looks for the flag
 first and the card asks for a start from a terminal or the app menu: a process passes the flag to
-everything it starts, and Electron's own relaunch sets it (below). Whether the grant applies
-without a sign-out is open (`PLAN.md` 16.1).
+everything it starts, and Electron's own relaunch sets it (below). The grant applies without a
+sign-out, on Fedora 45 KDE and Ubuntu 26.04 GNOME (2026-12-15). On Fedora, Stop also held through
+Switch User: the tag stays among a device's `TAGS` but leaves its `CURRENT_TAGS`, and logind kept
+the devices closed when the screen came back.
 
 **The hook runs while input monitoring is on**, the same hook as on Windows: the overlay, Pick a
 point, F3 in Add a template, the key captures, Record and the hotkeys listen through it, and none

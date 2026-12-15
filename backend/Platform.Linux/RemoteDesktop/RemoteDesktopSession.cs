@@ -176,35 +176,35 @@ namespace Platform.Linux.RemoteDesktop
         /// </summary>
         public void MovePointer(SharedMonitor monitor, PointF onStream)
         {
-            Session session = Opened(DBusRemoteDesktop.DEVICE_POINTER, "mouse");
+            Session session = Opened();
             Queued(session, () => DBusRemoteDesktop.MovePointerAsync(session.Connection, session.Handle, monitor.NodeId, onStream));
         }
 
         /// <summary>Presses or lets go of a mouse button, by its evdev code.</summary>
         public void PressButton(int button, bool isDown)
         {
-            Session session = Opened(DBusRemoteDesktop.DEVICE_POINTER, "mouse");
+            Session session = Opened();
             Queued(session, () => DBusRemoteDesktop.PressButtonAsync(session.Connection, session.Handle, button, isDown));
         }
 
         /// <summary>Turns the wheel whole steps: positive is down or right.</summary>
         public void Scroll(bool isHorizontal, int steps)
         {
-            Session session = Opened(DBusRemoteDesktop.DEVICE_POINTER, "mouse");
+            Session session = Opened();
             Queued(session, () => DBusRemoteDesktop.ScrollAsync(session.Connection, session.Handle, isHorizontal, steps));
         }
 
         /// <summary>Presses or lets go of a key by its evdev code, the key's place whatever the layout.</summary>
         public void PressKey(int keycode, bool isDown)
         {
-            Session session = Opened(DBusRemoteDesktop.DEVICE_KEYBOARD, "keyboard");
+            Session session = Opened();
             Queued(session, () => DBusRemoteDesktop.PressKeyAsync(session.Connection, session.Handle, keycode, isDown));
         }
 
         /// <summary>Presses or lets go of whatever key types a keysym on the active layout.</summary>
         public void PressKeysym(int keysym, bool isDown)
         {
-            Session session = Opened(DBusRemoteDesktop.DEVICE_KEYBOARD, "keyboard");
+            Session session = Opened();
             Queued(session, () => DBusRemoteDesktop.PressKeysymAsync(session.Connection, session.Handle, keysym, isDown));
         }
 
@@ -271,12 +271,24 @@ namespace Platform.Linux.RemoteDesktop
             }
 
             string newRestoreToken = DBusReplies.ReadText(started, "restore_token");
-            DesktopPermissionToken.Save(newRestoreToken);
-            session.Devices = DBusReplies.ReadUInt32(started, "devices");
+            uint devices = DBusReplies.ReadUInt32(started, "devices");
 
             Console.Error.WriteLine($"[RemoteDesktop] Start answered in {_timeProvider.GetElapsedTime(askedAt).TotalMilliseconds:0} ms, the dialog included if it showed. "
-                + $"Restore token used: {restoreToken.Length > 0}, a new one given: {newRestoreToken.Length > 0}. Devices {session.Devices}, cursor mode {cursorMode}.");
+                + $"Restore token used: {restoreToken.Length > 0}, a new one given: {newRestoreToken.Length > 0}. Devices {devices}, cursor mode {cursorMode}.");
 
+            // Refused without both, as no flow could click or type, and not kept, as it would come
+            // back at every start without the dialog that can change it.
+            string missing = LinuxDesktop.MissingInputReason(
+                (devices & DBusRemoteDesktop.DEVICE_KEYBOARD) != 0,
+                (devices & DBusRemoteDesktop.DEVICE_POINTER) != 0,
+                LinuxDesktop.IsGnome());
+            if (missing.Length > 0)
+            {
+                DesktopPermissionToken.Save(string.Empty);
+                throw new InvalidOperationException(missing);
+            }
+
+            DesktopPermissionToken.Save(newRestoreToken);
             return DBusReplies.ReadStreams(started);
         }
 
@@ -331,17 +343,6 @@ namespace Platform.Linux.RemoteDesktop
             }
 
             throw new InvalidOperationException(WhyNotOpen());
-        }
-
-        // The open session, if the person allowed the device as well: the dialog lets them untick
-        // the keyboard or the mouse.
-        private Session Opened(uint device, string named)
-        {
-            Session session = Opened();
-            if ((session.Devices & device) == 0)
-                throw new InvalidOperationException("The desktop did not let StepinFlow use the " + named + ".");
-
-            return session;
         }
 
         // A session that ended takes no more presses.
@@ -445,7 +446,6 @@ namespace Platform.Linux.RemoteDesktop
             public required DBusConnection Connection { get; init; }
             public required Action<string> OnEnded { get; init; }
             public string Handle { get; set; } = string.Empty;
-            public uint Devices { get; set; }
             public ScreenCastStreams? Streams { get; set; }
             public IDisposable? ClosedWatch { get; set; }
             public bool IsEnded { get; set; }

@@ -50,6 +50,29 @@ namespace Platform.Linux.RemoteDesktop
             return IsGnome(Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP"));
         }
 
+        /// <summary>
+        /// Why the desktop's answer to desktop control is not enough, in a sentence for the person:
+        /// what it left out and how to allow it. Empty when it gave both the keyboard and the mouse.
+        /// </summary>
+        public static string MissingInputReason(bool hasKeyboard, bool hasMouse, bool isGnome)
+        {
+            if (hasKeyboard && hasMouse)
+                return string.Empty;
+
+            string missing = "keyboard and mouse";
+            if (hasKeyboard)
+                missing = "mouse";
+            else if (hasMouse)
+                missing = "keyboard";
+
+            // GNOME's dialog has one switch for both.
+            string how = "allow the " + missing;
+            if (isGnome)
+                how = "turn on Allow Remote Interaction";
+
+            return "The desktop let StepinFlow see the screen but not use the " + missing + ". Press Request, and " + how + " in the dialog.";
+        }
+
 
         // ================================================================
         // Private methods

@@ -47,5 +47,34 @@ namespace Platform.Linux.Tests.RemoteDesktop
         {
             LinuxDesktop.IsGnome(currentDesktop).ShouldBe(isGnome);
         }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void An_answer_with_the_keyboard_and_the_mouse_is_enough(bool isGnome)
+        {
+            LinuxDesktop.MissingInputReason(true, true, isGnome).ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void On_GNOME_an_answer_without_them_names_its_switch()
+        {
+            string why = LinuxDesktop.MissingInputReason(false, false, true);
+
+            why.ShouldContain("not use the keyboard and mouse");
+            why.ShouldContain("turn on Allow Remote Interaction");
+        }
+
+        [Theory]
+        [InlineData(true, false, "allow the mouse in the dialog")]
+        [InlineData(false, true, "allow the keyboard in the dialog")]
+        [InlineData(false, false, "allow the keyboard and mouse in the dialog")]
+        public void Elsewhere_it_names_what_was_left_out(bool hasKeyboard, bool hasMouse, string expected)
+        {
+            string why = LinuxDesktop.MissingInputReason(hasKeyboard, hasMouse, false);
+
+            why.ShouldContain(expected);
+            why.ShouldNotContain("Allow Remote Interaction");
+        }
     }
 }
