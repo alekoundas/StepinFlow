@@ -406,6 +406,8 @@ export const BackendApiService = {
     stopDesktop: () => call<boolean>("SystemPermission.stopDesktop"),
     requestInput: () => call<boolean>("SystemPermission.requestInput"),
     stopInput: () => call<boolean>("SystemPermission.stopInput"),
+    requestWindow: () => call<boolean>("SystemPermission.requestWindow"),
+    stopWindow: () => call<boolean>("SystemPermission.stopWindow"),
   },
 
   Ai: {

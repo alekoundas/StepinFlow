@@ -3,11 +3,16 @@ using Core.Models.Dtos;
 namespace Core.Ports
 {
     /// <summary>
-    /// The two permissions StepinFlow needs from the system. Desktop control: seeing the screen and
+    /// The permissions StepinFlow needs from the system. Desktop control: seeing the screen and
     /// pressing keys and buttons. Input monitoring: hearing the keyboard and mouse, for the hotkeys,
     /// picking on the screen and recording. Windows grants both to every program. Linux asks the
     /// person for each: desktop control in the desktop's own dialog, input monitoring with an admin
-    /// password. Every change is broadcast as SYSTEM_PERMISSION_CHANGED, with both.
+    /// password.
+    ///
+    /// Window control, finding and changing other programs' windows, is a third on GNOME alone, where
+    /// it takes an extension of StepinFlow's own. Only the steps that use a window need it.
+    ///
+    /// Every change is broadcast as SYSTEM_PERMISSION_CHANGED, with all of them.
     /// </summary>
     public interface ISystemPermissionService
     {
@@ -16,7 +21,7 @@ namespace Core.Ports
         /// <summary>
         /// Once, as the app starts: asks for desktop control, which the desktop answers at once where
         /// it remembers the person allowing it, and starts hearing the keyboard and mouse where input
-        /// monitoring is on already.
+        /// monitoring is on already. Window control is not asked for, only looked at.
         /// </summary>
         void StartAtLaunch();
 
@@ -40,5 +45,14 @@ namespace Core.Ports
 
         /// <summary>Starts the stop and returns: the desktop asks for the password again. False when it is not on.</summary>
         bool StopInput();
+
+        /// <summary>
+        /// Starts the request and returns: StepinFlow's extension is put in GNOME, which takes a sign-out
+        /// the first time. False when it is on, being requested, or not needed or available here.
+        /// </summary>
+        bool RequestWindow();
+
+        /// <summary>Starts the stop and returns: the extension is removed. False when there is none.</summary>
+        bool StopWindow();
     }
 }

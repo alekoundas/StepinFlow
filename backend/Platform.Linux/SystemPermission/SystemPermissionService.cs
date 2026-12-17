@@ -4,13 +4,15 @@ using Core.Ports;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.SystemPermission.Desktop;
 using Platform.Linux.SystemPermission.Input;
+using Platform.Linux.SystemPermission.Window;
 
 namespace Platform.Linux.SystemPermission
 {
     /// <summary>
-    /// Both permissions, each asked for its own way: desktop control in the desktop's dialog, input
-    /// monitoring with an admin password. Says both to Home's card and the banner after every change
-    /// of either. The hook runs while input monitoring is on.
+    /// The permissions, each asked for its own way: desktop control in the desktop's dialog, input
+    /// monitoring with an admin password, and on GNOME window control, with an extension. Says all of
+    /// them to Home's card and the banner after every change of one. The hook runs while input
+    /// monitoring is on.
     /// </summary>
     public sealed class SystemPermissionService : ISystemPermissionService, IDisposable
     {
@@ -18,11 +20,17 @@ namespace Platform.Linux.SystemPermission
         private readonly DesktopPermission _desktop;
         private readonly InputPermission _input;
 
+        // Null on KDE, whose window manager takes a script from any program.
+        private readonly WindowPermission? _window;
+
         public SystemPermissionService(RemoteDesktopSession session, IIpcBroadcastService broadcast, IInputRecordService inputRecordService, TimeProvider timeProvider)
         {
             _broadcast = broadcast;
             _desktop = new DesktopPermission(session, new PersonPresence(timeProvider), Broadcast);
             _input = new InputPermission(inputRecordService, Broadcast);
+
+            if (LinuxDesktop.IsGnome())
+                _window = new WindowPermission(timeProvider, Broadcast);
         }
 
 
@@ -36,7 +44,8 @@ namespace Platform.Linux.SystemPermission
             {
                 IsAsked = true,
                 Desktop = _desktop.GetStatus(),
-                Input = _input.GetStatus()
+                Input = _input.GetStatus(),
+                Window = _window?.GetStatus(),
             };
         }
 
@@ -45,6 +54,7 @@ namespace Platform.Linux.SystemPermission
             // The desktop answers at once where an earlier launch was granted it, and shows its dialog where not.
             _desktop.Request();
             _input.ListenIfGranted();
+            _window?.StartAtLaunch();
         }
 
         public bool RequestDesktop()
@@ -67,6 +77,16 @@ namespace Platform.Linux.SystemPermission
             return _input.Stop();
         }
 
+        public bool RequestWindow()
+        {
+            return _window != null && _window.Request();
+        }
+
+        public bool StopWindow()
+        {
+            return _window != null && _window.Stop();
+        }
+
 
         // ================================================================
         // Private methods
@@ -86,6 +106,7 @@ namespace Platform.Linux.SystemPermission
         {
             _desktop.StopWaitingForReturn();
             _input.StopListening();
+            _window?.Dispose();
         }
     }
 }

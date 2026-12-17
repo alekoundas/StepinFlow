@@ -351,6 +351,8 @@ namespace App
             builder.Services.AddTransient<StopDesktopPermissionHandler>();
             builder.Services.AddTransient<RequestInputPermissionHandler>();
             builder.Services.AddTransient<StopInputPermissionHandler>();
+            builder.Services.AddTransient<RequestWindowPermissionHandler>();
+            builder.Services.AddTransient<StopWindowPermissionHandler>();
             builder.Services.AddTransient<GetAiStatusHandler>();
             builder.Services.AddTransient<GetAiLocalModelStatusHandler>();
             builder.Services.AddTransient<FreeAiLocalModelHandler>();

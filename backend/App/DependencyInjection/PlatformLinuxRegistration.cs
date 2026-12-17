@@ -24,17 +24,13 @@ namespace App.DependencyInjection
 
             services.AddSingleton<ProcessTable>();
 
-            // On Wayland only the desktop sees every program's windows, and each has a way of its own to ask it.
+            // On Wayland only the window manager sees every program's windows, and each desktop's has a way of its own to ask it.
             if (LinuxDesktop.IsGnome())
-            {
-                services.AddSingleton<IWindowService, GnomeWindowService>();
-            }
+                services.AddSingleton<IWindowScript, GnomeExtension>();
             else
-            {
-                services.AddSingleton<KWinScript>();
-                services.AddSingleton<IWindowService, KWinWindowService>();
-            }
+                services.AddSingleton<IWindowScript, KWinScript>();
 
+            services.AddSingleton<IWindowService, LinuxWindowService>();
             services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IMouseService, MouseService>();
             services.AddSingleton<IScreenService, ScreenService>();

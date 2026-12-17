@@ -5,8 +5,8 @@ using Core.Ports;
 namespace Platform.Windows.SystemPermission
 {
     /// <summary>
-    /// Windows lets every program see the screen, press keys and hear the keyboard and mouse through
-    /// its hooks, so there is nothing to ask for.
+    /// Windows lets every program see the screen, press keys, hear the keyboard and mouse through its
+    /// hooks and change other programs' windows, so there is nothing to ask for.
     /// </summary>
     public sealed class SystemPermissionService : ISystemPermissionService
     {
@@ -41,6 +41,16 @@ namespace Platform.Windows.SystemPermission
         }
 
         public bool StopInput()
+        {
+            return false;
+        }
+
+        public bool RequestWindow()
+        {
+            return false;
+        }
+
+        public bool StopWindow()
         {
             return false;
         }

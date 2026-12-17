@@ -10,5 +10,8 @@ namespace Core.Models.Dtos
 
         /// <summary>Input monitoring: hearing the keyboard and mouse.</summary>
         public PermissionStatusDto Input { get; set; } = new PermissionStatusDto();
+
+        /// <summary>Window control: finding and changing other programs' windows. Null where it takes no permission, which is everywhere but on GNOME.</summary>
+        public PermissionStatusDto? Window { get; set; }
     }
 }

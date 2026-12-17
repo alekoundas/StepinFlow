@@ -177,64 +177,61 @@ export default function WindowMatchFieldsComponent({
       </div>
 
       {!isByTitle && (
-        <div className="flex gap-2 align-items-end">
-          <div className="flex-1">
-            <FormDropdownComponent<Record<string, unknown>, AppOption>
-              fieldName="processName"
-              labelText={isBrowser ? "Browser" : "Application"}
-              mode="remote"
-              queryKey={["lookup", "window"]}
-              queryFn={loadApps}
-              optionLabel="label"
-              optionValue="value"
-              placeholderText={isBrowser ? "Search open browsers..." : "Search open apps..."}
-              isDisabled={isDisabled}
-              defaultValue={""}
-              hintText={
-                isBrowser
-                  ? "Every window of it is looked in for the tab."
-                  : "Matched on the process name, which does not change while the app runs."
-              }
-              staleTime={0}
-              itemTemplate={(item) => (
-                <div className="flex flex-column">
-                  <LabelComponent text={item.label} />
-                  {item.windowTitles.slice(0, SHOWN_TITLES).map((title, index) => (
-                    <LabelComponent
-                      key={index}
-                      text={title}
-                      size="xs"
-                      color="secondary"
-                    />
-                  ))}
-                  {item.windowTitles.length > SHOWN_TITLES && (
-                    <LabelComponent
-                      text={`and ${item.windowTitles.length - SHOWN_TITLES} more`}
-                      size="xs"
-                      color="secondary"
-                    />
-                  )}
-                </div>
-              )}
-              // The saved app, which is not in the list while it is closed.
-              valueTemplate={(_option, props) => (props.value as string) || props.placeholder}
-              onChanged={(_value, option) => {
-                if (option) onAppPicked?.(option.value, option.processId, option.value !== processName);
-              }}
+        <FormDropdownComponent<Record<string, unknown>, AppOption>
+          fieldName="processName"
+          labelText={isBrowser ? "Browser" : "Application"}
+          mode="remote"
+          queryKey={["lookup", "window"]}
+          queryFn={loadApps}
+          optionLabel="label"
+          optionValue="value"
+          placeholderText={isBrowser ? "Search open browsers..." : "Search open apps..."}
+          isDisabled={isDisabled}
+          defaultValue={""}
+          hintText={
+            isBrowser
+              ? "Every window of it is looked in for the tab."
+              : "Matched on the process name, which does not change while the app runs."
+          }
+          staleTime={0}
+          action={
+            <Button
+              type="button"
+              icon="pi pi-refresh"
+              aria-label="Reload the list of open windows"
+              onClick={() => void refresh()}
+              disabled={isDisabled}
+              className="p-button-outlined"
+              tooltip="Reload the list of open windows"
+              tooltipOptions={{ position: "top" }}
             />
-          </div>
-
-          <Button
-            type="button"
-            icon="pi pi-refresh"
-            aria-label="Reload the list of open windows"
-            onClick={() => void refresh()}
-            disabled={isDisabled}
-            className="p-button-outlined mb-3"
-            tooltip="Reload the list of open windows"
-            tooltipOptions={{ position: "top" }}
-          />
-        </div>
+          }
+          itemTemplate={(item) => (
+            <div className="flex flex-column">
+              <LabelComponent text={item.label} />
+              {item.windowTitles.slice(0, SHOWN_TITLES).map((title, index) => (
+                <LabelComponent
+                  key={index}
+                  text={title}
+                  size="xs"
+                  color="secondary"
+                />
+              ))}
+              {item.windowTitles.length > SHOWN_TITLES && (
+                <LabelComponent
+                  text={`and ${item.windowTitles.length - SHOWN_TITLES} more`}
+                  size="xs"
+                  color="secondary"
+                />
+              )}
+            </div>
+          )}
+          // The saved app, which is not in the list while it is closed.
+          valueTemplate={(_option, props) => (props.value as string) || props.placeholder}
+          onChanged={(_value, option) => {
+            if (option) onAppPicked?.(option.value, option.processId, option.value !== processName);
+          }}
+        />
       )}
 
       {!isByTitle && !isBrowser && (

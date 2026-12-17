@@ -12,9 +12,10 @@ const ICON = "shield";
 const TITLE = "Permissions";
 
 /**
- * The two permissions StepinFlow needs, a row each: what it is, whether it is on, and Request or
- * Stop. Desktop control is the desktop's own dialog; input monitoring is StepinFlow's explanation,
- * then the desktop's password dialog. Never on Windows, where neither is asked.
+ * The permissions StepinFlow needs, a row each: what it is, whether it is on, and Request or Stop.
+ * Desktop control is the desktop's own dialog; input monitoring is StepinFlow's explanation, then
+ * the desktop's password dialog; window control, on GNOME alone, is StepinFlow's explanation, then
+ * its extension. Never on Windows, where none is asked.
  */
 export default function SystemPermissionCardComponent() {
   const { data: status } = SystemPermissionHooks.useStatus();
@@ -22,6 +23,8 @@ export default function SystemPermissionCardComponent() {
   const stopDesktop = SystemPermissionHooks.useStopDesktop();
   const askInput = SystemPermissionHooks.useAskInput();
   const stopInput = SystemPermissionHooks.useStopInput();
+  const askWindow = SystemPermissionHooks.useAskWindow();
+  const stopWindow = SystemPermissionHooks.useStopWindow();
 
   if (!status || !status.isAsked) return null;
 
@@ -48,6 +51,17 @@ export default function SystemPermissionCardComponent() {
         onRequest={askInput}
         onStop={() => stopInput.mutate()}
       />
+      {status.window && (
+        <PermissionRowComponent
+          name="Window control"
+          description="Lets flows find the windows of other programs, and focus, move, resize and close them."
+          status={status.window}
+          waitingText="Waiting for GNOME"
+          error={stopWindow.error?.message}
+          onRequest={askWindow}
+          onStop={() => stopWindow.mutate()}
+        />
+      )}
     </HomeCardComponent>
   );
 }
@@ -70,6 +84,7 @@ function PermissionRowComponent({ name, description, status, waitingText, error,
   if (status.state === PermissionStateEnum.GRANTED) pillSeverity = "success";
   if (status.state === PermissionStateEnum.WAITING) pillText = waitingText;
   if (status.state === PermissionStateEnum.WAITING) pillSeverity = "running";
+  if (status.state === PermissionStateEnum.SIGN_OUT_NEEDED) pillText = "Sign out to finish";
   if (status.state === PermissionStateEnum.UNSUPPORTED) pillText = "Not available";
   if (status.state === PermissionStateEnum.UNSUPPORTED) pillSeverity = "neutral";
 
@@ -105,7 +120,7 @@ function PermissionRowComponent({ name, description, status, waitingText, error,
               onClick={onRequest}
             />
           )}
-          {status.state === PermissionStateEnum.GRANTED && (
+          {(status.state === PermissionStateEnum.GRANTED || status.state === PermissionStateEnum.SIGN_OUT_NEEDED) && (
             <Button
               type="button"
               label="Stop"

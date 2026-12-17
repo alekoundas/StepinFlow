@@ -97,13 +97,18 @@ export function FormDropdownComponent<TForm extends FieldValues, T>({
   // Local or Remote data
   const isRemote = "mode" in props && props.mode === "remote";
 
-  const { data: remoteData, isLoading } = useQuery({
+  const {
+    data: remoteData,
+    isLoading,
+    error: lookupError,
+  } = useQuery({
     queryKey: isRemote ? [...props.queryKey, filterValue] : ["dummy"],
     queryFn: isRemote
       ? () => props.queryFn(filterValue)
       : () => Promise.resolve([]),
     enabled: isRemote,
     staleTime: isRemote ? props.staleTime : undefined,
+    retry: false,
   });
 
   const options = useMemo(() => {
@@ -196,6 +201,14 @@ export function FormDropdownComponent<TForm extends FieldValues, T>({
           weight="bold"
           size="xs"
           hidden={hintText === undefined}
+        />
+        <LabelComponent
+          text={lookupError?.message ?? ""}
+          weight="normal"
+          size="sm"
+          hidden={!lookupError}
+          color="error"
+          className="mt-1"
         />
         <LabelComponent
           text={error?.message ?? ""}

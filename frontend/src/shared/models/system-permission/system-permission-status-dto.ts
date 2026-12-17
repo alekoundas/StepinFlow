@@ -1,6 +1,6 @@
 import type { PermissionStatusDto } from "@/shared/models/system-permission/permission-status-dto";
 
-/** Both system permissions StepinFlow needs. */
+/** The system permissions StepinFlow needs. */
 export interface SystemPermissionStatusDto {
   /** Whether this system asks the person for them. Windows never does, so Home's card and the banner never show there. */
   isAsked: boolean;
@@ -10,4 +10,7 @@ export interface SystemPermissionStatusDto {
 
   /** Input monitoring: hearing the keyboard and mouse. */
   input: PermissionStatusDto;
+
+  /** Window control: finding and changing other programs' windows. Null where it takes no permission, which is everywhere but on GNOME. */
+  window: PermissionStatusDto | null;
 }

@@ -8,12 +8,13 @@ import { useDialogStore } from "@/shared/components/modal-component/store/dialog
 import { PermissionStateEnum } from "@/shared/enums/backend/permission-state-enum";
 import type { SystemPermissionStatusDto } from "@/shared/models/system-permission/system-permission-status-dto";
 import InputPermissionExplanationComponent from "@/features/system-permission/components/InputPermissionExplanationComponent";
+import WindowPermissionExplanationComponent from "@/features/system-permission/components/WindowPermissionExplanationComponent";
 
 const systemPermissionKeys = {
   status: () => ["system-permission"] as const,
 } as const;
 
-/** Both permissions. Kept current by useEvents. */
+/** The permissions. Kept current by useEvents. */
 function useStatus() {
   return useQuery({
     queryKey: systemPermissionKeys.status(),
@@ -22,7 +23,7 @@ function useStatus() {
   });
 }
 
-/** Each change the backend broadcasts, with both. Once, in the layout. */
+/** Each change the backend broadcasts, with all of them. Once, in the layout. */
 function useEvents() {
   const queryClient = useQueryClient();
 
@@ -42,9 +43,10 @@ function useEvents() {
 }
 
 /**
- * Whether both are granted, for every button that works on the screen, and the reason they are
- * not, for the button's tooltip. Granted until the status is read, so nothing flickers off on
- * Windows, where both always are.
+ * Whether desktop control and input monitoring are granted, for every button that works on the
+ * screen, and the reason they are not, for the button's tooltip. Granted until the status is read,
+ * so nothing flickers off on Windows, where both always are. Window control is left out: only a step
+ * that uses a window needs it, and says so when it has not.
  */
 function useGranted() {
   const { data: status } = useStatus();
@@ -95,6 +97,28 @@ function useStopInput() {
   });
 }
 
+/** StepinFlow's explanation first, then the request, which puts its extension in GNOME. */
+function useAskWindow() {
+  const { openConfirm } = useDialogStore();
+
+  return () =>
+    openConfirm("window-permission-explanation", {
+      headerText: "Window control",
+      confirmLabel: "Continue",
+      confirmIcon: "pi pi-window-maximize",
+      cancelLabel: "Not now",
+      children: <WindowPermissionExplanationComponent />,
+      onConfirm: () => BackendApiService.SystemPermission.requestWindow(),
+    });
+}
+
+/** Removes the extension. */
+function useStopWindow() {
+  return useMutation({
+    mutationFn: () => BackendApiService.SystemPermission.stopWindow(),
+  });
+}
+
 /**
  * Asks for input monitoring once a launch, after the desktop's dialog for desktop control is
  * answered, so the two never show together. Once, in the layout.
@@ -130,4 +154,6 @@ export const SystemPermissionHooks = {
   useStopDesktop,
   useAskInput,
   useStopInput,
+  useAskWindow,
+  useStopWindow,
 };
