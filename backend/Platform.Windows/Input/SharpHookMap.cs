@@ -53,6 +53,7 @@ namespace Platform.Windows.Input
                 case KeyCodeEnum.NumpadMinus: return KeyCode.VcNumPadSubtract;
                 case KeyCodeEnum.NumpadMultiply: return KeyCode.VcNumPadMultiply;
                 case KeyCodeEnum.NumpadDivide: return KeyCode.VcNumPadDivide;
+                case KeyCodeEnum.NumpadDecimal: return KeyCode.VcNumPadDecimal;
 
                 case KeyCodeEnum.ArrowUp: return KeyCode.VcUp;
                 case KeyCodeEnum.ArrowDown: return KeyCode.VcDown;
@@ -63,6 +64,10 @@ namespace Platform.Windows.Input
                 case KeyCodeEnum.BracketRight: return KeyCode.VcCloseBracket;
                 case KeyCodeEnum.Backtick: return KeyCode.VcBackQuote;
                 case KeyCodeEnum.Equal: return KeyCode.VcEquals;
+                case KeyCodeEnum.IntlBackslash: return KeyCode.VcSection;
+
+                case KeyCodeEnum.MediaPlayPause: return KeyCode.VcMediaPlay;
+                case KeyCodeEnum.LaunchMail: return KeyCode.VcAppMail;
 
                 case KeyCodeEnum.LeftCtrl: return KeyCode.VcLeftControl;
                 case KeyCodeEnum.RightCtrl: return KeyCode.VcRightControl;

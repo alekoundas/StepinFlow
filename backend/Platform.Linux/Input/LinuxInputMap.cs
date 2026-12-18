@@ -93,6 +93,7 @@ namespace Platform.Linux.Input
                 case KeyCodeEnum.NumpadMinus: return 74;
                 case KeyCodeEnum.NumpadMultiply: return 55;
                 case KeyCodeEnum.NumpadDivide: return 98;
+                case KeyCodeEnum.NumpadDecimal: return 83;
 
                 case KeyCodeEnum.F1: return 59;
                 case KeyCodeEnum.F2: return 60;
@@ -106,6 +107,18 @@ namespace Platform.Linux.Input
                 case KeyCodeEnum.F10: return 68;
                 case KeyCodeEnum.F11: return 87;
                 case KeyCodeEnum.F12: return 88;
+                case KeyCodeEnum.F13: return 183;
+                case KeyCodeEnum.F14: return 184;
+                case KeyCodeEnum.F15: return 185;
+                case KeyCodeEnum.F16: return 186;
+                case KeyCodeEnum.F17: return 187;
+                case KeyCodeEnum.F18: return 188;
+                case KeyCodeEnum.F19: return 189;
+                case KeyCodeEnum.F20: return 190;
+                case KeyCodeEnum.F21: return 191;
+                case KeyCodeEnum.F22: return 192;
+                case KeyCodeEnum.F23: return 193;
+                case KeyCodeEnum.F24: return 194;
 
                 case KeyCodeEnum.Enter: return 28;
                 case KeyCodeEnum.Escape: return 1;
@@ -125,6 +138,8 @@ namespace Platform.Linux.Input
                 case KeyCodeEnum.PrintScreen: return 99;
                 case KeyCodeEnum.ScrollLock: return 70;
                 case KeyCodeEnum.Pause: return 119;
+                case KeyCodeEnum.ContextMenu: return 127;
+                case KeyCodeEnum.Help: return 138;
 
                 case KeyCodeEnum.LeftShift: return 42;
                 case KeyCodeEnum.RightShift: return 54;
@@ -148,6 +163,23 @@ namespace Platform.Linux.Input
                 case KeyCodeEnum.Minus: return 12;
                 case KeyCodeEnum.Equal: return 13;
                 case KeyCodeEnum.Backtick: return 41;
+                case KeyCodeEnum.IntlBackslash: return 86;
+
+                case KeyCodeEnum.MediaPlayPause: return 164;
+                case KeyCodeEnum.MediaStop: return 166;
+                case KeyCodeEnum.MediaPrevious: return 165;
+                case KeyCodeEnum.MediaNext: return 163;
+                case KeyCodeEnum.VolumeMute: return 113;
+                case KeyCodeEnum.VolumeDown: return 114;
+                case KeyCodeEnum.VolumeUp: return 115;
+
+                case KeyCodeEnum.BrowserBack: return 158;
+                case KeyCodeEnum.BrowserForward: return 159;
+                case KeyCodeEnum.BrowserRefresh: return 173;
+                case KeyCodeEnum.BrowserHome: return 172;
+                case KeyCodeEnum.BrowserSearch: return 217;
+                case KeyCodeEnum.BrowserFavorites: return 156;
+                case KeyCodeEnum.LaunchMail: return 155;
 
                 default: return UNMAPPED;
             }

@@ -8,7 +8,10 @@
 It types wherever the keyboard focus already is. If focus matters, put a `WINDOW_FOCUS` step or a
 click before it.
 
-`KEYBOARD_INPUT` is a leaf and has no branches.
+`KEYBOARD_INPUT` is a leaf: it has no branches and holds no steps. Only a check, a command and a
+window step have a `Success:` and a `Failure:`. One written under a press is not a branch of it but
+the `STEP_MISPLACED` error, and what is in it would execute every time, whether the press worked or
+not. To act on what a press did, check the screen after it.
 
 ### Press, Hold and Release
 
@@ -33,6 +36,32 @@ The recorder writes the same thing from what it saw: every Ctrl, Alt or Win is a
 down and a release where it came up, with the keys between pressed on their own - Ctrl+C is hold
 `Ctrl`, press `C`, release `Ctrl`. A Shift held only while typing is already in the text's capitals,
 so it is not a step.
+
+### Key names
+
+A combination names its keys in any case, joined with `+`. A press is its modifiers and then one
+key, `Ctrl+Shift+T`; a hold and a release take theirs in any order. A name outside this list is the
+`KEYS_INVALID` error, and so is a press with anything but a modifier before its last key - `Ctrl+C`,
+never `C+Ctrl`. A combination holding a `{{Name}}` is checked only as it executes, once the value is
+in.
+
+| keys | names |
+|---|---|
+| modifiers | `Ctrl`, `Alt`, `Shift`, `Win`, also read as `Control`, `Cmd`, `Super` and `Meta`; one side only: `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, `LeftShift`, `RightShift`, `LeftMeta`, `RightMeta` |
+| letters and digits | `A` to `Z`; `0` to `9`, also `Num0` to `Num9` |
+| function keys | `F1` to `F24` |
+| editing and moving | `Enter`, `Escape`, `Backspace`, `Tab`, `Space`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` |
+| the same, by other names | `Return`, `Esc`, `Del`, `Ins`, `PgUp`, `PgDn`, `Up`, `Down`, `Left`, `Right` |
+| system | `PrintScreen`, `ScrollLock`, `Pause`, `ContextMenu` (also `Menu`), `Help`, `CapsLock`, `NumLock` |
+| punctuation, as a US keyboard prints it | `Comma`, `Period`, `Slash`, `Backslash`, `Semicolon`, `Quote`, `BracketLeft`, `BracketRight`, `Minus`, `Equal`, `Backtick`, and `IntlBackslash`, the extra key beside the left Shift on a European keyboard |
+| number pad | `Numpad0` to `Numpad9`, `NumpadEnter`, `NumpadPlus`, `NumpadMinus`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal` |
+| media | `MediaPlayPause`, `MediaStop`, `MediaPrevious`, `MediaNext`, `VolumeMute`, `VolumeDown`, `VolumeUp` |
+| browser and mail | `BrowserBack`, `BrowserForward`, `BrowserRefresh`, `BrowserHome`, `BrowserSearch`, `BrowserFavorites`, `LaunchMail` |
+
+These are the keys both Windows and Linux press. The recorder writes each by its first name here,
+`ArrowUp` rather than `Up`. Power and Sleep are left out, since a System Action does that on
+purpose, and so are the Japanese and Korean input keys and the keys only one system has: a
+recording leaves them out unless they typed a character, which it keeps as text.
 
 **The text is stored as plain text.** A flow that types a password holds that password in the
 database in readable form.

@@ -851,6 +851,152 @@ namespace Business.Tests.Flows.Validation
         }
 
         // ================================================================
+        // Keys a step cannot read
+        // ================================================================
+
+        [Fact]
+        public void A_press_naming_something_that_is_no_key_is_an_error_naming_it()
+        {
+            FlowStep press = Keys("Press", "Ctrl+Nope", KeyboardKeyActionTypeEnum.PRESS);
+
+            FlowValidationIssueDto issue = Validate().Issues.Single(x => x.FlowStepId == press.Id);
+
+            (issue.Code, issue.Severity).ShouldBe((FlowValidationCodeEnum.KEYS_INVALID, ValidationSeverityEnum.ERROR));
+            issue.Message.ShouldContain("\"Nope\"");
+        }
+
+        [Fact]
+        public void A_hold_and_its_release_naming_no_key_are_errors()
+        {
+            FlowStep hold = Keys("Hold", "Shift+Nope", KeyboardKeyActionTypeEnum.HOLD);
+            FlowStep release = Keys("Release", "Shift+Nope", KeyboardKeyActionTypeEnum.RELEASE);
+
+            CodesOn(hold).ShouldBe([FlowValidationCodeEnum.KEYS_INVALID]);
+            CodesOn(release).ShouldBe([FlowValidationCodeEnum.KEYS_INVALID]);
+        }
+
+        // A hold puts its keys down in any order; a press is its modifiers and then one key.
+        [Fact]
+        public void A_key_before_the_last_is_an_error_in_a_press_only()
+        {
+            FlowStep press = Keys("Press", "C+Ctrl", KeyboardKeyActionTypeEnum.PRESS);
+            FlowStep hold = Keys("Hold", "C+Ctrl", KeyboardKeyActionTypeEnum.HOLD);
+            Keys("Release", "Ctrl+C", KeyboardKeyActionTypeEnum.RELEASE);
+
+            CodesOn(press).ShouldBe([FlowValidationCodeEnum.KEYS_INVALID]);
+            CodesOn(hold).ShouldBeEmpty();
+        }
+
+        // Filled in as it executes, typed as written, or nothing to press.
+        [Fact]
+        public void A_variable_typed_text_and_an_empty_press_are_not_read_as_keys()
+        {
+            Keys("Press the shortcut", "Ctrl+{{shortcut}}", KeyboardKeyActionTypeEnum.PRESS);
+            Keys("Press nothing", string.Empty, KeyboardKeyActionTypeEnum.PRESS);
+            FlowStep typed = Add(FlowStepTypeEnum.KEYBOARD_INPUT, "Type");
+            typed.KeyboardInputText = "Nope+Nope";
+
+            Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.KEYS_INVALID);
+        }
+
+        [Fact]
+        public void A_key_by_its_other_name_is_fine()
+        {
+            FlowStep press = Keys("Press", "Win+Up", KeyboardKeyActionTypeEnum.PRESS);
+
+            CodesOn(press).ShouldBeEmpty();
+        }
+
+        // ================================================================
+        // Where a step sits
+        // ================================================================
+
+        [Fact]
+        public void A_step_under_one_that_holds_none_is_an_error_naming_both()
+        {
+            FlowStep press = Keys("Press F11", "F11", KeyboardKeyActionTypeEnum.PRESS);
+            FlowStep wait = Add(FlowStepTypeEnum.WAIT, "Wait", press);
+
+            FlowValidationIssueDto issue = Validate().Issues.Single(x => x.FlowStepId == wait.Id);
+
+            (issue.Code, issue.Severity).ShouldBe((FlowValidationCodeEnum.STEP_MISPLACED, ValidationSeverityEnum.ERROR));
+            issue.Message.ShouldContain("\"Wait\"");
+            issue.Message.ShouldContain("\"Press F11\"");
+        }
+
+        // The walk takes a press's children whatever it did, so this would end every execution.
+        [Fact]
+        public void A_failure_under_a_step_without_branches_is_an_error()
+        {
+            FlowStep press = Keys("Press F11", "F11", KeyboardKeyActionTypeEnum.PRESS);
+            FlowStep failure = Branch(press, FlowStepTypeEnum.FAILURE);
+            FlowStep stop = Add(FlowStepTypeEnum.END_EXECUTION, "Stop", failure);
+
+            CodesOn(failure).ShouldBe([FlowValidationCodeEnum.STEP_MISPLACED]);
+            CodesOn(stop).ShouldNotContain(FlowValidationCodeEnum.STEP_MISPLACED);
+        }
+
+        [Fact]
+        public void A_step_under_a_check_itself_rather_than_in_a_branch_is_an_error()
+        {
+            FlowStep search = Search("Find");
+            Add(FlowStepTypeEnum.WAIT, "Wait in Success", Branch(search, FlowStepTypeEnum.SUCCESS));
+            Branch(search, FlowStepTypeEnum.FAILURE);
+            FlowStep wait = Add(FlowStepTypeEnum.WAIT, "Wait", search);
+
+            FlowValidationIssueDto issue = Validate().Issues.Single(x => x.FlowStepId == wait.Id);
+
+            issue.Code.ShouldBe(FlowValidationCodeEnum.STEP_MISPLACED);
+            issue.Message.ShouldContain("never executes");
+        }
+
+        // The walk takes the first Success, so what is in a second one never executes.
+        [Fact]
+        public void A_second_branch_of_a_kind_is_an_error()
+        {
+            FlowStep search = Search("Find");
+            Add(FlowStepTypeEnum.WAIT, "Wait first", Branch(search, FlowStepTypeEnum.SUCCESS));
+            Branch(search, FlowStepTypeEnum.FAILURE);
+            FlowStep second = Branch(search, FlowStepTypeEnum.SUCCESS);
+            Add(FlowStepTypeEnum.WAIT, "Wait second", second);
+
+            CodesOn(second).ShouldBe([FlowValidationCodeEnum.STEP_MISPLACED]);
+        }
+
+        [Fact]
+        public void A_branch_at_the_top_of_the_flow_is_an_error()
+        {
+            FlowStep success = Add(FlowStepTypeEnum.SUCCESS, string.Empty);
+            Add(FlowStepTypeEnum.WAIT, "Wait", success);
+
+            CodesOn(success).ShouldBe([FlowValidationCodeEnum.STEP_MISPLACED]);
+        }
+
+        // Branches, loops and the steps under an End Execution all hold steps.
+        [Fact]
+        public void Steps_in_what_holds_them_are_fine()
+        {
+            FlowStep search = Search("Find");
+            FlowStep loop = Add(FlowStepTypeEnum.LOOP, "Repeat", Branch(search, FlowStepTypeEnum.SUCCESS));
+            loop.LoopCount = 2;
+            Add(FlowStepTypeEnum.WAIT, "Wait in the loop", loop);
+            FlowStep stop = Add(FlowStepTypeEnum.END_EXECUTION, "Stop", Branch(search, FlowStepTypeEnum.FAILURE));
+            Add(FlowStepTypeEnum.WAIT, "Wait before stopping", stop);
+
+            Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.STEP_MISPLACED);
+        }
+
+        [Fact]
+        public void A_disabled_step_is_misplaced_nowhere()
+        {
+            FlowStep press = Keys("Press F11", "F11", KeyboardKeyActionTypeEnum.PRESS);
+            FlowStep wait = Add(FlowStepTypeEnum.WAIT, "Wait", press);
+            wait.IsDisabled = true;
+
+            Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.STEP_MISPLACED);
+        }
+
+        // ================================================================
         // A QA test's checks
         // ================================================================
 

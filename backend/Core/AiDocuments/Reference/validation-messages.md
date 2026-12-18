@@ -15,6 +15,16 @@ a warning and a note do not.
 
 **FLOW_HAS_NO_STEPS** — the flow is empty. Add a step.
 
+**STEP_MISPLACED** — a step sits where it cannot execute as written, and the message names it and
+the step it is under. Only a check, a command and a window step have a Success and a Failure, and
+only those two branches, a loop and an `End Execution` hold steps directly. A step under a check
+itself rather than in one of its branches never executes, and neither does what is in a second
+`Success:` or `Failure:`. A `Success:` or `Failure:` under any other step is not a branch of it:
+what is in a `Failure:` under a `Press` executes every time. A step under one that holds none, a
+press, a click or a wait, executes after it whatever it did, and under a `Sub Flow` it never
+executes. A script's indentation is what puts a step there: move it into a branch, or out to sit
+after the step it is under.
+
 ## Points and step results
 
 **POINT_MISSING** — a move or a drag has nowhere to go. Pick a saved point, or an earlier search
@@ -86,6 +96,13 @@ Only a window can be focused, resized, moved or closed, so pick a window area.
 **CLOSE_FORCED_ON_TAB** — a close of a browser tab says `then force`. Forcing ends the window's
 program, and a tab's program is the whole browser, every window and tab of it. A tab closes the way
 Ctrl+W closes it, or stays open: take `then force` off.
+
+## Keyboard
+
+**KEYS_INVALID** — a key combination names something that is not a key, and the message names it,
+or a press puts a key that is not a modifier before its last one: `C+Ctrl` rather than `Ctrl+C`.
+The names are listed under Key names in the Keyboard Input document; `Up`, `Esc` or `PgDn` read
+too. A combination holding a `{{Name}}` is checked only as it executes, once the value is in.
 
 ## Control
 

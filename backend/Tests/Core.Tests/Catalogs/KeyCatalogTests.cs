@@ -90,5 +90,53 @@ namespace Core.Tests.Catalogs
         {
             KeyCatalog.TryParseKeys("Ctrl+Nope", out _).ShouldBeFalse();
         }
+
+        // The recorder writes the member's name, so every one must read back as itself.
+        [Fact]
+        public void Every_key_is_read_by_the_name_the_recorder_writes()
+        {
+            foreach (KeyCodeEnum written in Enum.GetValues<KeyCodeEnum>().Where(x => x != KeyCodeEnum.Unknown))
+            {
+                KeyCatalog.TryParse(written.ToString(), out List<KeyCodeEnum> modifiers, out KeyCodeEnum key).ShouldBeTrue(written.ToString());
+
+                modifiers.ShouldBeEmpty();
+                key.ShouldBe(written);
+            }
+        }
+
+        [Theory]
+        [InlineData("Up", KeyCodeEnum.ArrowUp)]
+        [InlineData("Down", KeyCodeEnum.ArrowDown)]
+        [InlineData("Left", KeyCodeEnum.ArrowLeft)]
+        [InlineData("Right", KeyCodeEnum.ArrowRight)]
+        [InlineData("Esc", KeyCodeEnum.Escape)]
+        [InlineData("Del", KeyCodeEnum.Delete)]
+        [InlineData("Ins", KeyCodeEnum.Insert)]
+        [InlineData("PgUp", KeyCodeEnum.PageUp)]
+        [InlineData("pgdn", KeyCodeEnum.PageDown)]
+        [InlineData("Return", KeyCodeEnum.Enter)]
+        [InlineData("Menu", KeyCodeEnum.ContextMenu)]
+        public void A_key_has_its_other_names_too(string name, KeyCodeEnum expected)
+        {
+            KeyCatalog.TryParse($"Win+{name}", out List<KeyCodeEnum> modifiers, out KeyCodeEnum key).ShouldBeTrue();
+            KeyCatalog.TryParseKeys(name, out List<KeyCodeEnum> keys).ShouldBeTrue();
+
+            (modifiers.Single(), key).ShouldBe((KeyCodeEnum.LeftMeta, expected));
+            keys.ShouldBe([expected]);
+        }
+
+        [Theory]
+        [InlineData("Ctrl", true)]
+        [InlineData("super", true)]
+        [InlineData("PgDn", true)]
+        [InlineData("F24", true)]
+        [InlineData("7", true)]
+        [InlineData("Nope", false)]
+        [InlineData("Unknown", false)]
+        [InlineData("Ctrl+C", false)]
+        public void A_name_is_one_key_or_not(string name, bool isKey)
+        {
+            KeyCatalog.IsKeyName(name).ShouldBe(isKey);
+        }
     }
 }

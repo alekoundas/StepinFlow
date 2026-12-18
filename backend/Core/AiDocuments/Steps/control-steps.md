@@ -65,8 +65,9 @@ Nesting is allowed and so is a flow calling itself. The engine stops at a nestin
 
 ## End Execution
 
-`END_EXECUTION` stops the flow where it stands and stamps the verdict. It is a leaf with no
-branches, and nothing after it executes.
+`END_EXECUTION` stops the flow where it stands and stamps the verdict. It has no branches, and
+nothing after it executes but the steps under it: they are the cleanup, executed once the verdict is
+decided, and one of them failing changes nothing.
 
 It carries **as success** — false by default, because a step added and left half configured should
 not quietly turn a broken execution green — and a **message**, which is the sentence a report and a
@@ -77,13 +78,13 @@ That is not the same as passing: a flow whose every check failed but whose failu
 carried on will still report COMPLETED. If a check failing should fail the execution, its Failure
 branch has to reach one of these.
 
-Cleanup belongs above it, which is why it is a step and not a setting on the check:
+Cleanup goes under it, which is why it is a step and not a setting on the check:
 
 ```
 Failure:
-  click Log out
-  notify "checkout failed"
   End Execution, as success = false, "could not complete the order"
+    click Log out
+    notify "checkout failed"
 ```
 
 ## Stage Marker

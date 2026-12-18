@@ -48,6 +48,11 @@ namespace Core.Enums
         /// <summary>A forced close of a browser tab, whose program is the whole browser.</summary>
         CLOSE_FORCED_ON_TAB,
 
+        // Keyboard
+
+        /// <summary>A key combination naming something that is no key, or a press with a key before its last.</summary>
+        KEYS_INVALID,
+
         // Control
         LOOP_COUNT_MISSING,
 

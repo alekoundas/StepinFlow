@@ -20,7 +20,7 @@ The first three are the **checks** - the steps that exist to decide, and the one
 from. The rest branch for a different reason: a command that will not execute or a window that is
 not there is the harness failing, which says nothing about the application being tested.
 
-Every other step type is a leaf or a container, and either succeeds or ends the execution.
+Every other step type is a leaf or a container, with no Success or Failure of its own.
 
 Success and Failure are structural. You do not create or delete them, and you cannot move them.
 They appear with their parent and disappear with it.
@@ -30,15 +30,20 @@ They appear with their parent and disappear with it.
 If the step has branches, its **Failure** branch executes and the flow carries on. That is the flow
 working as designed — a search that finds nothing and takes the other path is not an error.
 
-If the step has no branches, the execution ends there.
+If the step has no branches, the flow carries on with what comes next all the same: only an
+`END_EXECUTION` ends an execution. To stop when such a step did not work, check the screen after it
+and end the execution in that check's Failure.
 
 The execution view shows the difference. A failure that a Failure branch caught is amber and marked
-**handled**. The one that ended the execution is red.
+**Handled**, and one of a step without branches is amber and marked **Failed**. The step that ended
+the execution is red.
 
 ## Steps that hold other steps
 
-`LOOP` holds the steps it repeats. `SUCCESS` and `FAILURE` hold the steps that execute on that
-path. Nothing else holds children directly.
+`LOOP` holds the steps it repeats, `SUCCESS` and `FAILURE` the steps that execute on that path, and
+`END_EXECUTION` the cleanup that executes once the verdict is decided. Nothing else holds children
+directly. A step anywhere else - under a check itself rather than in a branch, or under any other
+step - is the `STEP_MISPLACED` error.
 
 ## Disabling a step
 

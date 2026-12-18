@@ -361,6 +361,14 @@ One step per line. Nesting is one space per level: a branch sits one space in fr
 the steps under it one space in from the branch. A line indented further than one level past the
 line above it is an error.
 
+**What a step holds decides what may sit under it.** A check, `Shell`, `Launch`, `Focus Window`,
+`Resize Window`, `Move Window` and `Close Window` have one `Success:` and one `Failure:`, and every
+step under them goes in one of the two. `Loop`, `End Execution` and a branch hold steps directly.
+Every other step - `Press`, `Click`, `Wait`, `Sub Flow` and the rest - holds none. A line anywhere
+else is the `STEP_MISPLACED` error, and does not execute as it reads: a step under a check itself
+never executes, nor does what is in a second `Success:`, and what is in a `Failure:` under a `Press`
+executes every time, whether the press worked or not.
+
 ### Names are references
 
 Every step has a name, and **names are unique within a flow** — as are area, point and input names,
@@ -556,6 +564,29 @@ keys anywhere below it is the `KEYS_NOT_RELEASED` warning, and whatever is still
 execution ends - however it ends - is let go, so a flow that fails between the two lines does not
 leave Ctrl down on the machine. A press may name a modifier on its own too: `Press <[ Win ]>` opens
 the Start menu.
+
+**A key is written by its name, in any case,** and a combination joins names with `+`: a press is
+its modifiers and then one key, `<[ Ctrl+Shift+T ]>`, while a hold and a release take theirs in any
+order. A name outside this list is the `KEYS_INVALID` error, and so is a press with anything but a
+modifier before its last key - `Ctrl+C`, never `C+Ctrl`. What a key types is the layout's business:
+to type a character, use `Type`.
+
+| keys | names |
+|---|---|
+| modifiers | `Ctrl`, `Alt`, `Shift`, `Win`, also read as `Control`, `Cmd`, `Super` and `Meta`; one side only: `LeftCtrl`, `RightCtrl`, `LeftAlt`, `RightAlt`, `LeftShift`, `RightShift`, `LeftMeta`, `RightMeta` |
+| letters and digits | `A` to `Z`; `0` to `9`, also `Num0` to `Num9` |
+| function keys | `F1` to `F24` |
+| editing and moving | `Enter`, `Escape`, `Backspace`, `Tab`, `Space`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` |
+| the same, by other names | `Return`, `Esc`, `Del`, `Ins`, `PgUp`, `PgDn`, `Up`, `Down`, `Left`, `Right` |
+| system | `PrintScreen`, `ScrollLock`, `Pause`, `ContextMenu` (also `Menu`), `Help`, `CapsLock`, `NumLock` |
+| punctuation, as a US keyboard prints it | `Comma`, `Period`, `Slash`, `Backslash`, `Semicolon`, `Quote`, `BracketLeft`, `BracketRight`, `Minus`, `Equal`, `Backtick`, and `IntlBackslash`, the extra key beside the left Shift on a European keyboard |
+| number pad | `Numpad0` to `Numpad9`, `NumpadEnter`, `NumpadPlus`, `NumpadMinus`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal` |
+| media | `MediaPlayPause`, `MediaStop`, `MediaPrevious`, `MediaNext`, `VolumeMute`, `VolumeDown`, `VolumeUp` |
+| browser and mail | `BrowserBack`, `BrowserForward`, `BrowserRefresh`, `BrowserHome`, `BrowserSearch`, `BrowserFavorites`, `LaunchMail` |
+
+These are the keys both Windows and Linux press. Power and Sleep are not, since `System` does that
+on purpose, nor are the Japanese and Korean input keys or a key only one system has; a recording
+leaves them out.
 
 **`System` asks one thing of the PC itself**: `LOCK_WORKSTATION`, `SLEEP_PC`, `CANCEL_SHUTDOWN`, or
 `SHUTDOWN_IN` with how long until it shuts down. The flow carries on meanwhile.

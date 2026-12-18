@@ -479,6 +479,7 @@ namespace Platform.Shared.Input
             KeyCode.VcNumPadSubtract => KeyCodeEnum.NumpadMinus,
             KeyCode.VcNumPadMultiply => KeyCodeEnum.NumpadMultiply,
             KeyCode.VcNumPadDivide => KeyCodeEnum.NumpadDivide,
+            KeyCode.VcNumPadDecimal => KeyCodeEnum.NumpadDecimal,
 
             KeyCode.VcF1 => KeyCodeEnum.F1,
             KeyCode.VcF2 => KeyCodeEnum.F2,
@@ -492,6 +493,18 @@ namespace Platform.Shared.Input
             KeyCode.VcF10 => KeyCodeEnum.F10,
             KeyCode.VcF11 => KeyCodeEnum.F11,
             KeyCode.VcF12 => KeyCodeEnum.F12,
+            KeyCode.VcF13 => KeyCodeEnum.F13,
+            KeyCode.VcF14 => KeyCodeEnum.F14,
+            KeyCode.VcF15 => KeyCodeEnum.F15,
+            KeyCode.VcF16 => KeyCodeEnum.F16,
+            KeyCode.VcF17 => KeyCodeEnum.F17,
+            KeyCode.VcF18 => KeyCodeEnum.F18,
+            KeyCode.VcF19 => KeyCodeEnum.F19,
+            KeyCode.VcF20 => KeyCodeEnum.F20,
+            KeyCode.VcF21 => KeyCodeEnum.F21,
+            KeyCode.VcF22 => KeyCodeEnum.F22,
+            KeyCode.VcF23 => KeyCodeEnum.F23,
+            KeyCode.VcF24 => KeyCodeEnum.F24,
 
             KeyCode.VcEnter => KeyCodeEnum.Enter,
             KeyCode.VcEscape => KeyCodeEnum.Escape,
@@ -511,6 +524,8 @@ namespace Platform.Shared.Input
             KeyCode.VcPrintScreen => KeyCodeEnum.PrintScreen,
             KeyCode.VcScrollLock => KeyCodeEnum.ScrollLock,
             KeyCode.VcPause => KeyCodeEnum.Pause,
+            KeyCode.VcContextMenu => KeyCodeEnum.ContextMenu,
+            KeyCode.VcHelp => KeyCodeEnum.Help,
 
             KeyCode.VcLeftShift => KeyCodeEnum.LeftShift,
             KeyCode.VcRightShift => KeyCodeEnum.RightShift,
@@ -534,6 +549,23 @@ namespace Platform.Shared.Input
             KeyCode.VcMinus => KeyCodeEnum.Minus,
             KeyCode.VcEquals => KeyCodeEnum.Equal,
             KeyCode.VcBackQuote => KeyCodeEnum.Backtick,
+            KeyCode.VcSection => KeyCodeEnum.IntlBackslash,
+
+            KeyCode.VcMediaPlay => KeyCodeEnum.MediaPlayPause,
+            KeyCode.VcMediaStop => KeyCodeEnum.MediaStop,
+            KeyCode.VcMediaPrevious => KeyCodeEnum.MediaPrevious,
+            KeyCode.VcMediaNext => KeyCodeEnum.MediaNext,
+            KeyCode.VcVolumeMute => KeyCodeEnum.VolumeMute,
+            KeyCode.VcVolumeDown => KeyCodeEnum.VolumeDown,
+            KeyCode.VcVolumeUp => KeyCodeEnum.VolumeUp,
+
+            KeyCode.VcBrowserBack => KeyCodeEnum.BrowserBack,
+            KeyCode.VcBrowserForward => KeyCodeEnum.BrowserForward,
+            KeyCode.VcBrowserRefresh => KeyCodeEnum.BrowserRefresh,
+            KeyCode.VcBrowserHome => KeyCodeEnum.BrowserHome,
+            KeyCode.VcBrowserSearch => KeyCodeEnum.BrowserSearch,
+            KeyCode.VcBrowserFavorites => KeyCodeEnum.BrowserFavorites,
+            KeyCode.VcAppMail => KeyCodeEnum.LaunchMail,
 
             _ => KeyCodeEnum.Unknown
         };

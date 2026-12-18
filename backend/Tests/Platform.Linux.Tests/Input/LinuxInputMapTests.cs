@@ -30,6 +30,15 @@ namespace Platform.Linux.Tests.Input
         [InlineData(KeyCodeEnum.F12, 88)]
         [InlineData(KeyCodeEnum.Delete, 111)]
         [InlineData(KeyCodeEnum.LeftMeta, 125)]
+        [InlineData(KeyCodeEnum.NumpadDecimal, 83)]
+        [InlineData(KeyCodeEnum.IntlBackslash, 86)]
+        [InlineData(KeyCodeEnum.VolumeUp, 115)]
+        [InlineData(KeyCodeEnum.ContextMenu, 127)]
+        [InlineData(KeyCodeEnum.LaunchMail, 155)]
+        [InlineData(KeyCodeEnum.BrowserBack, 158)]
+        [InlineData(KeyCodeEnum.MediaPlayPause, 164)]
+        [InlineData(KeyCodeEnum.F13, 183)]
+        [InlineData(KeyCodeEnum.F24, 194)]
         public void A_key_is_its_evdev_code(KeyCodeEnum key, int code)
         {
             LinuxInputMap.Key(key).ShouldBe(code);

@@ -377,6 +377,29 @@ namespace Business.Tests.Recording
             press.Text.ShouldBe("Enter");
         }
 
+        // A key the list lacks, as a Japanese keyboard's Kana key is, would be a press of nothing.
+        [Fact]
+        public void A_key_outside_the_list_that_types_nothing_is_left_out()
+        {
+            Key(0, KeyCodeEnum.A).Down(100, KeyCodeEnum.Unknown).Down(200, KeyCodeEnum.Unknown).Up(250, KeyCodeEnum.Unknown).Key(300, KeyCodeEnum.Enter);
+
+            Build().Select(x => (x.Kind, x.Text)).ShouldBe(
+            [
+                (RecordedActionKindEnum.TYPING, "a"),
+                (RecordedActionKindEnum.KEY_COMBINATION, "Enter"),
+            ]);
+        }
+
+        [Fact]
+        public void A_key_outside_the_list_that_types_a_character_is_text()
+        {
+            Key(0, KeyCodeEnum.Unknown, "ö");
+
+            RecordedActionDto typing = Build().ShouldHaveSingleItem();
+
+            (typing.Kind, typing.Text).ShouldBe((RecordedActionKindEnum.TYPING, "ö"));
+        }
+
         // Every modifier is a hold of its own, and the key goes between: replayed, that is Ctrl+C.
         // A modifier is often let go a moment before the letter, and the release still comes after it.
         [Fact]

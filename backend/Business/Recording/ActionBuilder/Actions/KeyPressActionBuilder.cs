@@ -21,6 +21,13 @@ namespace Business.Recording.ActionBuilder.Actions
         {
             List<RecordedInput> inputs = reader.GetKeyLongPressInputs(down);
 
+            // A key outside KeyCodeEnum that typed nothing is no step anything could press.
+            if (down.KeyCode == KeyCodeEnum.Unknown)
+            {
+                reader.MarkAsHandled(inputs);
+                return;
+            }
+
             RecordedActionDto press = Pressed(inputs);
             reader.AddHandled(new HumanAction(press, inputs));
         }

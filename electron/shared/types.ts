@@ -305,6 +305,7 @@ export const KeyCodeEnum = {
   NumpadMinus: "NumpadMinus",
   NumpadMultiply: "NumpadMultiply",
   NumpadDivide: "NumpadDivide",
+  NumpadDecimal: "NumpadDecimal",
 
   // Function
   F1: "F1",
@@ -319,6 +320,18 @@ export const KeyCodeEnum = {
   F10: "F10",
   F11: "F11",
   F12: "F12",
+  F13: "F13",
+  F14: "F14",
+  F15: "F15",
+  F16: "F16",
+  F17: "F17",
+  F18: "F18",
+  F19: "F19",
+  F20: "F20",
+  F21: "F21",
+  F22: "F22",
+  F23: "F23",
+  F24: "F24",
 
   // Control
   Enter: "Enter",
@@ -339,6 +352,8 @@ export const KeyCodeEnum = {
   PrintScreen: "PrintScreen",
   ScrollLock: "ScrollLock",
   Pause: "Pause",
+  ContextMenu: "ContextMenu",
+  Help: "Help",
 
   // Modifiers
   LeftShift: "LeftShift",
@@ -364,6 +379,25 @@ export const KeyCodeEnum = {
   Minus: "Minus",
   Equal: "Equal",
   Backtick: "Backtick",
+  IntlBackslash: "IntlBackslash", // between left Shift and Z on a 102-key keyboard
+
+  // Media
+  MediaPlayPause: "MediaPlayPause",
+  MediaStop: "MediaStop",
+  MediaPrevious: "MediaPrevious",
+  MediaNext: "MediaNext",
+  VolumeMute: "VolumeMute",
+  VolumeDown: "VolumeDown",
+  VolumeUp: "VolumeUp",
+
+  // Browser and mail
+  BrowserBack: "BrowserBack",
+  BrowserForward: "BrowserForward",
+  BrowserRefresh: "BrowserRefresh",
+  BrowserHome: "BrowserHome",
+  BrowserSearch: "BrowserSearch",
+  BrowserFavorites: "BrowserFavorites",
+  LaunchMail: "LaunchMail",
 
   Unknown: "Unknown",
 };

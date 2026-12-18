@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BackendApiService } from "@/shared/services/backend-api-service";
-import type {
-  IpcBroadcastMessage,
-  RecordedInput,
+import {
+  type IpcBroadcastMessage,
+  KeyCodeEnum,
+  type RecordedInput,
 } from "../../../../../electron/shared/types";
 import { KeyCombination } from "@/features/flow-step/key-combination";
 
@@ -62,8 +63,9 @@ export function useCaptureCombination(): Props {
         (event: IpcBroadcastMessage<RecordedInput>) => {
           if (event.type !== "HOTKEY_CAPTURE_EVENT") return;
 
+          // A key outside KeyCodeEnum is no key the engine could press.
           const keyCode = event.payload.keyCode;
-          if (!keyCode) return;
+          if (!keyCode || keyCode === KeyCodeEnum.Unknown) return;
 
           if (event.payload.type === "KEY_DOWN") {
             // A held key repeats, so the same one arriving twice is not a second key.

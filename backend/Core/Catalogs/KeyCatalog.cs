@@ -53,8 +53,8 @@ namespace Core.Catalogs
             ["super"] = KeyCodeEnum.LeftMeta,
         };
 
-        // Every key by the name the recorder writes, and a digit as the number key. Nothing outside
-        // this table is a key.
+        // Every key by the name the recorder writes, a digit as the number key, and the other names
+        // a person might write. Nothing outside this table is a key.
         private static readonly Dictionary<string, KeyCodeEnum> Keys = BuildKeys();
 
 
@@ -86,6 +86,14 @@ namespace Core.Catalogs
         public static bool IsText(string? typedCharacter)
         {
             return !string.IsNullOrEmpty(typedCharacter) && !typedCharacter.Any(char.IsControl);
+        }
+
+        /// <summary>
+        /// Whether the name is one key: a modifier by any of its names, or any other key.
+        /// </summary>
+        public static bool IsKeyName(string name)
+        {
+            return ModifierKeys.ContainsKey(name) || Keys.ContainsKey(name);
         }
 
         /// <summary>
@@ -158,6 +166,18 @@ namespace Core.Catalogs
 
             for (int digit = 0; digit <= 9; digit++)
                 keys[digit.ToString(CultureInfo.InvariantCulture)] = KeyCodeEnum.Num0 + digit;
+
+            keys["Up"] = KeyCodeEnum.ArrowUp;
+            keys["Down"] = KeyCodeEnum.ArrowDown;
+            keys["Left"] = KeyCodeEnum.ArrowLeft;
+            keys["Right"] = KeyCodeEnum.ArrowRight;
+            keys["Esc"] = KeyCodeEnum.Escape;
+            keys["Del"] = KeyCodeEnum.Delete;
+            keys["Ins"] = KeyCodeEnum.Insert;
+            keys["PgUp"] = KeyCodeEnum.PageUp;
+            keys["PgDn"] = KeyCodeEnum.PageDown;
+            keys["Return"] = KeyCodeEnum.Enter;
+            keys["Menu"] = KeyCodeEnum.ContextMenu;
 
             return keys;
         }

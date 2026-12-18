@@ -147,6 +147,10 @@ namespace Business.Flows.FlowValidationService.Rules
                     case FlowStepTypeEnum.CHECK_VALUE:
                         ValidateCondition(result, step);
                         break;
+
+                    case FlowStepTypeEnum.KEYBOARD_INPUT:
+                        ValidateKeys(result, step);
+                        break;
                 }
             }
         }
@@ -155,6 +159,44 @@ namespace Business.Flows.FlowValidationService.Rules
         // ================================================================
         // Private methods
         // ================================================================
+
+        // What the keyboard step would refuse as it executes. A {{name}} is filled in only then, and
+        // an empty text presses nothing.
+        private static void ValidateKeys(FlowValidationResultDto result, FlowStep step)
+        {
+            string text = step.KeyboardInputText;
+            if (step.KeyboardInputType != KeyboardInputTypeEnum.COMBINATION || string.IsNullOrEmpty(text) || text.Contains("{{"))
+                return;
+
+            bool isRead;
+            if ((step.KeyboardKeyActionType ?? KeyboardKeyActionTypeEnum.PRESS) == KeyboardKeyActionTypeEnum.PRESS)
+                isRead = KeyCatalog.TryParse(text, out _, out _);
+            else
+                isRead = KeyCatalog.TryParseKeys(text, out _);
+
+            if (isRead)
+                return;
+
+            string[] parts = text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            string? notAKey = parts.FirstOrDefault(x => !KeyCatalog.IsKeyName(x));
+
+            string message;
+            if (parts.Length == 0)
+                message = "This names no key.";
+            else if (notAKey != null)
+                message = $"\"{notAKey}\" is not a key.";
+            else
+                message = $"A press is one key with Ctrl, Alt, Shift or Win before it, which \"{text}\" is not.";
+
+            result.Issues.Add(new FlowValidationIssueDto
+            {
+                FlowStepId = step.Id,
+                FlowStepName = step.Name,
+                Severity = ValidationSeverityEnum.ERROR,
+                Code = FlowValidationCodeEnum.KEYS_INVALID,
+                Message = message,
+            });
+        }
 
         // A reader is downloaded per machine, and a flow from a repository can name one this
         // machine does not have.
