@@ -73,10 +73,10 @@ It carries **as success** — false by default, because a step added and left ha
 not quietly turn a broken execution green — and a **message**, which is the sentence a report and a
 failure notification show. A failure needs one; a pass does not.
 
-Without any `END_EXECUTION`, a flow ends after its last step and reports that it completed.
-That is not the same as passing: a flow whose every check failed but whose failure branches all
-carried on will still report COMPLETED. If a check failing should fail the execution, its Failure
-branch has to reach one of these.
+When no `END_EXECUTION` is reached, a flow ends after its last step. An automation then reports
+COMPLETED, even one whose every check failed while its Failure branches carried on. A QA test
+reports INCONCLUSIVE instead, not a pass and not a failure, because nothing in it said how it went.
+If a check failing should fail the execution, its Failure branch has to reach one of these.
 
 Cleanup goes under it, which is why it is a step and not a setting on the check:
 

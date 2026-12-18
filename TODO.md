@@ -179,32 +179,6 @@ the history.
       (optional)" on a pass and the report shows it, but the writer stops at `passed`, so an export
       drops it. Either write it or stop offering it. No step in the real database has one.
 
-- [ ] **A key that does not exist is found only as it is pressed.** Found 2026-12-16 with
-      `Press <[ Win+Up ]>`, where the key is `ArrowUp`. The form records keys, so only a script,
-      written by hand or by a model, can name a wrong one: it imports without a word, and at each
-      execution the press fails, shows as handled, and the flow goes on. Wants an error from the
-      validator naming the step and the key (`KeyCatalog` has every name), the common other names
-      read too - `Up`, `Esc`, `Del`, `PgUp` - and the names in `flow-format.md`, which a model
-      writes from and which lists none.
-
-- [ ] **Keys the list lacks.** `KeyCodeEnum` has 102 of the 169 keys SharpHook 8 reports. Among
-      the rest: the numpad's decimal point, Menu, the key beside left Shift on a 102-key keyboard
-      (`VcSection`), F13 to F24, the media and browser keys, and the input keys of Japanese and
-      Korean keyboards. `InputRecordService.MapKeyCode` makes each of them `Unknown`, and nothing
-      drops it, so by the code (not tried) one that types nothing, such as Menu or a volume key,
-      is recorded as `Press <[ Unknown ]>`, which fails at each execution. Wants each key both
-      systems can press in `KeyCodeEnum`, `SharpHookMap`, `LinuxInputMap` and the copy in
-      `electron/shared/types.ts`, and the rest dropped by the recorder.
-
-- [ ] **A step under one that cannot hold it executes every time.** Found 2026-12-18 with a
-      `Failure:` under a `Press`, which ended the flow though the press had worked. The reader puts
-      a line under the nearest less indented one above it, whatever that is
-      (`ScriptLineParser.AddToTree`), and the walker executes what is under a step without branches
-      right after it, whatever its result (`EngineFlowWalker.FirstChildOf`). The tree in the app
-      drops steps only into a branch, a loop or an End Execution, so only a script can do this,
-      written by hand or by a model. Wants an import error for a line under a step that holds
-      nothing, and for a `Success:` or `Failure:` under a step without branches.
-
 - [ ] **A line the app can still write and cannot read back, which refuses the whole import.** Found
       2026-11-07. A Check Value or a text search with no condition, which the forms do not allow but
       `CONDITION_TYPE_MISSING` expects. None is in the real database.

@@ -26,6 +26,13 @@ namespace Business.Flows.FlowValidationService.Rules
         // Public  methods
         // ================================================================
 
+        // Validate the flow's structure
+        // 1. Check each Move, Drag, Check Value, Notify, End Execution and Break step by its own rules
+        // 2. Check a step with branches has something in them
+        // 3. Check names are unique, a disabled step's too, as the script still names it
+        // 4. Check each {{name}} stands for something the step can read
+        // 5. Check each key held is let go of further down
+        // 6. Check each step sits where the walk executes it
         public static void Validate(
             IReadOnlyList<FlowStep> authoredSteps,
             IReadOnlyList<FlowStep> everyAuthoredStep,
@@ -36,6 +43,7 @@ namespace Business.Flows.FlowValidationService.Rules
         {
             foreach (FlowStep step in authoredSteps)
             {
+                // Check 1 The step's own rules
                 if (PositionedCursorTypes.Contains(step.FlowStepType))
                     ValidateCursor(result, step, byStepId);
 
@@ -51,7 +59,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 if (step.FlowStepType == FlowStepTypeEnum.BREAK)
                     ValidateBreak(result, step, byStepId);
 
-                // A step that branches and has nothing in.
+                // Check 2 Branches not empty
                 if (TreeStepHelper.HasBranchChildren(step.FlowStepType) && IsEveryBranchEmpty(step, childrenByParentId))
                     result.Issues.Add(new FlowValidationIssueDto
                     {
@@ -63,10 +71,17 @@ namespace Business.Flows.FlowValidationService.Rules
                     });
             }
 
-            // A disabled step keeps its name: it is still a line of the script, which reads by name.
+            // Check 3 Unique names
             ValidateNamesAreUnique(everyAuthoredStep, flowNames, result);
+
+            // Check 4 Variables
             ValidateVariables(authoredSteps, everyAuthoredStep, byStepId, flowNames, result);
+
+            // Check 5 Held keys
             ValidateHeldKeys(childrenByParentId, result);
+
+            // Check 6 Step position
+            ValidateStepPosition(childrenByParentId, result);
         }
 
 
@@ -74,13 +89,14 @@ namespace Business.Flows.FlowValidationService.Rules
         // Private methods
         // ================================================================
 
-        // Steps under an End Execution are its cleanup, and the verdict is already latched by the
-        // time they run. A second End Execution down there reads as a decision and is not one.
+        // Validate End Execution
+        // 1. Check it is not in another End Execution's cleanup, where the verdict is already set
         private static void ValidateEndExecution(FlowValidationResultDto result, FlowStep step, IReadOnlyDictionary<int, StepChainNode> byStepId)
         {
             if (!byStepId.TryGetValue(step.Id, out StepChainNode node))
                 return;
 
+            // Check 1 Not in another's cleanup
             int? currentId = node.ParentFlowStepId;
             int guard = byStepId.Count + 1;
 
@@ -106,8 +122,9 @@ namespace Business.Flows.FlowValidationService.Rules
             }
         }
 
-        // A name nothing defines can never translate, so the step will stop the execution when it
-        // gets there. Better said now, while the person who typed it is looking at it.
+        // Validate variables
+        // 1. Check a {{name}} of a step reads a value that step gives here
+        // 2. Check any other {{name}} is an area, a point or an input of this flow
         private static void ValidateVariables(
             IReadOnlyList<FlowStep> authoredSteps,
             IReadOnlyList<FlowStep> everyAuthoredStep,
@@ -127,11 +144,15 @@ namespace Business.Flows.FlowValidationService.Rules
 
                 foreach (string name in names)
                 {
+                    // Check 1 A step's value
                     if (stepsByName.Contains(name))
                     {
                         ValidateStepValue(result, step, byStepId[stepsByName[name].First().Id], byStepId);
+                        continue;
                     }
-                    else if (!known.Contains(name))
+
+                    // Check 2 An area, point or input
+                    if (!known.Contains(name))
                     {
                         result.Issues.Add(new FlowValidationIssueDto
                         {
@@ -146,11 +167,15 @@ namespace Business.Flows.FlowValidationService.Rules
             }
         }
 
-        // {{name}} of a step is what that step read or printed, kept for the steps under it.
+        // Validate a step's value
+        // 1. Check the step is not waiting until it finds nothing, which keeps no value
+        // 2. Check it is a Read Text or a System Command, the steps that keep one
+        // 3. Check it executes above the step that reads it
         private static void ValidateStepValue(FlowValidationResultDto result, FlowStep step, StepChainNode source, IReadOnlyDictionary<int, StepChainNode> byId)
         {
             string written = "{{" + source.Name.Trim() + "}}";
 
+            // Check 1 Not waiting until it finds nothing
             if (TreeStepHelper.GivesNoResult(source))
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -164,6 +189,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 2 Keeps a value
             if (!TreeStepHelper.GivesValue(source))
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -177,6 +203,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 3 Executes above
             if (!TreeStepHelper.CanReadValueOf(byId, step.Id, source.Id))
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -190,9 +217,9 @@ namespace Business.Flows.FlowValidationService.Rules
             }
         }
 
-        // Steps, areas and points are one namespace, because the script refers to all three by
-        // name. A duplicate makes "Move to <[ Find button ]>" ambiguous, and makes execution history
-        // correlate two different steps into one trend.
+        // Validate names are unique
+        // 1. Check no step shares its name with another step, an area, a point or an input
+        // 2. Check no two areas, points or inputs share a name
         private static void ValidateNamesAreUnique(IReadOnlyList<FlowStep> authoredSteps, IReadOnlyList<string> flowNames, FlowValidationResultDto result)
         {
             IReadOnlyList<string> duplicates = FlowNameHelper.Duplicates(
@@ -203,7 +230,9 @@ namespace Business.Flows.FlowValidationService.Rules
 
             HashSet<string> duplicated = new HashSet<string>(duplicates, StringComparer.OrdinalIgnoreCase);
 
-            foreach (FlowStep step in authoredSteps.Where(x => duplicated.Contains(x.Name.Trim())))
+            // Check 1 A step's name
+            IEnumerable<FlowStep> stepsNamedTwice = authoredSteps.Where(x => duplicated.Contains(x.Name.Trim()));
+            foreach (FlowStep step in stepsNamedTwice)
             {
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -215,9 +244,9 @@ namespace Business.Flows.FlowValidationService.Rules
                 });
             }
 
-            // A name shared by two areas, or an area and a point, has no step to hang the message
-            // on - but it is the same problem and has to be sayable.
-            foreach (string name in duplicates.Where(x => !authoredSteps.Any(s => string.Equals(s.Name.Trim(), x, StringComparison.OrdinalIgnoreCase))))
+            // Check 2 An area's, point's or input's name
+            IEnumerable<string> namesOfNoStep = duplicates.Where(x => !authoredSteps.Any(s => string.Equals(s.Name.Trim(), x, StringComparison.OrdinalIgnoreCase)));
+            foreach (string name in namesOfNoStep)
             {
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -229,8 +258,12 @@ namespace Business.Flows.FlowValidationService.Rules
             }
         }
 
+        // Validate Break
+        // 1. Check it names the step to break out of
+        // 2. Check it is inside that step
         private static void ValidateBreak(FlowValidationResultDto result, FlowStep step, IReadOnlyDictionary<int, StepChainNode> byId)
         {
+            // Check 1 Step to break out of
             if (step.FlowStepReferenceId == null)
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -244,6 +277,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 2 Inside that step
             if (TreeStepHelper.CanBreakOutOf(byId, step.Id, step.FlowStepReferenceId.Value))
                 return;
 
@@ -261,14 +295,23 @@ namespace Business.Flows.FlowValidationService.Rules
             });
         }
 
+        // Validate Move or Drag
+        // 1. Check the point it moves to, or where a drag starts
+        // 2. Check where a drag drops
         private static void ValidateCursor(FlowValidationResultDto result, FlowStep step, IReadOnlyDictionary<int, StepChainNode> byId)
         {
+            // Check 1 Point
             ValidatePoint(result, step, byId, step.FlowPointId, step.FlowStepReferenceId, "");
 
+            // Check 2 Drop point
             if (step.FlowStepType == FlowStepTypeEnum.CURSOR_DRAG)
                 ValidatePoint(result, step, byId, step.FlowPointEndId, step.FlowStepReferenceEndId, "drop ");
         }
 
+        // Validate point
+        // 1. Check there is one: a saved point, or a search whose result gives one
+        // 2. Check that search executes above this step, on its Success side
+        // 3. Check that search gives a point, rather than waiting until it finds nothing
         private static void ValidatePoint(
             FlowValidationResultDto result,
             FlowStep step,
@@ -277,10 +320,10 @@ namespace Business.Flows.FlowValidationService.Rules
             int? referenceId,
             string label)
         {
+            // Check 1 A point
             if (flowPointId != null)
                 return;
 
-            // Neither set says nothing about which was meant, so the message offers both.
             if (referenceId == null)
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -294,6 +337,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 2 Search above
             if (!TreeStepHelper.CanReadResultOf(byId, step.Id, referenceId.Value))
             {
                 string name;
@@ -313,6 +357,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 3 Search gives a point
             StepChainNode source = byId[referenceId.Value];
             if (TreeStepHelper.GivesNoResult(source))
                 result.Issues.Add(new FlowValidationIssueDto
@@ -325,8 +370,13 @@ namespace Business.Flows.FlowValidationService.Rules
                 });
         }
 
+        // Validate Check Value's source
+        // 1. Check it names the step whose result it checks
+        // 2. Check that step executes above it, on its Success side
+        // 3. Check that step gives a value, rather than waiting until it finds nothing
         private static void ValidateValueSource(FlowValidationResultDto result, FlowStep step, IReadOnlyDictionary<int, StepChainNode> byId)
         {
+            // Check 1 Step to check
             if (step.FlowStepReferenceId == null)
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -340,6 +390,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 2 Step above
             if (!TreeStepHelper.CanReadResultOf(byId, step.Id, step.FlowStepReferenceId.Value))
             {
                 string name;
@@ -359,6 +410,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 3 Step gives a value
             StepChainNode source = byId[step.FlowStepReferenceId.Value];
             if (TreeStepHelper.GivesNoResult(source))
                 result.Issues.Add(new FlowValidationIssueDto
@@ -371,8 +423,11 @@ namespace Business.Flows.FlowValidationService.Rules
                 });
         }
 
+        // Validate Notify
+        // 1. Check the step whose result it includes is one it sits under
         private static void ValidateNotify(FlowValidationResultDto result, FlowStep step, IReadOnlyDictionary<int, StepChainNode> byId)
         {
+            // Check 1 Reported step above
             if (step.FlowStepReferenceId is int referenceId)
             {
                 if (!TreeStepHelper.CanReportOn(byId, step.Id, referenceId))
@@ -392,9 +447,83 @@ namespace Business.Flows.FlowValidationService.Rules
             return childrenByParent[step.Id].All(branch => !childrenByParent[branch.Id].Any());
         }
 
-        // Keys held with no release of them anywhere below stay down for the rest of the execution,
-        // and every key typed after them reads as a shortcut. The engine lets go when the execution
-        // ends; this says so while the flow is being written.
+        // Validate step position
+        // 1. Check a Success or Failure is not at the top of the flow
+        // 2. Check what is under a step with branches is its Success or Failure, nothing else
+        // 3. Check a step with branches has no second Success or Failure
+        // 4. Check a Success or Failure is under a step with branches
+        // 5. Check nothing is under a step that holds no steps
+        private static void ValidateStepPosition(ILookup<int?, FlowStep> childrenByParentId, FlowValidationResultDto result)
+        {
+            // A stack rather than recursion, as in the walker, so no depth of nesting can overflow it.
+            Stack<FlowStep?> parents = new Stack<FlowStep?>();
+            parents.Push(null);
+
+            while (parents.Count > 0)
+            {
+                FlowStep? parent = parents.Pop();
+                bool isTop = parent == null;
+                bool hasBranches = parent != null && TreeStepHelper.HasBranchChildren(parent.FlowStepType);
+                bool holdsNoSteps = parent != null && TreeStepHelper.IsLeaf(parent.FlowStepType);
+
+                string parentName = parent?.Name ?? "";
+                if (parent != null && TreeStepHelper.IsBranchChild(parent.FlowStepType))
+                    parentName = TreeStepHelper.BranchName(parent.FlowStepType);
+
+                List<FlowStep> children = childrenByParentId[parent?.Id]
+                    .Where(x => !x.IsDisabled)
+                    .OrderBy(x => x.OrderNumber)
+                    .ToList();
+
+                HashSet<FlowStepTypeEnum> branchesSeen = new HashSet<FlowStepTypeEnum>();
+
+                foreach (FlowStep step in children)
+                {
+                    bool isBranch = TreeStepHelper.IsBranchChild(step.FlowStepType);
+                    bool isSecondBranch = isBranch && branchesSeen.Contains(step.FlowStepType);
+                    if (isBranch)
+                        branchesSeen.Add(step.FlowStepType);
+
+                    string branch = TreeStepHelper.BranchName(step.FlowStepType);
+                    string? message = null;
+
+                    // Check 1 Branch at the top
+                    if (isTop && isBranch)
+                        message = $"This {branch} is at the top of the flow, with no step above it to branch from.";
+
+                    // Check 2 Step outside the branches
+                    if (hasBranches && !isBranch)
+                        message = $"\"{step.Name}\" is under \"{parentName}\" itself rather than in its Success or Failure, so it never executes.";
+
+                    // Check 3 Second Success or Failure
+                    if (hasBranches && isSecondBranch)
+                        message = $"\"{parentName}\" already has a {branch}, so what is in this second one never executes.";
+
+                    // Check 4 Branch of a step without branches
+                    if (!isTop && !hasBranches && isBranch)
+                        message = $"This {branch} is under \"{parentName}\", which has no branches: only a search, a check, a command or a window step has a Success and a Failure.";
+
+                    // Check 5 Step under one that holds none
+                    if (holdsNoSteps && !isBranch)
+                        message = $"\"{step.Name}\" is under \"{parentName}\", which holds no steps.";
+
+                    if (message != null)
+                        result.Issues.Add(new FlowValidationIssueDto
+                        {
+                            FlowStepId = step.Id,
+                            FlowStepName = step.Name,
+                            Severity = ValidationSeverityEnum.ERROR,
+                            Code = FlowValidationCodeEnum.STEP_MISPLACED,
+                            Message = message,
+                        });
+
+                    parents.Push(step);
+                }
+            }
+        }
+
+        // Validate held keys
+        // 1. Check each key held is let go of further down, or it stays held until the execution ends
         private static void ValidateHeldKeys(ILookup<int?, FlowStep> childrenByParentId, FlowValidationResultDto result)
         {
             List<FlowStep> inOrder = new List<FlowStep>();
@@ -406,6 +535,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 if (!IsKeyAction(hold, KeyboardKeyActionTypeEnum.HOLD))
                     continue;
 
+                // Check 1 Let go of further down
                 bool isReleased = inOrder
                     .Skip(index + 1)
                     .Any(x => IsKeyAction(x, KeyboardKeyActionTypeEnum.RELEASE) && IsSameKeys(hold.KeyboardInputText, x.KeyboardInputText));
@@ -427,7 +557,11 @@ namespace Business.Flows.FlowValidationService.Rules
         // The order the script writes them: each step, then what sits under it.
         private static void AddInScriptOrder(int? parentId, ILookup<int?, FlowStep> childrenByParentId, List<FlowStep> inOrder)
         {
-            foreach (FlowStep step in childrenByParentId[parentId].Where(x => !x.IsDisabled).OrderBy(x => x.OrderNumber))
+            IEnumerable<FlowStep> children = childrenByParentId[parentId]
+                .Where(x => !x.IsDisabled)
+                .OrderBy(x => x.OrderNumber);
+
+            foreach (FlowStep step in children)
             {
                 inOrder.Add(step);
                 AddInScriptOrder(step.Id, childrenByParentId, inOrder);

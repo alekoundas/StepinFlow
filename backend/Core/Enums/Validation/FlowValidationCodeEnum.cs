@@ -54,6 +54,14 @@ namespace Core.Enums
         KEYS_INVALID,
 
         // Control
+
+        /// <summary>
+        /// A step where the walk cannot execute it as written: under a step that holds none, a
+        /// Success or Failure of a step without branches, or a step under a check rather than in one
+        /// of its branches.
+        /// </summary>
+        STEP_MISPLACED,
+
         LOOP_COUNT_MISSING,
 
         /// <summary> An End Execution below another one.</summary>
