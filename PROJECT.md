@@ -3688,11 +3688,19 @@ folder in `Business`.
 - No expression-bodied `=>` members.
 - An `if`, not a multi-line ternary, inside a block. A ternary is fine in a LINQ projection, an
   object initializer, or when it is short enough to read at a glance.
+- No LINQ in a `foreach` header: the query goes in a named local above the loop, a call a line.
+- A flow's tree is walked with a `Stack<T>`, never by a method calling itself, as the walker is
+  (§8): nothing bounds its depth, and .NET cannot catch a stack overflow, so the backend would
+  close rather than report one. A walk up a parent chain is a loop bounded by the count, so a chain
+  that circles back ends.
 - `<summary>` on public members only; `//` on private ones.
 - A member is public or private, never `internal`: an internal class already keeps its public
   members inside the project.
 - Constants are all capitals with underscores: `KEYWORD_GAP_UNTIL`, `WM_CLOSE`.
 - Comments explain *why*, not *what*. Names and logic carry the meaning.
+- A validate method opens with what it checks, the one place a comment says *what*:
+  `// Validate {title}`, then `// 1. Check {what is checked}` a line each, and `// Check 1 {title}`
+  over each check's block.
 - `//===` section banners inside long P/Invoke files.
 - A regular expression goes through `RegexHelper`, a clock through the injected `TimeProvider`, and
   neither is a convention: both are build errors (§2).
@@ -3753,7 +3761,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2231 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2236 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and six more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: fourteen find, start and end programs on Linux,
 152 start a D-Bus bus of their own, three need a GNOME or KDE session on Wayland, and others a
@@ -3763,7 +3771,7 @@ well.
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 287 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures |
-| `Business.Tests` | 1328 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Business.Tests` | 1333 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
 | `Transport.Tests` | 88 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
@@ -3904,7 +3912,7 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 2231 backend tests. Windows only so far: Linux, on Wayland, is under way
+with OpenAI on top. 2236 backend tests. Windows only so far: Linux, on Wayland, is under way
 (`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.

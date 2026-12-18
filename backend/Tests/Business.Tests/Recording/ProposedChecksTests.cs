@@ -182,5 +182,49 @@ namespace Business.Tests.Recording
         {
             ProposedChecks.Drop(Read(REMOVE_CHECK), "Find Add to cart").ShouldBe("The flow no longer has a check called \"Find Add to cart\".");
         }
+
+        // A stack of its own, as the walker keeps: .NET cannot catch a stack overflow, so the backend
+        // would close. On a small stack, a walk calling itself for each level runs out first.
+        [Fact]
+        public void A_check_whose_Failure_branch_nests_ten_thousand_deep_is_dropped_whole()
+        {
+            const int DEPTH = 10000;
+            const int STACK_SIZE = 256 * 1024;
+
+            FlowScriptSchema flow = new FlowScriptSchema();
+            FlowStep check = new FlowStep { OrderNumber = 0, FlowStepType = FlowStepTypeEnum.SEARCH_TEXT, Name = "Cart shows Remove" };
+            FlowStep success = new FlowStep { ParentFlowStep = check, OrderNumber = 0, FlowStepType = FlowStepTypeEnum.SUCCESS };
+            FlowStep failure = new FlowStep { ParentFlowStep = check, OrderNumber = 1, FlowStepType = FlowStepTypeEnum.FAILURE };
+            FlowStep after = new FlowStep { OrderNumber = 1, FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 100 };
+            flow.Steps.AddRange([check, success, failure, after]);
+
+            FlowStep parent = failure;
+            for (int level = 1; level <= DEPTH; level++)
+            {
+                FlowStep loop = new FlowStep { ParentFlowStep = parent, FlowStepType = FlowStepTypeEnum.LOOP, Name = "Loop " + level, LoopCount = 1 };
+                flow.Steps.Add(loop);
+                parent = loop;
+            }
+
+            string? refusal = null;
+            Exception? error = null;
+            Thread thread = new Thread(() =>
+            {
+                try
+                {
+                    refusal = ProposedChecks.Drop(flow, "Cart shows Remove");
+                }
+                catch (Exception exception)
+                {
+                    error = exception;
+                }
+            }, STACK_SIZE);
+            thread.Start();
+            thread.Join();
+
+            error.ShouldBeNull();
+            refusal.ShouldBeNull();
+            flow.Steps.ShouldHaveSingleItem().ShouldBeSameAs(after);
+        }
     }
 }

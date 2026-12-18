@@ -311,26 +311,36 @@ namespace Business.FlowScript.Export
             foreach (FlowStep step in ChildrenOf(schema, null))
             {
                 builder.AppendLine();
-                WriteStep(builder, schema, step, 0);
+                WriteStep(builder, schema, step);
             }
         }
 
-        private static void WriteStep(StringBuilder builder, FlowScriptSchema schema, FlowStep step, int leadingSpaces)
+        // The step and everything under it, each level a space further in.
+        private static void WriteStep(StringBuilder builder, FlowScriptSchema schema, FlowStep top)
         {
-            List<FlowStep> children = ChildrenOf(schema, step).ToList();
+            // A stack rather than recursion, as in the walker.
+            Stack<(FlowStep Step, int LeadingSpaces)> pending = new Stack<(FlowStep Step, int LeadingSpaces)>();
+            pending.Push((top, 0));
 
-            // Add branch only when the branch contains a step.
-            if (TreeStepHelper.IsBranchChild(step.FlowStepType) && children.Count == 0 && string.IsNullOrWhiteSpace(step.CodeComment))
-                return;
+            while (pending.Count > 0)
+            {
+                (FlowStep step, int leadingSpaces) = pending.Pop();
+                List<FlowStep> children = ChildrenOf(schema, step).ToList();
 
-            // Get FlowStep line.
-            string line = LineOf(step, schema);
+                // Add branch only when the branch contains a step.
+                if (TreeStepHelper.IsBranchChild(step.FlowStepType) && children.Count == 0 && string.IsNullOrWhiteSpace(step.CodeComment))
+                    continue;
 
-            WriteComment(builder, step, leadingSpaces);
-            builder.Append(' ', leadingSpaces).AppendLine(line);
+                // Get FlowStep line.
+                string line = LineOf(step, schema);
 
-            foreach (FlowStep child in children)
-                WriteStep(builder, schema, child, leadingSpaces + 1);
+                WriteComment(builder, step, leadingSpaces);
+                builder.Append(' ', leadingSpaces).AppendLine(line);
+
+                // Last to first, so the first is written next.
+                for (int index = children.Count - 1; index >= 0; index--)
+                    pending.Push((children[index], leadingSpaces + 1));
+            }
         }
 
         private static void WriteComment(StringBuilder builder, FlowStep step, int leadingSpaces)

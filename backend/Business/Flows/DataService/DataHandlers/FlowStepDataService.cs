@@ -534,8 +534,7 @@ namespace Business.Flows.DataService.DataHandlers
         // rows they were read from: the rows are untracked, so they become the new ones.
         private static List<FlowStep> CopyOf(List<FlowStep> flowSteps, FlowStep top)
         {
-            List<FlowStep> copy = new List<FlowStep>();
-            AddWithChildren(flowSteps, top, copy);
+            List<FlowStep> copy = WithEverythingUnder(flowSteps, top);
 
             Dictionary<int, FlowStep> copiedById = copy.ToDictionary(x => x.Id);
 
@@ -566,12 +565,32 @@ namespace Business.Flows.DataService.DataHandlers
             return copy;
         }
 
-        private static void AddWithChildren(List<FlowStep> flowSteps, FlowStep step, List<FlowStep> copy)
+        // The step itself first, as ClearUnreachableReferences expects, then each step and what sits
+        // under it.
+        private static List<FlowStep> WithEverythingUnder(List<FlowStep> flowSteps, FlowStep top)
         {
-            copy.Add(step);
+            List<FlowStep> inOrder = new List<FlowStep>();
 
-            foreach (FlowStep child in flowSteps.Where(x => x.ParentFlowStepId == step.Id).OrderBy(x => x.OrderNumber))
-                AddWithChildren(flowSteps, child, copy);
+            // A stack rather than recursion, as in the walker.
+            Stack<FlowStep> pending = new Stack<FlowStep>();
+            pending.Push(top);
+
+            while (pending.Count > 0)
+            {
+                FlowStep step = pending.Pop();
+                inOrder.Add(step);
+
+                List<FlowStep> children = flowSteps
+                    .Where(x => x.ParentFlowStepId == step.Id)
+                    .OrderBy(x => x.OrderNumber)
+                    .ToList();
+
+                // Last to first, so the first is taken next.
+                for (int index = children.Count - 1; index >= 0; index--)
+                    pending.Push(children[index]);
+            }
+
+            return inOrder;
         }
 
         // What a step named by its settings is called, whatever name it came with. A window step that

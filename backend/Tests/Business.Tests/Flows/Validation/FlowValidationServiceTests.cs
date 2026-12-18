@@ -807,6 +807,19 @@ namespace Business.Tests.Flows.Validation
             warned.ShouldBe([box.Id, insideBox.Id, drag.Id, move.Id], ignoreOrder: true);
         }
 
+        // Parents that circle back reach no screen. Followed by a method calling itself, they
+        // overflowed the stack.
+        [Fact]
+        public void Areas_whose_parents_circle_back_are_in_no_screen_coordinates()
+        {
+            _areas.Add(new FlowArea { Id = 1, Name = "Drawn box", Type = FlowAreaTypeEnum.CUSTOM, ParentFlowAreaId = 2 });
+            _areas.Add(new FlowArea { Id = 2, Name = "Inside the box", Type = FlowAreaTypeEnum.CUSTOM, ParentFlowAreaId = 1 });
+            FlowStep search = Add(FlowStepTypeEnum.SEARCH_TEXT, "Search the box");
+            search.FlowAreaId = 1;
+
+            Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.SCREEN_COORDINATES);
+        }
+
         // ================================================================
         // Held keys
         // ================================================================
@@ -994,6 +1007,53 @@ namespace Business.Tests.Flows.Validation
             wait.IsDisabled = true;
 
             Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.STEP_MISPLACED);
+        }
+
+        // Every walk of the tree keeps a stack of its own, as the walker does: .NET cannot catch a
+        // stack overflow, so the backend would close instead. On a small stack, a walk that calls
+        // itself for each level runs out long before the bottom.
+        [Fact]
+        public void A_flow_nested_ten_thousand_deep_is_checked_to_the_bottom()
+        {
+            const int DEPTH = 10000;
+            const int STACK_SIZE = 256 * 1024;
+
+            Keys("Hold Shift", "Shift", KeyboardKeyActionTypeEnum.HOLD);
+            FlowStep parent = Add(FlowStepTypeEnum.LOOP, "Loop 1");
+            parent.LoopCount = 1;
+            for (int level = 2; level <= DEPTH; level++)
+            {
+                FlowStep loop = Add(FlowStepTypeEnum.LOOP, "Loop " + level, parent);
+                loop.LoopCount = 1;
+                parent = loop;
+            }
+
+            Keys("Release Shift", "Shift", KeyboardKeyActionTypeEnum.RELEASE, parent);
+            FlowStep press = Keys("Press F11", "F11", KeyboardKeyActionTypeEnum.PRESS, parent);
+            FlowStep wait = Add(FlowStepTypeEnum.WAIT, "Wait", press);
+
+            FlowValidationResultDto? result = null;
+            Exception? error = null;
+            Thread thread = new Thread(() =>
+            {
+                try
+                {
+                    result = Validate();
+                }
+                catch (Exception exception)
+                {
+                    error = exception;
+                }
+            }, STACK_SIZE);
+            thread.Start();
+            thread.Join();
+
+            error.ShouldBeNull();
+            result.ShouldNotBeNull();
+            FlowValidationIssueDto misplaced = result.Issues.Single(x => x.Code == FlowValidationCodeEnum.STEP_MISPLACED);
+            misplaced.FlowStepId.ShouldBe(wait.Id);
+            misplaced.ParentFlowStepIds.Count.ShouldBe(DEPTH + 1);
+            result.Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.KEYS_NOT_RELEASED);
         }
 
         // ================================================================

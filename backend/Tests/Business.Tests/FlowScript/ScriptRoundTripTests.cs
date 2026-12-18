@@ -70,6 +70,60 @@ namespace Business.Tests.FlowScript
             schema.Steps[1].CodeComment.ShouldBe("Nothing to do, it is already open.");
         }
 
+        // A stack of its own, as the walker keeps: .NET cannot catch a stack overflow, so the backend
+        // would close. On a small stack, a printer calling itself for each level runs out first.
+        [Fact]
+        public void A_flow_nested_ten_thousand_deep_prints_to_the_bottom()
+        {
+            const int DEPTH = 10000;
+            const int STACK_SIZE = 256 * 1024;
+
+            FlowScriptSchema source = new FlowScriptSchema
+            {
+                Flow = new Flow { Name = "Deep", PublicId = Guid.Parse("8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b115") },
+            };
+
+            FlowStep? parent = null;
+            for (int level = 1; level <= DEPTH; level++)
+            {
+                FlowStep loop = new FlowStep { ParentFlowStep = parent, FlowStepType = FlowStepTypeEnum.LOOP, Name = "Loop " + level, LoopCount = 1 };
+                source.Steps.Add(loop);
+                parent = loop;
+            }
+
+            FlowStep first = new FlowStep { ParentFlowStep = parent, OrderNumber = 0, FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 100 };
+            FlowStep second = new FlowStep { ParentFlowStep = parent, OrderNumber = 1, FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 200 };
+            FlowStep after = new FlowStep { OrderNumber = 1, FlowStepType = FlowStepTypeEnum.WAIT, WaitForMilliseconds = 300 };
+            source.Steps.AddRange([second, first, after]);
+
+            string? script = null;
+            Exception? error = null;
+            Thread thread = new Thread(() =>
+            {
+                try
+                {
+                    script = Printer.Write(source);
+                }
+                catch (Exception exception)
+                {
+                    error = exception;
+                }
+            }, STACK_SIZE);
+            thread.Start();
+            thread.Join();
+
+            error.ShouldBeNull();
+            script.ShouldNotBeNull();
+
+            // The bottom two, a space in for each level and in their order, then the step after.
+            string indent = new string(' ', DEPTH);
+            string end = indent + Printer.WriteStep(first, null, null) + Environment.NewLine
+                + indent + Printer.WriteStep(second, null, null) + Environment.NewLine
+                + Environment.NewLine
+                + Printer.WriteStep(after, null, null) + Environment.NewLine;
+            script[^end.Length..].ShouldBe(end);
+        }
+
         // ================================================================
         // Named launches, commands and sub-flows
         // ================================================================

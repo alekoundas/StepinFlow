@@ -138,7 +138,8 @@ namespace Business.Flows.FlowValidationService
             Dictionary<int, FlowArea> areasById = areas.ToDictionary(x => x.Id);
             HashSet<string> missing = new HashSet<string>();
 
-            foreach (FlowStep step in steps.Where(x => x.FlowStepType == FlowStepTypeEnum.SYSTEM_COMMAND && x.ShellCommandMode == ShellCommandModeEnum.LAUNCH_APP))
+            IEnumerable<FlowStep> launches = steps.Where(x => x.FlowStepType == FlowStepTypeEnum.SYSTEM_COMMAND && x.ShellCommandMode == ShellCommandModeEnum.LAUNCH_APP);
+            foreach (FlowStep step in launches)
             {
                 string commandLine = step.ShellCommandValue;
                 if (step.FlowAreaId != null && areasById.TryGetValue(step.FlowAreaId.Value, out FlowArea? opens))
@@ -168,13 +169,11 @@ namespace Business.Flows.FlowValidationService
         private static void Locate(FlowValidationResultDto result, IReadOnlyList<FlowStep> steps)
         {
             Dictionary<int, FlowStep> byId = steps.ToDictionary(x => x.Id);
-            Dictionary<int, int> treeOrder = new Dictionary<int, int>();
             ILookup<int?, FlowStep> childrenByParentId = steps.ToLookup(x => x.ParentFlowStepId);
+            Dictionary<int, int> treeOrder = TreeOrder(childrenByParentId);
 
-            foreach (FlowStep root in steps.Where(x => x.ParentFlowStepId == null).OrderBy(x => x.OrderNumber))
-                Visit(root, childrenByParentId, treeOrder);
-
-            foreach (FlowValidationIssueDto issue in result.Issues.Where(x => x.FlowStepId != null))
+            IEnumerable<FlowValidationIssueDto> stepIssues = result.Issues.Where(x => x.FlowStepId != null);
+            foreach (FlowValidationIssueDto issue in stepIssues)
             {
                 if (!byId.TryGetValue(issue.FlowStepId!.Value, out FlowStep? step))
                     continue;
@@ -196,12 +195,31 @@ namespace Business.Flows.FlowValidationService
                 .ToList();
         }
 
-        private static void Visit(FlowStep step, ILookup<int?, FlowStep> childrenByParentId, Dictionary<int, int> treeOrder)
+        // Each step's place in the order the tree shows them: each step, then what sits under it.
+        private static Dictionary<int, int> TreeOrder(ILookup<int?, FlowStep> childrenByParentId)
         {
-            treeOrder[step.Id] = treeOrder.Count;
+            Dictionary<int, int> treeOrder = new Dictionary<int, int>();
 
-            foreach (FlowStep child in childrenByParentId[step.Id].OrderBy(x => x.OrderNumber))
-                Visit(child, childrenByParentId, treeOrder);
+            // A stack rather than recursion, as in the walker. Null stands for the top of the flow.
+            Stack<FlowStep?> pending = new Stack<FlowStep?>();
+            pending.Push(null);
+
+            while (pending.Count > 0)
+            {
+                FlowStep? step = pending.Pop();
+                if (step != null)
+                    treeOrder[step.Id] = treeOrder.Count;
+
+                List<FlowStep> children = childrenByParentId[step?.Id]
+                    .OrderBy(x => x.OrderNumber)
+                    .ToList();
+
+                // Last to first, so the first is taken next.
+                for (int index = children.Count - 1; index >= 0; index--)
+                    pending.Push(children[index]);
+            }
+
+            return treeOrder;
         }
 
         private static FlowStep? ParentOf(FlowStep step, IReadOnlyDictionary<int, FlowStep> byId)

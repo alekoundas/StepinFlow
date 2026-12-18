@@ -526,8 +526,7 @@ namespace Business.Flows.FlowValidationService.Rules
         // 1. Check each key held is let go of further down, or it stays held until the execution ends
         private static void ValidateHeldKeys(ILookup<int?, FlowStep> childrenByParentId, FlowValidationResultDto result)
         {
-            List<FlowStep> inOrder = new List<FlowStep>();
-            AddInScriptOrder(null, childrenByParentId, inOrder);
+            List<FlowStep> inOrder = InScriptOrder(childrenByParentId);
 
             for (int index = 0; index < inOrder.Count; index++)
             {
@@ -555,17 +554,31 @@ namespace Business.Flows.FlowValidationService.Rules
         }
 
         // The order the script writes them: each step, then what sits under it.
-        private static void AddInScriptOrder(int? parentId, ILookup<int?, FlowStep> childrenByParentId, List<FlowStep> inOrder)
+        private static List<FlowStep> InScriptOrder(ILookup<int?, FlowStep> childrenByParentId)
         {
-            IEnumerable<FlowStep> children = childrenByParentId[parentId]
-                .Where(x => !x.IsDisabled)
-                .OrderBy(x => x.OrderNumber);
+            List<FlowStep> inOrder = new List<FlowStep>();
 
-            foreach (FlowStep step in children)
+            // A stack rather than recursion, as in the walker. Null stands for the top of the flow.
+            Stack<FlowStep?> pending = new Stack<FlowStep?>();
+            pending.Push(null);
+
+            while (pending.Count > 0)
             {
-                inOrder.Add(step);
-                AddInScriptOrder(step.Id, childrenByParentId, inOrder);
+                FlowStep? step = pending.Pop();
+                if (step != null)
+                    inOrder.Add(step);
+
+                List<FlowStep> children = childrenByParentId[step?.Id]
+                    .Where(x => !x.IsDisabled)
+                    .OrderBy(x => x.OrderNumber)
+                    .ToList();
+
+                // Last to first, so the first is taken next.
+                for (int index = children.Count - 1; index >= 0; index--)
+                    pending.Push(children[index]);
             }
+
+            return inOrder;
         }
 
         private static bool IsKeyAction(FlowStep step, KeyboardKeyActionTypeEnum keyAction)

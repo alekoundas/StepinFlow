@@ -23,6 +23,20 @@ namespace Business.Flows.FlowValidationService.Rules
         // ================================================================
         // Public methods
         // ================================================================
+
+        // Validate each step on its own fields
+        // 1. Check it has a name
+        // 2. Check no text in it holds <[ or ]>
+        // 3. Check a window step's window, size and point
+        // 4. Check an image search's area and template images
+        // 5. Check a text search's area, reader and text
+        // 6. Check a System Command's command, or the program it launches
+        // 7. Check a Wait's longest, when it has one, is longer than its shortest
+        // 8. Check a Loop executes at least once
+        // 9. Check a Sub-Flow names the flow it calls
+        // 10. Check a Notify's bot, and that the bot has a webhook
+        // 11. Check a Check Value's condition
+        // 12. Check a keyboard step's keys
         public static void Validate(
             IReadOnlyList<FlowStep> authoredSteps,
             IReadOnlyDictionary<int, int> templateCountByStepId,
@@ -36,6 +50,7 @@ namespace Business.Flows.FlowValidationService.Rules
 
             foreach (FlowStep step in authoredSteps)
             {
+                // Check 1 Name
                 if (string.IsNullOrWhiteSpace(step.Name))
                     result.Issues.Add(new FlowValidationIssueDto
                     {
@@ -46,13 +61,16 @@ namespace Business.Flows.FlowValidationService.Rules
                         Message = "This step has no name.",
                     });
 
+                // Check 2 Quotes
                 ValidateQuotes(result, step);
 
+                // Check 3 Window step
                 if (WindowTypes.Contains(step.FlowStepType))
                     ValidateWindow(result, step, areasById);
 
                 switch (step.FlowStepType)
                 {
+                    // Check 4 Image search
                     case FlowStepTypeEnum.SEARCH_IMAGE:
                         ValidateArea(result, step);
 
@@ -67,6 +85,7 @@ namespace Business.Flows.FlowValidationService.Rules
                             });
                         break;
 
+                    // Check 5 Text search
                     case FlowStepTypeEnum.SEARCH_TEXT:
                         ValidateArea(result, step);
                         ValidateReader(result, step, installedReaders);
@@ -82,12 +101,13 @@ namespace Business.Flows.FlowValidationService.Rules
                             });
                         break;
 
+                    // Check 6 System Command
                     case FlowStepTypeEnum.SYSTEM_COMMAND:
                         ValidateCommand(result, step, areasById, missingPrograms);
                         break;
 
+                    // Check 7 Wait range
                     case FlowStepTypeEnum.WAIT:
-                        // Zero is "not a range" rather than a bad range, so it is not an error.
                         if (step.WaitForMillisecondsMax > 0 && step.WaitForMillisecondsMax <= step.WaitForMilliseconds)
                             result.Issues.Add(new FlowValidationIssueDto
                             {
@@ -99,6 +119,7 @@ namespace Business.Flows.FlowValidationService.Rules
                             });
                         break;
 
+                    // Check 8 Loop count
                     case FlowStepTypeEnum.LOOP:
                         if (!step.IsLoopInfinite && step.LoopCount < 1)
                             result.Issues.Add(new FlowValidationIssueDto
@@ -111,6 +132,7 @@ namespace Business.Flows.FlowValidationService.Rules
                             });
                         break;
 
+                    // Check 9 Flow to call
                     case FlowStepTypeEnum.SUB_FLOW:
                         if (step.SubFlowId == null)
                             result.Issues.Add(new FlowValidationIssueDto
@@ -123,6 +145,7 @@ namespace Business.Flows.FlowValidationService.Rules
                             });
                         break;
 
+                    // Check 10 Bot and webhook
                     case FlowStepTypeEnum.NOTIFY:
                         if (step.DiscordBotId == null)
                             result.Issues.Add(new FlowValidationIssueDto
@@ -144,10 +167,12 @@ namespace Business.Flows.FlowValidationService.Rules
                             });
                         break;
 
+                    // Check 11 Condition
                     case FlowStepTypeEnum.CHECK_VALUE:
                         ValidateCondition(result, step);
                         break;
 
+                    // Check 12 Keys
                     case FlowStepTypeEnum.KEYBOARD_INPUT:
                         ValidateKeys(result, step);
                         break;
@@ -160,14 +185,16 @@ namespace Business.Flows.FlowValidationService.Rules
         // Private methods
         // ================================================================
 
-        // What the keyboard step would refuse as it executes. A {{name}} is filled in only then, and
-        // an empty text presses nothing.
+        // Validate keys
+        // 1. Check a combination reads as keys, a press as one key after Ctrl, Alt, Shift or Win
         private static void ValidateKeys(FlowValidationResultDto result, FlowStep step)
         {
+            // An empty text presses nothing, and a {{name}} is filled in only as the step executes.
             string text = step.KeyboardInputText;
             if (step.KeyboardInputType != KeyboardInputTypeEnum.COMBINATION || string.IsNullOrEmpty(text) || text.Contains("{{"))
                 return;
 
+            // Check 1 Keys read
             bool isRead;
             if ((step.KeyboardKeyActionType ?? KeyboardKeyActionTypeEnum.PRESS) == KeyboardKeyActionTypeEnum.PRESS)
                 isRead = KeyCatalog.TryParse(text, out _, out _);
@@ -198,10 +225,12 @@ namespace Business.Flows.FlowValidationService.Rules
             });
         }
 
-        // A reader is downloaded per machine, and a flow from a repository can name one this
-        // machine does not have.
+        // Validate text reader
+        // 1. Check it is a reader this app knows
+        // 2. Check this machine has it: built in, or downloaded
         private static void ValidateReader(FlowValidationResultDto result, FlowStep step, IReadOnlySet<string> installedReaders)
         {
+            // Check 1 Known reader
             OcrReader? reader = OcrReaderCatalog.Find(step.OcrLanguage);
             if (reader == null)
             {
@@ -216,6 +245,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 2 On this machine
             if (installedReaders.Contains(reader.Id))
                 return;
 
@@ -239,9 +269,11 @@ namespace Business.Flows.FlowValidationService.Rules
                 });
         }
 
-        // A FlowStep column cant contain <[ and ]>
+        // Validate quotes
+        // 1. Check no text in the step holds <[ or ]>, which the script reads as a quote's ends
         private static void ValidateQuotes(FlowValidationResultDto result, FlowStep step)
         {
+            // Check 1 No <[ or ]>
             // A line each, so the end of one field and the start of the next never make a quote between them.
             string text = string.Join("\n",
                 step.Name,
@@ -267,8 +299,14 @@ namespace Business.Flows.FlowValidationService.Rules
             });
         }
 
+        // Validate window step
+        // 1. Check it acts on a window: an application or a browser tab
+        // 2. Check a resize has a size
+        // 3. Check a move has a point to move the window to
+        // 4. Check a forced close is not of a browser tab, which would end the whole browser
         private static void ValidateWindow(FlowValidationResultDto result, FlowStep step, Dictionary<int, FlowArea> areasById)
         {
+            // Check 1 A window
             if (step.FlowAreaId == null)
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -288,6 +326,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     Message = $"\"{area.Name}\" is not a window, so there is nothing to focus, resize, move or close. Pick an application or a browser tab.",
                 });
 
+            // Check 2 Size
             if (step.FlowStepType == FlowStepTypeEnum.WINDOW_RESIZE && (step.WindowWidth < 1 || step.WindowHeight < 1))
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -298,6 +337,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     Message = "Give the window a size to resize to.",
                 });
 
+            // Check 3 Point
             if (step.FlowStepType == FlowStepTypeEnum.WINDOW_RELOCATE && step.FlowPointId == null)
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -308,6 +348,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     Message = "There is no point to move the window to.",
                 });
 
+            // Check 4 Forced close of a tab
             if (step.FlowStepType == FlowStepTypeEnum.WINDOW_CLOSE && step.IsCloseForced && step.FlowAreaId != null
                 && areasById.TryGetValue(step.FlowAreaId.Value, out FlowArea? tab) && tab.Type == FlowAreaTypeEnum.BROWSER_TAB)
                 result.Issues.Add(new FlowValidationIssueDto
@@ -320,8 +361,11 @@ namespace Business.Flows.FlowValidationService.Rules
                 });
         }
 
+        // Validate area
+        // 1. Check the search has an area to look in
         private static void ValidateArea(FlowValidationResultDto result, FlowStep step)
         {
+            // Check 1 Area
             if (step.FlowAreaId == null)
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -333,8 +377,13 @@ namespace Business.Flows.FlowValidationService.Rules
                 });
         }
 
+        // Validate condition
+        // 1. Check it says what to check for
+        // 2. Check it has a value to compare with, unless it checks for empty or not empty
+        // 3. Check a between has both ends
         private static void ValidateCondition(FlowValidationResultDto result, FlowStep step)
         {
+            // Check 1 What to check for
             if (step.ConditionType == null)
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -348,7 +397,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
-            // Only between takes a second value.
+            // Check 2 Value to compare with
             if (NeedsValue(step.ConditionType) && string.IsNullOrWhiteSpace(step.ConditionText))
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -359,6 +408,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     Message = "There is nothing to check the result against.",
                 });
 
+            // Check 3 Both ends of a between
             if (step.ConditionType == ConditionTypeEnum.BETWEEN && string.IsNullOrWhiteSpace(step.ConditionTextEnd))
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -376,8 +426,14 @@ namespace Business.Flows.FlowValidationService.Rules
             return condition != ConditionTypeEnum.IS_EMPTY && condition != ConditionTypeEnum.IS_NOT_EMPTY;
         }
 
+        // Validate command
+        // 1. Check a custom command has a command to execute
+        // 2. Check a launch of an area by what the area is started by
+        // 3. Check any other mode has the parameter it takes
+        // 4. Check the program a launch starts is on this machine
         private static void ValidateCommand(FlowValidationResultDto result, FlowStep step, Dictionary<int, FlowArea> areasById, IReadOnlySet<string> missingPrograms)
         {
+            // Check 1 Custom command
             if (step.ShellCommandMode == ShellCommandModeEnum.CUSTOM)
             {
                 if (string.IsNullOrWhiteSpace(step.ShellCommandValue))
@@ -396,7 +452,7 @@ namespace Business.Flows.FlowValidationService.Rules
             // mode is added or changed.
             ShellCommandModeDto mode = ShellCommandModeCatalog.Get(step.ShellCommandMode);
 
-            // A launch of an area starts what the area is started by, with its own arguments after.
+            // Check 2 Launch of an area
             FlowArea? opens = null;
             if (step.ShellCommandMode == ShellCommandModeEnum.LAUNCH_APP && step.FlowAreaId != null)
                 areasById.TryGetValue(step.FlowAreaId.Value, out opens);
@@ -407,6 +463,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
+            // Check 3 Parameter
             if (mode.HasParameter && string.IsNullOrWhiteSpace(step.ShellCommandValue))
                 result.Issues.Add(new FlowValidationIssueDto
                 {
@@ -417,6 +474,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     Message = $"\"{mode.Label}\" needs a {mode.ParameterLabel.ToLowerInvariant()}.",
                 });
 
+            // Check 4 Program on this machine
             if (step.ShellCommandMode != ShellCommandModeEnum.LAUNCH_APP)
                 return;
 
@@ -432,8 +490,13 @@ namespace Business.Flows.FlowValidationService.Rules
                 });
         }
 
+        // Validate launch of an area
+        // 1. Check something starts the area
+        // 2. Check a link that starts it is given no arguments, which would never reach the program
+        // 3. Check the program that starts it is on this machine
         private static void ValidateLaunchOf(FlowValidationResultDto result, FlowStep step, FlowArea opens, IReadOnlySet<string> missingPrograms)
         {
+            // Check 1 Started by
             if (string.IsNullOrWhiteSpace(opens.LaunchCommand))
             {
                 result.Issues.Add(new FlowValidationIssueDto
@@ -447,8 +510,7 @@ namespace Business.Flows.FlowValidationService.Rules
                 return;
             }
 
-            // Steam takes a game's arguments in a link form of its own, so a space and the rest
-            // would never reach the game.
+            // Check 2 No arguments on a link
             string program = CommandLineHelper.SplitProgram(opens.LaunchCommand, out _);
             if (!string.IsNullOrWhiteSpace(step.ShellArguments) && program.Contains("://", StringComparison.Ordinal))
                 result.Issues.Add(new FlowValidationIssueDto
@@ -460,6 +522,7 @@ namespace Business.Flows.FlowValidationService.Rules
                     Message = $"\"{opens.Name}\" is started by a link, and a link takes no arguments. A Steam game's are set in Steam, in its launch options.",
                 });
 
+            // Check 3 Program on this machine
             string picker = opens.Type == FlowAreaTypeEnum.BROWSER_TAB ? "Browser" : "Application";
             if (missingPrograms.Contains(program))
                 result.Issues.Add(new FlowValidationIssueDto

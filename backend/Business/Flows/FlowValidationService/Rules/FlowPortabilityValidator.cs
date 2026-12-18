@@ -73,16 +73,26 @@ namespace Business.Flows.FlowValidationService.Rules
         // A region with no parent is wherever it was drawn on this screen, and so is anything inside it.
         private static bool IsOnScreen(FlowArea area, Dictionary<int, FlowArea> areasById)
         {
-            if (area.Type != FlowAreaTypeEnum.CUSTOM)
-                return false;
+            FlowArea current = area;
 
-            if (area.ParentFlowAreaId == null)
-                return true;
+            // Bounded by the area count, so a parent chain that circles back cannot spin forever.
+            int guard = areasById.Count + 1;
 
-            if (!areasById.TryGetValue(area.ParentFlowAreaId.Value, out FlowArea? parent))
-                return false;
+            while (guard-- > 0)
+            {
+                if (current.Type != FlowAreaTypeEnum.CUSTOM)
+                    return false;
 
-            return IsOnScreen(parent, areasById);
+                if (current.ParentFlowAreaId == null)
+                    return true;
+
+                if (!areasById.TryGetValue(current.ParentFlowAreaId.Value, out FlowArea? parent))
+                    return false;
+
+                current = parent;
+            }
+
+            return false;
         }
     }
 }

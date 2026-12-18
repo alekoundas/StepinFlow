@@ -944,6 +944,25 @@ namespace Business.Tests.Flows
             Steps(flowId).Count(x => x.FlowStepType == FlowStepTypeEnum.SUCCESS).ShouldBe(1);
         }
 
+        // The new rows are numbered in the order the copy lists them, so a copy listing them
+        // backwards would paste them backwards.
+        [Fact]
+        public async Task A_pasted_step_keeps_the_order_of_the_steps_under_it()
+        {
+            int flowId = await NewFlowAsync();
+            FlowStep loop = new FlowStep { FlowStepType = FlowStepTypeEnum.LOOP, Name = "Retry", LoopCount = 2 };
+            FlowStep first = new FlowStep { FlowStepType = FlowStepTypeEnum.LOOP, Name = "First", LoopCount = 1, ParentFlowStep = loop };
+            FlowStep second = new FlowStep { FlowStepType = FlowStepTypeEnum.LOOP, Name = "Second", LoopCount = 1, ParentFlowStep = loop };
+            FlowStep third = new FlowStep { FlowStepType = FlowStepTypeEnum.LOOP, Name = "Third", LoopCount = 1, ParentFlowStep = loop };
+            await _dataService.FlowStep.CreateTreeAsync(flowId, null, 0, [loop, first, second, third], [], Ct);
+
+            FlowStep saved = Steps(flowId).Single(x => x.Name == "Retry");
+            ResultDto<int> pasted = await _dataService.FlowStep.PasteAsync(new FlowStepPasteDto { FlowStepId = saved.Id, TargetFlowId = flowId, TargetIndex = 1 }, Ct);
+
+            pasted.IsSuccess.ShouldBeTrue(pasted.ErrorMessage);
+            Steps(flowId).Where(x => x.ParentFlowStepId == pasted.Data).OrderBy(x => x.OrderNumber).Select(x => x.Name).ShouldBe(["First 2", "Second 2", "Third 2"]);
+        }
+
         // ================================================================
         // From a file
         // ================================================================

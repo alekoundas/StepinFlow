@@ -206,15 +206,28 @@ namespace Business.Recording.Generation
                 .OrderBy(x => x.OrderNumber);
         }
 
-        private static IEnumerable<FlowStep> DescendantsOf(FlowScriptSchema schema, FlowStep parent)
+        private static List<FlowStep> DescendantsOf(FlowScriptSchema schema, FlowStep parent)
         {
-            foreach (FlowStep child in ChildrenOf(schema, parent))
-            {
-                yield return child;
+            List<FlowStep> descendants = new List<FlowStep>();
 
-                foreach (FlowStep descendant in DescendantsOf(schema, child))
-                    yield return descendant;
+            // A stack rather than recursion, as in the walker.
+            Stack<FlowStep> pending = new Stack<FlowStep>();
+            pending.Push(parent);
+
+            while (pending.Count > 0)
+            {
+                FlowStep step = pending.Pop();
+                if (step != parent)
+                    descendants.Add(step);
+
+                List<FlowStep> children = ChildrenOf(schema, step).ToList();
+
+                // Last to first, so the first is taken next.
+                for (int index = children.Count - 1; index >= 0; index--)
+                    pending.Push(children[index]);
             }
+
+            return descendants;
         }
     }
 }
