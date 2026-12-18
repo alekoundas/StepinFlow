@@ -35,6 +35,16 @@ namespace Core.Ports
         string? FindProgram(string program);
 
         /// <summary>
+        /// What starts the process's app again where its program's path would not: on Linux a Snap's
+        /// or a Flatpak's launcher, or an AppImage's file. Null for any other program, and on Windows,
+        /// where the program's path does.
+        /// </summary>
+        string? FindLauncher(int processId);
+
+        /// <summary>The Steam game a process is, from what Steam gave it as it started it. Null when none, and on Windows.</summary>
+        string? FindSteamGame(int processId);
+
+        /// <summary>
         /// Starts a program, a document or a URL the way the desktop opens one, and returns at once
         /// rather than waiting for it to close. Never throws: null when it started, else why not.
         /// </summary>

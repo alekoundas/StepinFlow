@@ -30,6 +30,16 @@ namespace Transport.Tests.Fakes
             throw new NotImplementedException();
         }
 
+        public string? FindLauncher(int processId)
+        {
+            throw new NotImplementedException();
+        }
+
+        public string? FindSteamGame(int processId)
+        {
+            throw new NotImplementedException();
+        }
+
         public string? Launch(string program, string arguments, string workingDirectory)
         {
             throw new NotImplementedException();

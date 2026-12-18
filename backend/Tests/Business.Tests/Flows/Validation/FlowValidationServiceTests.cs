@@ -3,6 +3,7 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using System.Drawing;
 
 namespace Business.Tests.Flows.Validation
 {
@@ -17,6 +18,8 @@ namespace Business.Tests.Flows.Validation
         private bool _isQaTest;
         private readonly FakeOcrService _ocr = new FakeOcrService();
         private readonly FakeProcessService _processes = new FakeProcessService();
+        private readonly FakeScreenService _screen = new FakeScreenService();
+        private readonly FakeSystemPermissionService _permissions = new FakeSystemPermissionService();
 
         private FlowStep Add(FlowStepTypeEnum type, string name, FlowStep? parent = null)
         {
@@ -64,7 +67,7 @@ namespace Business.Tests.Flows.Validation
         private FlowValidationResultDto Validate()
         {
             List<string> names = _areas.Select(x => x.Name).Concat(_points.Select(x => x.Name)).Concat(_inputs.Select(x => x.Name)).ToList();
-            return new FlowValidationService(_ocr, _processes).Validate(_steps, _templateCounts, _areas.DistinctBy(x => x.Id).ToList(), _points, _inputs, names, _webhooklessBots, _isQaTest);
+            return new FlowValidationService(_ocr, _processes, _screen, _permissions).Validate(_steps, _templateCounts, _areas.DistinctBy(x => x.Id).ToList(), _points, _inputs, names, _webhooklessBots, _isQaTest);
         }
 
         private List<FlowValidationCodeEnum> CodesOn(FlowStep step)
@@ -818,6 +821,81 @@ namespace Business.Tests.Flows.Validation
             search.FlowAreaId = 1;
 
             Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.SCREEN_COORDINATES);
+        }
+
+        // ================================================================
+        // Monitors
+        // ================================================================
+
+        // As in a flow made on another PC, or made on Windows and executed on Linux, whose monitors are
+        // named by their connectors.
+        [Fact]
+        public void A_step_on_a_monitor_this_PC_lacks_is_an_error_naming_it()
+        {
+            _screen.WithMonitor("DP-1", new Rectangle(0, 0, 1920, 1080), 96, isPrimary: true);
+            _areas.Add(new FlowArea { Id = 1, Name = "Right screen", Type = FlowAreaTypeEnum.MONITOR, MonitorDeviceName = @"\\.\DISPLAY2" });
+            FlowStep search = Add(FlowStepTypeEnum.SEARCH_TEXT, "Find Invoices");
+            search.FlowAreaId = 1;
+
+            FlowValidationIssueDto issue = Validate().Issues.Single(x => x.Code == FlowValidationCodeEnum.MONITOR_NOT_CONNECTED);
+
+            (issue.FlowStepId, issue.Severity).ShouldBe((search.Id, ValidationSeverityEnum.ERROR));
+            issue.Message.ShouldContain("\"Right screen\"");
+            issue.Message.ShouldContain(@"""\\.\DISPLAY2""");
+        }
+
+        // A region inside the monitor and a point measured from it are on it too. A drag between two
+        // such points is told once.
+        [Fact]
+        public void A_region_in_a_missing_monitor_and_points_measured_from_one_are_an_error_once_a_step()
+        {
+            _screen.WithMonitor(@"\\.\DISPLAY1", new Rectangle(0, 0, 1920, 1080), 96, isPrimary: true);
+            _areas.Add(new FlowArea { Id = 1, Name = "Right screen", Type = FlowAreaTypeEnum.MONITOR, MonitorDeviceName = @"\\.\DISPLAY2" });
+            _areas.Add(new FlowArea { Id = 2, Name = "Toolbar", Type = FlowAreaTypeEnum.CUSTOM, ParentFlowAreaId = 1 });
+            _points.Add(new FlowPoint { Id = 10, Name = "Start", FlowAreaId = 1 });
+            _points.Add(new FlowPoint { Id = 11, Name = "End", FlowAreaId = 2 });
+
+            FlowStep search = Add(FlowStepTypeEnum.SEARCH_TEXT, "Find Save");
+            search.FlowAreaId = 2;
+            FlowStep drag = Add(FlowStepTypeEnum.CURSOR_DRAG, "Drag");
+            drag.FlowPointId = 10;
+            drag.FlowPointEndId = 11;
+
+            List<int?> flagged = Validate().Issues
+                .Where(x => x.Code == FlowValidationCodeEnum.MONITOR_NOT_CONNECTED)
+                .Select(x => x.FlowStepId)
+                .ToList();
+
+            flagged.ShouldBe([search.Id, drag.Id], ignoreOrder: true);
+        }
+
+        // Primary is on every PC, and a monitor's name matches whatever its case, as an execution
+        // matches it.
+        [Fact]
+        public void Primary_and_a_connected_monitor_are_no_error()
+        {
+            _screen.WithMonitor(@"\\.\DISPLAY1", new Rectangle(0, 0, 1920, 1080), 96, isPrimary: true);
+            _areas.Add(new FlowArea { Id = 1, Name = "Primary", Type = FlowAreaTypeEnum.MONITOR });
+            _areas.Add(new FlowArea { Id = 2, Name = "Left screen", Type = FlowAreaTypeEnum.MONITOR, MonitorDeviceName = @"\\.\display1" });
+            FlowStep onPrimary = Add(FlowStepTypeEnum.SEARCH_TEXT, "Find on the primary");
+            onPrimary.FlowAreaId = 1;
+            FlowStep onLeft = Add(FlowStepTypeEnum.SEARCH_TEXT, "Find on the left");
+            onLeft.FlowAreaId = 2;
+
+            Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.MONITOR_NOT_CONNECTED);
+        }
+
+        // Linux names the monitors only once desktop control is on, so before then none is missing.
+        [Fact]
+        public void Before_desktop_control_no_monitor_is_missing()
+        {
+            _permissions.DesktopState = PermissionStateEnum.NOT_GRANTED;
+            _screen.WithMonitor("DP-1", new Rectangle(0, 0, 1920, 1080), 96, isPrimary: true);
+            _areas.Add(new FlowArea { Id = 1, Name = "Right screen", Type = FlowAreaTypeEnum.MONITOR, MonitorDeviceName = "HDMI-1" });
+            FlowStep search = Add(FlowStepTypeEnum.SEARCH_TEXT, "Find Invoices");
+            search.FlowAreaId = 1;
+
+            Validate().Issues.ShouldNotContain(x => x.Code == FlowValidationCodeEnum.MONITOR_NOT_CONNECTED);
         }
 
         // ================================================================

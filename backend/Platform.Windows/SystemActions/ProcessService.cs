@@ -84,6 +84,18 @@ namespace Platform.Windows.SystemActions
             return $"{refused} of the {processes.Length} processes named {name} would not end: {reason}";
         }
 
+        // A program's own path starts it again on Windows.
+        public string? FindLauncher(int processId)
+        {
+            return null;
+        }
+
+        // Another process's environment cannot be read on Windows. A game's program names it instead.
+        public string? FindSteamGame(int processId)
+        {
+            return null;
+        }
+
         public string? Launch(string program, string arguments, string workingDirectory)
         {
             ProcessStartInfo startInfo = new ProcessStartInfo

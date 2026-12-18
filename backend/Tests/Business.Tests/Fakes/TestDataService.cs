@@ -12,7 +12,7 @@ namespace Business.Tests.Fakes
     {
         public static DataService For(IDbContextFactory<AppDbContext> database, FlowChangeQueue? flowChangeQueue = null)
         {
-            FlowValidationService validation = new FlowValidationService(new FakeOcrService(), new FakeProcessService());
+            FlowValidationService validation = new FlowValidationService(new FakeOcrService(), new FakeProcessService(), new FakeScreenService(), new FakeSystemPermissionService());
             FlowChangeQueue changes = flowChangeQueue ?? new FlowChangeQueue();
 
             return new DataService(

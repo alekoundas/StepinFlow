@@ -19,11 +19,8 @@ namespace Transport.Ipc.Handlers
 
         public Task<ResultDto<string>> HandleAsync(int processId, CancellationToken ct)
         {
-            string? program = _processService.GetExecutablePath(processId);
-            if (string.IsNullOrEmpty(program))
-                return Task.FromResult(ResultDto<string>.Success(string.Empty));
-
-            return Task.FromResult(ResultDto<string>.Success(LaunchCommandHelper.Of(program)));
+            string? launchCommand = LaunchCommandHelper.OfProcess(_processService, processId);
+            return Task.FromResult(ResultDto<string>.Success(launchCommand ?? string.Empty));
         }
     }
 }

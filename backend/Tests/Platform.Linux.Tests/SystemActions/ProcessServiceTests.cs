@@ -215,6 +215,37 @@ namespace Platform.Linux.Tests.SystemActions
                 .ShouldBe("no-such-opener, which opens links and documents, is not installed.");
         }
 
+        // The program runs from the folder the AppImage's file is mounted at, which goes when it quits.
+        [Fact]
+        public void An_AppImages_program_is_started_by_its_file()
+        {
+            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
+            string appImage = Path.Combine(_folder, "App.AppImage");
+            File.WriteAllText(appImage, "");
+
+            int processId = StartedByAppImage(appImage, _folder);
+
+            _processes.FindLauncher(processId).ShouldBe(appImage);
+        }
+
+        // What an AppImage's program starts inherits its two variables, from a folder not the AppImage's.
+        [Fact]
+        public void What_an_AppImage_starts_and_any_other_program_have_no_launcher()
+        {
+            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
+            string appImage = Path.Combine(_folder, "App.AppImage");
+            File.WriteAllText(appImage, "");
+            string program = Program(_name);
+
+            int startedByIt = StartedByAppImage(appImage, Path.Combine(_folder, "elsewhere"));
+            _processes.Launch(program, $"-c \"{WAITS}\"", "").ShouldBeNull();
+            int any = _table.IdsOf(_name).ShouldHaveSingleItem();
+
+            _processes.FindLauncher(startedByIt).ShouldBeNull();
+            _processes.FindLauncher(any).ShouldBeNull();
+            _processes.FindSteamGame(any).ShouldBeNull();
+        }
+
 
         // ================================================================
         // Private methods
@@ -239,6 +270,17 @@ namespace Platform.Linux.Tests.SystemActions
         private string Opened()
         {
             return File.ReadAllText(Path.Combine(_folder, "opened")).Trim();
+        }
+
+        // A shell that executes a second, which waits, with the two variables an AppImage gives its program.
+        private int StartedByAppImage(string appImage, string appImageFolder)
+        {
+            string shell = Program(_name + "-shell");
+            string program = Program(_name + "-app");
+            _processes.Launch(shell, $"-c \"APPIMAGE='{appImage}' APPDIR='{appImageFolder}' exec '{program}' -c '{WAITS}'\"", "").ShouldBeNull();
+
+            SpinWait.SpinUntil(() => _table.IdsOf(_name + "-app").Count == 1, 5000).ShouldBeTrue();
+            return _table.IdsOf(_name + "-app")[0];
         }
     }
 }

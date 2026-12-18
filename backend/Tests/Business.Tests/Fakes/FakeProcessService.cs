@@ -48,6 +48,20 @@ namespace Business.Tests.Fakes
             return ExecutablePaths.GetValueOrDefault(processId);
         }
 
+        // The launcher and the Steam game of each process that has one.
+        public Dictionary<int, string> Launchers { get; } = new Dictionary<int, string>();
+        public Dictionary<int, string> SteamGames { get; } = new Dictionary<int, string>();
+
+        public string? FindLauncher(int processId)
+        {
+            return Launchers.GetValueOrDefault(processId);
+        }
+
+        public string? FindSteamGame(int processId)
+        {
+            return SteamGames.GetValueOrDefault(processId);
+        }
+
         // The programs this machine lacks, and each one looked for. Any other is where it was asked for.
         public HashSet<string> MissingPrograms { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public List<string> LookedFor { get; } = new List<string>();

@@ -1,4 +1,5 @@
 using Business.Shell;
+using Business.Tests.Fakes;
 
 namespace Business.Tests.Shell
 {
@@ -54,6 +55,40 @@ namespace Business.Tests.Shell
             string program = Library(manifest: null, "Firestone", "Firestone.exe");
 
             LaunchCommandHelper.Of(program).ShouldBe(program.Contains(' ', StringComparison.Ordinal) ? $"\"{program}\"" : program);
+        }
+
+        // Proton's program, in Steam's library, would give Proton's id, and a Flatpak Steam's launcher Steam.
+        [Fact]
+        public void A_process_steam_started_a_game_as_is_started_by_its_game_first()
+        {
+            FakeProcessService processes = new FakeProcessService();
+            processes.SteamGames[7] = "1013320";
+            processes.Launchers[7] = "/var/lib/flatpak/exports/bin/com.valvesoftware.Steam";
+            processes.ExecutablePaths[7] = "/home/me/.steam/steam/steamapps/common/Proton 9.0/files/bin/wine64-preloader";
+
+            LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("steam://rungameid/1013320");
+        }
+
+        [Fact]
+        public void A_process_of_a_packaged_app_is_started_by_its_launcher()
+        {
+            FakeProcessService processes = new FakeProcessService();
+            processes.Launchers[7] = "/snap/bin/firefox";
+            processes.Launchers[8] = "/home/me/My Apps/App.AppImage";
+            processes.ExecutablePaths[7] = "/snap/firefox/7423/usr/lib/firefox/firefox";
+
+            LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("/snap/bin/firefox");
+            LaunchCommandHelper.OfProcess(processes, 8).ShouldBe("\"/home/me/My Apps/App.AppImage\"");
+        }
+
+        [Fact]
+        public void Any_other_process_is_started_by_its_program_and_one_that_will_not_say_by_nothing()
+        {
+            FakeProcessService processes = new FakeProcessService();
+            processes.ExecutablePaths[7] = @"C:\Program Files\App\app.exe";
+
+            LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("\"C:\\Program Files\\App\\app.exe\"");
+            LaunchCommandHelper.OfProcess(processes, 8).ShouldBeNull();
         }
 
 

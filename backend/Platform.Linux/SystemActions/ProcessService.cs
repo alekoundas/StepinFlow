@@ -32,6 +32,16 @@ namespace Platform.Linux.SystemActions
         // What the kernel puts after a program's path once an update has replaced the file.
         private const string REPLACED = " (deleted)";
 
+        // Steam's, in the environment of each game it starts.
+        private const string STEAM_GAME = "SteamAppId";
+
+        // An AppImage's file and the folder it runs its program from, in that program's environment.
+        private const string APP_IMAGE = "APPIMAGE";
+        private const string APP_IMAGE_FOLDER = "APPDIR";
+
+        // Where Snap mounts each snap, Ubuntu's and then Fedora's, each with its launchers in bin.
+        private static readonly string[] SNAP_FOLDERS = ["/snap", "/var/lib/snapd/snap"];
+
         private readonly ProcessTable _processes;
         private readonly string _opener;
 
@@ -147,6 +157,60 @@ namespace Platform.Linux.SystemActions
             return null;
         }
 
+        // An AppImage's program runs from a folder that goes when it quits, a Snap's from one named by
+        // its revision, and a Flatpak's path is the one inside its sandbox.
+        public string? FindLauncher(int processId)
+        {
+            string? program;
+            try
+            {
+                program = new FileInfo($"/proc/{processId}/exe").LinkTarget;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // Exited, or another user's.
+                return null;
+            }
+
+            if (program == null)
+                return null;
+
+            // What an AppImage's program starts gets both as well, from a folder not the AppImage's.
+            string[] environment = EnvironmentOf(processId);
+            string? appImage = ValueOf(environment, APP_IMAGE);
+            string? appImageFolder = ValueOf(environment, APP_IMAGE_FOLDER);
+            if (appImage != null && appImageFolder != null && program.StartsWith(appImageFolder.TrimEnd('/') + "/", StringComparison.Ordinal))
+            {
+                if (File.Exists(appImage))
+                    return appImage;
+
+                return null;
+            }
+
+            string? unit = UnitOf(processId);
+            if (unit == null)
+                return null;
+
+            string? snapCommand = AppScope.SnapCommandOf(unit);
+            if (snapCommand != null)
+                return SnapLauncherOf(snapCommand, program);
+
+            string? flatpak = AppScope.FlatpakIdOf(unit);
+            if (flatpak != null)
+                return FlatpakLauncherOf(flatpak);
+
+            return null;
+        }
+
+        public string? FindSteamGame(int processId)
+        {
+            string? game = ValueOf(EnvironmentOf(processId), STEAM_GAME);
+            if (game == null || game.Length == 0 || game == "0" || !game.All(char.IsAsciiDigit))
+                return null;
+
+            return game;
+        }
+
         public string? Launch(string program, string arguments, string workingDirectory)
         {
             try
@@ -185,6 +249,79 @@ namespace Platform.Linux.SystemActions
         // ================================================================
         // Private methods
         // ================================================================
+
+        // The unit of the systemd scope the process runs in, which Snap and Flatpak start each app in.
+        private static string? UnitOf(int processId)
+        {
+            try
+            {
+                return AppScope.UnitOf(File.ReadAllText($"/proc/{processId}/cgroup"));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        // A classic snap's scope also holds the system's programs it starts, which its launcher does not.
+        private static string? SnapLauncherOf(string command, string program)
+        {
+            // The command is the snap's name, or the snap's and its app's with a dot between.
+            string snap = command.Split('.')[0];
+            if (!SNAP_FOLDERS.Any(x => program.StartsWith($"{x}/{snap}/", StringComparison.Ordinal)))
+                return null;
+
+            foreach (string folder in SNAP_FOLDERS)
+            {
+                string launcher = $"{folder}/bin/{command}";
+                if (File.Exists(launcher))
+                    return launcher;
+            }
+
+            return null;
+        }
+
+        // The person's own installation's, else the system's.
+        private static string? FlatpakLauncherOf(string id)
+        {
+            string dataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME") ?? string.Empty;
+            if (dataHome.Length == 0)
+                dataHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+
+            string[] installations = [Path.Combine(dataHome, "flatpak"), "/var/lib/flatpak"];
+            foreach (string installation in installations)
+            {
+                string launcher = Path.Combine(installation, "exports", "bin", id);
+                if (File.Exists(launcher))
+                    return launcher;
+            }
+
+            return null;
+        }
+
+        // NAME=value each, as the process was started. None once it exited, and for another user's.
+        private static string[] EnvironmentOf(int processId)
+        {
+            try
+            {
+                return File.ReadAllText($"/proc/{processId}/environ").Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return [];
+            }
+        }
+
+        private static string? ValueOf(string[] environment, string name)
+        {
+            foreach (string variable in environment)
+            {
+                if (variable.Length > name.Length && variable[name.Length] == '=' && variable.StartsWith(name, StringComparison.Ordinal))
+                    return variable[(name.Length + 1)..];
+            }
+
+            return null;
+        }
 
         private string? Open(string link)
         {

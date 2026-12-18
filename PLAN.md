@@ -621,10 +621,6 @@ Expedition's 0.96 at contrast 0.90; the forever loop finds them on a later pass.
 game darkens them, and the colour check refuses them at contrast 0.56 to 0.60, so the flow does not
 click through it. The Firestone research screen was not among the screenshots.
 
-- [ ] **What is left to try of KDE's windows**, built and working on Fedora 45 KDE (2026-12-15,
-      `PROJECT.md` §2, Linux): a resize of a full-screen window; Move and Close Window on an X11
-      program, which `env QT_QPA_PLATFORM=xcb kwrite` makes of KWrite (*unchecked*); and Close
-      Window on a program that asks whether to save, which has to fail as still open.
 - [ ] **Input monitoring on SteamOS**: whether it has pkexec and setfacl (*unchecked*), as Fedora 45
       KDE and Ubuntu 26.04 GNOME have. Both permissions are built and tried on those two
       (2026-12-15).
@@ -644,18 +640,11 @@ click through it. The Firestone research screen was not among the screenshots.
       shows hover and a click lands on it. Still open: a recording; where a press lands and where
       the arrow is on a real PC's mouse, which reports only movement (*unchecked*); whether a notch
       is 120 there, as on Windows (*unchecked*); whether a hook that cannot start turns the
-      permission off with why; whether a screenshot taken across a rate change still has its image;
-      and the overlay's Cancel on Windows. CI machines have no keyboard or mouse devices, so this is
-      tried by hand. An execution's rate, 10 today, is set from what 5, 10 and 20 cost in CPU over a
-      long Firestone execution: a lower rate lets a screenshot be older, up to 200 ms at 5, where
-      Windows takes each one as the step asks.
-- [ ] **A monitor area naming a monitor this PC lacks** fails validation, as a missing program does
-      (`LAUNCH_PROGRAM_NOT_FOUND`), so Start refuses the flow until the area is given a monitor
-      again; Primary, the empty name, is never flagged (decided 2026-12-13). Today it fails at the
-      step, "Monitor ... is not connected". On Linux the monitors are the ones shared in the dialog,
-      named by their connector, `DP-1`, so a flow made on Windows gets the error there, and the
-      check waits for desktop control, before which no monitor is known. On Windows an undocked
-      laptop's flow gets it too.
+      permission off with why; and whether a screenshot taken across a rate change still has its
+      image. CI machines have no keyboard or mouse devices, so this is tried by hand. An
+      execution's rate, 10 today, is set from what 5, 10 and 20 cost in CPU over a long Firestone
+      execution: a lower rate lets a screenshot be older, up to 200 ms at 5, where Windows takes
+      each one as the step asks.
 - [ ] **Desktop control on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
       answer across a reboot, and KDE Plasma 6.8 across a restart of StepinFlow (2026-12-13). From
       which GNOME version this holds is not confirmed, so 46 may ask at every start.
@@ -668,9 +657,6 @@ click through it. The Firestone research screen was not among the screenshots.
       or `setLayout` on KDE's `org.kde.keyboard` - types, and switches back. A character no
       configured layout has, an emoji say, fails the step and names it. KDE's stuck Shift is in
       `TODO.md`.
-- [ ] **What is left to try of GNOME's windows** (`PROJECT.md` §2, Linux), on Ubuntu 26.04: a
-      program under Wine or Proton brought to the front. The rest worked there by 2026-12-18, a
-      native window minimised, maximised and full screen, an X11 one and StepinFlow's own.
 - [ ] **The extension on extensions.gnome.org**, to save the sign-out: StepinFlow would ask GNOME
       Shell to install it from there (`InstallRemoteExtension`), and GNOME asks in its own dialog
       and loads it at once (*spike*). Each new version can wait days for GNOME's review, so the one
@@ -684,20 +670,17 @@ click through it. The Firestone research screen was not among the screenshots.
       inside it. Over D-Bus, after `org.a11y.Status.IsEnabled` so that Firefox and Chromium publish
       their trees: each tab's address, the one in front, bringing one forward and where its page
       is, as UI Automation gives them on Windows. A native Wayland window does not know where it is
-      on screen, so the page's place in the window is added to the window's, from the compositor
-      (*spike*). The switch is the whole desktop's and some applications read it only as they
-      start, so a browser may need starting again after the first time, and browsers are a little
-      slower while it is on (*unchecked*).
-- [ ] **Launching from desktop files.** Launch offers the installed applications from their
-      desktop files - the system's, `~/.local`'s, Flatpak's and Snap's exports - and starts the
-      `Exec` line by the Desktop Entry spec, which brings Flatpak and Snap along. Picking an open
-      app under Application or Browser fills Started by from its desktop file too, not from the
-      process's program, which for a Snap sits in a folder named by its revision (*unchecked*).
-      That is how a flow made on Windows gets fixed: its Started by is a Windows path, which
-      validation reports (`LAUNCH_PROGRAM_NOT_FOUND`). Steam's library is found by folder name
-      already; add Flatpak Steam's root, `~/.var/app/com.valvesoftware.Steam`. Steam puts
-      `SteamAppId` in a game's environment (*unchecked*), for a game that neither its process nor
-      its window's class names.
+      on screen, so the page's place in the window, less the frame's own, is added to the window's
+      from the compositor: Firefox's page came out on the pixel on GNOME and KDE, every tab's title
+      and address in one call (probe, 2026-12-18); Chrome is not tried. The switch is the whole
+      desktop's and some applications read it only as they start, so a browser may need starting
+      again after the first time, and browsers are a little slower while it is on (*unchecked*).
+- [ ] **Started by for packaged apps, on the VMs.** Built 2026-12-19 (PROJECT.md, Linux): picking an
+      open app gives its Steam game, then its package's launcher - `/snap/bin/<app>`, a Flatpak's
+      exported launcher, an AppImage's file - then its program. Still to see on GNOME and KDE: the
+      open Firefox Snap gives `/snap/bin/firefox`, and a Launch with it closed starts it with the
+      person's profile; a Flatpak and an AppImage, where one is installed; and a Steam game under
+      Proton gives `steam://rungameid/<id>` from `SteamAppId`.
 - [ ] **Template images under fractional scaling.** At 125% or 150% the compositor enlarges an
       XWayland window, so the portal's screenshots of it are soft, StepinFlow's own included, while
       native Wayland windows stay sharp. Template images made on the same PC match, blurred alike;
@@ -706,9 +689,6 @@ click through it. The Firestone research screen was not among the screenshots.
       GNOME's `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried
       first. KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476),
       which a Shape and colour check would refuse.
-- [ ] **Words in the UI.** The preload says the platform once, and a small map per platform gives
-      Super, Win or Cmd; `/usr/bin/app` where Windows shows `C:\Program Files\...`; and bash where
-      Windows says PowerShell.
 - [ ] **Packages.** deb, rpm and an AppImage, all three in the first release. No Flatpak or strict
       Snap: their sandbox hides other applications' processes and the input devices the hook
       reads. GNOME's extension needs nothing of them: StepinFlow puts it in the person's account

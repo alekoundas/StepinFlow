@@ -1271,7 +1271,7 @@ namespace Business.Tests.Flows
             copies[1].SecretValue.ShouldBe("secret_sauce");
             after.FlowInputs.Count(x => x.FlowId == flowId).ShouldBe(3);
 
-            FlowValidationResultDto validation = await new FlowValidationService(new FakeOcrService(), new FakeProcessService()).ValidateAsync(after, extracted.Data!.SubFlowId, Ct);
+            FlowValidationResultDto validation = await new FlowValidationService(new FakeOcrService(), new FakeProcessService(), new FakeScreenService(), new FakeSystemPermissionService()).ValidateAsync(after, extracted.Data!.SubFlowId, Ct);
             validation.Issues.ShouldBeEmpty();
         }
 

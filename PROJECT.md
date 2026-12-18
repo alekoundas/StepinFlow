@@ -582,6 +582,33 @@ a program when it begins as one, with ELF's mark or `#!`: on a drive of Windows'
 execute, and a shell would take a text file for a script. Steam's link starts Firestone on KDE, and
 a folder and a web address open on GNOME (2026-12-15).
 
+**A packaged app is started by its launcher**, since 2026-12-19. Picking an open app fills Started
+by the same way on every system (`LaunchCommandHelper.OfProcess`): the Steam game in its process's
+environment, `SteamAppId`, then its package's launcher, then its program. Steam comes first because
+a game Proton executes is Proton's program, which Steam's library would name as Proton, and the
+games of a Snap or Flatpak Steam run in Steam's package. The launcher starts the app again where
+the path of its program would not (`IProcessService.FindLauncher`). A Snap's program sits in a
+folder named by its revision, which a later update removes, so it gets `/snap/bin/<command>`, named
+by the systemd scope snapd starts it in, `snap.<snap>.<app>-<uuid>.scope`, when the program is that
+snap's own: a classic snap's scope holds the system's programs it starts too. A Flatpak's program
+has the path it has inside its sandbox, so its scope, `app-flatpak-<id>-<n>.scope`, names the app,
+and the launcher its installation exports starts it: the person's own, else the system's.
+An AppImage's program runs from the folder its file is mounted at, gone once it quits, so it gets
+the file `APPIMAGE` names in its environment, when the program is inside `APPDIR`, which what it
+starts inherits. Launch starts each as any other program. On Windows `FindLauncher` and
+`FindSteamGame` give nothing: a program's path starts it again there, and the Steam library a
+game's program sits in names the game. Started by naming a desktop file, with the installed apps
+listed beside it, went beyond what Windows does and was dropped (decided 2026-12-19). Snap's and
+Flatpak's scope names on the VMs are *unchecked*, and so is Flatpak's Steam.
+
+**The UI's words follow the system**, since 2026-12-18: the preload gives the platform, and
+`PlatformWords` (`frontend/src/shared/utils/platform-words.ts`) the shell a Shell step's command
+executes in, bash or PowerShell, the examples in the fields - `/usr/bin/app` where Windows shows
+`C:\Program Files\...` - and the name of the key beside Alt, Super, Win or Cmd. A flow writes
+that key Win on every system, which `KeyCatalog` reads, Super, Cmd and Meta too; only what is
+shown changes, `KeyCombination.toShown`, so a flow from Windows reads Super+L on Linux and
+presses the same key.
+
 **One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
 every window its input, XWayland's included, so an X11 program's window is on the portal's
 screenshots, gets its presses and is in the compositor's list like any other; the code never asks
@@ -2134,7 +2161,8 @@ system says so in the editor rather than at its launch: `IProcessService.FindPro
 Launch would - the path itself, each folder on the PATH, and on Windows PATHEXT's endings and App
 Paths, where an installer registers a program it leaves off the PATH - and what a `{{variable}}`, a
 link or a relative path starts is left to the launch. Picking an open app fills it in
-(`Lookup.launchCommand`, `LaunchCommandHelper`): the program file, or `steam://rungameid/<id>` when
+(`Lookup.launchCommand`, `LaunchCommandHelper`) - on Linux its Steam game or its package's launcher
+first, as Linux in §2 says - then the program file, or `steam://rungameid/<id>` when
 the program sits in a Steam library, the id read from the `appmanifest_<id>.acf` that names its
 folder, since a Steam game's program started on its own restarts through Steam or refuses. A library
 is laid out the same way on every OS. Nothing in the form says to launch only when the app is
@@ -2554,6 +2582,14 @@ primary, which is the portable choice.
 
 Anything placed in screen coordinates - a region with no parent, a point measured from nothing -
 gets a `SCREEN_COORDINATES` warning, because no ratio fixes it.
+
+A step whose area, or a point it uses, is on a named monitor that is not connected is an error,
+`MONITOR_NOT_CONNECTED`, so the flow does not start until the area is given a connected monitor or
+Primary, which is never flagged (decided 2026-12-13). A region inside the monitor and a point
+measured from it count. Windows names a monitor `\\.\DISPLAY2` and Linux by its connector, `DP-1`,
+so a flow moved between them gets the error, as an undocked laptop's does. Validation asks
+`IScreenService` only when an area names a monitor, and on Linux only once desktop control is on,
+before which no monitor is known; there a monitor left out of the desktop's dialog is not connected.
 
 ---
 
@@ -3761,22 +3797,22 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2236 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2258 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and six more that need a live desktop, left out unless asked for. Some in
-`Platform.Linux.Tests` skip where they cannot hold: fourteen find, start and end programs on Linux,
+`Platform.Linux.Tests` skip where they cannot hold: sixteen find, start and end programs on Linux,
 152 start a D-Bus bus of their own, three need a GNOME or KDE session on Wayland, and others a
-machine without one, so Windows skips 169. Those of windows also need Node, and KDE's `dbus-send` as
+machine without one, so Windows skips 171. Those of windows also need Node, and KDE's `dbus-send` as
 well.
 
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 287 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures |
-| `Business.Tests` | 1333 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Business.Tests` | 1340 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
 | `Transport.Tests` | 88 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 22 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 301 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone |
+| `Platform.Linux.Tests` | 316 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and an AppImage's program found as started by its file, which what it starts and any other program are not; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone |
 | `Platform.Shared.Tests` | 84 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
@@ -3912,7 +3948,7 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 2236 backend tests. Windows only so far: Linux, on Wayland, is under way
+with OpenAI on top. 2258 backend tests. Windows only so far: Linux, on Wayland, is under way
 (`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.

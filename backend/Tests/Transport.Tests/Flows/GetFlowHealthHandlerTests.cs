@@ -32,7 +32,7 @@ namespace Transport.Tests.Flows
 
         private async Task<IReadOnlyList<FlowHealthDto>> HealthAsync()
         {
-            GetFlowHealthHandler handler = new GetFlowHealthHandler(_database, new FlowValidationService(new FakeOcrService(), new FakeProcessService()));
+            GetFlowHealthHandler handler = new GetFlowHealthHandler(_database, new FlowValidationService(new FakeOcrService(), new FakeProcessService(), new FakeScreenService(), new FakeSystemPermissionService()));
             ResultDto<IReadOnlyList<FlowHealthDto>> result = await handler.HandleAsync(new FlowHealthRequestDto(), Ct);
 
             return result.Data!;
