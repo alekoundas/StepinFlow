@@ -122,7 +122,7 @@ export default function FlowStepKeyboardFormFieldsComponent({
                 {combination ? (
                   <Tag
                     severity="success"
-                    value={combination}
+                    value={KeyCombination.toShown(combination)}
                   />
                 ) : (
                   <LabelComponent

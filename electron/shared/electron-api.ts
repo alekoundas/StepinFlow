@@ -29,6 +29,9 @@ export interface ElectronApi {
     onStatusChange: (callback: (status: BackendStatus) => void) => () => void;
   };
 
+  // The system StepinFlow runs on, as Node names it, for the words and examples the UI shows.
+  platform: "win32" | "linux" | "darwin";
+
   // Electron's main process, which owns every StepinFlow window.
   electronProcess: {
     getId: () => Promise<number>;

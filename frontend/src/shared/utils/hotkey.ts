@@ -1,8 +1,13 @@
-// A recording gesture ends with the mouse button, in the backend's own name for it.
+import { PlatformWords } from "@/shared/utils/platform-words";
+
+// A recording gesture ends with the mouse button, in the backend's own name for it. The Win key
+// goes by this system's name for it.
 const BUTTON_NAMES: Record<string, string> = {
   LEFT_BUTTON: "Click",
   RIGHT_BUTTON: "Right click",
   MIDDLE_BUTTON: "Middle click",
+  VcLeftMeta: PlatformWords.metaKey,
+  VcRightMeta: PlatformWords.metaKey,
 };
 
 /**

@@ -2,6 +2,7 @@ import { ConditionTypeEnum } from "@/shared/enums/backend/condition-type-enum";
 import { ReviewChoiceEnum } from "@/shared/enums/backend/review-choice-enum";
 import { SearchByEnum } from "@/shared/enums/backend/search-by-enum";
 import type { ReviewedActionDto } from "@/shared/models/reviewed-action-dto";
+import { PlatformWords } from "@/shared/utils/platform-words";
 
 /**
  * What a gesture becomes: a check, with its rule and what it tells Discord, or a step that is not
@@ -156,7 +157,7 @@ function notifyLabels(choice: ReviewChoiceEnum): { success: string; failure: str
 function stepNote(fields: GestureFields): string {
   switch (fields.choice) {
     case ReviewChoiceEnum.EXECUTE_COMMAND:
-      return "Executes the command in PowerShell on Windows and bash on Linux, and waits for it to finish.";
+      return `Executes the command in ${PlatformWords.shell}, and waits for it to finish.`;
     case ReviewChoiceEnum.LAUNCH_APP:
       return "Opens the program and carries on without waiting for its window. To wait for it, Ctrl + click a check on its window next.";
     case ReviewChoiceEnum.TYPE_INPUT:

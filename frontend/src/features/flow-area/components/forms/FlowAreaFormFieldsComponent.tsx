@@ -12,6 +12,7 @@ import { FormSelectButtonComponent } from "@/shared/components/form/FormSelectBu
 import DisabledTooltipComponent from "@/shared/components/DisabledTooltipComponent";
 import LabelComponent from "@/shared/components/LabelComponent";
 import { BackendApiService } from "@/shared/services/backend-api-service";
+import { PlatformWords } from "@/shared/utils/platform-words";
 import type { LookupItemDto } from "@/shared/models/lazy-data/lookup-item.dto";
 import type { FlowAreaDto } from "@/shared/models/database/flow-area-dto";
 import { FlowAreaTypeEnum } from "@/shared/enums/backend/flow-area-type.enum";
@@ -404,7 +405,7 @@ export default function FlowAreaFormFieldsComponent({
           <FormInputTextComponent
             fieldName="launchCommand"
             label="Started by"
-            placeholderText='"C:\Program Files\App\app.exe"'
+            placeholderText={PlatformWords.program}
             isDisabled={isDisabled}
             className="mt-3"
             hintText="What a Launch step starts when the app is not open. Picking an open app fills it in, and a Steam game is started through Steam."
@@ -436,7 +437,7 @@ export default function FlowAreaFormFieldsComponent({
           <FormInputTextComponent
             fieldName="launchCommand"
             label="Started by"
-            placeholderText='"C:\Program Files\Google\Chrome\Application\chrome.exe"'
+            placeholderText={PlatformWords.browser}
             isDisabled={isDisabled}
             hintText="The browser a Launch step starts when no tab has the address. Picking an open browser fills it in."
           />

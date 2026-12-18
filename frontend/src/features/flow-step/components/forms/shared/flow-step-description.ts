@@ -16,6 +16,7 @@ import { CursorModes } from "@/features/flow-step/components/forms/cursor/cursor
 import { WindowModes } from "@/features/flow-step/components/forms/window/window-modes";
 import { SYSTEM_ACTIONS } from "@/features/flow-step/components/forms/system-action/system-actions";
 import { KeyboardModes } from "@/features/flow-step/components/forms/keyboard/keyboard-modes";
+import { KeyCombination } from "@/features/flow-step/key-combination";
 
 /**
  * What a step's form says about it above and below its fields: the type and mode in the header,
@@ -236,7 +237,7 @@ export function describeFlowStep(dto: FlowStepDto, names: Names): FlowStepDescri
 
       const action = dto.keyboardKeyActionType ?? KeyboardKeyActionTypeEnum.PRESS;
       const mode = `${KeyboardModes.KEYBOARD_MODES[1].label} · ${KeyboardModes.KEY_ACTIONS.find((x) => x.value === action)?.label}`;
-      const keys = dto.keyboardInputText || "the keys";
+      const keys = KeyCombination.toShown(dto.keyboardInputText) || "the keys";
 
       if (action === KeyboardKeyActionTypeEnum.HOLD)
         return { type, mode, summary: `Puts ${keys} down and leaves it down for the steps after it, until a Release.` };

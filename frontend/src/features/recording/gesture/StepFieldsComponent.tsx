@@ -8,6 +8,7 @@ import { InputTextarea } from "primereact/inputtextarea";
 import { ReviewChoiceEnum } from "@/shared/enums/backend/review-choice-enum";
 import DiscordBotPickerComponent from "@/features/recording/gesture/DiscordBotPickerComponent";
 import { Gesture, type GestureFields } from "@/features/recording/gesture/gesture";
+import { PlatformWords } from "@/shared/utils/platform-words";
 
 const MONOSPACE = { fontFamily: "ui-monospace, Consolas, monospace" };
 
@@ -31,7 +32,7 @@ export default function StepFieldsComponent({ fields, onChange, onNewBot }: Prop
             value={fields.commandText}
             rows={3}
             autoResize
-            placeholder="del /q C:\Exports\*.csv"
+            placeholder={PlatformWords.recordedCommand}
             onChange={(e) => onChange({ commandText: e.target.value })}
             className="w-full"
             style={MONOSPACE}
@@ -48,7 +49,7 @@ export default function StepFieldsComponent({ fields, onChange, onNewBot }: Prop
           <InputText
             id="gesture-program"
             value={fields.commandText}
-            placeholder="notepad.exe, or the program's full path"
+            placeholder={`${PlatformWords.programName}, or the program's full path`}
             onChange={(e) => onChange({ commandText: e.target.value })}
             className="w-full"
             style={MONOSPACE}

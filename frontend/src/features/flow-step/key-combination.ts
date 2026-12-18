@@ -1,3 +1,5 @@
+import { PlatformWords } from "@/shared/utils/platform-words";
+
 /**
  * Both sides of a key are the same shortcut to a reader, and the backend resolves an unqualified
  * modifier to the left one.
@@ -40,11 +42,18 @@ const toCombination = (keyCodes: string[], allowModifiersOnly = false): string |
   return [...modifiers, pressed[pressed.length - 1]].join("+");
 };
 
+// The Win key by the name this system gives it, Super on Linux. A flow writes Win on every system.
+const shownName = (name: string): string => (name === "Win" ? PlatformWords.metaKey : name);
+
 /** What to show while keys are still down. Modifiers only is a legitimate half-way state. */
 const toDisplay = (keyCodes: string[]): string =>
-  keyCodes.map((x) => MODIFIER_NAMES[x] ?? x).join("+");
+  keyCodes.map((x) => shownName(MODIFIER_NAMES[x] ?? x)).join("+");
+
+/** A combination as a flow writes it, Win+L, as this system names its keys: Super+L on Linux. */
+const toShown = (combination: string): string => combination.split("+").map(shownName).join("+");
 
 export const KeyCombination = {
   toCombination,
   toDisplay,
+  toShown,
 };

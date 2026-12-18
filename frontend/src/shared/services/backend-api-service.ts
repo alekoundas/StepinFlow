@@ -279,7 +279,7 @@ export const BackendApiService = {
     testWindowMatch: (dto: WindowMatchTestRequestDto) =>
       call<WindowMatchTestResultDto>("Lookup.testWindowMatch", dto),
 
-    /** What starts the app a window belongs to: its program, or a Steam game's link. Empty when unreadable. */
+    /** What starts the app a window belongs to: its Steam game's link, on Linux its package's launcher, or its program. Empty when unreadable. */
     launchCommand: (processId: number) => call<string>("Lookup.launchCommand", processId),
 
     shellCommandModes: () => call<ShellCommandModeDto[]>("Lookup.shellCommandModes"),

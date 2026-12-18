@@ -12,6 +12,7 @@ import type { ShellCommandModeDto } from "@/shared/models/database/shell-command
 import type { FlowStepDto } from "@/shared/models/database/flow-step-dto";
 import { FlowAreaTypeEnum } from "@/shared/enums/backend/flow-area-type.enum";
 import { BackendApiService } from "@/shared/services/backend-api-service";
+import { PlatformWords } from "@/shared/utils/platform-words";
 import FlowStepResultExtractFieldComponent from "@/features/flow-step/components/forms/shared/FlowStepResultExtractFieldComponent";
 import { FlowStepSystemCommandSchema } from "@/features/flow-step/components/forms/system-command/flow-step-system-command.zod";
 
@@ -127,7 +128,7 @@ export default function FlowStepSystemCommandFormFieldsComponent({
         <FormInputTextComponent
           fieldName="shellCommandValue"
           label={activeMode.parameterLabel}
-          placeholderText={activeMode.parameterPlaceholder}
+          placeholderText={PlatformWords.programAndArguments}
           isRequired={true}
           isDisabled={isDisabled}
         />
@@ -137,10 +138,10 @@ export default function FlowStepSystemCommandFormFieldsComponent({
         <FormInputTextComponent
           fieldName="shellCommandValue"
           label="Command"
-          placeholderText="ipconfig /flushdns"
+          placeholderText={PlatformWords.command}
           isRequired={true}
           isDisabled={isDisabled}
-          hintText="One line, executed by PowerShell on Windows and bash on Linux. Chain several with ;"
+          hintText={`One line, executed by ${PlatformWords.shell}. Chain several with ;`}
         />
       ) : (
         !isLaunch &&
@@ -158,7 +159,7 @@ export default function FlowStepSystemCommandFormFieldsComponent({
       <FormInputTextComponent
         fieldName="shellWorkingDirectory"
         label="Start in folder"
-        placeholderText="C:\\Projects"
+        placeholderText={PlatformWords.folder}
         isDisabled={isDisabled}
         hintText="Optional. The command starts here instead of wherever the app happens to be."
       />

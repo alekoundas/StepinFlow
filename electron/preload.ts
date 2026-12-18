@@ -112,6 +112,9 @@ const api: ElectronApi = {
     },
   },
 
+  // A sandboxed preload's process still has the platform.
+  platform: process.platform as ElectronApi["platform"],
+
   electronProcess: {
     getId: (): Promise<number> =>
       ipcRenderer.invoke(IPC_CHANNELS.ELECTRON_PROCESS_GET_ID),

@@ -3,7 +3,9 @@ import { SearchModeEnum } from "@/shared/enums/backend/search-mode-enum";
 import { ShellCommandModeEnum } from "@/shared/enums/backend/shell/shell-command-mode-enum";
 import { SystemActionTypeEnum } from "@/shared/enums/backend/system-action-type-enum";
 import { KeyboardKeyActionTypeEnum } from "@/shared/enums/backend/keyboard-key-action-type-enum";
+import { KeyboardInputTypeEnum } from "@/shared/enums/backend/keyboard-input-type-enum";
 import type { TreeNodeDto } from "@/shared/models/tree-node-dto";
+import { KeyCombination } from "@/features/flow-step/key-combination";
 import type { TreeNodeDetailDto } from "@/shared/models/tree-node-detail-dto";
 
 interface TreeNodeChip {
@@ -130,8 +132,12 @@ export const buildFlowStepTreeDetail = (node: TreeNodeDto): FlowStepTreeDetail =
       if (detail.keyboardKeyActionType && detail.keyboardKeyActionType !== KeyboardKeyActionTypeEnum.PRESS)
         chips.push({ text: readable(detail.keyboardKeyActionType), isMuted: false });
 
+      // Keys by this system's names, Super+L on Linux; typed text as it is.
+      let text = detail.keyboardInputText ?? "";
+      if (detail.keyboardInputType === KeyboardInputTypeEnum.COMBINATION) text = KeyCombination.toShown(text);
+
       return {
-        text: detail.keyboardInputText ? truncate(detail.keyboardInputText) : undefined,
+        text: text ? truncate(text) : undefined,
         chips,
       };
     }
