@@ -19,11 +19,15 @@ namespace Business.Flows.FlowValidationService
 
         private readonly IOcrService _ocrService;
         private readonly IProcessService _processService;
+        private readonly IScreenService _screenService;
+        private readonly ISystemPermissionService _systemPermissionService;
 
-        public FlowValidationService(IOcrService ocrService, IProcessService processService)
+        public FlowValidationService(IOcrService ocrService, IProcessService processService, IScreenService screenService, ISystemPermissionService systemPermissionService)
         {
             _ocrService = ocrService;
             _processService = processService;
+            _screenService = screenService;
+            _systemPermissionService = systemPermissionService;
         }
 
 
@@ -100,7 +104,7 @@ namespace Business.Flows.FlowValidationService
 
             FlowStepValidator.Validate(authored, templateCountByStepId, areas, InstalledReaders(authored), MissingPrograms(authored, areas), webhooklessBots, result);
             FlowStructureValidator.Validate(authored, everyAuthored, byStepId, childrenByParentId, flowNames, result);
-            FlowPortabilityValidator.Validate(authored, areas, points, result);
+            FlowPortabilityValidator.Validate(authored, areas, points, ConnectedMonitors(areas), result);
             FlowInputValidator.Validate(authored, inputs, result);
 
             if (isQaTest)
@@ -154,6 +158,24 @@ namespace Business.Flows.FlowValidationService
             }
 
             return missing;
+        }
+
+        // Looks for the monitors, so only when an area names one. Linux names them only once desktop
+        // control is on; until then none is known, so none is told missing.
+        private IReadOnlySet<string> ConnectedMonitors(IReadOnlyList<FlowArea> areas)
+        {
+            HashSet<string> connected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (!areas.Any(x => x.Type == FlowAreaTypeEnum.MONITOR && x.MonitorDeviceName.Length > 0))
+                return connected;
+
+            if (_systemPermissionService.GetStatus().Desktop.State != PermissionStateEnum.GRANTED)
+                return connected;
+
+            foreach (MonitorInfo monitor in _screenService.GetAllMonitors())
+                connected.Add(monitor.DeviceId);
+
+            return connected;
         }
 
         private static bool IsRelative(string program)

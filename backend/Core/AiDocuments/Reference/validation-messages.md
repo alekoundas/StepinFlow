@@ -51,6 +51,13 @@ by writing `{{Name}}` in a step after it rather than under it. Move the step und
 **AREA_MISSING** — the step searches an area, or acts on a window area, and the area is not set or
 was deleted.
 
+**MONITOR_NOT_CONNECTED** — the step's area, or a point it uses, is on a named monitor that is not
+connected, as in a flow made on another PC or system: `monitor <[ \\.\DISPLAY2 ]>` is a Windows
+name, and Linux names its monitors by their connectors, `DP-1`, and has only the ones shared in the
+desktop's dialog. A region inside the monitor and a point measured from it count. `monitor primary`
+means the same monitor on every PC; otherwise the person picks one of this PC's monitors for the
+area.
+
 ## Searches
 
 **NO_TEMPLATES** — an image search has no template images.

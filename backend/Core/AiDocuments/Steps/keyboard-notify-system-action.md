@@ -26,7 +26,8 @@ A `COMBINATION` step does one of three things with its keys (`KeyboardKeyActionT
 Hold and Release are two halves of one gesture, the way a click's hold and release are. A
 Ctrl+click is three steps: hold `Ctrl`, click, release `Ctrl` - the click stays an ordinary click.
 A hold may name a modifier on its own (`Ctrl`, `Ctrl+Shift`), and so may a press: `Win` on its own
-opens the Start menu.
+opens the Start menu. Write that key `Win` on every system: Linux calls it Super and the UI there
+shows Super+L for a flow's `Win+L`, but the flow keeps `Win`, so it presses the same key anywhere.
 
 A hold with no release of the same keys below it is the `KEYS_NOT_RELEASED` warning. Whatever is
 still held when an execution ends, however it ends, is let go - so a flow that fails between the

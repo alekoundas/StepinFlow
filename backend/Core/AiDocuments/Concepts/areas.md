@@ -15,7 +15,7 @@ on one machine can work on another.
 |---|---|
 | `CUSTOM` | A rectangle you drew. Can sit inside another area; with nothing around it, it is fixed screen coordinates. |
 | `APPLICATION` | A window, found by process name and title pattern. |
-| `MONITOR` | A whole screen. **Primary monitor** is whichever monitor is primary, the one choice that means the same thing on another PC. A named one (`\\.\DISPLAY2`) can be renumbered when monitors are plugged in or out. |
+| `MONITOR` | A whole screen. **Primary monitor** is whichever monitor is primary, the one choice that means the same thing on another PC. A named one (`\\.\DISPLAY2`, or `DP-1` on Linux, which names monitors by their connectors) can be renumbered when monitors are plugged in or out, and one that is not connected is an error, `MONITOR_NOT_CONNECTED`. |
 | `BROWSER_TAB` | A tab of a browser, by its address - `tab <[ shop.example.com/cart ]>` after the browser's process in the script. The area is the tab's page. |
 
 ## Application areas
@@ -37,9 +37,13 @@ The **Application** field lists one row per app, with its open windows' titles u
 the area matches the app, not one of its windows.
 
 **Started by** says what a `Launch` of the area starts when the app is not open - a command line, or
-a link. Picking an open app fills it in: its program file, or for a game in a Steam library
-`steam://rungameid/<id>`, since a Steam game started from its own program file restarts through
-Steam or refuses. `started by <[ … ]>` on the window's line in the script.
+a link, or on Linux an app's desktop file, `firefox_firefox.desktop`, which starts it as the
+desktop's menu does; the form lists the installed apps there. Picking an open app fills it in: a
+Steam game's `steam://rungameid/<id>`, since a Steam game started from its own program file
+restarts through Steam or refuses, then on Linux its app's desktop file, then its program file.
+`started by <[ … ]>` on the window's line in the script. A Windows path in a flow from Windows is
+not found on Linux, nor a desktop file on Windows (`LAUNCH_PROGRAM_NOT_FOUND`): the person picks
+the app again on this PC.
 
 ## Browser tab areas
 
