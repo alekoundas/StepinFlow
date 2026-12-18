@@ -668,14 +668,17 @@ click through it. The Firestone research screen was not among the screenshots.
       or `setLayout` on KDE's `org.kde.keyboard` - types, and switches back. A character no
       configured layout has, an emoji say, fails the step and names it. KDE's stuck Shift is in
       `TODO.md`.
-- [ ] **Windows on GNOME**, through a Shell extension of our own - list, activate, move and
-      resize, close, the pointer, the keyboard layout - over D-Bus, on long-stable Meta calls,
-      shipped in the deb and rpm; the first enable takes a sign-out, as GNOME on Wayland cannot
-      reload its shell. It is also on extensions.gnome.org, which the AppImage needs: StepinFlow
-      asks GNOME Shell to install it (`InstallRemoteExtension`), and GNOME asks in its own dialog
-      and loads it at once, with no sign-out (*spike*). Each new version can wait days for GNOME's
-      review. It lists X11 and native windows together, with each one's frame and inside
-      (*unchecked*), as KWin does for KDE's (`PROJECT.md` §2, Linux).
+- [ ] **What is left to try of GNOME's windows** (`PROJECT.md` §2, Linux), on Ubuntu 26.04: a
+      program under Wine or Proton brought to the front. The rest worked there by 2026-12-18, a
+      native window minimised, maximised and full screen, an X11 one and StepinFlow's own.
+- [ ] **The extension on extensions.gnome.org**, to save the sign-out: StepinFlow would ask GNOME
+      Shell to install it from there (`InstallRemoteExtension`), and GNOME asks in its own dialog
+      and loads it at once (*spike*). Each new version can wait days for GNOME's review, so the one
+      StepinFlow carries stays as the other way. The site adds a version to `metadata.json`, so a
+      launch must not take its copy for an older one and replace it (`GnomeExtensionFiles.Update`).
+- [ ] **GNOME 52**, due in March 2027: read what the extension uses in its source, then add its
+      number to `metadata.json`. GNOME loads no extension that does not name its version, so until
+      a StepinFlow that does is out, window control is not available on it.
 - [ ] **A browser's tabs by AT-SPI**, moved here from 16.3 on 2026-12-10: the browser version's
       first two steps need its tab, a Launch that finds it or opens it and a Wait For Still Image
       inside it. Over D-Bus, after `org.a11y.Status.IsEnabled` so that Firefox and Chromium publish
@@ -703,18 +706,14 @@ click through it. The Firestone research screen was not among the screenshots.
       GNOME's `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried
       first. KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476),
       which a Shape and colour check would refuse.
-- [ ] **The data folder where `~/.local/share` is missing.** .NET gives an empty path for a folder
-      that is not there, so the database and the rest go into a `StepinFlow` folder wherever the app
-      was started from, and a start from elsewhere begins empty. Seen 2026-12-15, starting the
-      packed backend with a bare home folder. `PathHelper` has to ask for the folder to be made
-      (`SpecialFolderOption.Create`).
 - [ ] **Words in the UI.** The preload says the platform once, and a small map per platform gives
       Super, Win or Cmd; `/usr/bin/app` where Windows shows `C:\Program Files\...`; and bash where
       Windows says PowerShell.
 - [ ] **Packages.** deb, rpm and an AppImage, all three in the first release. No Flatpak or strict
       Snap: their sandbox hides other applications' processes and the input devices the hook
-      reads. One application id throughout, `com.AlexPs.Stepinflow` from `package.json`, for the
-      desktop file's name, D-Bus, the GNOME extension, AppArmor and the portal, whose
+      reads. GNOME's extension needs nothing of them: StepinFlow puts it in the person's account
+      itself, from Home. One application id throughout, `com.AlexPs.Stepinflow` from
+      `package.json`, for the desktop file's name, D-Bus, AppArmor and the portal, whose
       `Registry.Register` looks the id up in the installed desktop files: without one it answers
       "App info not found", and KDE's notice names whatever started StepinFlow - Konsole, from a
       terminal (2026-12-13). `StartupWMClass` matching Electron's X11 class, PNG icons, and
@@ -733,10 +732,10 @@ click through it. The Firestone research screen was not among the screenshots.
       `ldd` check cannot see that, as GitHub's runner has gcc, which brings libgomp; it installs
       libinput and libXt first.
 - [ ] **The AppImage** is for systems that cannot install a deb or rpm: SteamOS, whose desktop mode
-      is Plasma on Wayland, and Bazzite and Fedora Atomic, short of rebuilding their image. It gets
-      the GNOME extension from extensions.gnome.org and registers its application id with the
-      portal itself, as no desktop file starts it - but registering looks the id up in the
-      installed desktop files, so it needs a way round that (*spike*). It has to start on a plain
+      is Plasma on Wayland, and Bazzite and Fedora Atomic, short of rebuilding their image. It
+      registers its application id with the portal itself, as no desktop file starts it - but
+      registering looks the id up in the installed desktop files, so it needs a way round that
+      (*spike*). It has to start on a plain
       Ubuntu 24.04, which lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam
       Deck's `deck` user has no password until one is set, which input monitoring asks for. It
       carries libgomp, which a minimal Ubuntu lacks. An AppImage sets `LD_LIBRARY_PATH` for itself,
@@ -750,11 +749,11 @@ click through it. The Firestone research screen was not among the screenshots.
       `check-release.mjs` checks `latest-linux.yml` and the AppImage too.
 
 Done when the Firestone flow executes on GNOME 50 and KDE Plasma 6.8 - the Steam build and the
-browser version - after the desktop's dialog and the password, neither of which a restart brings
-back. Cutting a template image, picking a point and the hotkeys work there as on Windows, and Stop
-on Home ends each permission. The overlay lines up at 125% and 200% in both XWayland scaling modes
-on both desktops and shows over a fullscreen game on KDE, where an active fullscreen window sits
-above the windows kept on top.
+browser version - after the desktop's dialog, the password and on GNOME one sign-out, none of which
+a restart brings back. Cutting a template image, picking a point and the hotkeys work there as on
+Windows, and Stop on Home ends each permission. The overlay lines up at 125% and 200% in both
+XWayland scaling modes on both desktops and shows over a fullscreen game on KDE, where an active
+fullscreen window sits above the windows kept on top.
 
 ### 16.2. Recording
 

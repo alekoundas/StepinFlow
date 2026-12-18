@@ -2,7 +2,8 @@
 {
     public static class PathHelper
     {
-        private static readonly string _appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        // Create: on a new Linux account the folder may be missing, and the path is then empty.
+        private static readonly string _appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
         private static readonly string _appFolderName = "StepinFlow";
 
 

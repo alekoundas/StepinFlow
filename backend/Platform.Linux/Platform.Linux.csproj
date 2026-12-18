@@ -24,9 +24,12 @@
     <ProjectReference Include="..\Core\Core.csproj" />
   </ItemGroup>
 
-  <!-- Executed by KDE's window manager, not here: see KWinScript. -->
+  <!-- Executed by the desktop's window manager, not here: KWinScript gives KDE's to it, and
+       GnomeExtensionFiles puts GNOME's where it looks for extensions. -->
   <ItemGroup>
     <EmbeddedResource Include="Windowing\kwin-windows.js" LogicalName="kwin-windows.js" />
+    <EmbeddedResource Include="Windowing\gnome-extension\extension.js" LogicalName="gnome-extension/extension.js" />
+    <EmbeddedResource Include="Windowing\gnome-extension\metadata.json" LogicalName="gnome-extension/metadata.json" />
   </ItemGroup>
 
   <!-- The C library for the screen, Native/stepinflow-screen.c, built on Linux before the C# and

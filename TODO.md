@@ -51,12 +51,12 @@ the history.
       through Accessibility, and a tab's close presses Cmd+W there rather than Ctrl+W.
       `ProcessService.Kill` is .NET's and works on every system, but its list of programs holding
       others' windows - Explorer, `ApplicationFrameHost` - is Windows', and macOS needs its own.
-      KDE's is built, and GNOME's is `PLAN.md` phase 16.1.
+      Linux's is built.
 - [ ] **`Resize Window`'s inside on macOS.** Since 2026-11-17 a resize of an application whose area
       leaves out the title bar and borders sets the inside: `WindowService.ResizeWindow` adds on the
       difference between `GetWindowRect` and `GetClientRect`, both Windows. On macOS
       Accessibility's size is the whole window, title bar included, so the title bar's height has to
-      come off. KDE's is built, and GNOME's is `PLAN.md` phase 16.1.
+      come off. Linux's is built.
 - [ ] **X11 sessions, only if Mint users ask.** Linux is planned for Wayland alone (`PLAN.md` phase
       16), which leaves out the desktops still on X11, with no portals or compositor to talk to:
       Linux Mint's default Cinnamon (Mint 22.3 alone is 8.18% of Steam's Linux users), Xfce and
@@ -179,6 +179,32 @@ the history.
       (optional)" on a pass and the report shows it, but the writer stops at `passed`, so an export
       drops it. Either write it or stop offering it. No step in the real database has one.
 
+- [ ] **A key that does not exist is found only as it is pressed.** Found 2026-12-16 with
+      `Press <[ Win+Up ]>`, where the key is `ArrowUp`. The form records keys, so only a script,
+      written by hand or by a model, can name a wrong one: it imports without a word, and at each
+      execution the press fails, shows as handled, and the flow goes on. Wants an error from the
+      validator naming the step and the key (`KeyCatalog` has every name), the common other names
+      read too - `Up`, `Esc`, `Del`, `PgUp` - and the names in `flow-format.md`, which a model
+      writes from and which lists none.
+
+- [ ] **Keys the list lacks.** `KeyCodeEnum` has 102 of the 169 keys SharpHook 8 reports. Among
+      the rest: the numpad's decimal point, Menu, the key beside left Shift on a 102-key keyboard
+      (`VcSection`), F13 to F24, the media and browser keys, and the input keys of Japanese and
+      Korean keyboards. `InputRecordService.MapKeyCode` makes each of them `Unknown`, and nothing
+      drops it, so by the code (not tried) one that types nothing, such as Menu or a volume key,
+      is recorded as `Press <[ Unknown ]>`, which fails at each execution. Wants each key both
+      systems can press in `KeyCodeEnum`, `SharpHookMap`, `LinuxInputMap` and the copy in
+      `electron/shared/types.ts`, and the rest dropped by the recorder.
+
+- [ ] **A step under one that cannot hold it executes every time.** Found 2026-12-18 with a
+      `Failure:` under a `Press`, which ended the flow though the press had worked. The reader puts
+      a line under the nearest less indented one above it, whatever that is
+      (`ScriptLineParser.AddToTree`), and the walker executes what is under a step without branches
+      right after it, whatever its result (`EngineFlowWalker.FirstChildOf`). The tree in the app
+      drops steps only into a branch, a loop or an End Execution, so only a script can do this,
+      written by hand or by a model. Wants an import error for a line under a step that holds
+      nothing, and for a `Success:` or `Failure:` under a step without branches.
+
 - [ ] **A line the app can still write and cannot read back, which refuses the whole import.** Found
       2026-11-07. A Check Value or a text search with no condition, which the forms do not allow but
       `CONDITION_TYPE_MISSING` expects. None is in the real database.
@@ -296,7 +322,10 @@ the history.
       Dashboard (`docker run mcr.microsoft.com/dotnet/aspire-dashboard`). Gives a trace per request
       showing the messages sent, the tool schemas, every tool call and its result, timing and token
       counts - the Postman equivalent for this. `.UseLogging()` is the zero-infrastructure version
-      if that is too much. Sensitive data is on, so keep it to development.
+      if that is too much. Keep it to development, and the flag off unless asked for: a trace then
+      holds every prompt, tool result and screenshot, and a typed password in plain text. An image
+      has to be taken out of it first, leaving a note of how many there were: OTLP over grpc caps a
+      message at 4 MB.
 - [ ] **Make the model ask better questions, and give it less to read.** Feature 3 works but is
       naive at both ends. In rough order of return:
       *Asking* - few-shot examples of question to tool call in the system prompt (biggest win for a
@@ -386,18 +415,6 @@ the history.
       rather than read off the screen, and "which flows use curl" is a fair question. But
       `curl -H "Authorization: Bearer ..."` is a credential sitting in a field the model reads
       freely. Either gate it, or say plainly that command lines are not the place for secrets.
-- [ ] **`EnableSensitiveData` is hardcoded on.** `AiClientFactory.WithTelemetry` always tells the
-      OpenTelemetry client to record raw content, so a trace carries the full prompt, every tool
-      result and every screenshot - including `FlowStep.KeyboardInputText`, which is a typed
-      password in plaintext. Harmless today only because nothing listens: no exporter is registered
-      unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so a normal run records nothing. Wants the flag
-      to follow something deliberate rather than the build - the `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`
-      variable the library already reads is enough, and leaving the property unset is the whole fix.
-      Related to the redaction item above, which is the same data seen from the other end.
-- [ ] **Screenshots do not fit in a span.** A base64 png inside `gen_ai.input.messages` makes a
-      multi-megabyte attribute, and OTLP over grpc caps a message at 4 MB by default, so a vision
-      call is liable to be truncated or dropped rather than traced. Wants the image content stripped
-      before it reaches the attribute, leaving a note of how many were attached.
 - [ ] **No way to clear a stored API key.** A secret reads back as empty, so emptying the box
       compares equal to what is saved and nothing is written. Setting the cloud model to `NONE` is
       the only way to stop using a key, and the key stays in the table. Wants an explicit Clear next to the

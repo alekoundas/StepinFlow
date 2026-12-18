@@ -4,7 +4,7 @@ using Core.Ports;
 
 namespace Transport.Tests.Fakes
 {
-    /// <summary>Both permissions, granted until a test turns one off. Records the stops it is asked for.</summary>
+    /// <summary>The permissions, granted until a test turns one off. Records the stops it is asked for.</summary>
     public sealed class FakeSystemPermissionService : ISystemPermissionService
     {
         public PermissionStateEnum DesktopState { get; set; } = PermissionStateEnum.GRANTED;
@@ -12,6 +12,7 @@ namespace Transport.Tests.Fakes
 
         public bool WasDesktopStopped { get; private set; }
         public bool WasInputStopped { get; private set; }
+        public bool WasWindowStopped { get; private set; }
 
         public SystemPermissionStatusDto GetStatus()
         {
@@ -46,6 +47,17 @@ namespace Transport.Tests.Fakes
         public bool StopInput()
         {
             WasInputStopped = true;
+            return true;
+        }
+
+        public bool RequestWindow()
+        {
+            return false;
+        }
+
+        public bool StopWindow()
+        {
+            WasWindowStopped = true;
             return true;
         }
     }

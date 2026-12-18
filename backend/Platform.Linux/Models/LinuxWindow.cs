@@ -2,8 +2,8 @@ using System.Drawing;
 
 namespace Platform.Linux.Models
 {
-    /// <summary>A window as KWin has it, placed in its logical space.</summary>
-    public class KWinWindow
+    /// <summary>A window as the desktop's window manager has it, placed in its logical space.</summary>
+    public class LinuxWindow
     {
         public string Id { get; set; } = string.Empty;
         public int ProcessId { get; set; }
@@ -14,6 +14,8 @@ namespace Platform.Linux.Models
 
         /// <summary>With its title bar and borders.</summary>
         public RectangleF Outside { get; set; }
+
+        /// <summary>The same as its outside where the program draws its own title bar.</summary>
         public RectangleF Inside { get; set; }
 
         /// <summary>It has the keys, or a dialog of it has.</summary>

@@ -11,7 +11,7 @@ namespace Platform.Linux.Tests.Windowing
     {
         private const string STUCK = "Windows cannot be found or changed: KDE's window manager does not answer.";
 
-        private static readonly KWinRequest LIST = new KWinRequest { Type = KWinRequestTypeEnum.LIST };
+        private static readonly WindowRequest LIST = new WindowRequest { Type = WindowRequestTypeEnum.LIST };
 
         private static CancellationToken Ct
         {
@@ -120,7 +120,7 @@ namespace Platform.Linux.Tests.Windowing
 
             Should.Throw<InvalidOperationException>(() => script.Ask(LIST)).Message.ShouldBe("Windows cannot be found or changed: Error: stackingOrder is not what it was");
 
-            script.Ask(new KWinRequest { Type = KWinRequestTypeEnum.FRONT }).ShouldHaveSingleItem();
+            script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.FRONT }).ShouldHaveSingleItem();
             kwin.Files().Count.ShouldBe(1);
         }
 
@@ -202,7 +202,7 @@ namespace Platform.Linux.Tests.Windowing
         // KWin's ids are in braces.
         private static string TitleOf(KWinScript script, string id)
         {
-            return script.Ask(new KWinRequest { Type = KWinRequestTypeEnum.FIND, WindowId = "{" + id + "}" }).ShouldHaveSingleItem().Title;
+            return script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.FIND, WindowId = "{" + id + "}" }).ShouldHaveSingleItem().Title;
         }
 
         private static async Task<bool> IsTrueSoonAsync(Func<bool> condition)

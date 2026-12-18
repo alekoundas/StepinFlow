@@ -36,7 +36,7 @@ class Window {
         this.caption = given.title + " <2>";
         this.minimized = given.isMinimized;
         this.closeable = given.isCloseable;
-        this.managed = given.kind !== "KWin's own";
+        this.managed = given.kind !== "unmanaged";
         this.specialWindow = given.kind === "panel";
         this.popupWindow = given.kind === "menu";
         this.deleted = given.hasClosed;
@@ -44,7 +44,7 @@ class Window {
 
         // An older Plasma has no unmanage on a tile, and lets go of the window when it is given none.
         this.tile = null;
-        if (given.isTiled && desktop.isOldPlasma) {
+        if (given.isTiled && desktop.isOldVersion) {
             const tile = {};
             Object.defineProperty(this, "tile", { get: () => (this.#place === this.#free ? null : tile), set: () => this.#take(this.#free) });
         } else if (given.isTiled) {
@@ -56,7 +56,7 @@ class Window {
             };
         }
 
-        if (desktop.isOldPlasma) return;
+        if (desktop.isOldVersion) return;
         this.captionNormal = given.title;
         this.maximizeMode = given.isMaximized ? 3 : 0;
     }
@@ -96,7 +96,7 @@ class Window {
 
     setMaximize(vertically, horizontally) {
         if (this.#given.isMaximized && !vertically && !horizontally) this.#take(this.#free);
-        if (!desktop.isOldPlasma) this.maximizeMode = (vertically ? 1 : 0) + (horizontally ? 2 : 0);
+        if (!desktop.isOldVersion) this.maximizeMode = (vertically ? 1 : 0) + (horizontally ? 2 : 0);
     }
 
     // It stays listed while it fades out.

@@ -2,9 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace Platform.Linux.Enums
 {
-    /// <summary>What kwin-windows.js can be asked, by these names.</summary>
-    [JsonConverter(typeof(JsonStringEnumConverter<KWinRequestTypeEnum>))]
-    public enum KWinRequestTypeEnum
+    /// <summary>What KDE's kwin-windows.js and GNOME's extension.js can be asked, by these names.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<WindowRequestTypeEnum>))]
+    public enum WindowRequestTypeEnum
     {
         /// <summary>Every application's windows, the one in front first.</summary>
         LIST,

@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <None Update="Windowing\fake-kwin.mjs" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Windowing\fake-gnome.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

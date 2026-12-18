@@ -145,14 +145,13 @@ Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 
 On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`. Its screenshots, monitors,
 cursor and input are real, through one session with the desktop, and so are locking, sleeping and
-shutting down, programs, and KDE's windows (Linux, below). `App` picks the window adapter once, by
-`XDG_CURRENT_DESKTOP`: `KWinWindowService`, or on GNOME `GnomeWindowService`. Until the rest of
-phase 16 writes them, that one and the browser tabs' adapter stand in: a question gets an empty
-answer - no windows, nothing under a point - and an action throws `PlatformNotSupportedException`,
-saying it is not available there yet. The global hook runs while input monitoring is on (Linux,
-below). A Custom command goes to bash (`ShellService`). PNG and JPEG work there too, since encoding
-is `Platform.Shared`'s (below). Windows' desktop access adapter always answers granted, as there is
-nothing to ask for.
+shutting down, programs and windows (Linux, below). `App` picks once, by `XDG_CURRENT_DESKTOP`, what
+the one window adapter asks: `KWinScript`, or on GNOME `GnomeExtension`. Until the rest of phase 16
+writes it, the browser tabs' adapter stands in: a question gets an empty answer - no tabs - and
+picking one throws `PlatformNotSupportedException`, saying it is not available there yet. The global
+hook runs while input monitoring is on (Linux, below). A Custom command goes to bash
+(`ShellService`). PNG and JPEG work there too, since encoding is `Platform.Shared`'s (below).
+Windows' permission adapter always answers granted, as there is nothing to ask for.
 
 **The rule for `Core/Ports`: it holds only interfaces that Core and Business cannot implement
 themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService` and
@@ -337,11 +336,11 @@ port. Only the things `Business` calls get an interface.
 
 Linux is for Wayland alone, and under way: `PLAN.md` phase 16. Since phase 16.0 the app builds and
 starts there, tried on Ubuntu 24.04 and Fedora 45, with bash for a command's shell. Since 16.1's
-first parts its screenshots, input, programs and system actions are real on GNOME and KDE, and its
-windows on KDE, tried on GNOME 50 and KDE Plasma 6.8 (2026-12-15); the rest stands in (Ports and
-adapters, above). The desktops most people have dropped X11: GNOME 50 removed its X11 session in
-March 2026, and Plasma 6.8 is Wayland-only. XWayland stays, so X11 programs keep working inside a
-Wayland session.
+first parts its screenshots, input, programs, system actions and windows are real on GNOME and KDE,
+tried on GNOME 50 and KDE Plasma 6.8 (2026-12-15, GNOME's windows 2026-12-18); the rest stands in
+(Ports and adapters, above). The desktops most people have dropped X11: GNOME 50
+removed its X11 session in March 2026, and Plasma 6.8 is Wayland-only. XWayland stays, so X11
+programs keep working inside a Wayland session.
 
 Under **Wayland** a client cannot list or control another client's windows; that is the security
 model, not a missing feature. Each need has its own way, or none:
@@ -355,7 +354,7 @@ model, not a missing feature. Each need has its own way, or none:
 
 **One session for the screen and the input.** At launch StepinFlow asks the RemoteDesktop portal
 for one session with ScreenCast's monitors in it, so one dialog grants both: desktop control, the
-first of the two permissions (below). An X11 session, or a desktop that is neither GNOME nor KDE,
+first of the permissions (below). An X11 session, or a desktop that is neither GNOME nor KDE,
 gets the reason on Home's card instead. Until it is granted a screenshot or a press fails and
 points to Home. The session asks the desktop to keep the answer (`persist_mode` 2), and saves the
 restore token each start gives back, in the app data folder's `remote-desktop-token`, since a
@@ -459,29 +458,54 @@ XWayland's windows without the rule but not a browser: hearing some applications
 would confuse. The hotkeys reach the window in front too, as on Windows, and need no
 GlobalShortcuts portal, which would have wanted GNOME 48 and a dialog per hotkey.
 
-**Both permissions show on every page.** Home's Permissions card has a row for each - its name, On
-or Off, and Request or Stop - and launch asks for both, the desktop's dialog first, then the
-explanation and the password. One port, `ISystemPermissionService`, has both. Its requests are
-`SystemPermission.getStatus`, which answers with both, and `requestDesktop`, `stopDesktop`,
-`requestInput` and `stopInput`, which return at once; every change of either is broadcast as
-`SYSTEM_PERMISSION_CHANGED`, with both. On Linux, `SystemPermission/` holds the service and a
-folder for each: `Desktop/` has `DesktopPermission`, `PersonPresence` and the token's file, and
-`Input/` has `InputPermission` and the device check. Until both are on, a banner above every page
-but Home names what is missing and leads to the card, and what needs the screen or the hook is
-disabled with a tooltip saying why: Execute, Record, Capture Area, Capture Location, Capture now in
-Add a template, the step forms' Test buttons, the Keyboard step's Record keys and the hotkeys'
-Rebind. One hook, `SystemPermissionHooks.useGranted`, gives them the state. The backend refuses as
-well, for a button that is missed and for a permission that ends between a click and its use: Start
-execution and Start recording name the permission that is off, the overlay, Pick a point, the key
-captures and recording are refused while input monitoring is off, and the overlay and Pick a point
-while desktop control is, which places their presses on Linux. Until desktop control the monitor
-picker offers only Primary, as no monitor is known before it. Stop on the card stops a flow
-executing first, so it ends as stopped. The desktop ending the session ends one at its next
-screenshot or press, as an error that says why, so the engine needs no word of the change. The app
-is not held on Home: editing needs neither, and a redirect would lose an unsaved form. Windows has
-both always and reports them as never asked (`IsAsked`), so neither the card nor the banner shows
-there. macOS will need two as well, Screen Recording and Accessibility; it says nothing when one is
-taken away, so its adapters will check before each use, to fail the same way.
+**Window control is an extension, on GNOME alone**, the third permission. KDE's window manager takes
+a script from any program. GNOME's, GNOME Shell, takes none but loads extensions, so a small one of
+StepinFlow's own does the work inside it (below). Request explains that and puts it in the person's
+own account, which takes no password: in `~/.local/share/gnome-shell/extensions/`, as
+`stepinflow@alekoundas.github.io`. GNOME Shell looks through that folder only as it starts, so the
+card says Sign out to finish, and the launch after that has GNOME Shell turn it on, once: one the
+person turns off later stays off until they request it again. Stop has GNOME Shell unload it and
+delete its folder, at once, and a Request after that takes a sign-out again. `WindowPermission`
+listens to GNOME Shell, so the card follows the switches in GNOME's Extensions app too. GNOME turns
+every extension off itself when it crashes in the first minute after a sign-in, and Ubuntu comes
+without that app, so the card then gives the command that turns them on again. A newer StepinFlow
+puts its own files in the place of the older ones at launch, and GNOME uses them from the next
+sign-in. GNOME loads an extension only if it names that GNOME's version, so it names the ones it was
+read against, 46 to 51, and on a newer one the card says that StepinFlow does not know it yet; GNOME
+has a new version about every six months. GNOME also asks its extension site for newer versions of
+the person's extensions, and the site passes over one that names no version of its own, so
+StepinFlow's names none: nothing put there under its name takes its place. GNOME Shell does not look
+at who asks, so every program the person runs can use the extension while it is there, which the
+explanation says. One in a Flatpak's or a Snap's sandbox cannot, unless it was given access to GNOME
+Shell.
+
+**What is missing shows on every page.** Home's Permissions card has a row for each - its name, On
+or Off, and Request or Stop - window control's on GNOME alone. Launch asks for desktop control and
+input monitoring, the desktop's dialog first, then the explanation and the password. It does not ask
+for window control, which only a step that uses a window needs: without it such a step ends the
+execution and points to Home, and the Application field says so in place of its list. One port,
+`ISystemPermissionService`, has all three. Its requests are `SystemPermission.getStatus`, which
+answers with all of them, and a request and a stop for each - `requestDesktop`, `stopDesktop` -
+which return at once; every change of one is broadcast as `SYSTEM_PERMISSION_CHANGED`, with all of
+them. On Linux, `SystemPermission/` holds the service and a folder for each: `Desktop/` has
+`DesktopPermission`, `PersonPresence` and the token's file, `Input/` has `InputPermission` and the
+device check, and `Window/` has `WindowPermission` and the extension's files. Until desktop control
+and input monitoring are on, a banner above every page but Home names what is missing and leads to
+the card, and what needs the screen or the hook is disabled with a tooltip saying why: Execute,
+Record, Capture Area, Capture Location, Capture now in Add a template, the step forms' Test buttons,
+the Keyboard step's Record keys and the hotkeys' Rebind. One hook,
+`SystemPermissionHooks.useGranted`, gives them the state. The backend refuses as well, for a button
+that is missed and for a permission that ends between a click and its use: Start execution and Start
+recording name the permission that is off, the overlay, Pick a point, the key captures and recording
+are refused while input monitoring is off, and the overlay and Pick a point while desktop control
+is, which places their presses on Linux. Until desktop control the monitor picker offers only
+Primary, as no monitor is known before it. Stop on the card stops a flow executing first, so it ends
+as stopped. The desktop ending the session ends one at its next screenshot or press, as an error
+that says why, so the engine needs no word of the change. The app is not held on Home: editing needs
+none, and a redirect would lose an unsaved form. Windows has them always and reports them as never
+asked (`IsAsked`), so neither the card nor the banner shows there. macOS will need two as well,
+Screen Recording and Accessibility; it says nothing when one is taken away, so its adapters will
+check before each use, to fail the same way.
 
 **Locking, sleeping and shutting down go through logind** (`DBusLogind`), the part of systemd that
 knows who is signed in, which the desktops' own Suspend and Power Off ask too. It is on the system
@@ -501,6 +525,12 @@ it which did. Ubuntu's terminal asks while something is running in it, by its so
 shutdown with a delay closes programs by force instead. The tests talk to stand-ins for logind and
 the session manager on a private bus, never to the real ones.
 
+**One window adapter serves both desktops**, `LinuxWindowService`, through a small script inside the
+window manager. It picks the window, works out its place in pixels and waits for it to settle, and
+an `IWindowScript` is all a desktop adds: its own script, and a way to reach it. Either script is
+asked for one thing at a time, as JSON - to list the windows, to say which is at a point or in
+front, or to focus, restore, place or close one - and answers with the windows as they are then.
+
 **Windows on KDE go through a script in KWin**, its window manager. The first time a window is asked
 about, `KWinScript` has KWin load `kwin-windows.js` over the session bus, where it stays until
 StepinFlow closes, so nothing is installed. No program can call a script in KWin, so the script
@@ -515,16 +545,29 @@ needs trying: 6.8 has been, on native windows and on Firestone's X11 one (2026-1
 6.2 lack has a way round it in the script. The tests have Node execute the real script on made-up
 windows, behind a stand-in for KWin on a private bus.
 
+**Windows on GNOME go through StepinFlow's extension**, `gnome-extension/extension.js`, which window
+control puts into GNOME Shell (above). StepinFlow can ask an extension directly, so it needs nothing
+of KWin's held call: the extension adds one object to GNOME Shell's name on the session bus, and
+`GnomeExtension` calls that. GNOME turns extensions off while the screen is locked, so a window step
+fails there, as a screenshot does. Mutter, the part of GNOME Shell that holds the windows, closes
+one without a close button too, so the extension looks for the button first. Of a program that draws
+its own title bar Mutter knows only what it paints, its shadow included, so that window's inside is
+taken as the whole window. One call changed in GNOME 49, leaving maximised, and the extension goes
+by what is there. The tests load the real extension in Node, with a stand-in for GNOME Shell that
+has only the names GNOME has and refuses a wrong number of arguments, so a slip shows there and not
+first on somebody's GNOME.
+
 **A window is found by its process's name, or else by its class** - X11's `WM_CLASS`, a native
 window's application id - which is what is left when the process is another account's or inside a
 Flatpak (*unchecked*). Its title never stands in for its program: a file manager showing a folder
-named Firestone has the game's name in its own. KWin places windows in logical units, so
+named Firestone has the game's name in its own. Both desktops place windows in logical units, so
 `MonitorLayout` turns them into physical pixels by the monitor showing most of the window. That
 takes desktop control, which shares the monitors; finding, focusing and closing a window do not.
 Before it is moved or resized a window is taken out of the taskbar, full screen, maximised and its
 tile, where its size is not its own, and StepinFlow waits until it is back where it was. A native
 window has its new size only once its program has drawn itself, so a resize waits up to half a
-second for it, then sets it once more around the title bar and borders the window has by then.
+second for it, then sets it once more around the title bar and borders the window has by then. A
+focus waits as long, since a program under Wine or Proton takes the keys itself once it is asked.
 
 **A process is named by its program, without `.exe` or `.x86_64`** (`ProcessNameHelper`), on every
 system and on both sides of a comparison: Unity ends its Linux programs in `.x86_64`, and a flow
@@ -647,6 +690,22 @@ for the installed version's notes, and What's in beside Restart to update for th
 The notes are Markdown, drawn by react-markdown, which leaves raw HTML out; a link shows as its
 words, since opening it would take the app's own window to the page. Started from source there are
 none.
+
+**Nothing reports how the app is used**, not the libraries either. One did until 2026-12-16: ONNX
+Runtime, which executes the models, reports unless it is told not to. Its Linux and macOS builds
+send Microsoft the processor, the memory, the system, an id made for the machine, each model's name
+and how often and how long it executed, at every start, since the docs index loads a model then.
+Its Windows build hands the like to Windows' own diagnostics, which pass on what the person's
+settings let them. Electron starts the backend with `ORT_DISABLE_TELEMETRY=1`
+(`backend-service.ts`), which keeps the first kind from beginning: the library reads it as it
+loads, and on Linux a variable set from inside .NET does not reach it, so a backend started there by
+hand, as while developing, needs it from whoever starts it. `Program.TurnOffUsageReports` ends the
+second before a model is loaded. ONNX Runtime is the only library with such an address in it. The
+packed Linux app was also started in a network that leads nowhere, beside a name server that wrote
+down what it was asked for. By itself the app asks GitHub for a new version, with a random number
+electron-updater gives each installation for staged releases, and for its notes. On Linux it also
+asks Google, once, for the spellchecker's dictionary, which is Electron's own doing; Windows has a
+spellchecker, and nothing is fetched there.
 
 **The icon** is `win.icon` in `package.json`, naming one of the colour schemes in `assets/logo/`.
 Each has the logo as SVG, a simpler SVG for small sizes, a PNG, and an `.ico` that uses the simpler
@@ -822,7 +881,7 @@ length is below 0 or above 256 MB means the two ends are out of step, since ever
 be read from the wrong place, so the backend closes the connection and Electron connects again with its
 next request. The largest real request, every monitor's screenshot sent back to be cropped, is tens of MB.
 
-The dispatcher is written by hand: one switch arm per action, 120 of them, and each handler
+The dispatcher is written by hand: one switch arm per action, over 150 of them, and each handler
 registered by name in `Program.cs`.
 
 ```
@@ -876,15 +935,15 @@ which every window would be sent, and a window that missed it would never get it
 
 The hosted services are registered together in `Program.cs`, in the order they start:
 `HostedLifecycleService`, the request and broadcast pipe listeners, the repository, the docs index,
-the permissions at launch, which only Linux asks for - desktop control, and the hook where input
-monitoring is on - and on Windows the SharpHook global hook. Only
-the database is waited for; the rest start side by side. The app's
-start and its stop are one service, since `IHostedLifecycleService` runs every `StartingAsync` before
-any service starts and every `StoppingAsync` before any stops, whatever the order: the database
-first, and an execution stopped before the pipes go. On Windows the hook runs for the whole process
-lifetime, and on Linux while input monitoring is on. It is an `EventLoopGlobalHook`: its
-handlers run on one thread of their own, one at a time and in the order the inputs came, so the
-hook itself is never held up and a recording keeps their order.
+the permissions at launch, which only Linux asks for - desktop control, the hook where input
+monitoring is on, and on GNOME the extension turned on or brought up to date - and on Windows the
+SharpHook global hook. Only the database is waited for; the rest start side by side. The app's start
+and its stop are one service, since `IHostedLifecycleService` runs every `StartingAsync` before any
+service starts and every `StoppingAsync` before any stops, whatever the order: the database first,
+and an execution stopped before the pipes go. On Windows the hook runs for the whole process
+lifetime, and on Linux while input monitoring is on. It is an `EventLoopGlobalHook`: its handlers
+run on one thread of their own, one at a time and in the order the inputs came, so the hook itself
+is never held up and a recording keeps their order.
 
 ---
 
@@ -2143,8 +2202,8 @@ windows, are left alone, as are Plasma's shell, KWin and GNOME Shell on Linux. A
 closes only its tab: the browser is focused with the tab in front, and only once `FocusWindow` says
 it is in front is Ctrl+W pressed, since it goes to whatever is; the tab is gone when the window is
 or its tab count drops. A tab is never forced - its process is the whole browser - and `then force`
-on one is `CLOSE_FORCED_ON_TAB`. On KDE KWin closes the window, the same way, and GNOME waits for
-phase 16.1's extension. macOS closes through Accessibility's close button and wants Cmd+W for a tab.
+on one is `CLOSE_FORCED_ON_TAB`. On KDE and GNOME the window manager closes the window, the same
+way. macOS closes through Accessibility's close button and wants Cmd+W for a tab.
 
 **A disabled step is skipped**, since 2026-11-04: `FlowStep.IsDisabled` (`StepIsDisabled`, a column
 defaulting to false), and `Disabled` ahead of the step's line in the script, `Disabled Wait  800ms`,
@@ -2668,9 +2727,10 @@ file per step type and concept, troubleshooting, every validation message. `AiDo
 splits it into chunks, embeds them locally with BAAI's bge-small-en-v1.5 (MIT) and
 `Microsoft.ML.Tokenizers`, and searches them with USearch. The model is `text-embedder.onnx` and
 `text-embedder-vocab.txt`, published by `publish-text-embedder.yml` as the `text-embedder-v1`
-release beside `BGE.LICENSE.txt` and fetched by `npm run models`. It is built on the first question and saved, so an app that never asks
-anything never loads the model. `OnnxEmbeddingService` runs on the machine, but `AiDocumentTools`
-returns raw chunk text — so **embedding is not a privacy layer** and must not be described as one.
+release beside `BGE.LICENSE.txt` and fetched by `npm run models`. The index is built at the first
+start and saved, and every start loads the model in the background, so no question waits for it.
+`OnnxEmbeddingService` runs on the machine, but `AiDocumentTools` returns raw chunk text — so
+**embedding is not a privacy layer** and must not be described as one.
 
 ### The screen-data gate
 
@@ -3160,8 +3220,8 @@ were flows: a new install showed Needs attention, then took it away once the sum
 empty, and the cards it mounted on the guess put their requests ahead of the summaries, back when the
 request pipe answered one at a time.
 
-- Permissions leads, on Linux alone: desktop control and input monitoring, a row each with Request
-  or Stop (§"Linux").
+- Permissions leads, on Linux alone: desktop control, input monitoring and on GNOME window control,
+  a row each with Request or Stop (§"Linux").
 - The hero is the flow last executed, from the executions list's summaries, which leave out a flow
   the branch hid. Execute opens `/execution/:flowId` and stops there, since starting is that page's
   button. While an execution is going it says View execution. With no flows at all it is Build a
@@ -3668,12 +3728,12 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2080 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2178 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and six more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: fourteen find, start and end programs on Linux,
-seventy-two start a D-Bus bus of their own, three need a GNOME or KDE session on Wayland, and others
-a machine without one, so Windows skips eighty-nine. Those of KDE's windows also need Node and
-`dbus-send`.
+152 start a D-Bus bus of their own, three need a GNOME or KDE session on Wayland, and others a
+machine without one, so Windows skips 169. Those of windows also need Node, and KDE's `dbus-send` as
+well.
 
 | project | tests | what it holds |
 | --- | --- | --- |
@@ -3681,9 +3741,9 @@ a machine without one, so Windows skips eighty-nine. Those of KDE's windows also
 | `Business.Tests` | 1314 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
-| `Transport.Tests` | 85 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
+| `Transport.Tests` | 88 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 12 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 197 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener; KDE's windows through the real script, which Node executes on made-up windows behind a stand-in for KWin - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a KWin that is missing, refuses the script, does not answer or comes back; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone |
+| `Platform.Linux.Tests` | 292 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes, characters as keysyms and control characters as nothing; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone |
 | `Platform.Shared.Tests` | 84 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
@@ -3819,7 +3879,7 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 2080 backend tests. Windows only so far: Linux, on Wayland, is under way
+with OpenAI on top. 2178 backend tests. Windows only so far: Linux, on Wayland, is under way
 (`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.

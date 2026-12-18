@@ -36,6 +36,13 @@ namespace Platform.Linux.Tests.SystemPermission
             status.Input.Message.ShouldBe(LinuxDesktop.UnsupportedReason());
         }
 
+        // KDE's window manager takes a script from any program.
+        [Fact]
+        public void Window_control_is_a_permission_on_GNOME_alone()
+        {
+            (_permissions.GetStatus().Window != null).ShouldBe(LinuxDesktop.IsGnome());
+        }
+
         [Fact]
         public void Where_they_are_unsupported_nothing_is_asked_and_the_card_is_told_nothing()
         {
@@ -45,6 +52,8 @@ namespace Platform.Linux.Tests.SystemPermission
             _permissions.StopDesktop().ShouldBeFalse();
             _permissions.RequestInput().ShouldBeFalse();
             _permissions.StopInput().ShouldBeFalse();
+            _permissions.RequestWindow().ShouldBeFalse();
+            _permissions.StopWindow().ShouldBeFalse();
 
             _permissions.GetStatus().Desktop.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
             _permissions.GetStatus().Input.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);

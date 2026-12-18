@@ -1,0 +1,7 @@
+{
+    "uuid": "stepinflow@alekoundas.github.io",
+    "name": "StepinFlow",
+    "description": "Lets StepinFlow find, focus, move, resize and close windows for your flows. Stop, on StepinFlow's Home, removes it.",
+    "url": "https://github.com/alekoundas/StepinFlow",
+    "shell-version": ["46", "47", "48", "49", "50", "51"]
+}

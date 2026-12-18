@@ -4,7 +4,6 @@ using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
 using System.Collections.Concurrent;
 using System.Reflection;
-using System.Text.Json;
 using Tmds.DBus.Protocol;
 
 namespace Platform.Linux.Windowing
@@ -16,7 +15,7 @@ namespace Platform.Linux.Windowing
     /// Nothing can call a script in KWin, so the script calls StepinFlow. That call is held until
     /// there is a request, which is its answer, and the script's next call says what came of it.
     /// </summary>
-    public sealed class KWinScript : IDisposable
+    public sealed class KWinScript : IWindowScript, IDisposable
     {
         private const string RESOURCE = "kwin-windows.js";
 
@@ -24,13 +23,10 @@ namespace Platform.Linux.Windowing
         private const int LOADS_WITHIN_MS = 5_000;
         private const int ANSWERS_WITHIN_MS = 5_000;
 
-        private const string NO_WINDOWS = "Windows cannot be found or changed: ";
         private const string NO_ANSWER = "KDE's window manager does not answer.";
 
         // KWin gives up on a call after 25 seconds.
         private static readonly TimeSpan LONGEST_HOLD = TimeSpan.FromSeconds(20);
-
-        private static readonly JsonSerializerOptions JSON = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
         private readonly TimeProvider _timeProvider;
         private readonly string? _sessionBus;
@@ -58,11 +54,8 @@ namespace Platform.Linux.Windowing
         // Public methods
         // ================================================================
 
-        /// <summary>
-        /// Has the script do one thing, and waits for the windows it was about, as they are after it.
-        /// Throws when KWin does not answer; the request after that has the script loaded anew.
-        /// </summary>
-        public List<KWinWindow> Ask(KWinRequest request)
+        /// <summary>When KWin did not answer, the request after that has the script loaded anew.</summary>
+        public List<LinuxWindow> Ask(WindowRequest request)
         {
             lock (_lock)
             {
@@ -75,16 +68,12 @@ namespace Platform.Linux.Windowing
                     throw Lost(_loaded);
 
                 using (call)
-                    DBusKWin.Answer(call, JsonSerializer.Serialize(request, JSON));
+                    DBusKWin.Answer(call, WindowScriptMessages.Write(request));
 
                 if (!_loaded.Answers.TryTake(out string? text, ANSWERS_WITHIN_MS))
                     throw Lost(_loaded);
 
-                KWinAnswer answer = JsonSerializer.Deserialize<KWinAnswer>(text, JSON) ?? new KWinAnswer();
-                if (answer.Error.Length > 0)
-                    throw new InvalidOperationException(NO_WINDOWS + answer.Error);
-
-                return answer.Windows;
+                return WindowScriptMessages.ReadWindows(text);
             }
         }
 
@@ -96,7 +85,7 @@ namespace Platform.Linux.Windowing
         private LoadedScript Load()
         {
             if (string.IsNullOrEmpty(_sessionBus))
-                throw new InvalidOperationException(NO_WINDOWS + "this session has no D-Bus session bus, which KDE's window manager is asked over.");
+                throw WindowScriptMessages.Failure("this session has no D-Bus session bus, which KDE's window manager is asked over.");
 
             LoadedScript script = new LoadedScript(new DBusConnection(_sessionBus));
             script.Renewal = _timeProvider.CreateTimer((object? state) => Renew(script), null, LONGEST_HOLD, LONGEST_HOLD);
@@ -162,7 +151,7 @@ namespace Platform.Linux.Windowing
             Unload(script);
             _loaded = null;
 
-            return new InvalidOperationException(NO_WINDOWS + whyNot);
+            return WindowScriptMessages.Failure(whyNot);
         }
 
         private static void Unload(LoadedScript script)

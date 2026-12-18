@@ -57,8 +57,12 @@ export function BackendService() {
       args = ["run", "--project", path.join(OUT_DIR, "../../backend/App/App.csproj"), "--framework", BACKEND_FRAMEWORK];
     }
 
+    // Without it ONNX Runtime, which executes the models, reports its use to Microsoft on Linux and macOS.
+    // Windows has a switch of its own (TurnOffUsageReports, backend/App/Program.cs).
+    const env = { ...process.env, ORT_DISABLE_TELEMETRY: "1" };
+
     // Streamed rather than buffered: a buffer has a ceiling, and passing it kills the backend.
-    const backendProcess = spawn(backendPath, args, { windowsHide: true });
+    const backendProcess = spawn(backendPath, args, { windowsHide: true, env });
 
     let errors = "";
 

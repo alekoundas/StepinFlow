@@ -34,6 +34,8 @@ namespace Transport.Tests.Ipc
         [InlineData("SystemPermission.stopDesktop", true)]
         [InlineData("SystemPermission.requestInput", true)]
         [InlineData("SystemPermission.stopInput", true)]
+        [InlineData("SystemPermission.requestWindow", true)]
+        [InlineData("SystemPermission.stopWindow", true)]
         public void Each_action_takes_its_lane(string action, bool waitsItsTurn)
         {
             IpcCall call = _dispatcher.Prepare(new IpcRequest { Action = action, CorrelationId = "1" }, Ct);

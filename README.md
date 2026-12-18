@@ -195,7 +195,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**2080 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**2178 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -315,10 +315,9 @@ search, sub-flows, validation, notifications, the execution engine with its debu
 assistant all work.
 
 Linux, on Wayland, is under way ([PLAN.md](PLAN.md), phase 16). On GNOME and KDE it takes
-screenshots, moves the mouse, types, listens for its hotkeys, starts and ends programs, and locks,
-sleeps and shuts down the PC; on KDE it also finds, moves, resizes and closes windows. Tried on
-Ubuntu 26.04's GNOME and Fedora 45's KDE. GNOME's windows, browser tabs, recording and the packages
-are next.
+screenshots, moves the mouse, types, listens for its hotkeys, starts and ends programs, finds,
+moves, resizes and closes windows, and locks, sleeps and shuts down the PC. Tried on Ubuntu 26.04's
+GNOME and Fedora 45's KDE. Browser tabs, recording and the packages are next.
 
 The flow script round-trips both ways — export, import, export again, byte identical — from the
 editor's Export and the Import page, which reads a file and says what it would do before saving

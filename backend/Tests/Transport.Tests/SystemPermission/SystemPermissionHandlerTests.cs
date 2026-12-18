@@ -33,5 +33,15 @@ namespace Transport.Tests.SystemPermission
             _permissions.WasInputStopped.ShouldBeTrue();
             _engine.WasStopped.ShouldBeTrue();
         }
+
+        [Fact]
+        public async Task Stopping_window_control_stops_the_flow_executing()
+        {
+            ResultDto<bool> stopped = await new StopWindowPermissionHandler(_permissions, _engine).HandleAsync(Ct);
+
+            stopped.IsSuccess.ShouldBeTrue();
+            _permissions.WasWindowStopped.ShouldBeTrue();
+            _engine.WasStopped.ShouldBeTrue();
+        }
     }
 }

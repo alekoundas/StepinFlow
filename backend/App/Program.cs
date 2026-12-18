@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.ML.OnnxRuntime;
 using Business.Notification;
 
 using App.DependencyInjection;
@@ -65,6 +66,9 @@ namespace App
 
             // Linux only, before anything writes to the data folder.
             PathHelper.MakeAppDataPathPrivate();
+
+            // Before a model is loaded, which is when the reports begin.
+            TurnOffUsageReports();
 
             HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
@@ -389,6 +393,27 @@ namespace App
             IHost app = builder.Build();
             await app.RunAsync();
         }
+
+
+        // ================================================================
+        // Private methods
+        // ================================================================
+
+        // ONNX Runtime, which executes the models, reports its use to Microsoft unless it is told not to. On Windows
+        // it does so through Windows' own diagnostics, and this ends it. On Linux and macOS it sends them itself,
+        // which ORT_DISABLE_TELEMETRY prevents: Electron sets it, since only whoever starts this process can.
+        private static void TurnOffUsageReports()
+        {
+            try
+            {
+                OrtEnv.Instance().DisableTelemetryEvents();
+            }
+            catch (Exception ex)
+            {
+                // Without the library nothing is reported, and what needs a model says so itself.
+                Console.Error.WriteLine($"[OnnxRuntime] Could not be loaded: {ex.GetBaseException().Message}");
+            }
+        }
     }
 
 
@@ -447,7 +472,7 @@ namespace App
 
 
     // Linux only. Executes once. Asks for desktop control at launch, and starts the hook where input monitoring is on;
-    // Home asks for input monitoring once desktop control is answered.
+    // Home asks for input monitoring once desktop control is answered. Window control is asked for from Home alone.
     internal sealed class HostedSystemPermissionService : BackgroundService
     {
         private readonly ISystemPermissionService _systemPermissionService;
