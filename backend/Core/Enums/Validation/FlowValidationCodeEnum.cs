@@ -21,6 +21,9 @@ namespace Core.Enums
         // Areas
         AREA_MISSING,
 
+        /// <summary>An area, or a point measured from one, is on a named monitor that is not connected, as in a flow from another PC or system.</summary>
+        MONITOR_NOT_CONNECTED,
+
         // Searches
         NO_TEMPLATES,
         SEARCH_TEXT_MISSING,

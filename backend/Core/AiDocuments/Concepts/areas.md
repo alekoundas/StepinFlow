@@ -37,13 +37,12 @@ The **Application** field lists one row per app, with its open windows' titles u
 the area matches the app, not one of its windows.
 
 **Started by** says what a `Launch` of the area starts when the app is not open - a command line, or
-a link, or on Linux an app's desktop file, `firefox_firefox.desktop`, which starts it as the
-desktop's menu does; the form lists the installed apps there. Picking an open app fills it in: a
-Steam game's `steam://rungameid/<id>`, since a Steam game started from its own program file
-restarts through Steam or refuses, then on Linux its app's desktop file, then its program file.
+a link. Picking an open app fills it in: a Steam game's `steam://rungameid/<id>`, since a Steam game
+started from its own program file restarts through Steam or refuses, then on Linux its package's
+launcher - a Snap's `/snap/bin/firefox`, a Flatpak's, an AppImage's file - since those programs'
+paths change with each update or go when the app quits, then its program file.
 `started by <[ … ]>` on the window's line in the script. A Windows path in a flow from Windows is
-not found on Linux, nor a desktop file on Windows (`LAUNCH_PROGRAM_NOT_FOUND`): the person picks
-the app again on this PC.
+not found on Linux (`LAUNCH_PROGRAM_NOT_FOUND`): the person picks the app again on this PC.
 
 ## Browser tab areas
 

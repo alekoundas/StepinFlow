@@ -31,7 +31,7 @@ namespace Core.Catalogs
                 SummaryTemplate = "Ends every process named {0}",
                 HasParameter = true,
                 ParameterLabel = "Process name",
-                ParameterPlaceholder = "chrome.exe",
+                ParameterPlaceholder = "chrome",
                 IsConfirmationRequired = true,
             },
             new ShellCommandModeDto
@@ -42,7 +42,7 @@ namespace Core.Catalogs
                 SummaryTemplate = "Looks for a process named {0}",
                 HasParameter = true,
                 ParameterLabel = "Process name",
-                ParameterPlaceholder = "chrome.exe",
+                ParameterPlaceholder = "chrome",
             },
             new ShellCommandModeDto
             {
@@ -64,7 +64,6 @@ namespace Core.Catalogs
                 SummaryTemplate = "{0}",
                 HasParameter = true,
                 ParameterLabel = "Program and arguments",
-                ParameterPlaceholder = "\"C:\\Program Files\\App\\app.exe\" --flag",
             },
         ];
 

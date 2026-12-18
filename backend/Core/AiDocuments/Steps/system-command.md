@@ -49,10 +49,7 @@ profile and a window size for a QA test, say. An area started by a link, such as
 takes no arguments (`LAUNCH_ARGUMENTS_ON_LINK`); a Steam game's are set in Steam. A launch with no
 area has a **Program and arguments** of its own instead: a script, a file or a URL, started and left.
 A program this machine does not have is an error (`LAUNCH_PROGRAM_NOT_FOUND`), as a flow made on
-another PC or system can name one; a link, a `{{variable}}` or a relative path is not checked. On
-Linux a Started by can be an app's desktop file, `org.mozilla.firefox.desktop`: the launch starts
-its command as the desktop's menu does, Snap and Flatpak apps included, with the step's
-Arguments after; one that runs in a terminal is refused.
+another PC or system can name one; a link, a `{{variable}}` or a relative path is not checked.
 
 There is no "only when it is missing" option, because that is always so.
 

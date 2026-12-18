@@ -72,12 +72,12 @@ namespace Business.Recording.Setup
                 if (!area.IsResolved)
                     return ResultDto<int>.Failure($"{area.Error} {OpenIt(mainArea)}, or untick the launch step.");
 
-                string? program = _processService.GetExecutablePath(_windowService.GetProcessId(area.Window));
-                if (string.IsNullOrEmpty(program))
+                string? launchCommand = LaunchCommandHelper.OfProcess(_processService, _windowService.GetProcessId(area.Window));
+                if (string.IsNullOrEmpty(launchCommand))
                     return ResultDto<int>.Failure("Could not read which program the window belongs to. It may be running as administrator. Untick the launch step, and add one by hand.");
 
                 // The area says what starts it, so the launch names only the area.
-                mainArea.LaunchCommand = LaunchCommandHelper.Of(program);
+                mainArea.LaunchCommand = launchCommand;
                 steps.Add(new FlowStep
                 {
                     Name = $"Launch {mainArea.Name}",

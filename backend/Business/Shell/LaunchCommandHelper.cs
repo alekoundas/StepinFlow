@@ -1,3 +1,5 @@
+using Core.Ports;
+
 namespace Business.Shell
 {
     /// <summary>
@@ -11,6 +13,30 @@ namespace Business.Shell
     public static class LaunchCommandHelper
     {
         private const string STEAM_LINK = "steam://rungameid/";
+
+        /// <summary>
+        /// What starts the app a process is one of: its Steam game's link, its package's launcher, or
+        /// its program. Null when none can be read, which an app running as administrator does to one
+        /// that is not.
+        /// </summary>
+        public static string? OfProcess(IProcessService processService, int processId)
+        {
+            // First: a game under Proton executes Proton's program, and one from a Snap or Flatpak
+            // Steam runs in Steam's package.
+            string? game = processService.FindSteamGame(processId);
+            if (game != null)
+                return STEAM_LINK + game;
+
+            string? launcher = processService.FindLauncher(processId);
+            if (launcher != null)
+                return Of(launcher);
+
+            string? program = processService.GetExecutablePath(processId);
+            if (string.IsNullOrEmpty(program))
+                return null;
+
+            return Of(program);
+        }
 
         /// <summary>The program, quoted when its path has a space, or its game's Steam link.</summary>
         public static string Of(string programPath)
