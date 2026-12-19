@@ -20,6 +20,9 @@ namespace Platform.Shared.Git
         // Any user name with the token as the password: GitHub, GitLab and Azure DevOps all take that.
         private const string TOKEN_USER = "x-access-token";
 
+        // How libgit2 states the server's answer. A path or an address in its message can hold the same digits.
+        private const string HTTP_STATUS = "unexpected http status code: ";
+
 
         // ================================================================
         // Public methods
@@ -445,10 +448,10 @@ namespace Platform.Shared.Git
         // libgit2's words for what went wrong, said so the person knows what to change.
         private static string RemoteErrorOf(string message)
         {
-            if (message.Contains("authentication", StringComparison.OrdinalIgnoreCase) || message.Contains("401", StringComparison.Ordinal) || message.Contains("403", StringComparison.Ordinal))
+            if (message.Contains("authentication", StringComparison.OrdinalIgnoreCase) || message.Contains(HTTP_STATUS + "401", StringComparison.Ordinal) || message.Contains(HTTP_STATUS + "403", StringComparison.Ordinal))
                 return "The remote refused the token. It needs to be allowed to read and write this repository's contents.";
 
-            if (message.Contains("404", StringComparison.Ordinal) || message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+            if (message.Contains(HTTP_STATUS + "404", StringComparison.Ordinal) || message.Contains("not found", StringComparison.OrdinalIgnoreCase))
                 return "There is no repository at that address, or the token cannot see it.";
 
             if (message.Contains("fast-forward", StringComparison.OrdinalIgnoreCase) || message.Contains("fastforward", StringComparison.OrdinalIgnoreCase))

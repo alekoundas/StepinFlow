@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 
 using Core.Enums;
@@ -12,9 +14,13 @@ namespace Platform.Shared.Tests.Git
     /// </summary>
     public sealed class GitServiceTests : IDisposable
     {
+        private const string TOKEN_REFUSED = "The remote refused the token. It needs to be allowed to read and write this repository's contents.";
+        private const string NO_REPOSITORY = "There is no repository at that address, or the token cannot see it.";
+
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "stepinflow-git-" + Guid.NewGuid().ToString("N"));
         private readonly GitService _git = new GitService();
         private readonly List<string> _others = [];
+        private readonly List<TcpListener> _servers = [];
 
         public GitServiceTests()
         {
@@ -23,6 +29,9 @@ namespace Platform.Shared.Tests.Git
 
         public void Dispose()
         {
+            foreach (TcpListener server in _servers)
+                server.Dispose();
+
             foreach (string folder in _others.Append(_folder).Where(Directory.Exists))
             {
                 // git marks its objects read only, and Windows will not delete a read only file.
@@ -65,6 +74,46 @@ namespace Platform.Shared.Tests.Git
                 return null;
 
             return Encoding.UTF8.GetString(bytes);
+        }
+
+        // A server on this machine that answers every request with the status, the way a host does.
+        private string AddressAnswering(string status)
+        {
+            TcpListener server = new TcpListener(IPAddress.Loopback, 0);
+            server.Start();
+            _servers.Add(server);
+
+            byte[] answer = Encoding.ASCII.GetBytes($"HTTP/1.1 {status}\r\nWWW-Authenticate: Basic realm=\"StepinFlow\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            Thread thread = new Thread(() => AnswerEveryRequest(server, answer)) { IsBackground = true };
+            thread.Start();
+
+            int port = ((IPEndPoint)server.LocalEndpoint).Port;
+
+            return $"http://127.0.0.1:{port}/flows.git";
+        }
+
+        // Each request is read to the blank line that ends its headers, then answered, until the server stops.
+        private static void AnswerEveryRequest(TcpListener server, byte[] answer)
+        {
+            try
+            {
+                while (true)
+                {
+                    using TcpClient client = server.AcceptTcpClient();
+                    using NetworkStream stream = client.GetStream();
+                    using StreamReader reader = new StreamReader(stream, Encoding.ASCII);
+
+                    string? line = reader.ReadLine();
+                    while (!string.IsNullOrEmpty(line))
+                        line = reader.ReadLine();
+
+                    stream.Write(answer);
+                }
+            }
+            catch (Exception exception) when (exception is SocketException or IOException or ObjectDisposedException)
+            {
+                // The server stopped.
+            }
         }
 
 
@@ -317,16 +366,33 @@ namespace Platform.Shared.Tests.Git
             _git.Branches(other).ShouldHaveSingleItem().Sha.ShouldBe(pushed.Sha);
         }
 
-        // Said in words the person can act on, never as an exception from libgit2.
-        [Fact]
-        public void A_remote_that_cannot_be_reached_says_so()
+        // Said in words the person can act on, never as an exception from libgit2. Digits in the
+        // path are no status.
+        [Theory]
+        [InlineData("nothing-here")]
+        [InlineData("flows-401-403-404")]
+        public void A_remote_that_cannot_be_reached_says_so(string missingFolder)
         {
             // file:///, since a bare path that is not there is read as an SSH address.
-            Uri nowhere = new Uri(Path.Combine(OtherFolder(), "nothing-here"));
+            Uri nowhere = new Uri(Path.Combine(OtherFolder(), missingFolder));
             _git.SetRemoteUrl(_folder, nowhere.AbsoluteUri);
 
             string message = Should.Throw<InvalidOperationException>(() => _git.Fetch(_folder, "")).Message;
             message.ShouldStartWith("The remote could not be reached: failed to resolve path");
+            message.ShouldContain(missingFolder);
+        }
+
+        // libgit2 states a refusal in its own words, which have to reach the person as what to change.
+        [Theory]
+        [InlineData("401 Unauthorized", TOKEN_REFUSED)]
+        [InlineData("403 Forbidden", TOKEN_REFUSED)]
+        [InlineData("404 Not Found", NO_REPOSITORY)]
+        public void A_remote_that_refuses_says_what_to_change(string status, string expected)
+        {
+            _git.SetRemoteUrl(_folder, AddressAnswering(status));
+
+            string message = Should.Throw<InvalidOperationException>(() => _git.Fetch(_folder, "")).Message;
+            message.ShouldBe(expected);
         }
 
         [Theory]
