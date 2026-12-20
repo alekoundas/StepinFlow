@@ -2,6 +2,7 @@ using Core.Enums;
 using Core.Models.Dtos;
 using Core.Ports;
 using Platform.Linux.RemoteDesktop;
+using Platform.Linux.SystemPermission.BrowserTab;
 using Platform.Linux.SystemPermission.Desktop;
 using Platform.Linux.SystemPermission.Input;
 using Platform.Linux.SystemPermission.Window;
@@ -10,9 +11,9 @@ namespace Platform.Linux.SystemPermission
 {
     /// <summary>
     /// The permissions, each asked for its own way: desktop control in the desktop's dialog, input
-    /// monitoring with an admin password, and on GNOME window control, with an extension. Says all of
-    /// them to Home's card and the banner after every change of one. The hook runs while input
-    /// monitoring is on.
+    /// monitoring with an admin password, and on GNOME window control, with an extension. Browser tabs
+    /// are only shown, as StepinFlow turns the desktop's accessibility on itself. Says all of them to
+    /// Home's card and the banner after every change of one. The hook runs while input monitoring is on.
     /// </summary>
     public sealed class SystemPermissionService : ISystemPermissionService, IDisposable
     {
@@ -23,6 +24,8 @@ namespace Platform.Linux.SystemPermission
         // Null on KDE, whose window manager takes a script from any program.
         private readonly WindowPermission? _window;
 
+        private readonly BrowserTabPermission _browserTabs;
+
         public SystemPermissionService(RemoteDesktopSession session, IIpcBroadcastService broadcast, IInputRecordService inputRecordService, TimeProvider timeProvider)
         {
             _broadcast = broadcast;
@@ -31,6 +34,8 @@ namespace Platform.Linux.SystemPermission
 
             if (LinuxDesktop.IsGnome())
                 _window = new WindowPermission(timeProvider, Broadcast);
+
+            _browserTabs = new BrowserTabPermission(Broadcast);
         }
 
 
@@ -46,6 +51,7 @@ namespace Platform.Linux.SystemPermission
                 Desktop = _desktop.GetStatus(),
                 Input = _input.GetStatus(),
                 Window = _window?.GetStatus(),
+                BrowserTabs = _browserTabs.GetStatus(),
             };
         }
 
@@ -55,6 +61,7 @@ namespace Platform.Linux.SystemPermission
             _desktop.Request();
             _input.ListenIfGranted();
             _window?.StartAtLaunch();
+            _browserTabs.StartAtLaunch();
         }
 
         public bool RequestDesktop()
@@ -107,6 +114,7 @@ namespace Platform.Linux.SystemPermission
             _desktop.StopWaitingForReturn();
             _input.StopListening();
             _window?.Dispose();
+            _browserTabs.Dispose();
         }
     }
 }

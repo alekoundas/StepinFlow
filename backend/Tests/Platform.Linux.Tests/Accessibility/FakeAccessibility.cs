@@ -18,6 +18,7 @@ namespace Platform.Linux.Tests.Accessibility
         private const string ROOT_PATH = "/org/a11y/atspi/accessible/root";
         private const string NODE_PATH = "/org/a11y/atspi/accessible/";
         private const string UNKNOWN_OBJECT = "org.freedesktop.DBus.Error.UnknownObject";
+        private const string SERVICE_UNKNOWN = "org.freedesktop.DBus.Error.ServiceUnknown";
 
         // AT-SPI's numbers for them.
         private const uint ROLE_COMBO_BOX = 11;
@@ -56,8 +57,11 @@ namespace Platform.Linux.Tests.Accessibility
 
         public List<FakeBrowserWindow> Windows { get; }
 
-        /// <summary>The desktop's switch for accessibility.</summary>
+        /// <summary>The desktop's switch for accessibility, as it is before StepinFlow looks. <see cref="Turn"/> turns it while StepinFlow is open.</summary>
         public bool IsOn { get; set; } = true;
+
+        /// <summary>Where false, the switch is asked about in vain, as on a desktop without at-spi2-core.</summary>
+        public bool IsInstalled { get; set; } = true;
 
         public int TimesTurnedOn { get; private set; }
 
@@ -86,6 +90,16 @@ namespace Platform.Linux.Tests.Accessibility
             return accessibility;
         }
 
+        /// <summary>As anyone turns it while StepinFlow is open, with busctl or a screen reader: the desktop says so to whoever listens.</summary>
+        public void Turn(bool isOn)
+        {
+            if (IsOn == isOn)
+                return;
+
+            IsOn = isOn;
+            SayTurned();
+        }
+
         public async ValueTask DisposeAsync()
         {
             _browser.Dispose();
@@ -100,6 +114,12 @@ namespace Platform.Linux.Tests.Accessibility
 
         private void HandleSwitch(MethodContext context)
         {
+            if (!IsInstalled)
+            {
+                context.ReplyError(SERVICE_UNKNOWN, "The name org.a11y.Bus was not provided by any .service files");
+                return;
+            }
+
             Reader arguments = context.Request.GetBodyReader();
             switch (context.Request.MemberAsString)
             {
@@ -116,9 +136,10 @@ namespace Platform.Linux.Tests.Accessibility
                 case "Set":
                     arguments.ReadString();
                     arguments.ReadString();
-                    IsOn = DBusReplies.Unwrap(arguments.ReadVariantValue()).GetBool();
-                    if (IsOn)
+                    bool isOn = DBusReplies.Unwrap(arguments.ReadVariantValue()).GetBool();
+                    if (isOn)
                         TimesTurnedOn++;
+                    Turn(isOn);
                     ReplyDone(context);
                     break;
                 default:
@@ -274,6 +295,18 @@ namespace Platform.Linux.Tests.Accessibility
 
             window.Front = tab;
             return true;
+        }
+
+        // As the desktop does after each turn of the switch.
+        private void SayTurned()
+        {
+            using MessageWriter writer = _desktop.GetMessageWriter();
+            writer.WriteSignalHeader(null, SWITCH_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", "sa{sv}as");
+            writer.WriteString("org.a11y.Status");
+            writer.WriteDictionary(new Dictionary<string, VariantValue> { { "IsEnabled", VariantValue.Bool(IsOn) } });
+            ArrayStart invalidated = writer.WriteArrayStart(DBusType.String);
+            writer.WriteArrayEnd(invalidated);
+            _desktop.TrySendMessage(writer.CreateMessage());
         }
 
         private void ReplyNodes(MethodContext context, List<string> nodes)

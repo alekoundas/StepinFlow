@@ -34,6 +34,8 @@ namespace Platform.Linux.Tests.SystemPermission
             status.Desktop.Message.ShouldBe(LinuxDesktop.UnsupportedReason());
             status.Input.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
             status.Input.Message.ShouldBe(LinuxDesktop.UnsupportedReason());
+            status.BrowserTabs.ShouldNotBeNull().State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
+            status.BrowserTabs.Message.ShouldBe(LinuxDesktop.UnsupportedReason());
         }
 
         // KDE's window manager takes a script from any program.
@@ -41,6 +43,13 @@ namespace Platform.Linux.Tests.SystemPermission
         public void Window_control_is_a_permission_on_GNOME_alone()
         {
             (_permissions.GetStatus().Window != null).ShouldBe(LinuxDesktop.IsGnome());
+        }
+
+        // The desktop's accessibility, which GNOME and KDE both have.
+        [Fact]
+        public void Browser_tabs_are_a_row_on_every_desktop()
+        {
+            _permissions.GetStatus().BrowserTabs.ShouldNotBeNull();
         }
 
         [Fact]

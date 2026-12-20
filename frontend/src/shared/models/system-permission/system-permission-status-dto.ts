@@ -13,4 +13,7 @@ export interface SystemPermissionStatusDto {
 
   /** Window control: finding and changing other programs' windows. Null where it takes no permission, which is everywhere but on GNOME. */
   window: PermissionStatusDto | null;
+
+  /** Browser tabs: the desktop's switch for accessibility, which a browser's tabs are read through. Null where there is none, which is Windows. */
+  browserTabs: PermissionStatusDto | null;
 }

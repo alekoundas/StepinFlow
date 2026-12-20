@@ -50,6 +50,20 @@ namespace Platform.Linux.DBus
             await session.CallMethodAsync(messageBuffer);
         }
 
+        /// <summary>Calls onChanged with where the switch is each time anyone turns it, on the connection's thread.</summary>
+        public static async Task<IDisposable> WatchSwitchAsync(DBusConnection session, Action<bool> onChanged)
+        {
+            return await session.WatchSignalAsync(DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_PROPERTIES, "PropertiesChanged",
+                (Message message, object? state) => ReadSwitchChange(message),
+                (Notification<bool?> notification) =>
+                {
+                    if (notification.HasValue && notification.Value is bool isOn)
+                        onChanged(isOn);
+                },
+                ObserverFlags.None,
+                emitOnCapturedContext: false);
+        }
+
         /// <summary>The accessibility bus's address. Asking starts the bus where nothing had.</summary>
         public static async Task<string> AddressAsync(DBusConnection session)
         {
@@ -266,6 +280,21 @@ namespace Platform.Linux.DBus
         {
             Reader reader = message.GetBodyReader();
             return reader.ReadVariantValue();
+        }
+
+        // PropertiesChanged's (sa{sv}as): the interface, what changed to what, and what changed without
+        // saying to what. Null when the switch is not among them.
+        private static bool? ReadSwitchChange(Message message)
+        {
+            Reader reader = message.GetBodyReader();
+            if (reader.ReadString() != DBUS_STATUS)
+                return null;
+
+            Dictionary<string, VariantValue> changed = reader.ReadDictionaryOfStringToVariantValue();
+            if (!changed.TryGetValue("IsEnabled", out VariantValue value))
+                return null;
+
+            return DBusReplies.Unwrap(value).GetBool();
         }
     }
 }

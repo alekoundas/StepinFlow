@@ -71,8 +71,9 @@ browser's last window had open.
 
 The tabs are read through the desktop's accessibility interface, the way a screen reader reads
 them: UI Automation on Windows, AT-SPI on Linux. On Linux the first read turns the desktop's
-accessibility on, and a browser open from before shows its tabs once it is started again. On macOS
-a tab area does not resolve yet.
+accessibility on, and a browser open from before shows its tabs once it is started again. The
+Browser tabs row on Home's Permissions card says whether it is on. On macOS a tab area does not
+resolve yet.
 
 ## Nesting areas inside other areas
 

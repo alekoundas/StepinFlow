@@ -15,7 +15,8 @@ const TITLE = "Permissions";
  * The permissions StepinFlow needs, a row each: what it is, whether it is on, and Request or Stop.
  * Desktop control is the desktop's own dialog; input monitoring is StepinFlow's explanation, then
  * the desktop's password dialog; window control, on GNOME alone, is StepinFlow's explanation, then
- * its extension. Never on Windows, where none is asked.
+ * its extension. Browser tabs' button is greyed out, as StepinFlow turns the desktop's accessibility
+ * on itself. Never on Windows, where none is asked.
  */
 export default function SystemPermissionCardComponent() {
   const { data: status } = SystemPermissionHooks.useStatus();
@@ -62,6 +63,15 @@ export default function SystemPermissionCardComponent() {
           onStop={() => stopWindow.mutate()}
         />
       )}
+      {status.browserTabs && (
+        <PermissionRowComponent
+          name="Browser tabs"
+          description="Lets flows read a browser's tabs and bring one to the front, through the desktop's accessibility. StepinFlow turns it on the first time a flow needs it."
+          status={status.browserTabs}
+          waitingText="Waiting for the desktop"
+          error={undefined}
+        />
+      )}
     </HomeCardComponent>
   );
 }
@@ -72,8 +82,10 @@ interface RowProps {
   status: PermissionStatusDto;
   waitingText: string;
   error: string | undefined;
-  onRequest: () => void;
-  onStop: () => void;
+
+  // Without them, its buttons are greyed out.
+  onRequest?: () => void;
+  onStop?: () => void;
 }
 
 // Its name, whether it is on, and Request or Stop; what the backend has to say under them.
@@ -117,6 +129,7 @@ function PermissionRowComponent({ name, description, status, waitingText, error,
               label="Request"
               icon="pi pi-unlock"
               size="small"
+              disabled={!onRequest}
               onClick={onRequest}
             />
           )}
@@ -128,6 +141,7 @@ function PermissionRowComponent({ name, description, status, waitingText, error,
               size="small"
               severity="secondary"
               outlined
+              disabled={!onStop}
               onClick={onStop}
             />
           )}

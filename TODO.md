@@ -80,6 +80,11 @@ the history.
       and the documents index is small enough for a plain scan with
       `TensorPrimitives.CosineSimilarity`, which drops it on every system. OpenCV takes
       `OpenCvSharp4.runtime.linux-arm64`.
+- [ ] **Browser tabs' Request and Stop on Home's card, on Linux.** The row shows whether the
+      desktop's accessibility is on, and its buttons are greyed out (2026-12-20), as StepinFlow
+      turns it on itself at the first tab read. Live, they would turn `org.a11y.Status.IsEnabled` on
+      and off; a browser looks at it only as it starts, so either takes effect for a browser once it
+      is started again.
 - [ ] **Shift sticks on KDE while an input method is on**, left for KDE to fix (decided
       2026-12-13). On Plasma 6.8 a capital or a symbol typed as a keysym can come out unshifted,
       and Shift can then stay held for the keys after it. KWin sets Shift in its own state around
