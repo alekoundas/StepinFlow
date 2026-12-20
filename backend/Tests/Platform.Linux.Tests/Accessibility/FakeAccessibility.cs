@@ -19,6 +19,7 @@ namespace Platform.Linux.Tests.Accessibility
         private const string NODE_PATH = "/org/a11y/atspi/accessible/";
         private const string UNKNOWN_OBJECT = "org.freedesktop.DBus.Error.UnknownObject";
         private const string SERVICE_UNKNOWN = "org.freedesktop.DBus.Error.ServiceUnknown";
+        private const string ACCESS_DENIED = "org.freedesktop.DBus.Error.AccessDenied";
 
         // AT-SPI's numbers for them.
         private const uint ROLE_COMBO_BOX = 11;
@@ -63,6 +64,10 @@ namespace Platform.Linux.Tests.Accessibility
         /// <summary>Where false, the switch is asked about in vain, as on a desktop without at-spi2-core.</summary>
         public bool IsInstalled { get; set; } = true;
 
+        /// <summary>Where true, a program's turn of the switch is refused, as a desktop that keeps it from programs would.</summary>
+        public bool RefusesTurns { get; set; }
+
+        /// <summary>How many times a program asked for the switch on, refused or not.</summary>
         public int TimesTurnedOn { get; private set; }
 
         /// <summary>A browser started while the switch was off is not.</summary>
@@ -139,6 +144,13 @@ namespace Platform.Linux.Tests.Accessibility
                     bool isOn = DBusReplies.Unwrap(arguments.ReadVariantValue()).GetBool();
                     if (isOn)
                         TimesTurnedOn++;
+
+                    if (RefusesTurns)
+                    {
+                        context.ReplyError(ACCESS_DENIED, "The switch is not for programs to turn.");
+                        break;
+                    }
+
                     Turn(isOn);
                     ReplyDone(context);
                     break;

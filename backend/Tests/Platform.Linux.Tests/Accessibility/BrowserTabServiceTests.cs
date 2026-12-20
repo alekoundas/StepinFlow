@@ -143,9 +143,9 @@ namespace Platform.Linux.Tests.Accessibility
         // ================================================================
 
         // A browser looks at the switch as it starts, so one started while it was off is not on the
-        // bus until it is started again.
+        // bus until it is started again. Turning the switch is browser tabs' permission's.
         [Fact]
-        public async Task The_first_read_turns_the_switch_on_and_a_browser_from_before_has_nothing_to_read()
+        public async Task A_read_leaves_the_switch_alone_and_a_browser_not_on_the_bus_has_nothing_to_read()
         {
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"] });
@@ -161,12 +161,12 @@ namespace Platform.Linux.Tests.Accessibility
             tabs.FrontTab(window).ShouldBe(-1);
             tabs.SelectTab(window, 0).ShouldBeFalse();
             tabs.PageBounds(window).ShouldBe(Rectangle.Empty);
-            accessibility.IsOn.ShouldBeTrue();
-            accessibility.TimesTurnedOn.ShouldBe(1);
+            accessibility.IsOn.ShouldBeFalse();
 
+            accessibility.IsOn = true;
             accessibility.IsBrowserOnBus = true;
             tabs.FrontAddress(window).ShouldBe("example.org");
-            accessibility.TimesTurnedOn.ShouldBe(1);
+            accessibility.TimesTurnedOn.ShouldBe(0);
         }
 
 

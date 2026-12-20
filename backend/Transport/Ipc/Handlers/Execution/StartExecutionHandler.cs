@@ -42,6 +42,9 @@ namespace Transport.Ipc.Handlers
             if (permissions.Input.State != PermissionStateEnum.GRANTED)
                 return ResultDto<int>.Failure("Input monitoring is off, so no hotkey could pause or stop a flow. Allow it from Home.");
 
+            if (permissions.BrowserTabs != null && permissions.BrowserTabs.State != PermissionStateEnum.GRANTED)
+                return ResultDto<int>.Failure("Browser tabs are off, so a flow cannot read a browser's tabs. Allow them from Home.");
+
             string? refusal = await RefusalAsync(dto.FlowId, ct);
             if (refusal != null)
                 return ResultDto<int>.Failure(refusal);

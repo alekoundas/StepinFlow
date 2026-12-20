@@ -13,7 +13,8 @@ namespace Core.Ports
     /// it takes an extension of StepinFlow's own. Only the steps that use a window need it.
     ///
     /// Browser tabs, the desktop's switch for accessibility on Linux, which a browser's tabs are read
-    /// through, are only shown: StepinFlow turns it on itself, the first time a flow reads a tab.
+    /// through, is a fourth, needed as the first two are. StepinFlow turns it on itself as it starts,
+    /// and the person may turn it off.
     ///
     /// Every change is broadcast as SYSTEM_PERMISSION_CHANGED, with all of them.
     /// </summary>
@@ -23,8 +24,9 @@ namespace Core.Ports
 
         /// <summary>
         /// Once, as the app starts: asks for desktop control, which the desktop answers at once where
-        /// it remembers the person allowing it, and starts hearing the keyboard and mouse where input
-        /// monitoring is on already. Window control is not asked for, only looked at.
+        /// it remembers the person allowing it, starts hearing the keyboard and mouse where input
+        /// monitoring is on already, and turns browser tabs on where they are off. Window control is
+        /// not asked for, only looked at.
         /// </summary>
         void StartAtLaunch();
 
@@ -57,5 +59,14 @@ namespace Core.Ports
 
         /// <summary>Starts the stop and returns: the extension is removed. False when there is none.</summary>
         bool StopWindow();
+
+        /// <summary>
+        /// Starts turning the desktop's accessibility on and returns. A browser looks at it only as it
+        /// starts. False when it is on, being turned, or not available here.
+        /// </summary>
+        bool RequestBrowserTabs();
+
+        /// <summary>Starts turning the desktop's accessibility off, for every program, and returns. False when it is not on.</summary>
+        bool StopBrowserTabs();
     }
 }

@@ -665,13 +665,13 @@ click through it. The Firestone research screen was not among the screenshots.
       number to `metadata.json`. GNOME loads no extension that does not name its version, so until
       a StepinFlow that does is out, window control is not available on it.
 - [ ] **A browser's tabs by AT-SPI, on the VMs.** Built 2026-12-19 (`PROJECT.md` §2, Linux): the
-      browser version's first two steps need its tab, a Launch that finds it or opens it and a
-      Wait For Still Image inside it. Written from the probe of 2026-12-18, where Firefox's page
-      came out on the pixel on GNOME and KDE. Still to see on both: Firefox with a tab in front, a
-      tab behind in a second window, and none open; the first read turning the switch on, Home's
-      Browser tabs row (2026-12-20) turning On with it, and the Firefox open from before showing its
-      tabs once started again; a Flatpak browser; Chrome, not tried at all; and a monitor at 200%.
-      Browsers are a little slower while the switch is on (*unchecked*).
+      browser version's first two steps need its tab, a Launch that finds it or opens it and a Wait
+      For Still Image inside it. Tried 2026-12-20 with Firefox on GNOME and KDE: the tab open and
+      not, in one window and in several; on GNOME a Firefox started before the switch was on showed
+      its tabs once started again. Still to see on both: launch turning the switch on, and Home's
+      Browser tabs Request and Stop (2026-12-20), with every screen button greyed out while it is
+      off; a Flatpak browser; Chrome, not tried at all; and a monitor at 200%. Browsers are a little
+      slower while the switch is on (*unchecked*).
 - [ ] **Started by for packaged apps, on the VMs.** Built 2026-12-19 (PROJECT.md, Linux): picking an
       open app gives its Steam game, then its package's launcher - `/snap/bin/<app>`, a Flatpak's
       exported launcher, an AppImage's file - then its program. Still to see on GNOME and KDE: the

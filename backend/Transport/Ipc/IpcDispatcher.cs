@@ -243,6 +243,8 @@ namespace Transport.Ipc
                 "SystemPermission.stopInput" => InTurn(() => Handler<StopInputPermissionHandler>().HandleAsync(ct)),
                 "SystemPermission.requestWindow" => InTurn(() => Handler<RequestWindowPermissionHandler>().HandleAsync(ct)),
                 "SystemPermission.stopWindow" => InTurn(() => Handler<StopWindowPermissionHandler>().HandleAsync(ct)),
+                "SystemPermission.requestBrowserTabs" => InTurn(() => Handler<RequestBrowserTabsPermissionHandler>().HandleAsync(ct)),
+                "SystemPermission.stopBrowserTabs" => InTurn(() => Handler<StopBrowserTabsPermissionHandler>().HandleAsync(ct)),
 
                 // Ai
                 "Ai.getStatus" => SideBySide(() => Handler<GetAiStatusHandler>().HandleAsync(ct)),

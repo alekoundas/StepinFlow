@@ -408,6 +408,8 @@ export const BackendApiService = {
     stopInput: () => call<boolean>("SystemPermission.stopInput"),
     requestWindow: () => call<boolean>("SystemPermission.requestWindow"),
     stopWindow: () => call<boolean>("SystemPermission.stopWindow"),
+    requestBrowserTabs: () => call<boolean>("SystemPermission.requestBrowserTabs"),
+    stopBrowserTabs: () => call<boolean>("SystemPermission.stopBrowserTabs"),
   },
 
   Ai: {

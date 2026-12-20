@@ -15,8 +15,8 @@ const TITLE = "Permissions";
  * The permissions StepinFlow needs, a row each: what it is, whether it is on, and Request or Stop.
  * Desktop control is the desktop's own dialog; input monitoring is StepinFlow's explanation, then
  * the desktop's password dialog; window control, on GNOME alone, is StepinFlow's explanation, then
- * its extension. Browser tabs' button is greyed out, as StepinFlow turns the desktop's accessibility
- * on itself. Never on Windows, where none is asked.
+ * its extension; browser tabs, on Linux alone, is the desktop's accessibility, which launch turns on.
+ * Never on Windows, where none is asked.
  */
 export default function SystemPermissionCardComponent() {
   const { data: status } = SystemPermissionHooks.useStatus();
@@ -26,6 +26,8 @@ export default function SystemPermissionCardComponent() {
   const stopInput = SystemPermissionHooks.useStopInput();
   const askWindow = SystemPermissionHooks.useAskWindow();
   const stopWindow = SystemPermissionHooks.useStopWindow();
+  const requestBrowserTabs = SystemPermissionHooks.useRequestBrowserTabs();
+  const stopBrowserTabs = SystemPermissionHooks.useStopBrowserTabs();
 
   if (!status || !status.isAsked) return null;
 
@@ -66,10 +68,12 @@ export default function SystemPermissionCardComponent() {
       {status.browserTabs && (
         <PermissionRowComponent
           name="Browser tabs"
-          description="Lets flows read a browser's tabs and bring one to the front, through the desktop's accessibility. StepinFlow turns it on the first time a flow needs it."
+          description="Lets flows read a browser's tabs and bring one to the front, through the desktop's accessibility. StepinFlow turns it on as it starts; Stop turns it off for every program."
           status={status.browserTabs}
           waitingText="Waiting for the desktop"
-          error={undefined}
+          error={requestBrowserTabs.error?.message ?? stopBrowserTabs.error?.message}
+          onRequest={() => requestBrowserTabs.mutate()}
+          onStop={() => stopBrowserTabs.mutate()}
         />
       )}
     </HomeCardComponent>
@@ -82,10 +86,8 @@ interface RowProps {
   status: PermissionStatusDto;
   waitingText: string;
   error: string | undefined;
-
-  // Without them, its buttons are greyed out.
-  onRequest?: () => void;
-  onStop?: () => void;
+  onRequest: () => void;
+  onStop: () => void;
 }
 
 // Its name, whether it is on, and Request or Stop; what the backend has to say under them.
@@ -129,7 +131,6 @@ function PermissionRowComponent({ name, description, status, waitingText, error,
               label="Request"
               icon="pi pi-unlock"
               size="small"
-              disabled={!onRequest}
               onClick={onRequest}
             />
           )}
@@ -141,7 +142,6 @@ function PermissionRowComponent({ name, description, status, waitingText, error,
               size="small"
               severity="secondary"
               outlined
-              disabled={!onStop}
               onClick={onStop}
             />
           )}

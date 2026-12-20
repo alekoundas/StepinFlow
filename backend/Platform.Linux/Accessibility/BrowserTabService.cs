@@ -17,9 +17,9 @@ namespace Platform.Linux.Accessibility
     /// would take as long as the page is big.
     ///
     /// Programs describe themselves only while the desktop's switch for accessibility is on, and look
-    /// at it as they start. The first read turns it on, for good, so a browser open from before shows
-    /// nothing until it is started again. Each read walks the browser's own controls again, a few
-    /// hundred at most.
+    /// at it as they start. The switch is browser tabs' permission, which launch turns on, so a browser
+    /// open from before shows nothing until it is started again. Each read walks the browser's own
+    /// controls again, a few hundred at most.
     /// </summary>
     public sealed class BrowserTabService : IBrowserTabService, IDisposable
     {
@@ -37,8 +37,6 @@ namespace Platform.Linux.Accessibility
 
         // A browser answers each question within a millisecond or so, and a read asks a few hundred.
         private const int ANSWERS_WITHIN_MS = 5_000;
-
-        private const string TURNED_ON = "[Browser tabs] Turned on the desktop's accessibility, which a browser looks at as it starts: one open from before shows its tabs once it is started again.";
 
         private readonly LinuxWindowService _windows;
 
@@ -188,7 +186,7 @@ namespace Platform.Linux.Accessibility
             return parts;
         }
 
-        // Connected at the first read, which turns the switch on first where it is off.
+        // Connected at the first read. The switch is the permission's to turn, so a read leaves it be.
         private async Task<DBusConnection> AccessibilityAsync(DBusConnection session)
         {
             await _connecting.WaitAsync();
@@ -196,12 +194,6 @@ namespace Platform.Linux.Accessibility
             {
                 if (_accessibility != null)
                     return _accessibility;
-
-                if (!await DBusAccessibility.IsOnAsync(session))
-                {
-                    await DBusAccessibility.TurnOnAsync(session);
-                    Console.Error.WriteLine(TURNED_ON);
-                }
 
                 string address = await DBusAccessibility.AddressAsync(session);
                 _accessibility = new DBusConnection(new DBusConnectionOptions(address) { AutoConnect = true });

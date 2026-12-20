@@ -5,7 +5,7 @@ using Core.Ports;
 
 namespace Transport.Ipc.Handlers
 {
-    /// <summary>Starts recording, unless StepinFlow cannot see the screen or hear the keyboard and mouse.</summary>
+    /// <summary>Starts recording, unless StepinFlow cannot see the screen, hear the keyboard and mouse, or read a browser's tabs.</summary>
     public class StartRecordingHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
@@ -25,6 +25,9 @@ namespace Transport.Ipc.Handlers
 
             if (permissions.Input.State != PermissionStateEnum.GRANTED)
                 return ResultDto<bool>.Failure("Input monitoring is off, so StepinFlow cannot hear the keyboard and mouse. Allow it from Home.");
+
+            if (permissions.BrowserTabs != null && permissions.BrowserTabs.State != PermissionStateEnum.GRANTED)
+                return ResultDto<bool>.Failure("Browser tabs are off, so StepinFlow cannot read a browser's tabs. Allow them from Home.");
 
             return await _recordingSessionService.StartAsync(dto.FlowId, dto.ElectronProcessId, ct);
         }

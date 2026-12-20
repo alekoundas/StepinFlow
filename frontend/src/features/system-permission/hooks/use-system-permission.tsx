@@ -43,21 +43,29 @@ function useEvents() {
 }
 
 /**
- * Whether desktop control and input monitoring are granted, for every button that works on the
- * screen, and the reason they are not, for the button's tooltip. Granted until the status is read,
- * so nothing flickers off on Windows, where both always are. Window control is left out: only a step
- * that uses a window needs it, and says so when it has not.
+ * Whether desktop control, input monitoring and, on Linux, browser tabs are granted, for every
+ * button that works on the screen, and the reason they are not, for the button's tooltip. Granted
+ * until the status is read, so nothing flickers off on Windows, where all of them always are. Window
+ * control is left out: only a step that uses a window needs it, and says so when it has not.
  */
 function useGranted() {
   const { data: status } = useStatus();
 
-  const isDesktopOn = !status || status.desktop.state === PermissionStateEnum.GRANTED;
-  const isInputOn = !status || status.input.state === PermissionStateEnum.GRANTED;
+  const missing: string[] = [];
+  if (status && status.desktop.state !== PermissionStateEnum.GRANTED) missing.push("desktop control");
+  if (status && status.input.state !== PermissionStateEnum.GRANTED) missing.push("input monitoring");
+  if (status?.browserTabs && status.browserTabs.state !== PermissionStateEnum.GRANTED) missing.push("browser tabs");
 
+  // "A and B", or "A, B and C"; browser tabs are "them" on their own too.
   let reason: string | null = null;
-  if (!isDesktopOn && !isInputOn) reason = "Needs desktop control and input monitoring. Allow them on Home.";
-  else if (!isDesktopOn) reason = "Needs desktop control. Allow it on Home.";
-  else if (!isInputOn) reason = "Needs input monitoring. Allow it on Home.";
+  if (missing.length > 0) {
+    const last = missing[missing.length - 1];
+    let names = last;
+    if (missing.length > 1) names = `${missing.slice(0, -1).join(", ")} and ${last}`;
+    let pronoun = "them";
+    if (missing.length === 1 && last !== "browser tabs") pronoun = "it";
+    reason = `Needs ${names}. Allow ${pronoun} on Home.`;
+  }
 
   return { isGranted: reason === null, reason };
 }
@@ -119,6 +127,20 @@ function useStopWindow() {
   });
 }
 
+/** Turns the desktop's accessibility on. A browser open from before shows its tabs once it is started again. */
+function useRequestBrowserTabs() {
+  return useMutation({
+    mutationFn: () => BackendApiService.SystemPermission.requestBrowserTabs(),
+  });
+}
+
+/** Turns the desktop's accessibility off, for every program. */
+function useStopBrowserTabs() {
+  return useMutation({
+    mutationFn: () => BackendApiService.SystemPermission.stopBrowserTabs(),
+  });
+}
+
 /**
  * Asks for input monitoring once a launch, after the desktop's dialog for desktop control is
  * answered, so the two never show together. Once, in the layout.
@@ -156,4 +178,6 @@ export const SystemPermissionHooks = {
   useStopInput,
   useAskWindow,
   useStopWindow,
+  useRequestBrowserTabs,
+  useStopBrowserTabs,
 };

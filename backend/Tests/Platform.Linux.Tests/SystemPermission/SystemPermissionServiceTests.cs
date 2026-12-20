@@ -63,9 +63,12 @@ namespace Platform.Linux.Tests.SystemPermission
             _permissions.StopInput().ShouldBeFalse();
             _permissions.RequestWindow().ShouldBeFalse();
             _permissions.StopWindow().ShouldBeFalse();
+            _permissions.RequestBrowserTabs().ShouldBeFalse();
+            _permissions.StopBrowserTabs().ShouldBeFalse();
 
             _permissions.GetStatus().Desktop.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
             _permissions.GetStatus().Input.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
+            _permissions.GetStatus().BrowserTabs.ShouldNotBeNull().State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
             _broadcast.Sent.ShouldBeEmpty();
         }
 

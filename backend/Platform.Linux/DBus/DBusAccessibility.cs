@@ -43,10 +43,10 @@ namespace Platform.Linux.DBus
             return DBusReplies.Unwrap(value).GetBool();
         }
 
-        /// <summary>Turns the switch on for the whole desktop, and for good: the desktop keeps it in its settings.</summary>
-        public static async Task TurnOnAsync(DBusConnection session)
+        /// <summary>Turns the switch on or off for the whole desktop, and for good: the desktop keeps it in its settings.</summary>
+        public static async Task TurnAsync(DBusConnection session, bool isOn)
         {
-            MessageBuffer messageBuffer = TurnOnMessage(session);
+            MessageBuffer messageBuffer = TurnMessage(session, isOn);
             await session.CallMethodAsync(messageBuffer);
         }
 
@@ -169,13 +169,13 @@ namespace Platform.Linux.DBus
             return writer.CreateMessage();
         }
 
-        private static MessageBuffer TurnOnMessage(DBusConnection connection)
+        private static MessageBuffer TurnMessage(DBusConnection connection, bool isOn)
         {
             using MessageWriter writer = connection.GetMessageWriter();
             writer.WriteMethodCallHeader(DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_PROPERTIES, "Set", "ssv");
             writer.WriteString(DBUS_STATUS);
             writer.WriteString("IsEnabled");
-            writer.WriteVariantBool(true);
+            writer.WriteVariantBool(isOn);
             return writer.CreateMessage();
         }
 

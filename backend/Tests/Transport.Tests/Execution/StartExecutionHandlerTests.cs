@@ -72,6 +72,32 @@ namespace Transport.Tests.Execution
             _engine.StartedFlowId.ShouldBe(0);
         }
 
+        // On Linux, where the person can turn them off.
+        [Fact]
+        public async Task Without_browser_tabs_nothing_starts()
+        {
+            int flowId = Seed("Fine", new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, Name = "Wait", WaitForMilliseconds = 100 });
+            _permissions.BrowserTabsState = PermissionStateEnum.NOT_GRANTED;
+
+            ResultDto<int> started = await StartAsync(flowId);
+
+            started.IsSuccess.ShouldBeFalse();
+            started.ErrorMessage.ShouldBe("Browser tabs are off, so a flow cannot read a browser's tabs. Allow them from Home.");
+            _engine.StartedFlowId.ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task With_browser_tabs_on_a_flow_starts()
+        {
+            int flowId = Seed("Fine", new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, Name = "Wait", WaitForMilliseconds = 100 });
+            _permissions.BrowserTabsState = PermissionStateEnum.GRANTED;
+
+            ResultDto<int> started = await StartAsync(flowId);
+
+            started.IsSuccess.ShouldBeTrue();
+            _engine.StartedFlowId.ShouldBe(flowId);
+        }
+
         [Fact]
         public async Task A_flow_with_no_errors_is_started()
         {

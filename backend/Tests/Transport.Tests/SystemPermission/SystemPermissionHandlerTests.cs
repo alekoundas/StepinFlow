@@ -43,5 +43,15 @@ namespace Transport.Tests.SystemPermission
             _permissions.WasWindowStopped.ShouldBeTrue();
             _engine.WasStopped.ShouldBeTrue();
         }
+
+        [Fact]
+        public async Task Stopping_browser_tabs_stops_the_flow_executing()
+        {
+            ResultDto<bool> stopped = await new StopBrowserTabsPermissionHandler(_permissions, _engine).HandleAsync(Ct);
+
+            stopped.IsSuccess.ShouldBeTrue();
+            _permissions.WasBrowserTabsStopped.ShouldBeTrue();
+            _engine.WasStopped.ShouldBeTrue();
+        }
     }
 }

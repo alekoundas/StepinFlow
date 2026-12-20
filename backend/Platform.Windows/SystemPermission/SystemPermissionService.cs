@@ -6,7 +6,7 @@ namespace Platform.Windows.SystemPermission
 {
     /// <summary>
     /// Windows lets every program see the screen, press keys, hear the keyboard and mouse through its
-    /// hooks and change other programs' windows, so there is nothing to ask for.
+    /// hooks, change other programs' windows and read a browser's tabs, so there is nothing to ask for.
     /// </summary>
     public sealed class SystemPermissionService : ISystemPermissionService
     {
@@ -51,6 +51,16 @@ namespace Platform.Windows.SystemPermission
         }
 
         public bool StopWindow()
+        {
+            return false;
+        }
+
+        public bool RequestBrowserTabs()
+        {
+            return false;
+        }
+
+        public bool StopBrowserTabs()
         {
             return false;
         }

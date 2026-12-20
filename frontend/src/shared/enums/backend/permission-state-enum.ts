@@ -1,4 +1,4 @@
-// Where a system permission stands: desktop control, input monitoring or window control.
+// Where a system permission stands: desktop control, input monitoring, window control or browser tabs.
 export const PermissionStateEnum = {
   GRANTED: "GRANTED", // Always, on Windows
   NOT_GRANTED: "NOT_GRANTED", // Not yet, or no longer: Home's card requests it

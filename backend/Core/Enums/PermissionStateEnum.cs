@@ -1,6 +1,6 @@
 namespace Core.Enums
 {
-    // Where a system permission stands: desktop control, input monitoring or window control.
+    // Where a system permission stands: desktop control, input monitoring, window control or browser tabs.
     public enum PermissionStateEnum
     {
         GRANTED,         // Always on Windows.

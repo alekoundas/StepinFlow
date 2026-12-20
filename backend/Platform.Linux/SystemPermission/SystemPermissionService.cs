@@ -11,9 +11,9 @@ namespace Platform.Linux.SystemPermission
 {
     /// <summary>
     /// The permissions, each asked for its own way: desktop control in the desktop's dialog, input
-    /// monitoring with an admin password, and on GNOME window control, with an extension. Browser tabs
-    /// are only shown, as StepinFlow turns the desktop's accessibility on itself. Says all of them to
-    /// Home's card and the banner after every change of one. The hook runs while input monitoring is on.
+    /// monitoring with an admin password, on GNOME window control, with an extension, and browser tabs,
+    /// the desktop's accessibility, which launch turns on. Says all of them to Home's card and the
+    /// banner after every change of one. The hook runs while input monitoring is on.
     /// </summary>
     public sealed class SystemPermissionService : ISystemPermissionService, IDisposable
     {
@@ -92,6 +92,16 @@ namespace Platform.Linux.SystemPermission
         public bool StopWindow()
         {
             return _window != null && _window.Stop();
+        }
+
+        public bool RequestBrowserTabs()
+        {
+            return _browserTabs.Request();
+        }
+
+        public bool StopBrowserTabs()
+        {
+            return _browserTabs.Stop();
         }
 
 

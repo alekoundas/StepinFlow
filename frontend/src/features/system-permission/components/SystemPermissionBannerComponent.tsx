@@ -18,11 +18,14 @@ export default function SystemPermissionBannerComponent() {
 
   const isDesktopOff = status.desktop.state !== PermissionStateEnum.GRANTED;
   const isInputOff = status.input.state !== PermissionStateEnum.GRANTED;
+  const isBrowserTabsOff = !!status.browserTabs && status.browserTabs.state !== PermissionStateEnum.GRANTED;
   const isUnsupported = status.desktop.state === PermissionStateEnum.UNSUPPORTED;
 
-  let text = "Input monitoring is off: StepinFlow cannot hear the keyboard and mouse, for its hotkeys and for picking on the screen.";
+  let text = "";
+  if (isInputOff) text = "Input monitoring is off: StepinFlow cannot hear the keyboard and mouse, for its hotkeys and for picking on the screen.";
   if (isDesktopOff) text = "Desktop control is off: StepinFlow cannot see the screen or press keys.";
   if (isDesktopOff && isInputOff) text = "Desktop control and input monitoring are off: StepinFlow cannot see the screen, press keys, or hear the keyboard and mouse.";
+  if (isBrowserTabsOff) text = `${text} Browser tabs are off: StepinFlow cannot read a browser's tabs.`.trim();
   if (isUnsupported) text = status.desktop.message;
 
   return (

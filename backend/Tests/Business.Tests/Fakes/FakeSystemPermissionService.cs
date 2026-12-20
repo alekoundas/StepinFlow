@@ -52,5 +52,15 @@ namespace Business.Tests.Fakes
         {
             return false;
         }
+
+        public bool RequestBrowserTabs()
+        {
+            return false;
+        }
+
+        public bool StopBrowserTabs()
+        {
+            return false;
+        }
     }
 }
