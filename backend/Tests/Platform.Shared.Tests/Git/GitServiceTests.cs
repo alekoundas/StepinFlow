@@ -110,7 +110,7 @@ namespace Platform.Shared.Tests.Git
                     stream.Write(answer);
                 }
             }
-            catch (Exception exception) when (exception is SocketException or IOException or ObjectDisposedException)
+            catch (Exception exception) when (exception is SocketException or IOException or ObjectDisposedException or InvalidOperationException)
             {
                 // The server stopped.
             }

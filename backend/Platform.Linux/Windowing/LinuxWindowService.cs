@@ -195,6 +195,15 @@ namespace Platform.Linux.Windowing
             return Ask(WindowRequestTypeEnum.FIND, handle) != null;
         }
 
+        /// <summary>
+        /// The window as the window manager has it, for the tab service, which finds it among its
+        /// program's by its title. Null when it is not open.
+        /// </summary>
+        public LinuxWindow? WindowOf(WindowHandle handle)
+        {
+            return Ask(WindowRequestTypeEnum.FIND, handle);
+        }
+
 
         // ================================================================
         // Private methods

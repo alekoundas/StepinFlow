@@ -30,7 +30,9 @@ namespace App.DependencyInjection
             else
                 services.AddSingleton<IWindowScript, KWinScript>();
 
-            services.AddSingleton<IWindowService, LinuxWindowService>();
+            // One for both, as a handle is a place in its list. The tab service asks it for a window's title, which the port does not give.
+            services.AddSingleton<LinuxWindowService>();
+            services.AddSingleton<IWindowService>(x => x.GetRequiredService<LinuxWindowService>());
             services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IMouseService, MouseService>();
             services.AddSingleton<IScreenService, ScreenService>();

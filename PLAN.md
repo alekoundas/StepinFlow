@@ -145,9 +145,8 @@ the Application field, launching an area, and browser tabs.
       as written; Firefox's address bar is a combo box, and it marks every page offscreen while
       another window is in front, both now handled. Edge, a tab behind, a group and none open are
       left.
-- [ ] **A tab area on macOS and Linux.** macOS has AppleScript for Chrome and Safari - every tab's
-      address, and setting the active one - and Linux has AT-SPI, which browsers support unevenly:
-      phase 16.1, below.
+- [ ] **A tab area on macOS.** macOS has AppleScript for Chrome and Safari - every tab's address,
+      and setting the active one. Linux's reads AT-SPI since 2026-12-19: phase 16.1, below.
 - [ ] Epic's launcher has a link of its own, the way Steam's is found.
 
 ---
@@ -665,16 +664,14 @@ click through it. The Firestone research screen was not among the screenshots.
 - [ ] **GNOME 52**, due in March 2027: read what the extension uses in its source, then add its
       number to `metadata.json`. GNOME loads no extension that does not name its version, so until
       a StepinFlow that does is out, window control is not available on it.
-- [ ] **A browser's tabs by AT-SPI**, moved here from 16.3 on 2026-12-10: the browser version's
-      first two steps need its tab, a Launch that finds it or opens it and a Wait For Still Image
-      inside it. Over D-Bus, after `org.a11y.Status.IsEnabled` so that Firefox and Chromium publish
-      their trees: each tab's address, the one in front, bringing one forward and where its page
-      is, as UI Automation gives them on Windows. A native Wayland window does not know where it is
-      on screen, so the page's place in the window, less the frame's own, is added to the window's
-      from the compositor: Firefox's page came out on the pixel on GNOME and KDE, every tab's title
-      and address in one call (probe, 2026-12-18); Chrome is not tried. The switch is the whole
-      desktop's and some applications read it only as they start, so a browser may need starting
-      again after the first time, and browsers are a little slower while it is on (*unchecked*).
+- [ ] **A browser's tabs by AT-SPI, on the VMs.** Built 2026-12-19 (`PROJECT.md` §2, Linux): the
+      browser version's first two steps need its tab, a Launch that finds it or opens it and a
+      Wait For Still Image inside it. Written from the probe of 2026-12-18, where Firefox's page
+      came out on the pixel on GNOME and KDE. Still to see on both: Firefox with a tab in front, a
+      tab behind in a second window, and none open; the first read turning the switch on, and the
+      Firefox open from before showing its tabs once started again; a Flatpak browser; Chrome,
+      not tried at all; and a monitor at 200%. Browsers are a little slower while the switch is
+      on (*unchecked*).
 - [ ] **Started by for packaged apps, on the VMs.** Built 2026-12-19 (PROJECT.md, Linux): picking an
       open app gives its Steam game, then its package's launcher - `/snap/bin/<app>`, a Flatpak's
       exported launcher, an AppImage's file - then its program. Still to see on GNOME and KDE: the

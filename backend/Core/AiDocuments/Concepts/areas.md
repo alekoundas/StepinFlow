@@ -69,8 +69,10 @@ window it is not in goes back to the tab it showed. Several tabs flick past whil
 address starts it with `--new-window` and the address, so the tab does not land among whatever the
 browser's last window had open.
 
-The tabs are read through Windows' accessibility interface, the way a screen reader reads them. On
-macOS and Linux a tab area does not resolve yet.
+The tabs are read through the desktop's accessibility interface, the way a screen reader reads
+them: UI Automation on Windows, AT-SPI on Linux. On Linux the first read turns the desktop's
+accessibility on, and a browser open from before shows its tabs once it is started again. On macOS
+a tab area does not resolve yet.
 
 ## Nesting areas inside other areas
 
