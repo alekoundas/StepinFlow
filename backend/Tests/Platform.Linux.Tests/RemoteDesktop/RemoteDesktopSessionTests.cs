@@ -23,6 +23,17 @@ namespace Platform.Linux.Tests.RemoteDesktop
                 Should.Throw<InvalidOperationException>(use).Message.ShouldBe(_session.UnsupportedReason());
         }
 
+        // Before it reads the keyboard layouts, which on such a desktop may not be there.
+        [Fact]
+        public void Where_it_is_unsupported_typing_says_why()
+        {
+            Assert.SkipUnless(_session.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
+            using KdeLayoutSwitch layouts = new KdeLayoutSwitch(null);
+            InputSimulatorService input = new InputSimulatorService(new MouseService(_session, TimeProvider.System), _session, layouts);
+
+            Should.Throw<InvalidOperationException>(() => input.SimulateKeyboard("ψ")).Message.ShouldBe(_session.UnsupportedReason());
+        }
+
         [Fact]
         public async Task Where_it_is_unsupported_opening_says_why_and_leaves_none_open()
         {
@@ -77,6 +88,7 @@ namespace Platform.Linux.Tests.RemoteDesktop
                 () => _session.Scroll(false, 1),
                 () => _session.PressKey(30, true),
                 () => _session.PressKeysym(0x61, true),
+                () => _session.WaitForPresses(),
                 () => mouse.CursorPosition(),
                 () => mouse.MoveCursor(10, 10),
                 () => screen.GetAllMonitors(),

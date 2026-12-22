@@ -80,16 +80,41 @@ the history.
       and the documents index is small enough for a plain scan with
       `TensorPrimitives.CosineSimilarity`, which drops it on every system. OpenCV takes
       `OpenCvSharp4.runtime.linux-arm64`.
-- [ ] **Shift sticks on KDE while an input method is on**, left for KDE to fix (decided
-      2026-12-13). On Plasma 6.8 a capital or a symbol typed as a keysym can come out unshifted,
-      and Shift can then stay held for the keys after it. KWin sets Shift in its own state around
-      the key instead of pressing it, and an input method - Plasma Keyboard, on by default in
-      recent Plasma (*unchecked*) - hands the key back once Shift is unset: bugs.kde.org 519973
-      and 520990. The fix, KWin's merge request 10117, is open and unreviewed since October, and
-      KWin's master still has the same code. GNOME presses a real Shift and AltGr itself. If KDE's
-      fix does not come, two ways round it: typing presses Shift and AltGr as real keys, which
-      takes the keymap that typing on a layout reads (`PLAN.md` phase 16.1), or libei through
-      `ConnectToEIS`, which KDE's portal has had since Plasma 6.1 and its developers point to.
+- [ ] **On GNOME above 100%, a move past the screen's top-left part is refused**, found 2026-12-20
+      on the Ubuntu 26.04 VM at 200%, to check again once its packages are updated. `main.log` has
+      "The desktop refused a press: Invalid position" for every Move and Click past 1794x979, the
+      screen's logical size, and none at 100%. The portal lets an absolute move through only
+      inside the stream's `size` (`check_position` in xdg-desktop-portal's `remote-desktop.c`),
+      which GNOME gives in logical units, as the portal's spec has it; mutter then reads the
+      numbers as stream pixels and divides them by the scale (`meta-stream-monitor.c`), and
+      xdg-desktop-portal-gnome passes them on unconverted. So `MouseService`'s stream pixels reach
+      only the top-left 1/scale of each side, and logical units would stop at 1/scale of the way.
+      If it stays, two ways round it: an absolute move to the farthest point accepted and a
+      relative one for the rest, which mutter applies in logical units at any scale and the portal
+      does not check (Linux-only, so asked first); or libei through `ConnectToEIS`, which takes
+      every key, button and wheel step with it, as the portal refuses the Notify methods once it
+      is used. Reporting it to GNOME is the user's call.
+- [ ] **A refused move does not stop the click.** `RemoteDesktopSession.MovePointer` queues a move
+      and `SendPressesAsync` only logs the desktop's refusal, so the Move step reports success with
+      the pointer where it was, and the Click after it presses there: on 2026-12-20 that opened an
+      app from Ubuntu's dock. A move should wait for the answer and fail its step with the
+      desktop's reason, and no press should follow a refused move. Windows already fails a Move
+      step whose `SendInput` is refused.
+- [ ] **A scale change while StepinFlow is open keeps the old scale**, found 2026-12-20 on GNOME,
+      200% to 100%: a browser tab's search area came out 7042x3682 on a 3588x1958 screen, and the
+      DPI stayed 192. `MonitorLayout.LogicalBoundsOf` takes the stream's `size` from the portal,
+      fixed when the session opens, and `ScreenCastStreams.RefreshLayout` rebuilds only when an
+      image's size changes, keeping that `size` even then. Windows reads each monitor's DPI on
+      every call (`NativeScreenMetrics`). Reading the logical sizes from Wayland's outputs each
+      time the layout is checked - `RefreshLayout` already reads them, for the names - would
+      follow a change. Until then, reopening StepinFlow after a scale change puts it right.
+- [ ] **A stream that stops sending is not noticed**, found 2026-12-20 on GNOME after a scale
+      change: no new image came until StepinFlow was reopened, `WaitForFreshImages` logged "No new
+      image came within a second of resuming; the last one stands in", and every search read a
+      screenshot two minutes old. It settles for the old image as a screen where nothing changes
+      may send none. Linux-only, so asked first: reconnect the stream and wait for its first
+      image, as at the start, and fail the step, saying the screen stopped updating, if even that
+      brings none.
 - [ ] **A check failure and a harness failure are not the same thing, and the report will need to
       say which.** `SEARCH_IMAGE`, `SEARCH_TEXT` and `CHECK_VALUE` failing means the product under
       test is broken. `SYSTEM_COMMAND` and `WINDOW_FOCUS` / `WINDOW_RESIZE` / `WINDOW_RELOCATE` /

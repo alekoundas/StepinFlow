@@ -3,6 +3,7 @@ using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.Screen;
 using Platform.Linux.SystemPermission.Desktop;
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Threading.Channels;
 using Tmds.DBus.Protocol;
@@ -15,6 +16,7 @@ namespace Platform.Linux.RemoteDesktop
     public sealed class RemoteDesktopSession : IDisposable
     {
         private const int ANSWER_WAIT_MS = 5000; // The portal answers a press in a millisecond or so; one with no answer by then is stuck.
+        private const int ENDED_CHECK_MS = 100;  // How often a wait for the presses looks whether the session is still open
 
         private const string UNTIL_ALLOWED = " StepinFlow cannot see the screen or press keys until it is allowed on Home.";
         private const string OFF = "Desktop control is off." + UNTIL_ALLOWED;
@@ -219,6 +221,32 @@ namespace Platform.Linux.RemoteDesktop
         {
             Session session = Opened();
             Queued(session, () => DBusRemoteDesktop.PressKeysymAsync(session.Connection, session.Handle, keysym, isDown));
+        }
+
+        /// <summary>
+        /// Returns once the desktop has answered every press sent before, as a keysym is looked up on the
+        /// layout active as the desktop takes it. Throws why not when the session ends first.
+        /// </summary>
+        public void WaitForPresses()
+        {
+            Session session = Opened();
+            BlockingCollection<bool> answered = new BlockingCollection<bool>();
+            Queued(session, () =>
+            {
+                answered.Add(true);
+                return Task.CompletedTask;
+            });
+
+            // Each press ahead is answered within ANSWER_WAIT_MS, or ends the session.
+            while (!answered.TryTake(out _, ENDED_CHECK_MS))
+            {
+                bool isOpen;
+                lock (_lock)
+                    isOpen = _session == session;
+
+                if (!isOpen)
+                    throw new InvalidOperationException(WhyNotOpen());
+            }
         }
 
 

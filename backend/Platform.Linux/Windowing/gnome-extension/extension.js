@@ -1,9 +1,11 @@
 // Finds, places and closes windows for StepinFlow from inside GNOME Shell, GNOME's window manager: on
-// Wayland no other program sees a window that is not its own. StepinFlow puts it in the person's own
-// account once they allow window control on its Home page, and removes it there.
+// Wayland no other program sees a window that is not its own. It switches keyboard layouts too, which
+// only GNOME Shell may, for text the active one lacks. StepinFlow puts it in the person's own account
+// once they allow window control on its Home page, and removes it there.
 //
-// It adds one object to GNOME Shell's name on the session bus. StepinFlow asks it for one thing at a
-// time, and is answered with the windows that was about.
+// It adds two objects to GNOME Shell's name on the session bus. StepinFlow asks the first for one thing
+// at a time, and is answered with the windows that was about. The second says which layout types, and
+// switches to another.
 
 import Gio from "gi://Gio";
 import Meta from "gi://Meta";
@@ -12,6 +14,7 @@ import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
 const PATH = "/com/AlexPs/Stepinflow/Windows";
+const KEYBOARD_PATH = "/com/AlexPs/Stepinflow/Keyboard";
 
 const INTERFACE = `
 <node>
@@ -23,16 +26,32 @@ const INTERFACE = `
   </interface>
 </node>`;
 
+const KEYBOARD_INTERFACE = `
+<node>
+  <interface name="com.AlexPs.Stepinflow.Keyboard">
+    <method name="GetLayout">
+      <arg type="u" direction="out" name="layout"/>
+    </method>
+    <method name="SetLayout">
+      <arg type="u" direction="in" name="layout"/>
+    </method>
+  </interface>
+</node>`;
+
 // GNOME Shell disables it while the screen is locked, and enables it again after.
 export default class StepinFlowExtension extends Extension {
     enable() {
         this._windows = Gio.DBusExportedObject.wrapJSObject(INTERFACE, { Ask: answerTo });
         this._windows.export(Gio.DBus.session, PATH);
+        this._keyboard = Gio.DBusExportedObject.wrapJSObject(KEYBOARD_INTERFACE, { GetLayout: activeLayout, SetLayoutAsync: switchLayout });
+        this._keyboard.export(Gio.DBus.session, KEYBOARD_PATH);
     }
 
     disable() {
         this._windows.unexport();
         this._windows = null;
+        this._keyboard.unexport();
+        this._keyboard = null;
     }
 }
 
@@ -176,4 +195,24 @@ function isInFront(window) {
         if (front === window) return true;
     }
     return false;
+}
+
+// Its place in the keymap.
+function activeLayout() {
+    return global.backend.get_keymap_layout_group();
+}
+
+// Answers once Mutter types on it. GNOME 49 made the switch one to wait for, and GNOME 50 a part of
+// setting the keymap, given again as it is.
+async function switchLayout([layout], invocation) {
+    try {
+        const backend = global.backend;
+        if (backend.lock_layout_group) backend.lock_layout_group(layout);
+        else if (backend.set_keymap_layout_group_async) await backend.set_keymap_layout_group_async(layout, null);
+        else await backend.set_keymap_async(backend.get_keymap_description(), layout, null);
+
+        invocation.return_value(null);
+    } catch (error) {
+        invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed", String(error));
+    }
 }

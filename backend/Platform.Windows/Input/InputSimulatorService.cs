@@ -142,9 +142,11 @@ namespace Platform.Windows.Input
             return _mouse.CursorPosition();
         }
 
-        public void SimulateKeyboard(string text)
+        // Each character goes as itself, so the layout has no say.
+        public string? SimulateKeyboard(string text)
         {
             _simulator.SimulateTextEntry(text);
+            return null;
         }
 
         public void SimulateKeyPress(KeyCodeEnum key)

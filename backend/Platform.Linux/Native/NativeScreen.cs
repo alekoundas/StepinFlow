@@ -7,7 +7,7 @@ namespace Platform.Linux.Native
 {
     /// <summary>
     /// libstepinflow-screen, the C library beside the backend (stepinflow-screen.c).
-    /// The ScreenCast streams through PipeWire, and the monitors as Wayland describes them.
+    /// The ScreenCast streams through PipeWire, and the monitors and the keymap as Wayland describes them.
     /// </summary>
     internal static partial class NativeScreen
     {
@@ -59,6 +59,12 @@ namespace Platform.Linux.Native
 
         [LibraryImport(LIBRARY, EntryPoint = "sflw_outputs_free")]
         private static partial void sflw_outputs_free(nint outputs);
+
+        [LibraryImport(LIBRARY, EntryPoint = "sflw_keymap_read")]
+        private static partial nint sflw_keymap_read(byte[] error, int errorSize);
+
+        [LibraryImport(LIBRARY, EntryPoint = "sflw_keymap_free")]
+        private static partial void sflw_keymap_free(nint keymap);
 
 
         //==================================================
@@ -171,6 +177,26 @@ namespace Platform.Linux.Native
             finally
             {
                 sflw_outputs_free(outputs);
+            }
+        }
+
+        /// <summary>The compositor's keymap as XKB text, each of the person's layouts in it; null, with the reason, when it gives none.</summary>
+        public static string? ReadKeymap(out string error)
+        {
+            byte[] text = new byte[TEXT_SIZE];
+            nint keymap = sflw_keymap_read(text, text.Length);
+            error = ToText(text);
+
+            if (keymap == 0)
+                return null;
+
+            try
+            {
+                return Marshal.PtrToStringUTF8(keymap);
+            }
+            finally
+            {
+                sflw_keymap_free(keymap);
             }
         }
 

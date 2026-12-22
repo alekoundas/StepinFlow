@@ -1,13 +1,12 @@
 using Core.Enums;
 using Core.Enums.Business;
-using System.Text;
 
 namespace Platform.Linux.Input
 {
     /// <summary>
     /// This application's keys and buttons in the codes the RemoteDesktop session takes: Linux evdev
-    /// codes for keys and buttons, which name a key by its place and so work under any layout, and
-    /// X keysyms for typed text, which the desktop looks up on the active layout.
+    /// codes, which name a key by its place and so work under any layout. Typed text goes by the
+    /// keysyms the layouts have, which KeyboardLayouts reads.
     /// </summary>
     public static class LinuxInputMap
     {
@@ -17,13 +16,6 @@ namespace Platform.Linux.Input
         private const int BTN_LEFT = 0x110;
         private const int BTN_RIGHT = 0x111;
         private const int BTN_MIDDLE = 0x112;
-
-        private const int XK_BACKSPACE = 0xff08;
-        private const int XK_TAB = 0xff09;
-        private const int XK_RETURN = 0xff0d;
-
-        // Keysyms past Latin-1 are the code point with this added.
-        private const int UNICODE_KEYSYM = 0x01000000;
 
         public static int Button(CursorButtonTypeEnum button)
         {
@@ -183,34 +175,6 @@ namespace Platform.Linux.Input
 
                 default: return UNMAPPED;
             }
-        }
-
-        /// <summary>
-        /// The keysym that types a character: Latin-1 is its own code point, the rest of Unicode the
-        /// code point plus 0x01000000. A line break is Return. UNMAPPED for other control characters.
-        /// </summary>
-        public static int Keysym(Rune character)
-        {
-            switch (character.Value)
-            {
-                case '\n':
-                case '\r':
-                    return XK_RETURN;
-                case '\t':
-                    return XK_TAB;
-                case '\b':
-                    return XK_BACKSPACE;
-                default:
-                    break;
-            }
-
-            if (Rune.IsControl(character))
-                return UNMAPPED;
-
-            if (character.Value <= 0xff)
-                return character.Value;
-
-            return UNICODE_KEYSYM + character.Value;
         }
     }
 }

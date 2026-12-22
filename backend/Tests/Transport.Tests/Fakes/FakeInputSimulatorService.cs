@@ -55,7 +55,7 @@ namespace Transport.Tests.Fakes
             throw new NotImplementedException();
         }
 
-        public void SimulateKeyboard(string text)
+        public string? SimulateKeyboard(string text)
         {
             throw new NotImplementedException();
         }

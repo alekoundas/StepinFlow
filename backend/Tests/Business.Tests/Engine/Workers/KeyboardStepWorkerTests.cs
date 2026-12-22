@@ -55,6 +55,18 @@ namespace Business.Tests.Engine.Workers
             _input.Actions.ShouldBeEmpty();
         }
 
+        // A Linux desktop with no keyboard layout that has a character of it.
+        [Fact]
+        public async Task Text_the_keyboard_cannot_type_fails_with_why()
+        {
+            _input.CannotType = "The text could not be typed: no keyboard layout of this desktop has ψ.";
+
+            ExecutionStep result = await Keyboard(new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.TEXT, KeyboardInputText = "ψ" });
+
+            result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
+            result.Message.ShouldBe(_input.CannotType);
+        }
+
         [Fact]
         public async Task A_combination_is_pressed_as_one()
         {

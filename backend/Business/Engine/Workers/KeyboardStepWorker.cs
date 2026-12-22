@@ -36,7 +36,9 @@ namespace Business.Engine.Workers
 
             if (step.KeyboardInputType != KeyboardInputTypeEnum.COMBINATION)
             {
-                _inputSimulatorService.SimulateKeyboard(text.Text);
+                string? whyNot = _inputSimulatorService.SimulateKeyboard(text.Text);
+                if (whyNot != null)
+                    return Task.FromResult(ExecutionStep.Failure(whyNot));
 
                 return Task.FromResult(ExecutionStep.Success());
             }

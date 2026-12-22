@@ -14,5 +14,8 @@ namespace Platform.Linux.Tests.Windowing
 
         /// <summary>Makes KWin's waits, of 25 and 30 seconds, that many times shorter.</summary>
         public int TimesFaster { get; set; } = 1;
+
+        /// <summary>How many keyboard layouts Mutter's keymap has. The first types until one switches.</summary>
+        public int LayoutCount { get; set; } = 2;
     }
 }

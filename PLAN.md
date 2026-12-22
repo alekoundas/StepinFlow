@@ -650,12 +650,20 @@ click through it. The Firestone research screen was not among the screenshots.
 - [ ] **Text on a layout that has it**, decided 2026-12-09, with no paste. Text goes to the portal
       as keysyms, which both compositors look up on the active layout. For a character it lacks -
       Latin while Greek is active - GNOME types nothing, and KWin swaps in a keymap of its own that
-      has it, yet é and ψ typed nothing on either desktop (2026-12-13). Typing finds, with
-      xkbcommon over the compositor's keymap, which the C library reads beside the monitors, a
-      configured layout that has every character, switches to it - through the GNOME extension,
-      or `setLayout` on KDE's `org.kde.keyboard` - types, and switches back. A character no
-      configured layout has, an emoji say, fails the step and names it. KDE's stuck Shift is in
-      `TODO.md`.
+      has it, yet é and ψ typed nothing on either desktop (2026-12-13). Built 2026-12-21
+      (`PROJECT.md` §2, Linux): libxkbcommon reads what each layout types from the compositor's
+      keymap, which the C library reads beside the monitors, dead keys and all from the locale's
+      compose table. Where the active layout lacks a character, typing switches to the layout that
+      types the most of what follows - through the GNOME extension, or `setLayout` on KDE's
+      `org.kde.keyboard` - types, and switches back. A character no layout types, an emoji say,
+      fails the step and names it. KDE is sent keys instead of keysyms, each with the layout's own
+      Shift, AltGr or both held around it, as KWin only marks them held for a keysym and an input
+      method can lose that, typing capitals small and leaving Shift held (bugs.kde.org 519973).
+      With one input source in GNOME's settings its layout is the active one without asking, so
+      only text it lacks needs window control. Still to see on GNOME, after a sign-out for the
+      extension, and on KDE: ψ and έ with English active, Greek alone, the two mixed, an emoji, and
+      the layout back afterwards; on KDE capitals and symbols with Plasma Keyboard on; and on both,
+      "Hello" with Caps Lock on.
 - [ ] **The extension on extensions.gnome.org**, to save the sign-out: StepinFlow would ask GNOME
       Shell to install it from there (`InstallRemoteExtension`), and GNOME asks in its own dialog
       and loads it at once (*spike*). Each new version can wait days for GNOME's review, so the one
@@ -667,11 +675,11 @@ click through it. The Firestone research screen was not among the screenshots.
 - [ ] **A browser's tabs by AT-SPI, on the VMs.** Built 2026-12-19 (`PROJECT.md` §2, Linux): the
       browser version's first two steps need its tab, a Launch that finds it or opens it and a Wait
       For Still Image inside it. Tried 2026-12-20 with Firefox on GNOME and KDE: the tab open and
-      not, in one window and in several; on GNOME a Firefox started before the switch was on showed
-      its tabs once started again. Still to see on both: launch turning the switch on, and Home's
-      Browser tabs Request and Stop (2026-12-20), with every screen button greyed out while it is
-      off; a Flatpak browser; Chrome, not tried at all; and a monitor at 200%. Browsers are a little
-      slower while the switch is on (*unchecked*).
+      not, in one window and in several; launch turning the switch on, and Home's Browser tabs
+      Request and Stop, with every screen button greyed out while it is off; and a Firefox started
+      before the switch was on showing its tabs once started again. Still to see on both: a Flatpak
+      browser; Chrome, not tried at all; and a monitor at 200%. Browsers are a little slower while
+      the switch is on (*unchecked*).
 - [ ] **Started by for packaged apps, on the VMs.** Built 2026-12-19 (PROJECT.md, Linux): picking an
       open app gives its Steam game, then its package's launcher - `/snap/bin/<app>`, a Flatpak's
       exported launcher, an AppImage's file - then its program. Still to see on GNOME and KDE: the

@@ -1,18 +1,22 @@
 using Core.Enums;
 using Core.Enums.Business;
 using Core.Ports;
+using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
 using System.Drawing;
-using System.Text;
 
 namespace Platform.Linux.Input
 {
     /// <summary>
     /// The mouse and keyboard through the RemoteDesktop session: keys by their place, as Linux evdev
-    /// codes, and typed text by keysym, which the desktop finds on the active layout.
+    /// codes, and typed text on GNOME by keysym, which GNOME finds on the active layout, and on KDE by
+    /// the keys that type it there. Text the active layout lacks is typed on one that has it, switched
+    /// to and back.
     /// </summary>
     public sealed class InputSimulatorService : IInputSimulatorService
     {
+        private const string NOT_TYPED = "The text could not be typed: ";
+
         // What steps put down and nothing has let go of yet, in the order it went down.
         private readonly List<int> _heldKeys = new List<int>();
         private readonly List<int> _heldButtons = new List<int>();
@@ -30,13 +34,20 @@ namespace Platform.Linux.Input
         // size take one big event as a single notch.
         private const int SCROLL_NOTCH_GAP_MS = 20;
 
+        // The portal passes a press on over a connection of its own, which a layout switch can overtake,
+        // so the switch waits this long after the press is answered.
+        private const int LAYOUT_SETTLE_MS = 50;
+
         private readonly IMouseService _mouse;
         private readonly RemoteDesktopSession _session;
+        private readonly ILayoutSwitch _layoutSwitch;
+        private readonly bool _isGnome = LinuxDesktop.IsGnome();
 
-        public InputSimulatorService(IMouseService mouse, RemoteDesktopSession session)
+        public InputSimulatorService(IMouseService mouse, RemoteDesktopSession session, ILayoutSwitch layoutSwitch)
         {
             _mouse = mouse;
             _session = session;
+            _layoutSwitch = layoutSwitch;
         }
 
         public Point CursorPosition()
@@ -140,18 +151,78 @@ namespace Platform.Linux.Input
             _session.PressButton(pressed, false);
         }
 
-        // A character with no keysym, a control character, types nothing.
-        public void SimulateKeyboard(string text)
+        // A control character other than a line break, a tab or a backspace types nothing.
+        public string? SimulateKeyboard(string text)
         {
-            foreach (Rune character in text.EnumerateRunes())
-            {
-                int keysym = LinuxInputMap.Keysym(character);
-                if (keysym == LinuxInputMap.UNMAPPED)
-                    continue;
+            // As any press does, on a desktop StepinFlow does not drive.
+            if (_session.UnsupportedReason().Length > 0)
+                throw new InvalidOperationException(_session.UnsupportedReason());
 
-                _session.PressKeysym(keysym, true);
-                _session.PressKeysym(keysym, false);
+            // Anew for each text, as the person may have added a layout since.
+            List<KeyboardLayout> layouts;
+            try
+            {
+                layouts = KeyboardLayouts.ReadDesktop(_isGnome);
             }
+            catch (InvalidOperationException ex)
+            {
+                return NOT_TYPED + ex.Message;
+            }
+
+            List<string> untypable = KeyboardLayouts.Untypable(text, layouts);
+            if (untypable.Count > 0)
+                return NOT_TYPED + $"no keyboard layout of this desktop types {string.Join(" ", untypable)}. Add one that does in the desktop's keyboard settings.";
+
+            // GNOME finds each keysym's key on the active layout, so text every layout types alike needs
+            // no question. The keys KDE is sent type what the active layout has on them.
+            if (_isGnome && KeyboardLayouts.IsTypedAlike(text, layouts))
+            {
+                foreach (TypedStretch stretch in KeyboardLayouts.Stretches(text, layouts, 0))
+                    PressKeysyms(stretch.Keysyms);
+
+                return null;
+            }
+
+            int active = 0;
+            if (layouts.Count > 1)
+            {
+                try
+                {
+                    active = _layoutSwitch.ActiveLayout();
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return NOT_TYPED + ex.Message;
+                }
+            }
+
+            int current = active;
+            try
+            {
+                foreach (TypedStretch stretch in KeyboardLayouts.Stretches(text, layouts, active))
+                {
+                    if (stretch.Layout != current)
+                    {
+                        string? whyNot = SwitchLayout(stretch.Layout);
+                        if (whyNot != null)
+                            return NOT_TYPED + whyNot;
+
+                        current = stretch.Layout;
+                    }
+
+                    if (_isGnome)
+                        PressKeysyms(stretch.Keysyms);
+                    else
+                        PressStrokes(stretch.Keysyms, layouts[stretch.Layout]);
+                }
+            }
+            finally
+            {
+                if (current != active)
+                    SwitchBack(active);
+            }
+
+            return null;
         }
 
         // A key nothing can press is a step that does nothing, which the validator catches.
@@ -251,6 +322,74 @@ namespace Platform.Linux.Input
         // ================================================================
         // Private methods
         // ================================================================
+
+        // GNOME holds the layout's Shift or AltGr for a keysym itself.
+        private void PressKeysyms(List<int> keysyms)
+        {
+            foreach (int keysym in keysyms)
+            {
+                _session.PressKeysym(keysym, true);
+                _session.PressKeysym(keysym, false);
+            }
+        }
+
+        // For a keysym KWin only marks Shift and AltGr held in its own state, which an input method can
+        // lose, so KDE is sent the keys as a hand presses them.
+        private void PressStrokes(List<int> keysyms, KeyboardLayout layout)
+        {
+            foreach (int keysym in keysyms)
+            {
+                KeyStroke stroke = layout.Strokes[keysym];
+                foreach (int held in stroke.Held)
+                    _session.PressKey(held, true);
+
+                _session.PressKey(stroke.Key, true);
+                _session.PressKey(stroke.Key, false);
+
+                for (int i = stroke.Held.Count - 1; i >= 0; i--)
+                    _session.PressKey(stroke.Held[i], false);
+            }
+        }
+
+        // The presses before it go first, on the layout they were meant for. Null once switched, or why not.
+        private string? SwitchLayout(int layout)
+        {
+            _session.WaitForPresses();
+            Thread.Sleep(LAYOUT_SETTLE_MS);
+
+            try
+            {
+                _layoutSwitch.SwitchTo(layout);
+                return null;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        // Back to the person's layout, the session open or not. Never throws over what went before.
+        private void SwitchBack(int layout)
+        {
+            try
+            {
+                _session.WaitForPresses();
+                Thread.Sleep(LAYOUT_SETTLE_MS);
+            }
+            catch (InvalidOperationException)
+            {
+                // No session, so no press is left to type.
+            }
+
+            try
+            {
+                _layoutSwitch.SwitchTo(layout);
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.Error.WriteLine("[Input] The keyboard layout could not be switched back: " + ex.Message);
+            }
+        }
 
         // A drag's path in twenty moves, so the application under it sees the pointer travel.
         private void MoveInSteps(int fromX, int fromY, int toX, int toY)

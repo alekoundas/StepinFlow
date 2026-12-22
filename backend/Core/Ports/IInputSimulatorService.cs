@@ -27,7 +27,8 @@ namespace Core.Ports
         void SimulateMouseScroll(int x, int y, CursorScrollDirectionTypeEnum direction, int notches, CancellationToken ct);
         void SimulateMouseDrag(int fromX, int fromY, int toX, int toY, CursorButtonTypeEnum button);
 
-        void SimulateKeyboard(string text);
+        /// <summary>Types the text, whatever the keyboard layout. Null once typed; otherwise why it was not, for the step to show.</summary>
+        string? SimulateKeyboard(string text);
         void SimulateKeyPress(KeyCodeEnum key);
         void SimulateKeyCombination(IReadOnlyList<KeyCodeEnum> modifiers, KeyCodeEnum key);
 

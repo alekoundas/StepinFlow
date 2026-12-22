@@ -1,7 +1,7 @@
 // The ScreenCast streams through PipeWire, with the newest image of each kept to copy out,
-// and the monitors as Wayland describes them. A library of its own because PipeWire's format
-// negotiation is SPA's inline header code, with no symbol to P/Invoke. NativeScreen.cs calls it,
-// and Platform.Linux.csproj builds it on Linux.
+// and the monitors and the keymap as Wayland describes them. A library of its own because
+// PipeWire's format negotiation is SPA's inline header code, with no symbol to P/Invoke.
+// NativeScreen.cs calls it, and Platform.Linux.csproj builds it on Linux.
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #include <pipewire/pipewire.h>
@@ -879,4 +880,171 @@ EXPORT int sflw_outputs_get(struct outputs *outputs, int index, char *name, int 
 EXPORT void sflw_outputs_free(struct outputs *outputs)
 {
     free(outputs);
+}
+
+
+// ================================================================
+// Wayland: the keymap
+// ================================================================
+
+struct keymap {
+    struct wl_seat *seat;
+    uint32_t seat_version;
+    uint32_t capabilities;
+    char *text;
+};
+
+static void on_seat_capabilities(void *data, struct wl_seat *wl_seat, uint32_t capabilities)
+{
+    struct keymap *keymap = data;
+    (void)wl_seat;
+
+    keymap->capabilities = capabilities;
+}
+
+static void on_seat_name(void *data, struct wl_seat *wl_seat, const char *name)
+{
+    (void)data;
+    (void)wl_seat;
+    (void)name;
+}
+
+static const struct wl_seat_listener seat_listener = {
+    .capabilities = on_seat_capabilities,
+    .name = on_seat_name,
+};
+
+// From version 7 of the seat the file can only be mapped privately.
+static void on_keyboard_keymap(void *data, struct wl_keyboard *wl_keyboard, uint32_t format, int32_t fd, uint32_t size)
+{
+    struct keymap *keymap = data;
+    (void)wl_keyboard;
+
+    if (format == WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 && keymap->text == NULL && size > 0) {
+        char *mapped = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+        if (mapped != MAP_FAILED) {
+            keymap->text = strndup(mapped, size);
+            munmap(mapped, size);
+        }
+    }
+
+    close(fd);
+}
+
+static void on_keyboard_enter(void *data, struct wl_keyboard *wl_keyboard, uint32_t serial, struct wl_surface *surface, struct wl_array *keys)
+{
+    (void)data;
+    (void)wl_keyboard;
+    (void)serial;
+    (void)surface;
+    (void)keys;
+}
+
+static void on_keyboard_leave(void *data, struct wl_keyboard *wl_keyboard, uint32_t serial, struct wl_surface *surface)
+{
+    (void)data;
+    (void)wl_keyboard;
+    (void)serial;
+    (void)surface;
+}
+
+static void on_keyboard_key(void *data, struct wl_keyboard *wl_keyboard, uint32_t serial, uint32_t time, uint32_t key, uint32_t state)
+{
+    (void)data;
+    (void)wl_keyboard;
+    (void)serial;
+    (void)time;
+    (void)key;
+    (void)state;
+}
+
+static void on_keyboard_modifiers(void *data, struct wl_keyboard *wl_keyboard, uint32_t serial, uint32_t depressed,
+                                  uint32_t latched, uint32_t locked, uint32_t group)
+{
+    (void)data;
+    (void)wl_keyboard;
+    (void)serial;
+    (void)depressed;
+    (void)latched;
+    (void)locked;
+    (void)group;
+}
+
+static void on_keyboard_repeat_info(void *data, struct wl_keyboard *wl_keyboard, int32_t rate, int32_t delay)
+{
+    (void)data;
+    (void)wl_keyboard;
+    (void)rate;
+    (void)delay;
+}
+
+static const struct wl_keyboard_listener keyboard_listener = {
+    .keymap = on_keyboard_keymap,
+    .enter = on_keyboard_enter,
+    .leave = on_keyboard_leave,
+    .key = on_keyboard_key,
+    .modifiers = on_keyboard_modifiers,
+    .repeat_info = on_keyboard_repeat_info,
+};
+
+static void on_keymap_global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version)
+{
+    struct keymap *keymap = data;
+
+    if (strcmp(interface, wl_seat_interface.name) == 0 && keymap->seat == NULL) {
+        keymap->seat_version = version < 7 ? version : 7;
+        keymap->seat = wl_registry_bind(registry, name, &wl_seat_interface, keymap->seat_version);
+        wl_seat_add_listener(keymap->seat, &seat_listener, keymap);
+    }
+}
+
+static const struct wl_registry_listener keymap_registry_listener = {
+    .global = on_keymap_global,
+    .global_remove = on_global_remove,
+};
+
+// The compositor's keymap as XKB text, every layout the person switches between in it: GNOME and KDE
+// give it to a keyboard as it is made, focused or not. NULL, with the reason in error, when there is
+// none; otherwise text to free with sflw_keymap_free.
+EXPORT char *sflw_keymap_read(char *error, int error_size)
+{
+    struct wl_display *display = wl_display_connect(NULL);
+    if (display == NULL) {
+        copy_text(error, error_size, "there is no Wayland display to read the keyboard layouts from.");
+        return NULL;
+    }
+
+    struct keymap keymap = { 0 };
+    struct wl_registry *registry = wl_display_get_registry(display);
+    wl_registry_add_listener(registry, &keymap_registry_listener, &keymap);
+    wl_display_roundtrip(display);
+    wl_display_roundtrip(display);
+
+    // Asking a seat that never had a keyboard for one is an error that ends the connection.
+    struct wl_keyboard *keyboard = NULL;
+    if (keymap.seat != NULL && (keymap.capabilities & WL_SEAT_CAPABILITY_KEYBOARD)) {
+        keyboard = wl_seat_get_keyboard(keymap.seat);
+        wl_keyboard_add_listener(keyboard, &keyboard_listener, &keymap);
+        wl_display_roundtrip(display);
+    }
+
+    if (keyboard != NULL && keymap.seat_version >= 3)
+        wl_keyboard_release(keyboard);
+    else if (keyboard != NULL)
+        wl_keyboard_destroy(keyboard);
+    if (keymap.seat != NULL && keymap.seat_version >= 5)
+        wl_seat_release(keymap.seat);
+    else if (keymap.seat != NULL)
+        wl_seat_destroy(keymap.seat);
+    wl_registry_destroy(registry);
+    wl_display_disconnect(display);
+
+    if (keymap.text == NULL)
+        copy_text(error, error_size, keyboard == NULL ? "the desktop has no keyboard to read the layouts from." : "the desktop gave no keymap.");
+    return keymap.text;
+}
+
+EXPORT void sflw_keymap_free(char *keymap)
+{
+    free(keymap);
 }

@@ -60,9 +60,15 @@ namespace Business.Tests.Fakes
             Actions.Add($"drag {fromX},{fromY} to {toX},{toY} {button}");
         }
 
-        public void SimulateKeyboard(string text)
+        // Why the keyboard types nothing, as a Linux desktop with no layout that has a character. Null types.
+        public string? CannotType { get; set; }
+
+        public string? SimulateKeyboard(string text)
         {
-            Actions.Add($"type {text}");
+            if (CannotType == null)
+                Actions.Add($"type {text}");
+
+            return CannotType;
         }
 
         public void SimulateKeyPress(KeyCodeEnum key)
