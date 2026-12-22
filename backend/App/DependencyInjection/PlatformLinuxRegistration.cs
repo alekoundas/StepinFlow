@@ -30,11 +30,11 @@ namespace App.DependencyInjection
             else
                 services.AddSingleton<IWindowScript, KWinScript>();
 
-            // Typing switches to a layout that has the text: KDE lets any program, GNOME only its own extensions.
+            // Text is typed on the active layout, which KWin tells any program and GNOME only its settings.
             if (LinuxDesktop.IsGnome())
-                services.AddSingleton<ILayoutSwitch, GnomeLayoutSwitch>();
+                services.AddSingleton<IActiveLayout, GnomeActiveLayout>();
             else
-                services.AddSingleton<ILayoutSwitch, KdeLayoutSwitch>();
+                services.AddSingleton<IActiveLayout, KdeActiveLayout>();
 
             // One for both, as a handle is a place in its list. The tab service asks it for a window's title, which the port does not give.
             services.AddSingleton<LinuxWindowService>();

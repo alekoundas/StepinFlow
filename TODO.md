@@ -94,6 +94,14 @@ the history.
       does not check (Linux-only, so asked first); or libei through `ConnectToEIS`, which takes
       every key, button and wheel step with it, as the portal refuses the Notify methods once it
       is used. Reporting it to GNOME is the user's call.
+- [ ] **Linux types only what the active keyboard layout has.** Since 2026-12-22 a text with any
+      other character, an emoji too, fails its step, where Windows types all of them. Only with a
+      real need for it: give the desktop the finished text in place of keys, so no layout counts. On
+      GNOME StepinFlow's extension could have GNOME Shell commit it, as its on-screen keyboard does
+      (`Main.inputMethod.commit`, there from GNOME 46 to 50), into a text field that has the focus;
+      an X11 program has none for it and takes keys. On KDE, KWin 6.8 takes text over libei
+      (`EIS_DEVICE_CAP_TEXT` in its `eisbackend.cpp`), which takes every key, button and wheel step
+      through `ConnectToEIS` too, as above.
 - [ ] **A refused move does not stop the click.** `RemoteDesktopSession.MovePointer` queues a move
       and `SendPressesAsync` only logs the desktop's refusal, so the Move step reports success with
       the pointer where it was, and the Click after it presses there: on 2026-12-20 that opened an

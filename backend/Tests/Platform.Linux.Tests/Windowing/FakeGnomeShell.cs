@@ -278,7 +278,7 @@ namespace Platform.Linux.Tests.Windowing
             _fromNode = new StreamReader(stream);
             _toNode = new StreamWriter(stream) { AutoFlush = true };
 
-            return (await TellNodeAsync(new { type = "load", folder, desktop, version = _version })).Error;
+            return (await TellNodeAsync(new { type = "load", folder, desktop })).Error;
         }
 
         private async Task ExecuteNodeAsync(string socketPath)
@@ -323,46 +323,24 @@ namespace Platform.Linux.Tests.Windowing
                     path = context.Request.PathAsString,
                     @interface = context.Request.InterfaceAsString,
                     method = context.Request.MemberAsString,
-                    arguments = ReadArguments(context.Request),
+                    argument = context.Request.GetBodyReader().ReadString(),
                 });
             }
 
             if (answer.Error.Length > 0)
             {
-                context.ReplyError(answer.ErrorName ?? "org.gnome.gjs.JSError.Error", answer.Error);
+                context.ReplyError("org.gnome.gjs.JSError.Error", answer.Error);
             }
-            else if (answer.Signature == null)
+            else if (answer.Text == null)
             {
                 context.ReplyError(UNKNOWN_METHOD, $"Object does not exist at path “{context.Request.PathAsString}”");
             }
             else
             {
-                using MessageWriter writer = context.CreateReplyWriter(answer.Signature.Length > 0 ? answer.Signature : null);
-                if (answer.Signature == "s")
-                    writer.WriteString(answer.Value.GetString()!);
-                else if (answer.Signature == "u")
-                    writer.WriteUInt32(answer.Value.GetUInt32());
-
+                using MessageWriter writer = context.CreateReplyWriter("s");
+                writer.WriteString(answer.Text);
                 context.Reply(writer.CreateMessage());
             }
-        }
-
-        // As GJS hands them to the extension: a string or a number each.
-        private static List<object> ReadArguments(Message request)
-        {
-            List<object> arguments = new List<object>();
-            Reader reader = request.GetBodyReader();
-            foreach (char type in request.SignatureAsString)
-            {
-                if (type == 's')
-                    arguments.Add(reader.ReadString());
-                else if (type == 'u')
-                    arguments.Add(reader.ReadUInt32());
-                else
-                    throw new InvalidOperationException($"The fake hands the extension no argument of type {type}.");
-            }
-
-            return arguments;
         }
 
 
@@ -452,14 +430,11 @@ namespace Platform.Linux.Tests.Windowing
             public string Error { get; set; } = string.Empty;
         }
 
-        // The signature is null where the extension has no such method on the bus, and the error's name
-        // null for what it threw rather than answered.
+        // Text is null where the extension has no such method on the bus.
         private sealed class NodeAnswer
         {
-            public string? Signature { get; set; }
-            public JsonElement Value { get; set; }
+            public string? Text { get; set; }
             public string Error { get; set; } = string.Empty;
-            public string? ErrorName { get; set; }
         }
     }
 }

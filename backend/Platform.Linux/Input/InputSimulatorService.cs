@@ -9,9 +9,8 @@ namespace Platform.Linux.Input
 {
     /// <summary>
     /// The mouse and keyboard through the RemoteDesktop session: keys by their place, as Linux evdev
-    /// codes, and typed text on GNOME by keysym, which GNOME finds on the active layout, and on KDE by
-    /// the keys that type it there. Text the active layout lacks is typed on one that has it, switched
-    /// to and back.
+    /// codes, and typed text on the active layout, on GNOME by keysym, whose key GNOME finds there, and
+    /// on KDE by the keys that type it there.
     /// </summary>
     public sealed class InputSimulatorService : IInputSimulatorService
     {
@@ -34,20 +33,20 @@ namespace Platform.Linux.Input
         // size take one big event as a single notch.
         private const int SCROLL_NOTCH_GAP_MS = 20;
 
-        // The portal passes a press on over a connection of its own, which a layout switch can overtake,
-        // so the switch waits this long after the press is answered.
-        private const int LAYOUT_SETTLE_MS = 50;
+        // A program takes an accented letter ahead of the keys still in its queue, so each press of one
+        // waits this long after the presses before it, as a hand would.
+        private const int ACCENT_PAUSE_MS = 100;
 
         private readonly IMouseService _mouse;
         private readonly RemoteDesktopSession _session;
-        private readonly ILayoutSwitch _layoutSwitch;
+        private readonly IActiveLayout _activeLayout;
         private readonly bool _isGnome = LinuxDesktop.IsGnome();
 
-        public InputSimulatorService(IMouseService mouse, RemoteDesktopSession session, ILayoutSwitch layoutSwitch)
+        public InputSimulatorService(IMouseService mouse, RemoteDesktopSession session, IActiveLayout activeLayout)
         {
             _mouse = mouse;
             _session = session;
-            _layoutSwitch = layoutSwitch;
+            _activeLayout = activeLayout;
         }
 
         public Point CursorPosition()
@@ -152,74 +151,51 @@ namespace Platform.Linux.Input
         }
 
         // A control character other than a line break, a tab or a backspace types nothing.
-        public string? SimulateKeyboard(string text)
+        public string? SimulateKeyboard(string text, CancellationToken ct)
         {
             // As any press does, on a desktop StepinFlow does not drive.
             if (_session.UnsupportedReason().Length > 0)
                 throw new InvalidOperationException(_session.UnsupportedReason());
 
-            // Anew for each text, as the person may have added a layout since.
-            List<KeyboardLayout> layouts;
+            KeyboardLayout layout;
             try
             {
-                layouts = KeyboardLayouts.ReadDesktop(_isGnome);
+                layout = ReadActiveLayout();
             }
             catch (InvalidOperationException ex)
             {
                 return NOT_TYPED + ex.Message;
             }
 
-            List<string> untypable = KeyboardLayouts.Untypable(text, layouts);
+            List<string> untypable = KeyboardLayouts.Untypable(text, layout);
             if (untypable.Count > 0)
-                return NOT_TYPED + $"no keyboard layout of this desktop types {string.Join(" ", untypable)}. Add one that does in the desktop's keyboard settings.";
+                return NOT_TYPED + $"the active keyboard layout, {layout.Name}, does not have {string.Join(" ", untypable)}. StepinFlow types on the active layout only, so switch to one that has the whole text.";
 
-            // GNOME finds each keysym's key on the active layout, so text every layout types alike needs
-            // no question. The keys KDE is sent type what the active layout has on them.
-            if (_isGnome && KeyboardLayouts.IsTypedAlike(text, layouts))
+            foreach (List<int> keysyms in KeyboardLayouts.Presses(text, layout))
             {
-                foreach (TypedStretch stretch in KeyboardLayouts.Stretches(text, layouts, 0))
-                    PressKeysyms(stretch.Keysyms);
+                // Before a letter, so the pauses do not hold a Stop up and no accent is left without its letter.
+                if (ct.IsCancellationRequested)
+                    return null;
 
-                return null;
-            }
-
-            int active = 0;
-            if (layouts.Count > 1)
-            {
-                try
+                foreach (int keysym in keysyms)
                 {
-                    active = _layoutSwitch.ActiveLayout();
-                }
-                catch (InvalidOperationException ex)
-                {
-                    return NOT_TYPED + ex.Message;
-                }
-            }
-
-            int current = active;
-            try
-            {
-                foreach (TypedStretch stretch in KeyboardLayouts.Stretches(text, layouts, active))
-                {
-                    if (stretch.Layout != current)
+                    if (keysyms.Count > 1)
                     {
-                        string? whyNot = SwitchLayout(stretch.Layout);
-                        if (whyNot != null)
-                            return NOT_TYPED + whyNot;
-
-                        current = stretch.Layout;
+                        _session.WaitForPresses();
+                        Thread.Sleep(ACCENT_PAUSE_MS);
                     }
 
                     if (_isGnome)
-                        PressKeysyms(stretch.Keysyms);
+                    {
+                        // GNOME holds the layout's Shift or AltGr for it.
+                        _session.PressKeysym(keysym, true);
+                        _session.PressKeysym(keysym, false);
+                    }
                     else
-                        PressStrokes(stretch.Keysyms, layouts[stretch.Layout]);
+                    {
+                        PressStroke(layout.Strokes[keysym]);
+                    }
                 }
-            }
-            finally
-            {
-                if (current != active)
-                    SwitchBack(active);
             }
 
             return null;
@@ -323,72 +299,32 @@ namespace Platform.Linux.Input
         // Private methods
         // ================================================================
 
-        // GNOME holds the layout's Shift or AltGr for a keysym itself.
-        private void PressKeysyms(List<int> keysyms)
+        // Anew for each text, as the person may have switched since. Throws why the desktop does not say.
+        private KeyboardLayout ReadActiveLayout()
         {
-            foreach (int keysym in keysyms)
-            {
-                _session.PressKeysym(keysym, true);
-                _session.PressKeysym(keysym, false);
-            }
+            List<KeyboardLayout> layouts = KeyboardLayouts.ReadDesktop(_isGnome);
+            if (layouts.Count == 1)
+                return layouts[0];
+
+            int active = _activeLayout.Read();
+            if (active >= layouts.Count)
+                throw new InvalidOperationException("the active keyboard layout is not in the desktop's keymap.");
+
+            return layouts[active];
         }
 
         // For a keysym KWin only marks Shift and AltGr held in its own state, which an input method can
         // lose, so KDE is sent the keys as a hand presses them.
-        private void PressStrokes(List<int> keysyms, KeyboardLayout layout)
+        private void PressStroke(KeyStroke stroke)
         {
-            foreach (int keysym in keysyms)
-            {
-                KeyStroke stroke = layout.Strokes[keysym];
-                foreach (int held in stroke.Held)
-                    _session.PressKey(held, true);
+            foreach (int held in stroke.Held)
+                _session.PressKey(held, true);
 
-                _session.PressKey(stroke.Key, true);
-                _session.PressKey(stroke.Key, false);
+            _session.PressKey(stroke.Key, true);
+            _session.PressKey(stroke.Key, false);
 
-                for (int i = stroke.Held.Count - 1; i >= 0; i--)
-                    _session.PressKey(stroke.Held[i], false);
-            }
-        }
-
-        // The presses before it go first, on the layout they were meant for. Null once switched, or why not.
-        private string? SwitchLayout(int layout)
-        {
-            _session.WaitForPresses();
-            Thread.Sleep(LAYOUT_SETTLE_MS);
-
-            try
-            {
-                _layoutSwitch.SwitchTo(layout);
-                return null;
-            }
-            catch (InvalidOperationException ex)
-            {
-                return ex.Message;
-            }
-        }
-
-        // Back to the person's layout, the session open or not. Never throws over what went before.
-        private void SwitchBack(int layout)
-        {
-            try
-            {
-                _session.WaitForPresses();
-                Thread.Sleep(LAYOUT_SETTLE_MS);
-            }
-            catch (InvalidOperationException)
-            {
-                // No session, so no press is left to type.
-            }
-
-            try
-            {
-                _layoutSwitch.SwitchTo(layout);
-            }
-            catch (InvalidOperationException ex)
-            {
-                Console.Error.WriteLine("[Input] The keyboard layout could not be switched back: " + ex.Message);
-            }
+            for (int i = stroke.Held.Count - 1; i >= 0; i--)
+                _session.PressKey(stroke.Held[i], false);
         }
 
         // A drag's path in twenty moves, so the application under it sees the pointer travel.

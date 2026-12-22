@@ -647,23 +647,21 @@ click through it. The Firestone research screen was not among the screenshots.
 - [ ] **Desktop control on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
       answer across a reboot, and KDE Plasma 6.8 across a restart of StepinFlow (2026-12-13). From
       which GNOME version this holds is not confirmed, so 46 may ask at every start.
-- [ ] **Text on a layout that has it**, decided 2026-12-09, with no paste. Text goes to the portal
-      as keysyms, which both compositors look up on the active layout. For a character it lacks -
-      Latin while Greek is active - GNOME types nothing, and KWin swaps in a keymap of its own that
-      has it, yet é and ψ typed nothing on either desktop (2026-12-13). Built 2026-12-21
-      (`PROJECT.md` §2, Linux): libxkbcommon reads what each layout types from the compositor's
-      keymap, which the C library reads beside the monitors, dead keys and all from the locale's
-      compose table. Where the active layout lacks a character, typing switches to the layout that
-      types the most of what follows - through the GNOME extension, or `setLayout` on KDE's
-      `org.kde.keyboard` - types, and switches back. A character no layout types, an emoji say,
-      fails the step and names it. KDE is sent keys instead of keysyms, each with the layout's own
-      Shift, AltGr or both held around it, as KWin only marks them held for a keysym and an input
-      method can lose that, typing capitals small and leaving Shift held (bugs.kde.org 519973).
-      With one input source in GNOME's settings its layout is the active one without asking, so
-      only text it lacks needs window control. Still to see on GNOME, after a sign-out for the
-      extension, and on KDE: ψ and έ with English active, Greek alone, the two mixed, an emoji, and
-      the layout back afterwards; on KDE capitals and symbols with Plasma Keyboard on; and on both,
-      "Hello" with Caps Lock on.
+- [ ] **Text on the active layout**, decided 2026-12-22, with no paste and no switch of layout.
+      Typed by keysym, which both compositors look up on the active layout, é and ψ came out as
+      nothing on either desktop (2026-12-13). Switching to a layout that has the text, built
+      2026-12-21, was taken out: only GNOME Shell may switch GNOME's, so it took the extension and a
+      sign-out, and Plasma Keyboard mixed the letters up around each switch. Built 2026-12-22
+      (`PROJECT.md` §2, Linux): libxkbcommon reads what the active layout types from the
+      compositor's keymap, dead keys and all, and a character it lacks, an emoji say, fails the step
+      before anything is typed and is named. GNOME's settings say which layout is active, and
+      `getLayout` on KDE's `org.kde.keyboard`. KDE is sent keys instead of keysyms, each with the
+      layout's own Shift, AltGr or both held around it, as KWin only marks them held for a keysym
+      and an input method can lose that (bugs.kde.org 519973): capitals and symbols came out right
+      with Plasma Keyboard on (2026-12-22). An accent and its letter each wait for the keys before
+      them. Still to see on GNOME and KDE: Greek words with accents while Greek is active, and the
+      failure that names ψ while English is, and an emoji. Still open: with Caps Lock on, "Hello"
+      came out as "hELLO" on KDE, as on a keyboard, where Windows types it as written.
 - [ ] **The extension on extensions.gnome.org**, to save the sign-out: StepinFlow would ask GNOME
       Shell to install it from there (`InstallRemoteExtension`), and GNOME asks in its own dialog
       and loads it at once (*spike*). Each new version can wait days for GNOME's review, so the one
@@ -745,8 +743,8 @@ fullscreen window sits above the windows kept on top.
 - [ ] **Keys as the layout types them.** By SharpHook 8's own documentation, Wayland gives no typed
       characters and libinput no repeated key-downs. So `Platform.Linux` turns key codes into
       characters with xkbcommon, as typing does (16.1): the keymap from the C library, the active
-      layout from the GNOME extension or KDE's `org.kde.keyboard`, and xkbcommon's compose rules
-      for dead keys. A held key is measured from its key-down to its key-up, where
+      layout from GNOME's settings or KDE's `org.kde.keyboard`, and xkbcommon's compose rules for
+      dead keys. A held key is measured from its key-down to its key-up, where
       `RecordingReader.GetKeyLongPressInputs` reads it by its repeated key-downs today.
 - [ ] **No held-back gesture presses on Wayland**, and the recorder says so. Only the compositor
       could; the GNOME extension, later.

@@ -143,7 +143,7 @@ namespace Platform.Windows.Input
         }
 
         // Each character goes as itself, so the layout has no say.
-        public string? SimulateKeyboard(string text)
+        public string? SimulateKeyboard(string text, CancellationToken ct)
         {
             _simulator.SimulateTextEntry(text);
             return null;

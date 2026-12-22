@@ -60,10 +60,10 @@ namespace Business.Tests.Fakes
             Actions.Add($"drag {fromX},{fromY} to {toX},{toY} {button}");
         }
 
-        // Why the keyboard types nothing, as a Linux desktop with no layout that has a character. Null types.
+        // Why the keyboard types nothing, as on a Linux desktop whose active layout lacks a character. Null types.
         public string? CannotType { get; set; }
 
-        public string? SimulateKeyboard(string text)
+        public string? SimulateKeyboard(string text, CancellationToken ct)
         {
             if (CannotType == null)
                 Actions.Add($"type {text}");

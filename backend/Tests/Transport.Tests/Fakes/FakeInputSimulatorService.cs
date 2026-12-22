@@ -55,7 +55,7 @@ namespace Transport.Tests.Fakes
             throw new NotImplementedException();
         }
 
-        public string? SimulateKeyboard(string text)
+        public string? SimulateKeyboard(string text, CancellationToken ct)
         {
             throw new NotImplementedException();
         }

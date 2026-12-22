@@ -15,8 +15,6 @@ namespace Platform.Linux.DBus
         private const string DBUS_PROPERTIES = "org.freedesktop.DBus.Properties";
         private const string DBUS_WINDOWS_PATH = "/com/AlexPs/Stepinflow/Windows"; // Where extension.js answers StepinFlow
         private const string DBUS_WINDOWS = "com.AlexPs.Stepinflow.Windows";
-        private const string DBUS_KEYBOARD_PATH = "/com/AlexPs/Stepinflow/Keyboard"; // Where extension.js switches layouts for StepinFlow
-        private const string DBUS_KEYBOARD = "com.AlexPs.Stepinflow.Keyboard";
 
         // Where an extension stands, by GNOME Shell's numbers.
         private const int ACTIVE = 1;
@@ -39,20 +37,6 @@ namespace Platform.Linux.DBus
         public static bool IsNotThere(DBusErrorReplyException refusal)
         {
             return refusal.ErrorName == "org.freedesktop.DBus.Error.UnknownMethod";
-        }
-
-        /// <summary>Which of the keymap's layouts types, by its place in the keymap.</summary>
-        public static async Task<uint> GetLayoutAsync(DBusConnection connection)
-        {
-            MessageBuffer messageBuffer = GetLayoutMessage(connection);
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadUInt32(message));
-        }
-
-        /// <summary>Has another of the keymap's layouts type. The extension answers once it does.</summary>
-        public static async Task SetLayoutAsync(DBusConnection connection, uint layout)
-        {
-            MessageBuffer messageBuffer = SetLayoutMessage(connection, layout);
-            await connection.CallMethodAsync(messageBuffer);
         }
 
         /// <summary>Null when GNOME Shell does not know it: it looks for new ones only as it starts.</summary>
@@ -121,21 +105,6 @@ namespace Platform.Linux.DBus
             return writer.CreateMessage();
         }
 
-        private static MessageBuffer GetLayoutMessage(DBusConnection connection)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_KEYBOARD_PATH, DBUS_KEYBOARD, "GetLayout");
-            return writer.CreateMessage();
-        }
-
-        private static MessageBuffer SetLayoutMessage(DBusConnection connection, uint layout)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_KEYBOARD_PATH, DBUS_KEYBOARD, "SetLayout", "u");
-            writer.WriteUInt32(layout);
-            return writer.CreateMessage();
-        }
-
         private static MessageBuffer PropertyMessage(DBusConnection connection, string property)
         {
             using MessageWriter writer = connection.GetMessageWriter();
@@ -156,12 +125,6 @@ namespace Platform.Linux.DBus
         {
             Reader reader = message.GetBodyReader();
             return reader.ReadBool();
-        }
-
-        private static uint ReadUInt32(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadUInt32();
         }
 
         private static VariantValue ReadVariant(Message message)

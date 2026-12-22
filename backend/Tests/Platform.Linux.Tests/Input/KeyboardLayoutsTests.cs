@@ -180,7 +180,7 @@ namespace Platform.Linux.Tests.Input
             List<KeyboardLayout> layouts = Read(isGnome: true);
 
             layouts[GREEK].Presses['έ'].ShouldBe([DEAD_ACUTE, GREEK_EPSILON]);
-            KeyboardLayouts.Untypable("é", layouts).ShouldBe(["é"]);
+            layouts[GREEK].Presses.ShouldNotContainKey('é');
         }
 
         // GNOME holds the layout's own Shift or AltGr, and presses a key alone for AltGr with Shift.
@@ -202,7 +202,7 @@ namespace Platform.Linux.Tests.Input
 
             layouts[ENGLISH].Presses.ShouldNotContainKey('²');
             layouts[GREEK].Presses['½'].ShouldBe([0xbd]);
-            KeyboardLayouts.Untypable("²", layouts).ShouldBe(["²"]);
+            layouts[GREEK].Presses.ShouldNotContainKey('²');
         }
 
         [Fact]
@@ -245,7 +245,6 @@ namespace Platform.Linux.Tests.Input
 
             layouts[ENGLISH].Presses.ShouldNotContainKey('²');
             layouts[GREEK].Presses['²'].ShouldBe([0xb2]);
-            KeyboardLayouts.Untypable("²", layouts).ShouldBeEmpty();
         }
 
         [Fact]
@@ -261,12 +260,17 @@ namespace Platform.Linux.Tests.Input
         }
 
         [Fact]
-        public void Keys_every_layout_shares_type_alike_and_letters_do_not()
+        public void A_text_is_typed_a_character_at_a_time_an_accent_and_its_letter_together()
         {
+            Assert.SkipUnless(File.Exists(COMPOSE_FILE), "Only where the en_US.UTF-8 compose table is installed.");
             List<KeyboardLayout> layouts = Read(isGnome: true);
 
-            KeyboardLayouts.IsTypedAlike("12 \n\t\b", layouts).ShouldBeTrue();
-            KeyboardLayouts.IsTypedAlike("1e", layouts).ShouldBeFalse();
+            List<List<int>> presses = KeyboardLayouts.Presses("ψ έ", layouts[GREEK]);
+
+            presses.Count.ShouldBe(3);
+            presses[0].ShouldBe([GREEK_PSI]);
+            presses[1].ShouldBe([0x20]);
+            presses[2].ShouldBe([DEAD_ACUTE, GREEK_EPSILON]);
         }
 
         [Fact]
@@ -274,39 +278,17 @@ namespace Platform.Linux.Tests.Input
         {
             List<KeyboardLayout> layouts = Read(isGnome: true);
 
-            KeyboardLayouts.Stretches("e\n\u0007c", layouts, ENGLISH).ShouldHaveSingleItem().Keysyms.ShouldBe([0x65, RETURN, 0x63]);
+            KeyboardLayouts.Presses("e\n\u0007c", layouts[ENGLISH]).SelectMany(x => x).ShouldBe([0x65, RETURN, 0x63]);
         }
 
+        // Greek types ψ, but only the layout asked about counts.
         [Fact]
-        public void Each_character_no_layout_has_is_named_once()
+        public void Each_character_the_layout_lacks_is_named_once()
         {
             List<KeyboardLayout> layouts = Read(isGnome: true);
 
-            KeyboardLayouts.Untypable("ψ😀e😀", layouts).ShouldBe(["😀"]);
-        }
-
-        [Fact]
-        public void The_active_layout_types_what_it_has_and_another_the_rest()
-        {
-            List<KeyboardLayout> layouts = Read(isGnome: true);
-
-            List<TypedStretch> stretches = KeyboardLayouts.Stretches("ec ψψ", layouts, ENGLISH);
-
-            stretches.Select(x => x.Layout).ShouldBe([ENGLISH, GREEK]);
-            stretches[0].Keysyms.ShouldBe([0x65, 0x63, 0x20]);
-            stretches[1].Keysyms.ShouldBe([GREEK_PSI, GREEK_PSI]);
-        }
-
-        // From Greek, e is on English, and so is the space after it: one switch, not two.
-        [Fact]
-        public void A_switch_goes_to_the_layout_that_types_the_most_of_what_follows()
-        {
-            List<KeyboardLayout> layouts = Read(isGnome: true);
-
-            List<TypedStretch> stretches = KeyboardLayouts.Stretches("ψ e ψ", layouts, GREEK);
-
-            stretches.Select(x => x.Layout).ShouldBe([GREEK, ENGLISH, GREEK]);
-            stretches[1].Keysyms.ShouldBe([0x65, 0x20]);
+            KeyboardLayouts.Untypable("ψ😀e😀ψ", layouts[ENGLISH]).ShouldBe(["ψ", "😀"]);
+            KeyboardLayouts.Untypable("ψ1 \n\t\b", layouts[GREEK]).ShouldBeEmpty();
         }
 
         [Fact]

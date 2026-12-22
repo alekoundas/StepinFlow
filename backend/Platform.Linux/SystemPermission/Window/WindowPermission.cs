@@ -8,16 +8,14 @@ using Tmds.DBus.Protocol;
 namespace Platform.Linux.SystemPermission.Window
 {
     /// <summary>
-    /// Window control: StepinFlow may find, focus, move, resize and close other programs' windows, and
-    /// switch keyboard layouts as it types. Only GNOME needs it. Its window manager, GNOME Shell, takes
-    /// no script from a program, as KDE's does, but it loads extensions, so a small one of StepinFlow's
-    /// own does the work inside it.
+    /// Window control: StepinFlow may find, focus, move, resize and close other programs' windows. Only
+    /// GNOME needs it. Its window manager, GNOME Shell, takes no script from a program, as KDE's does,
+    /// but it loads extensions, so a small one of StepinFlow's own does the work inside it.
     ///
     /// Request puts the extension in the person's own account, with no password, and Stop removes it.
     /// GNOME Shell looks for new extensions only as it starts, so the first time takes a sign-out.
-    /// Granted while the extension is turned on. Only a step that uses a window needs it, or text that
-    /// takes a switch of keyboard layout, or that the person's layouts type differently where they
-    /// added more than one, so launch does not ask for it.
+    /// Granted while the extension is turned on. Only a step that uses a window needs it, so launch does
+    /// not ask for it.
     /// </summary>
     public sealed class WindowPermission : IDisposable
     {

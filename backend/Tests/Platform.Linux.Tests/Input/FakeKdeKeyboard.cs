@@ -5,22 +5,19 @@ namespace Platform.Linux.Tests.Input
 {
     /// <summary>
     /// Stands where KWin's keyboard layouts stand, on a test's bus: org.kde.keyboard, as KWin's
-    /// keyboard_layout.cpp answers it, which switches before it answers.
+    /// keyboard_layout.cpp answers it.
     /// </summary>
     public sealed class FakeKdeKeyboard : IPathMethodHandler, IDisposable
     {
         private readonly DBusConnection _connection;
 
-        private FakeKdeKeyboard(string busAddress, int layoutCount)
+        private FakeKdeKeyboard(string busAddress)
         {
             _connection = new DBusConnection(busAddress);
-            LayoutCount = layoutCount;
         }
 
-        public int LayoutCount { get; }
-
         /// <summary>The layout that types.</summary>
-        public int Layout { get; private set; }
+        public int Layout { get; set; }
 
         public string Path
         {
@@ -32,9 +29,9 @@ namespace Platform.Linux.Tests.Input
             get { return false; }
         }
 
-        public static async Task<FakeKdeKeyboard> StartAsync(TestBus bus, int layoutCount)
+        public static async Task<FakeKdeKeyboard> StartAsync(TestBus bus)
         {
-            FakeKdeKeyboard keyboard = new FakeKdeKeyboard(bus.Address, layoutCount);
+            FakeKdeKeyboard keyboard = new FakeKdeKeyboard(bus.Address);
             await keyboard._connection.ConnectAsync();
             keyboard._connection.AddMethodHandler(keyboard);
             await keyboard._connection.RequestNameAsync("org.kde.keyboard", RequestNameOptions.None);
@@ -46,25 +43,10 @@ namespace Platform.Linux.Tests.Input
 
         public ValueTask HandleMethodAsync(MethodContext context)
         {
-            switch ($"{context.Request.InterfaceAsString}.{context.Request.MemberAsString}")
-            {
-                case "org.kde.KeyboardLayouts.getLayout":
-                    ReplyUInt32(context, (uint)Layout);
-                    break;
-
-                // False for a layout the keymap does not have, which changes nothing.
-                case "org.kde.KeyboardLayouts.setLayout":
-                    uint layout = context.Request.GetBodyReader().ReadUInt32();
-                    if (layout < LayoutCount)
-                        Layout = (int)layout;
-
-                    ReplyBool(context, layout < LayoutCount);
-                    break;
-
-                default:
-                    context.ReplyUnknownMethodError();
-                    break;
-            }
+            if ($"{context.Request.InterfaceAsString}.{context.Request.MemberAsString}" == "org.kde.KeyboardLayouts.getLayout")
+                ReplyUInt32(context, (uint)Layout);
+            else
+                context.ReplyUnknownMethodError();
 
             return ValueTask.CompletedTask;
         }
@@ -83,13 +65,6 @@ namespace Platform.Linux.Tests.Input
         {
             using MessageWriter writer = context.CreateReplyWriter("u");
             writer.WriteUInt32(value);
-            context.Reply(writer.CreateMessage());
-        }
-
-        private static void ReplyBool(MethodContext context, bool value)
-        {
-            using MessageWriter writer = context.CreateReplyWriter("b");
-            writer.WriteBool(value);
             context.Reply(writer.CreateMessage());
         }
     }

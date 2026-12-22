@@ -14,18 +14,11 @@ namespace Platform.Linux.DBus
         // Public methods
         // ================================================================
 
-        /// <summary>Which of the keymap's layouts types, by its place in the keymap.</summary>
+        /// <summary>Which of the keymap's layouts is active, by its place in the keymap.</summary>
         public static async Task<uint> GetLayoutAsync(DBusConnection connection)
         {
             MessageBuffer messageBuffer = GetLayoutMessage(connection);
             return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadUInt32(message));
-        }
-
-        /// <summary>Has another of the keymap's layouts type, before it answers. False where the keymap has no such layout.</summary>
-        public static async Task<bool> SetLayoutAsync(DBusConnection connection, uint layout)
-        {
-            MessageBuffer messageBuffer = SetLayoutMessage(connection, layout);
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadBool(message));
         }
 
 
@@ -40,24 +33,10 @@ namespace Platform.Linux.DBus
             return writer.CreateMessage();
         }
 
-        private static MessageBuffer SetLayoutMessage(DBusConnection connection, uint layout)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_INTERFACE, "setLayout", "u");
-            writer.WriteUInt32(layout);
-            return writer.CreateMessage();
-        }
-
         private static uint ReadUInt32(Message message)
         {
             Reader reader = message.GetBodyReader();
             return reader.ReadUInt32();
-        }
-
-        private static bool ReadBool(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadBool();
         }
     }
 }

@@ -391,37 +391,44 @@ the streams' cursor metadata, an image or two behind, so for 300 ms after a move
 move put it; with no stream showing it and no move yet, a step that needs it fails and says so.
 Keys go by their place, as evdev codes, and so do buttons. A notch of the wheel is one discrete
 step, 20 ms apart, and scrolls as far as KDE's `WheelScrollLines` in `kdeglobals` says, or three
-lines. Text goes on a layout that has it (below), as keysyms on GNOME and as keys on KDE. The
-presses go one at a time, each waiting for the portal's answer: the portal takes each call on a
-thread of its own, so a press sent before the one ahead was answered could overtake it, which
-scrambled typed text on KDE. A press unanswered after 5 seconds ends the session, as does a broken
-connection. The dialog lets the person leave out the keyboard or the mouse, GNOME's with one switch
-for both, Allow Remote Interaction. An answer without both counts as refused, and is not kept, as
-it would come back at every start without the dialog; Home's card says what to allow (2026-12-15).
+lines. Text goes on the active layout (below), as keysyms on GNOME and as keys on KDE. The presses
+go one at a time, each waiting for the portal's answer: the portal takes each call on a thread of
+its own, so a press sent before the one ahead was answered could overtake it, which scrambled typed
+text on KDE. A press unanswered after 5 seconds ends the session, as does a broken connection. The
+dialog lets the person leave out the keyboard or the mouse, GNOME's with one switch for both, Allow
+Remote Interaction. An answer without both counts as refused, and is not kept, as it would come back
+at every start without the dialog; Home's card says what to allow (2026-12-15).
 
-**Text is typed on a layout that has it** (2026-12-21). Both desktops type a keysym only where the
-active layout has it: GNOME types nothing for one it lacks, and the keymap KWin makes for it typed
-nothing either (2026-12-13). So `KeyboardLayouts` has libxkbcommon read what each layout of the
-keymap types: each character as the keysym the layout has for it, at the first key and level that
-have it, as GNOME looks it up, and what no key has from the locale's compose table, έ as the accent
-key and then ε. GNOME presses only the layout's own Shift or AltGr for a level, so it counts nothing
-at a higher level, or above AltGr on a layout without that key. KWin only marks Shift and AltGr held
-in its own state around a keysym's key, which an input method can lose, so a capital came out small
-and Shift stayed held (bugs.kde.org 519973 and 520990). So KDE is sent keys, as a hand presses them:
-the key that types each keysym, with the layout's own Shift, AltGr or both held around it, the
-fewest first, as a libxkbcommon state with them held works it out. On GNOME text every layout types
-alike, as digits and spaces mostly are, goes at once; KDE tells any program which layout is active,
-so there typing always asks. Other text goes in stretches: on the active layout while it has the
-next character, and otherwise on the one that types the most of what follows. Before each switch,
-typing waits for the presses ahead, which reach the compositor over another connection than the
-switch, and 50 ms more. It switches through the extension on GNOME, so there it needs window
-control, and with `setLayout` on KDE's `org.kde.keyboard`, which shows Plasma's layout popup, and
-switches back at the end, failed or not. A character no layout types, an emoji say, fails the step
-before anything is typed and names it. GNOME's keymap holds the locale's layout too, which the
-person may not have added, and at most four layouts, so with more only those of the keymap GNOME
-has loaded count. Nothing switches to the locale's, so with one input source in GNOME's settings,
-as `gsettings` reads them, the first layout is the active one without asking, and only text it
-lacks needs window control.
+**Text is typed on the active layout, which typing never switches** (2026-12-22). Both desktops type
+a keysym only where the active layout has it: GNOME types nothing for one it lacks, and the keymap
+KWin makes for it typed nothing either (2026-12-13). Switching to a layout that has the text was
+built and taken out again: only GNOME Shell may switch GNOME's, which took the extension and a
+sign-out, and on KDE an input method still had keys in hand from before each switch, so letters came
+out wrong. So `KeyboardLayouts` has libxkbcommon read what the layouts of the keymap type: each
+character as the keysym the layout has for it, at the first key and level that have it, as GNOME
+looks it up, and what no key has from the locale's compose table, έ as the accent key and then ε. A
+character the active one lacks, Greek on an English layout or an emoji, fails the step before
+anything is typed, and the message names it and the layout.
+
+GNOME presses only the layout's own Shift or AltGr for a level, so nothing counts there at a higher
+level, or above AltGr on a layout without that key. KWin only marks Shift and AltGr held in its own
+state around a keysym's key, which an input method can lose, so a capital came out small and Shift
+stayed held (bugs.kde.org 519973 and 520990). So KDE is sent keys, as a hand presses them: the key
+that types each keysym, with the layout's own Shift, AltGr or both held around it, the fewest first,
+as a libxkbcommon state with them held works it out.
+
+KWin tells any program which layout is active, with `getLayout` on `org.kde.keyboard`. GNOME Shell
+tells none, so `GnomeActiveLayout` has `gsettings` read its settings: the last used of the input
+sources the person still has (`mru-sources`), as GNOME Shell itself picks one when it starts, and
+its place in the keymap, which holds three of theirs at a time and the locale's after them. GNOME
+saves that order only as the person switches, so it can name the wrong layout, whose text GNOME then
+types as nothing: after they reorder the input sources, or take one out and put it back, until they
+switch once, and with one for each window whenever another window comes to the front.
+
+An accented letter that takes two keys reaches the program finished, from the desktop's input
+method, and a program takes that ahead of the keys still in its queue: with Plasma Keyboard on, έ
+came out before the letter typed ahead of it. So each of its two keys waits for the presses before
+it and 100 ms more, as between the keys of a hand. A Stop lands before the next letter.
 
 **Losing the session.** Both desktops show while the screen is shared, and the person can stop it
 there. The session's `Closed` signal ends it: the next screenshot or press fails with the reason,
@@ -516,12 +523,10 @@ or Off, and Request or Stop - window control's on GNOME alone, and browser tabs'
 Launch asks for desktop control and input monitoring, the desktop's dialog first, then the
 explanation and the password, and turns browser tabs on. It does not ask for window control, which
 only a step that uses a window needs: without it such a step ends the execution and points to Home,
-and the Application field says so in place of its list. Text on GNOME needs it too where typing
-switches layouts, or asks which is active, as it does where the person has more than one, and
-fails its step without it (above). One port, `ISystemPermissionService`, has them all. Its
-requests are `SystemPermission.getStatus`, which answers with all of them, and a request and a stop
-for each - `requestDesktop`, `stopDesktop` - which return at once; every change of one is
-broadcast as `SYSTEM_PERMISSION_CHANGED`, with all of them. On Linux, `SystemPermission/`
+and the Application field says so in place of its list. One port, `ISystemPermissionService`, has
+them all. Its requests are `SystemPermission.getStatus`, which answers with all of them, and a
+request and a stop for each - `requestDesktop`, `stopDesktop` - which return at once; every change
+of one is broadcast as `SYSTEM_PERMISSION_CHANGED`, with all of them. On Linux, `SystemPermission/`
 holds the service and a folder for each: `Desktop/` has `DesktopPermission`, `PersonPresence` and
 the token's file, `Input/` has `InputPermission` and the device check, `Window/` has
 `WindowPermission` and the extension's files, and `BrowserTab/` has `BrowserTabPermission`. Until
@@ -582,17 +587,15 @@ windows, behind a stand-in for KWin on a private bus.
 
 **Windows on GNOME go through StepinFlow's extension**, `gnome-extension/extension.js`, which window
 control puts into GNOME Shell (above). StepinFlow can ask an extension directly, so it needs nothing
-of KWin's held call: the extension adds an object to GNOME Shell's name on the session bus, and
+of KWin's held call: the extension adds one object to GNOME Shell's name on the session bus, and
 `GnomeExtension` calls that. GNOME turns extensions off while the screen is locked, so a window step
 fails there, as a screenshot does. Mutter, the part of GNOME Shell that holds the windows, closes
 one without a close button too, so the extension looks for the button first. Of a program that draws
 its own title bar Mutter knows only what it paints, its shadow included, so that window's inside is
 taken as the whole window. One call changed in GNOME 49, leaving maximised, and the extension goes
-by what is there. A second object reads and switches the keyboard layout for typing, by the call
-each GNOME has: 46 to 48 lock the layout, 49 sets it, and 50 sets the keymap again with it. The
-tests load the real extension in Node, with a stand-in for GNOME Shell that has only the names
-GNOME has and refuses a wrong number of arguments, so a slip shows there and not first on
-somebody's GNOME.
+by what is there. The tests load the real extension in Node, with a stand-in for GNOME Shell that
+has only the names GNOME has and refuses a wrong number of arguments, so a slip shows there and not
+first on somebody's GNOME.
 
 **A window is found by its process's name, or else by its class** - X11's `WM_CLASS`, a native
 window's application id - which is what is left when the process is another account's or inside a
@@ -3852,13 +3855,13 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2311 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2307 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and six more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: sixteen find, start and end programs on Linux,
-181 start a D-Bus bus of their own, seventeen need libxkbcommon, two of those the en_US compose
-table and one a Wayland compositor, three need a GNOME or KDE session on Wayland, and others a
-machine without one, so Windows skips 217. Those of windows also need Node, and KDE's `dbus-send`
-as well.
+170 start a D-Bus bus of their own, fifteen need libxkbcommon, three of those the en_US compose
+table and one a Wayland compositor, nine need gsettings or a stand-in for it on Linux, three need a
+GNOME or KDE session on Wayland, and others a machine without one, so Windows skips 213. Those of
+windows also need Node, and KDE's `dbus-send` as well.
 
 | project | tests | what it holds |
 | --- | --- | --- |
@@ -3868,7 +3871,7 @@ as well.
 | `Architecture.Tests` | 14 | the layering in §2 as failing tests |
 | `Transport.Tests` | 93 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; cutting a template from the screenshots the overlay showed; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 22 + 6 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; and, traited `Desktop`, real monitors, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 359 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - text cut into stretches by layout, a character no layout types named once, and the compositor's own keymap where one runs; the layout read and switched on KDE, and through the extension on GNOME 46, 49 and 50, with what each says when it cannot, and on GNOME with one input source or none the first layout taken without asking; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and an AppImage's program found as started by its file, which what it starts and any other program are not; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, and a browser from before showing nothing until it is started again, with the switch left as it was; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
+| `Platform.Linux.Tests` | 355 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and an AppImage's program found as started by its file, which what it starts and any other program are not; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, and a browser from before showing nothing until it is started again, with the switch left as it was; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
 | `Platform.Shared.Tests` | 88 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
@@ -4004,7 +4007,7 @@ Working: the flow builder, the recorder with Review and its plain draft, image s
 and DPI, OCR, sub-flows, validation, Discord notifications, the execution engine with breakpoints,
 step into and step over, execution history with the screenshots leading up to its end, the flow script in both
 directions, flows kept and committed in a local git repository, and the AI assistant on a local Ollama model
-with OpenAI on top. 2311 backend tests. Windows only so far: Linux, on Wayland, is under way
+with OpenAI on top. 2307 backend tests. Windows only so far: Linux, on Wayland, is under way
 (`PLAN.md` phase 16).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.

@@ -1,7 +1,7 @@
-// Loads StepinFlow's extension from its folder as GNOME Shell does, on a test's windows and keyboard
-// layouts. The extension gets what GNOME Shell gives one and nothing of Node's, and the windows and the
-// keyboard do what Mutter's do, as read in its source (GNOME 46 to 51). A name Mutter does not have
-// throws, and so does a call with too few arguments, as under GNOME Shell, or too many.
+// Loads StepinFlow's extension from its folder as GNOME Shell does, on a test's windows. The extension
+// gets what GNOME Shell gives one and nothing of Node's, and the windows do what Mutter's do, as read in
+// its source (GNOME 46 to 51). A name Mutter does not have throws, and so does a call with too few
+// arguments, as under GNOME Shell, or too many.
 //
 // node --experimental-vm-modules fake-gnome.mjs <socket>, with FakeGnomeShell.cs at the other end. Each
 // of its requests is a line of JSON, and so is the answer.
@@ -18,14 +18,9 @@ const WORKSPACE = {};
 // The person's last press, on Mutter's clock. Asking for something at an earlier time does nothing.
 const PRESSED_AT = 5000;
 
-// GNOME 50's description of the keymap Mutter has, which the extension may only give back.
-const KEYMAP = Object.freeze({});
-
 let desktop;
 let stack = []; // The windows, from the back to the front
 let focused = null;
-let layout = 0; // The keymap's layout that types
-let mutter; // Mutter's keyboard, as the GNOME version has it
 let extension;
 const givens = new Map(); // What the test said of each window
 const exported = new Map(); // What the extension has on the bus, by path
@@ -203,48 +198,7 @@ const Meta = strict({
     WindowType: strict({ NORMAL: 0, DESKTOP: 1, DOCK: 2, DIALOG: 3, MODAL_DIALOG: 4, TOOLBAR: 5, MENU: 6, UTILITY: 7, SPLASHSCREEN: 8, DROPDOWN_MENU: 9, POPUP_MENU: 10, TOOLTIP: 11, NOTIFICATION: 12, COMBO: 13, DND: 14, OVERRIDE_OTHER: 15 }),
 });
 
-// Mutter's keyboard as each GNOME has it: 46 to 48 lock a layout at once, 49 switches it with a wait,
-// and 50 sets it as a part of the keymap. What a version does not have is not there.
-function keyboard(version) {
-    const switchTo = (to) => {
-        if (!Number.isInteger(to) || to < 0 || to >= desktop.layoutCount) throw new TypeError(`Mutter has no layout ${to}.`);
-        layout = to;
-    };
-    const later = () => new Promise((resolve) => setTimeout(resolve, 20));
-
-    let setKeymap;
-    if (version === 49) {
-        setKeymap = async (layouts, variants, options, model, cancellable) => {
-            throw new TypeError("GNOME 49 sets the keymap by its names, which the extension has none of.");
-        };
-    } else if (version >= 50) {
-        setKeymap = async (description, to, cancellable) => {
-            if (description !== KEYMAP) throw new TypeError("That is not the keymap Mutter has.");
-            await later();
-            switchTo(to);
-        };
-    }
-
-    return strict({
-        get_keymap_layout_group: () => layout,
-        lock_layout_group: version <= 48 ? (to) => switchTo(to) : undefined,
-        set_keymap_layout_group_async:
-            version === 49
-                ? async (to, cancellable) => {
-                      await later();
-                      switchTo(to);
-                  }
-                : undefined,
-        set_keymap_async: setKeymap,
-        get_keymap_description: version >= 50 ? () => KEYMAP : undefined,
-    });
-}
-
 const global = strict({
-    get backend() {
-        return mutter;
-    },
-
     display: strict({
         get focus_window() {
             return focused;
@@ -287,8 +241,7 @@ const Main = strict({
     },
 });
 
-// GJS's: it finds the method by its name, and hands it the arguments and the message's files. Where the
-// extension has none of that name, its Async one gets the arguments together and the call to answer.
+// GJS's: it finds the method by its name, and hands it the arguments and the message's files.
 class ExportedObject {
     #xml;
     #object;
@@ -309,40 +262,15 @@ class ExportedObject {
         exported.delete(this.#path);
     }
 
-    // The answer's signature and value. Nothing where the interface has no such method.
-    async call(interfaceName, method, args) {
+    call(interfaceName, method, argument) {
         const methods = this.#xml.match(`<interface name="${interfaceName}">(.+)</interface>`)?.[1];
         const description = methods?.match(`<method name="${method}">(.+?)</method>`)?.[1];
-        if (!description) return {};
+        if (!description) return undefined;
 
-        const ins = [...description.matchAll(/<arg type="(\w+)" direction="in"/g)].map((x) => x[1]).join("");
-        const outs = [...description.matchAll(/<arg type="(\w+)" direction="out"/g)].map((x) => x[1]).join("");
-        if (args.length !== ins.length) throw new Error(`${method} takes ${ins.length} arguments, not ${args.length}.`);
-
-        if (this.#object[method]) return { signature: outs, value: packed(outs, this.#object[method](...args, null)) };
-        if (!this.#object[method + "Async"]) throw new Error(`Missing handler for DBus method ${method}`);
-
-        return await new Promise((resolve) => {
-            const invocation = strict({
-                return_value(value) {
-                    if (value !== null || outs.length > 0) throw new TypeError("The fake answers nothing but an empty answer.");
-                    resolve({ signature: outs });
-                },
-                return_dbus_error(name, message) {
-                    resolve({ error: message, errorName: name });
-                },
-            });
-            this.#object[method + "Async"](args, invocation, null);
-        });
+        const types = [...description.matchAll(/<arg type="(\w+)" direction="(\w+)"/g)].map((x) => x[2] + " " + x[1]).join(", ");
+        if (types !== "in s, out s") throw new Error(`${method} takes ${types}.`);
+        return this.#object[method](argument, null);
     }
-}
-
-// As GJS packs what a method returns by its signature, which fails for a value of another type.
-function packed(signature, value) {
-    if (signature === "" && value === undefined) return undefined;
-    if (signature === "s" && typeof value === "string") return value;
-    if (signature === "u" && Number.isInteger(value) && value >= 0) return value;
-    throw new TypeError(`Service implementation returned an incorrect value type for ${signature}: ${value}`);
 }
 
 const Gio = strict({
@@ -397,8 +325,6 @@ async function answerTo(request) {
                 return window;
             });
             focused = stack.find((x) => givens.get(x).isInFront) ?? null;
-            layout = 0;
-            mutter = keyboard(Number.parseInt(request.version));
             extension = await load(request.folder);
             return {};
 
@@ -412,7 +338,7 @@ async function answerTo(request) {
 
         // Nothing where the extension has no such method on the bus.
         case "call":
-            return (await exported.get(request.path)?.call(request.interface, request.method, request.arguments)) ?? {};
+            return { text: exported.get(request.path)?.call(request.interface, request.method, request.argument) };
 
         default:
             throw new Error("There is no request named " + request.type + ".");

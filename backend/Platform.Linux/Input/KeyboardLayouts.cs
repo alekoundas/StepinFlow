@@ -5,9 +5,8 @@ using System.Text;
 namespace Platform.Linux.Input
 {
     /// <summary>
-    /// Typed text on the desktop's layouts. A keysym GNOME is sent, and a key KDE is sent, type on the
-    /// active layout only, so a character the active one lacks is typed on a layout that has it: what
-    /// each layout types is read from the desktop's keymap, and the text cut into stretches, one layout each.
+    /// What the desktop's layouts type, read from its keymap. A keysym GNOME is sent, and a key KDE is
+    /// sent, type on the active layout only, so a text is typed by what that layout has for each character.
     /// </summary>
     public static class KeyboardLayouts
     {
@@ -71,14 +70,14 @@ namespace Platform.Linux.Input
             }
         }
 
-        /// <summary>The characters of the text no layout types, each once, in the order they come.</summary>
-        public static List<string> Untypable(string text, List<KeyboardLayout> layouts)
+        /// <summary>The characters of the text the layout does not type, each once, in the order they come.</summary>
+        public static List<string> Untypable(string text, KeyboardLayout layout)
         {
             List<string> untypable = new List<string>();
             foreach (int character in Characters(text))
             {
                 string named = char.ConvertFromUtf32(character);
-                if (!layouts.Any(x => x.Presses.ContainsKey(character)) && !untypable.Contains(named))
+                if (!layout.Presses.ContainsKey(character) && !untypable.Contains(named))
                     untypable.Add(named);
             }
 
@@ -86,47 +85,12 @@ namespace Platform.Linux.Input
         }
 
         /// <summary>
-        /// Whether each layout types each character of the text with the same keysyms, so that for GNOME,
-        /// which finds a keysym's key on the active layout, which one is active does not matter.
+        /// The keysyms that type each character of the text, in turn: one, or for an accent no key has the
+        /// dead key and the letter. The layout must have every character.
         /// </summary>
-        public static bool IsTypedAlike(string text, List<KeyboardLayout> layouts)
+        public static List<List<int>> Presses(string text, KeyboardLayout layout)
         {
-            foreach (int character in Characters(text))
-            {
-                if (layouts.Any(x => !x.Presses.ContainsKey(character)))
-                    return false;
-
-                List<int> first = layouts[0].Presses[character];
-                if (layouts.Any(x => !x.Presses[character].SequenceEqual(first)))
-                    return false;
-            }
-
-            return true;
-        }
-
-        /// <summary>
-        /// The text in stretches, each on one layout: the active one for as long as it has the characters,
-        /// and where it lacks one, the layout that types the most of what follows, the active one first
-        /// where two tie. Every character must be on some layout.
-        /// </summary>
-        public static List<TypedStretch> Stretches(string text, List<KeyboardLayout> layouts, int active)
-        {
-            List<TypedStretch> stretches = new List<TypedStretch>();
-            List<int> characters = Characters(text);
-            int current = active;
-
-            for (int i = 0; i < characters.Count; i++)
-            {
-                if (!Types(layouts, current, characters[i]))
-                    current = Longest(layouts, characters, i, active);
-
-                if (stretches.Count == 0 || stretches[^1].Layout != current)
-                    stretches.Add(new TypedStretch { Layout = current });
-
-                stretches[^1].Keysyms.AddRange(layouts[current].Presses[characters[i]]);
-            }
-
-            return stretches;
+            return Characters(text).Select(x => layout.Presses[x]).ToList();
         }
 
 
@@ -315,36 +279,6 @@ namespace Platform.Linux.Input
             }
 
             return characters;
-        }
-
-        // A place past the keymap's layouts types nothing.
-        private static bool Types(List<KeyboardLayout> layouts, int layout, int character)
-        {
-            return layout >= 0 && layout < layouts.Count && layouts[layout].Presses.ContainsKey(character);
-        }
-
-        private static int Longest(List<KeyboardLayout> layouts, List<int> characters, int start, int active)
-        {
-            int best = -1;
-            int bestLength = 0;
-
-            for (int layout = 0; layout < layouts.Count; layout++)
-            {
-                int length = 0;
-                while (start + length < characters.Count && Types(layouts, layout, characters[start + length]))
-                    length++;
-
-                if (length > bestLength || (length == bestLength && length > 0 && layout == active))
-                {
-                    best = layout;
-                    bestLength = length;
-                }
-            }
-
-            if (best < 0)
-                throw new InvalidOperationException($"No layout types {char.ConvertFromUtf32(characters[start])}.");
-
-            return best;
         }
     }
 }

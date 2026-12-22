@@ -13,11 +13,10 @@ window step have a `Success:` and a `Failure:`. One written under a press is not
 the `STEP_MISPLACED` error, and what is in it would execute every time, whether the press worked or
 not. To act on what a press did, check the screen after it.
 
-On Linux, text is typed on a keyboard layout of the desktop that has it, switched to and back, so
-Greek types while English is active. A character no layout types, an emoji say, fails the step and
-names it. On GNOME, text that needs a switch of layout, or that the layouts the person added type
-differently where they added more than one, needs window control, one of Home's permissions:
-without it the step fails and says to allow it.
+Windows types any character. On Linux, text is typed on the keyboard layout that is active as the
+step starts, and typing never switches it: a character that layout lacks, Greek while English is
+active or an emoji, fails the step before anything is typed, and its message names the character and
+the layout. The person switches to a layout that has the whole text before the flow gets there.
 
 ### Press, Hold and Release
 

@@ -28,10 +28,10 @@ namespace Platform.Linux.Tests.RemoteDesktop
         public void Where_it_is_unsupported_typing_says_why()
         {
             Assert.SkipUnless(_session.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
-            using KdeLayoutSwitch layouts = new KdeLayoutSwitch(null);
-            InputSimulatorService input = new InputSimulatorService(new MouseService(_session, TimeProvider.System), _session, layouts);
+            using KdeActiveLayout activeLayout = new KdeActiveLayout(null);
+            InputSimulatorService input = new InputSimulatorService(new MouseService(_session, TimeProvider.System), _session, activeLayout);
 
-            Should.Throw<InvalidOperationException>(() => input.SimulateKeyboard("ψ")).Message.ShouldBe(_session.UnsupportedReason());
+            Should.Throw<InvalidOperationException>(() => input.SimulateKeyboard("ψ", TestContext.Current.CancellationToken)).Message.ShouldBe(_session.UnsupportedReason());
         }
 
         [Fact]

@@ -57,7 +57,7 @@ export default function SystemPermissionCardComponent() {
       {status.window && (
         <PermissionRowComponent
           name="Window control"
-          description="Lets flows find the windows of other programs, and focus, move, resize and close them. Typing needs it too where you have more than one keyboard layout."
+          description="Lets flows find the windows of other programs, and focus, move, resize and close them."
           status={status.window}
           waitingText="Waiting for GNOME"
           error={stopWindow.error?.message}

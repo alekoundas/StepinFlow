@@ -224,8 +224,8 @@ namespace Platform.Linux.RemoteDesktop
         }
 
         /// <summary>
-        /// Returns once the desktop has answered every press sent before, as a keysym is looked up on the
-        /// layout active as the desktop takes it. Throws why not when the session ends first.
+        /// Returns once the desktop has answered every press sent before, for a pause to start from the
+        /// last of them. Throws why not when the session ends first.
         /// </summary>
         public void WaitForPresses()
         {
