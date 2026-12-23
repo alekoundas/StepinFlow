@@ -34,15 +34,10 @@ namespace Platform.Linux.SystemPermission.Window
 
         private readonly GnomeExtensionFiles _files;
         private readonly TimeProvider _timeProvider;
-        private readonly Action _onChanged;
+        private readonly PermissionState _state;
 
         // Null in a session without a bus, where the permission is not available.
         private readonly DBusConnection? _connection;
-
-        // Guards the state and its message.
-        private readonly Lock _lock = new Lock();
-        private PermissionStateEnum _state = PermissionStateEnum.NOT_GRANTED;
-        private string _message = string.Empty;
 
         // One change or look at a time, so the last one to end saw how things are.
         private readonly SemaphoreSlim _turn = new SemaphoreSlim(1, 1);
@@ -50,7 +45,6 @@ namespace Platform.Linux.SystemPermission.Window
         // Set once this launch put a newer extension in place of the one GNOME has loaded.
         private bool _isNewerInPlace;
 
-        /// <summary>onChanged is called after every change, on the thread that made it, and must return at once.</summary>
         public WindowPermission(TimeProvider timeProvider, Action onChanged)
             : this(DBusAddress.Session, LinuxDesktop.UnsupportedReason(), new GnomeExtensionFiles(), timeProvider, onChanged)
         {
@@ -61,7 +55,6 @@ namespace Platform.Linux.SystemPermission.Window
         {
             _files = files;
             _timeProvider = timeProvider;
-            _onChanged = onChanged;
 
             if (!string.IsNullOrEmpty(sessionBus))
                 _connection = new DBusConnection(new DBusConnectionOptions(sessionBus) { AutoConnect = true });
@@ -69,11 +62,7 @@ namespace Platform.Linux.SystemPermission.Window
             if (unsupportedReason.Length == 0 && _connection == null)
                 unsupportedReason = NO_BUS;
 
-            if (unsupportedReason.Length > 0)
-            {
-                _state = PermissionStateEnum.UNSUPPORTED;
-                _message = unsupportedReason;
-            }
+            _state = new PermissionState(unsupportedReason, isGranted: false, onChanged);
         }
 
 
@@ -83,8 +72,7 @@ namespace Platform.Linux.SystemPermission.Window
 
         public PermissionStatusDto GetStatus()
         {
-            lock (_lock)
-                return new PermissionStatusDto { State = _state, Message = _message };
+            return _state.Get();
         }
 
         /// <summary>
@@ -102,16 +90,9 @@ namespace Platform.Linux.SystemPermission.Window
         /// <summary>WAITING until it is in place. False when it is, or is not available here.</summary>
         public bool Request()
         {
-            lock (_lock)
-            {
-                if (_state != PermissionStateEnum.NOT_GRANTED || _connection == null)
-                    return false;
+            if (_connection == null || !_state.Change(PermissionStateEnum.NOT_GRANTED, PermissionStateEnum.WAITING, string.Empty))
+                return false;
 
-                _state = PermissionStateEnum.WAITING;
-                _message = string.Empty;
-            }
-
-            _onChanged();
             _ = ChangeAsync(_connection, isAskedFor: true, () => InstallOrTurnOnAsync(_connection));
             return true;
         }
@@ -119,16 +100,13 @@ namespace Platform.Linux.SystemPermission.Window
         /// <summary>WAITING until it is removed. False when there is none in place.</summary>
         public bool Stop()
         {
-            lock (_lock)
-            {
-                if ((_state != PermissionStateEnum.GRANTED && _state != PermissionStateEnum.SIGN_OUT_NEEDED) || _connection == null)
-                    return false;
+            if (_connection == null)
+                return false;
 
-                _state = PermissionStateEnum.WAITING;
-                _message = string.Empty;
-            }
+            if (!_state.Change(PermissionStateEnum.GRANTED, PermissionStateEnum.WAITING, string.Empty)
+                && !_state.Change(PermissionStateEnum.SIGN_OUT_NEEDED, PermissionStateEnum.WAITING, string.Empty))
+                return false;
 
-            _onChanged();
             _ = ChangeAsync(_connection, isAskedFor: true, () => RemoveAsync(_connection));
             return true;
         }
@@ -217,7 +195,7 @@ namespace Platform.Linux.SystemPermission.Window
 
                 // While it waits, a request or a stop is next in turn, and says how that went.
                 if (isAskedFor || GetStatus().State != PermissionStateEnum.WAITING)
-                    Say(status);
+                    _state.Set(status.State, status.Message);
             }
             finally
             {
@@ -265,20 +243,6 @@ namespace Platform.Linux.SystemPermission.Window
                 Console.Error.WriteLine("[WindowPermission] GNOME Shell could not be asked: " + ex.Message);
                 return new PermissionStatusDto { State = PermissionStateEnum.NOT_GRANTED, Message = "GNOME Shell could not be asked: " + ex.Message };
             }
-        }
-
-        private void Say(PermissionStatusDto status)
-        {
-            lock (_lock)
-            {
-                if (_state == status.State && _message == status.Message)
-                    return;
-
-                _state = status.State;
-                _message = status.Message;
-            }
-
-            _onChanged();
         }
 
 

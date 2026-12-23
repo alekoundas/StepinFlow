@@ -370,11 +370,11 @@ the history.
       word `loop` is what a keyword index would have matched first. Wants BM25 over the same chunks
       fused with the vector ranking by reciprocal rank fusion (`1/(k+rank)`, k about 60). Top 5
       currently hides the problem; a harder corpus would not.
-- [ ] **Build the docs index off the first question.** `DocsIndexService` builds lazily, so the
-      first question after an install waits about 3.2 seconds while 128 chunks are embedded; every
-      later start loads the saved index in about 0.3. Deliberate - an app that never asks the
-      assistant anything never loads a 127mb model - but a background warm on startup, once ai is
-      known to be configured, would take that wait off the first question.
+- [ ] **Closing waits for the documentation index.** At the first start after an install, or after
+      an update that changed the documents, `AiDocumentIndexService` embeds every chunk, and nothing
+      stops it halfway. In WSL that took 18 seconds, and a backend asked to stop meanwhile was still
+      there 8 seconds later (2026-12-24). Electron kills it after 10, and the next start begins the
+      index anew. It should stop between two chunks when StepinFlow closes, on Windows too.
 - [ ] **An AI flow step, and where it stops.** A step that asks a model about the screen, rather
       than a model that drives the app. Not a GUI agent: an agent puts the model in the execution
       loop and gives up reproducibility, breakpoints and a run you can read - which is everything
@@ -843,10 +843,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **Permissions, to talk over before any change.** `ISystemPermissionService` has a request and
-      a stop for each of the four permissions, and so do the handlers and the frontend. One of each
-      that takes the permission would do; eight are clearer to read. Either way the four Linux
-      classes behind them repeat about 50 lines each.
 - [ ] **One question about what starts a program.** `LaunchCommandHelper` asks for a Steam game, a
       launcher and the program's path in a row. The port would answer once, and each system look in
       its own order.

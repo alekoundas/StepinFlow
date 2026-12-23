@@ -17,30 +17,16 @@ namespace Platform.Linux.SystemPermission.Desktop
 
         private readonly RemoteDesktopSession _session;
         private readonly PersonPresence _person;
-        private readonly Action _onChanged;
+        private readonly PermissionState _state;
 
-        // Guards the state, its message and the wait's end.
-        private readonly Lock _lock = new Lock();
-
-        private PermissionStateEnum _state = PermissionStateEnum.NOT_GRANTED;
-        private string _message = string.Empty;
-
-        // Ends the wait for the person to come back; set from the desktop ending the session to the next request.
+        // Ends the wait for the person to come back, from the last time the desktop ended the session.
         private CancellationTokenSource? _returning;
 
-        /// <summary>onChanged is called after every change, on the thread that made it, and must return at once.</summary>
         public DesktopPermission(RemoteDesktopSession session, PersonPresence person, Action onChanged)
         {
             _session = session;
             _person = person;
-            _onChanged = onChanged;
-
-            string unsupportedReason = session.UnsupportedReason();
-            if (unsupportedReason.Length > 0)
-            {
-                _state = PermissionStateEnum.UNSUPPORTED;
-                _message = unsupportedReason;
-            }
+            _state = new PermissionState(session.UnsupportedReason(), isGranted: false, onChanged);
         }
 
 
@@ -50,24 +36,16 @@ namespace Platform.Linux.SystemPermission.Desktop
 
         public PermissionStatusDto GetStatus()
         {
-            lock (_lock)
-                return new PermissionStatusDto { State = _state, Message = _message };
+            return _state.Get();
         }
 
         /// <summary>WAITING until the desktop answers. False when it is on, requested or unsupported already.</summary>
         public bool Request()
         {
-            lock (_lock)
-            {
-                if (_state != PermissionStateEnum.NOT_GRANTED)
-                    return false;
-
-                _state = PermissionStateEnum.WAITING;
-                _message = string.Empty;
-            }
+            if (!_state.Change(PermissionStateEnum.NOT_GRANTED, PermissionStateEnum.WAITING, string.Empty))
+                return false;
 
             StopWaitingForReturn();
-            _onChanged();
 
             // The session cancels it, dialog and all, when StepinFlow closes.
             _ = OpenAsync(CancellationToken.None);
@@ -77,34 +55,19 @@ namespace Platform.Linux.SystemPermission.Desktop
         /// <summary>Closes the session and forgets the desktop's answer. False when it is not on.</summary>
         public bool Stop()
         {
-            lock (_lock)
-            {
-                if (_state != PermissionStateEnum.GRANTED)
-                    return false;
-
-                _state = PermissionStateEnum.NOT_GRANTED;
-                _message = string.Empty;
-            }
+            if (!_state.Change(PermissionStateEnum.GRANTED, PermissionStateEnum.NOT_GRANTED, string.Empty))
+                return false;
 
             // Forgotten, so the next request shows the desktop's dialog again.
             DesktopPermissionToken.Save(string.Empty);
             _session.Close();
-
-            _onChanged();
             return true;
         }
 
         /// <summary>Ends the wait for the person to come back: they requested it themselves, or StepinFlow is closing.</summary>
         public void StopWaitingForReturn()
         {
-            CancellationTokenSource? returning;
-            lock (_lock)
-            {
-                returning = _returning;
-                _returning = null;
-            }
-
-            returning?.Cancel();
+            _returning?.Cancel();
         }
 
 
@@ -129,24 +92,15 @@ namespace Platform.Linux.SystemPermission.Desktop
                 failure = ex.Message;
             }
 
-            lock (_lock)
+            if (failure.Length > 0)
             {
-                if (failure.Length > 0)
-                {
-                    _state = PermissionStateEnum.NOT_GRANTED;
-                    _message = failure;
-                }
-                else if (_state == PermissionStateEnum.WAITING)
-                {
-                    // Unless Ended came first: the session ended the moment it opened.
-                    _state = PermissionStateEnum.GRANTED;
-                }
+                Console.Error.WriteLine("[DesktopPermission] Not granted: " + failure);
+                _state.Set(PermissionStateEnum.NOT_GRANTED, failure);
+                return;
             }
 
-            if (failure.Length > 0)
-                Console.Error.WriteLine("[DesktopPermission] Not granted: " + failure);
-
-            _onChanged();
+            // Unless Ended came first: the session ended the moment it opened.
+            _state.Change(PermissionStateEnum.WAITING, PermissionStateEnum.GRANTED, string.Empty);
         }
 
         // The desktop ended the session: stopped from its top bar or tray, the person away, or its
@@ -155,14 +109,8 @@ namespace Platform.Linux.SystemPermission.Desktop
         private void Ended(string reason)
         {
             CancellationTokenSource returning = new CancellationTokenSource();
-            lock (_lock)
-            {
-                _state = PermissionStateEnum.NOT_GRANTED;
-                _message = reason;
-                _returning = returning;
-            }
-
-            _onChanged();
+            _returning = returning;
+            _state.Set(PermissionStateEnum.NOT_GRANTED, reason);
             _ = ComeBackAsync(returning.Token);
         }
 
@@ -176,17 +124,12 @@ namespace Platform.Linux.SystemPermission.Desktop
                 if (!await _person.HasLeftAsync(ct))
                     return;
 
-                lock (_lock)
-                {
-                    if (_state != PermissionStateEnum.NOT_GRANTED)
-                        return;
-
-                    _message = WHILE_AWAY;
-                }
+                // Only the message changes, unless it was requested meanwhile.
+                if (!_state.Change(PermissionStateEnum.NOT_GRANTED, PermissionStateEnum.NOT_GRANTED, WHILE_AWAY))
+                    return;
 
                 Console.Error.WriteLine("[DesktopPermission] The person is away. Requested again once they are back.");
                 _session.SetWhyNotOpen(WHILE_AWAY);
-                _onChanged();
 
                 await _person.WaitForReturnAsync(ct);
                 Request();
