@@ -36,28 +36,38 @@ namespace Business.AreaPoint
         // Public methods
         // ================================================================
 
-        /// <summary>The window with the area's tab in front, or <see cref="WindowHandle.None"/>.</summary>
-        public WindowHandle FindInFront(FlowArea area)
+        /// <summary>
+        /// The window with the area's tab in front, or <see cref="WindowHandle.None"/>, and the tab's
+        /// page, in physical pixels. The page is empty when it cannot be read.
+        /// </summary>
+        public (WindowHandle Window, Rectangle Page) FindInFront(FlowArea area)
         {
             foreach (WindowHandle window in WindowsOf(area))
             {
-                if (IsInFront(window, area))
-                    return window;
+                BrowserWindow browser = _browserTabService.Read(window);
+                if (!IsInFront(browser, area))
+                    continue;
+
+                // The first read of a browser has no page yet.
+                if (browser.Page.IsEmpty)
+                    browser = _browserTabService.Read(window);
+
+                return (window, browser.Page);
             }
 
-            return WindowHandle.None;
+            return (WindowHandle.None, Rectangle.Empty);
         }
 
         /// <summary>The page of the window's front tab, in physical pixels. Empty when it cannot be read.</summary>
         public Rectangle PageBounds(WindowHandle window)
         {
-            return _browserTabService.PageBounds(window);
+            return _browserTabService.Read(window).Page;
         }
 
         /// <summary>How many tabs the window has. Zero when its tab strip cannot be read.</summary>
         public int TabCount(WindowHandle window)
         {
-            return _browserTabService.TabCount(window);
+            return _browserTabService.Read(window).TabCount;
         }
 
         /// <summary>
@@ -70,28 +80,28 @@ namespace Business.AreaPoint
 
             foreach (WindowHandle window in windows)
             {
-                if (IsInFront(window, area))
+                if (IsInFront(_browserTabService.Read(window), area))
                     return (window, false);
             }
 
             foreach (WindowHandle window in windows)
             {
-                int front = _browserTabService.FrontTab(window);
-                int count = _browserTabService.TabCount(window);
+                // Read again: trying the tabs of the windows before it takes seconds.
+                BrowserWindow before = _browserTabService.Read(window);
 
-                for (int index = 0; index < count; index++)
+                for (int index = 0; index < before.TabCount; index++)
                 {
-                    if (index == front || !_browserTabService.SelectTab(window, index))
+                    if (index == before.FrontTab || !_browserTabService.SelectTab(window, index))
                         continue;
 
                     await Task.Delay(TAB_SETTLE, _timeProvider, ct);
 
-                    if (IsInFront(window, area))
+                    if (IsInFront(_browserTabService.Read(window), area))
                         return (window, true);
                 }
 
-                if (front >= 0)
-                    _browserTabService.SelectTab(window, front);
+                if (before.FrontTab >= 0)
+                    _browserTabService.SelectTab(window, before.FrontTab);
             }
 
             return (WindowHandle.None, false);
@@ -112,10 +122,9 @@ namespace Business.AreaPoint
             return _windowService.FindWindows(new WindowQuery { ProcessName = area.ProcessName });
         }
 
-        private bool IsInFront(WindowHandle window, FlowArea area)
+        private static bool IsInFront(BrowserWindow browser, FlowArea area)
         {
-            string? address = _browserTabService.FrontAddress(window);
-            return address != null && TabAddressHelper.Matches(address, area.TabAddress);
+            return browser.Address != null && TabAddressHelper.Matches(browser.Address, area.TabAddress);
         }
     }
 }

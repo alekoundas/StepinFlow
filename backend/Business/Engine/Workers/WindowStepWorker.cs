@@ -201,7 +201,7 @@ namespace Business.Engine.Workers
             if (tabsBefore > 0)
                 return _browserTabFinder.TabCount(window) < tabsBefore;
 
-            return _browserTabFinder.FindInFront(area) != window;
+            return _browserTabFinder.FindInFront(area).Window != window;
         }
 
         private async Task<bool> IsGoneWithinAsync(Func<bool> isGone, TimeSpan timeout, CancellationToken ct)

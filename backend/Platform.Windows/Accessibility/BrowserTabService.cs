@@ -42,45 +42,29 @@ namespace Platform.Windows.Accessibility
         // Public methods
         // ================================================================
 
-        public string? FrontAddress(WindowHandle window)
+        public BrowserWindow Read(WindowHandle window)
         {
-            return Read(window)?.Address;
-        }
-
-        public Rectangle PageBounds(WindowHandle window)
-        {
-            BrowserParts? parts = Read(window);
+            BrowserParts? parts = Walk(window);
             if (parts == null)
-                return Rectangle.Empty;
+                return new BrowserWindow();
 
             // A minimised window's pages keep where they were, far off screen.
-            if (AreaOf(parts.VisiblePage) == 0 && !IsIconic(window.Value))
-                return parts.Page;
+            Rectangle page = parts.VisiblePage;
+            if (AreaOf(page) == 0 && !IsIconic(window.Value))
+                page = parts.Page;
 
-            return parts.VisiblePage;
-        }
-
-        public int TabCount(WindowHandle window)
-        {
-            BrowserParts? parts = Read(window);
-            if (parts == null)
-                return 0;
-
-            return parts.Tabs.Count;
-        }
-
-        public int FrontTab(WindowHandle window)
-        {
-            BrowserParts? parts = Read(window);
-            if (parts == null)
-                return -1;
-
-            return parts.Tabs.FindIndex(x => Property(x, UIA_SELECTION_ITEM_IS_SELECTED_PROPERTY_ID) is true);
+            return new BrowserWindow
+            {
+                Address = parts.Address,
+                Page = page,
+                TabCount = parts.Tabs.Count,
+                FrontTab = parts.Tabs.FindIndex(x => Property(x, UIA_SELECTION_ITEM_IS_SELECTED_PROPERTY_ID) is true),
+            };
         }
 
         public bool SelectTab(WindowHandle window, int index)
         {
-            BrowserParts? parts = Read(window);
+            BrowserParts? parts = Walk(window);
             if (parts == null || index < 0 || index >= parts.Tabs.Count)
                 return false;
 
@@ -94,7 +78,7 @@ namespace Platform.Windows.Accessibility
 
         // In the order they are drawn, so a tab's place in the strip is its place in the list: a tab
         // in a group sits deeper than one outside it, and still between its neighbours.
-        private static BrowserParts? Read(WindowHandle window)
+        private static BrowserParts? Walk(WindowHandle window)
         {
             IUIAutomation? automation = Automation;
             if (automation == null || !window.IsValid)
@@ -189,6 +173,12 @@ namespace Platform.Windows.Accessibility
             return (long)bounds.Width * bounds.Height;
         }
 
+
+        // ================================================================
+        // Private types
+        // ================================================================
+
+        // What a walk found of the window.
         private sealed record BrowserParts
         {
             public string? Address { get; set; }

@@ -843,8 +843,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **A browser window read once.** Its address, its page, how many tabs it has and which is in
-      front are four methods, and each walks the whole window. One would return all four.
 - [ ] **The image code named by its job.** `OpenCvService` matches templates, and also shrinks and
       flattens pictures. The pictures go to `ImageCodecService`, and the rest is an
       `ImageMatchService`.

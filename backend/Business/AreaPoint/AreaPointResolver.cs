@@ -208,11 +208,10 @@ namespace Business.AreaPoint
         // back, so one behind is not on screen.
         private AreaResolution ResolveBrowserTab(FlowArea area)
         {
-            WindowHandle window = _browserTabFinder.FindInFront(area);
+            (WindowHandle window, Rectangle page) = _browserTabFinder.FindInFront(area);
             if (!window.IsValid)
                 return AreaResolution.Fail($"No {area.ProcessName} window has \"{area.TabAddress}\" in front, so \"{area.Name}\" is not on screen.", AreaUnresolvedEnum.NOT_ON_SCREEN);
 
-            Rectangle page = _browserTabFinder.PageBounds(window);
             if (page.Width <= 0 || page.Height <= 0)
                 return AreaResolution.Fail($"\"{area.Name}\" is in front, but its page cannot be measured.", AreaUnresolvedEnum.NO_SIZE);
 

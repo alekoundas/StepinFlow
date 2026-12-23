@@ -42,8 +42,8 @@ namespace Platform.Linux.Tests.Accessibility
 
             IReadOnlyList<WindowHandle> found = windows.FindWindows(FIREFOX);
 
-            tabs.FrontAddress(found[0]).ShouldBe("example.org");
-            tabs.FrontAddress(found[1]).ShouldBe("www.wikipedia.org");
+            tabs.Read(found[0]).Address.ShouldBe("example.org");
+            tabs.Read(found[1]).Address.ShouldBe("www.wikipedia.org");
         }
 
         [Fact]
@@ -54,10 +54,10 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            WindowHandle window = windows.FindWindow(FIREFOX);
+            BrowserWindow read = tabs.Read(windows.FindWindow(FIREFOX));
 
-            tabs.TabCount(window).ShouldBe(3);
-            tabs.FrontTab(window).ShouldBe(1);
+            read.TabCount.ShouldBe(3);
+            read.FrontTab.ShouldBe(1);
         }
 
         // A Flatpak's program reaches the accessibility bus through a go-between of another process.
@@ -69,7 +69,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            tabs.FrontAddress(windows.FindWindow(FIREFOX)).ShouldBe("example.org");
+            tabs.Read(windows.FindWindow(FIREFOX)).Address.ShouldBe("example.org");
         }
 
 
@@ -89,8 +89,8 @@ namespace Platform.Linux.Tests.Accessibility
             tabs.SelectTab(window, 2).ShouldBeTrue();
 
             accessibility.Asked.ShouldBe(["SelectChild w0/tabs 3"]);
-            tabs.FrontTab(window).ShouldBe(2);
-            tabs.FrontAddress(window).ShouldBe("three.org");
+            tabs.Read(window).FrontTab.ShouldBe(2);
+            tabs.Read(window).Address.ShouldBe("three.org");
         }
 
         [Fact]
@@ -105,7 +105,7 @@ namespace Platform.Linux.Tests.Accessibility
             tabs.SelectTab(window, 1).ShouldBeTrue();
 
             accessibility.Asked.ShouldBe(["DoAction w0/tab/1"]);
-            tabs.FrontAddress(window).ShouldBe("two.org");
+            tabs.Read(window).Address.ShouldBe("two.org");
             tabs.SelectTab(window, 2).ShouldBeFalse();
         }
 
@@ -123,7 +123,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            tabs.PageBounds(windows.FindWindow(FIREFOX)).ShouldBe(new Rectangle(100, 105, 1280, 915));
+            tabs.Read(windows.FindWindow(FIREFOX)).Page.ShouldBe(new Rectangle(100, 105, 1280, 915));
         }
 
         [Fact]
@@ -134,7 +134,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            tabs.PageBounds(windows.FindWindow(FIREFOX)).ShouldBe(new Rectangle(2080, 370, 2000, 1030));
+            tabs.Read(windows.FindWindow(FIREFOX)).Page.ShouldBe(new Rectangle(2080, 370, 2000, 1030));
         }
 
 
@@ -156,16 +156,14 @@ namespace Platform.Linux.Tests.Accessibility
 
             WindowHandle window = windows.FindWindow(FIREFOX);
 
-            tabs.FrontAddress(window).ShouldBeNull();
-            tabs.TabCount(window).ShouldBe(0);
-            tabs.FrontTab(window).ShouldBe(-1);
+            BrowserWindow read = tabs.Read(window);
+            (read.Address, read.Page, read.TabCount, read.FrontTab).ShouldBe((null, Rectangle.Empty, 0, -1));
             tabs.SelectTab(window, 0).ShouldBeFalse();
-            tabs.PageBounds(window).ShouldBe(Rectangle.Empty);
             accessibility.IsOn.ShouldBeFalse();
 
             accessibility.IsOn = true;
             accessibility.IsBrowserOnBus = true;
-            tabs.FrontAddress(window).ShouldBe("example.org");
+            tabs.Read(window).Address.ShouldBe("example.org");
             accessibility.TimesTurnedOn.ShouldBe(0);
         }
 

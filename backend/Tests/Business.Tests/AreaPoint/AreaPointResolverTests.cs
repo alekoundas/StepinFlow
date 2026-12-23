@@ -302,6 +302,34 @@ namespace Business.Tests.AreaPoint
             (resolved.IsResolved, resolved.Bounds, resolved.Window).ShouldBe((true, _tabs.Page, new WindowHandle(2)));
         }
 
+        // A read asks the browser hundreds of questions, and a search that waits repeats it.
+        [Fact]
+        public void A_search_reads_each_browser_window_once_until_it_finds_the_tab()
+        {
+            _windows.Windows.AddRange([new WindowHandle(1), new WindowHandle(2), new WindowHandle(3)]);
+            _tabs.With(new WindowHandle(1), 0, "news.example.com")
+                .With(new WindowHandle(2), 0, "shop.example.com/cart")
+                .With(new WindowHandle(3), 0, "mail.example.com");
+
+            Resolver().ResolveArea(Tab("shop.example.com/cart")).IsResolved.ShouldBeTrue();
+
+            _tabs.Reads.ShouldBe([new WindowHandle(1), new WindowHandle(2)]);
+        }
+
+        // It describes its page only once something has asked.
+        [Fact]
+        public void A_browser_whose_first_read_has_no_page_yet_is_read_once_more()
+        {
+            _windows.Windows.Add(new WindowHandle(1));
+            _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
+            _tabs.ReadsWithoutPage = 1;
+
+            AreaResolution resolved = Resolver().ResolveArea(Tab("shop.example.com/cart"));
+
+            (resolved.IsResolved, resolved.Bounds).ShouldBe((true, _tabs.Page));
+            _tabs.Reads.Count.ShouldBe(2);
+        }
+
         // A search never switches tabs behind the user's back.
         [Fact]
         public void A_browser_tab_behind_another_is_not_on_screen()

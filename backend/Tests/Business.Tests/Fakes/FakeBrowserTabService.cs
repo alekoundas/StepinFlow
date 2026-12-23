@@ -13,6 +13,12 @@ namespace Business.Tests.Fakes
 
         public Rectangle Page { get; set; } = new Rectangle(0, 120, 1280, 680);
 
+        // How many reads come before the page, as the first of a browser does.
+        public int ReadsWithoutPage { get; set; }
+
+        // Each window read, in order.
+        public List<WindowHandle> Reads { get; } = new List<WindowHandle>();
+
         // Each tab brought to the front, as "window:index".
         public List<string> Selected { get; } = new List<string>();
 
@@ -23,30 +29,17 @@ namespace Business.Tests.Fakes
             return this;
         }
 
-        public string? FrontAddress(WindowHandle window)
+        public BrowserWindow Read(WindowHandle window)
         {
+            Reads.Add(window);
             if (!_tabs.TryGetValue(window, out List<string>? tabs))
-                return null;
+                return new BrowserWindow();
 
-            return tabs[_front[window]];
-        }
+            Rectangle page = Page;
+            if (Reads.Count <= ReadsWithoutPage)
+                page = Rectangle.Empty;
 
-        public Rectangle PageBounds(WindowHandle window)
-        {
-            return Page;
-        }
-
-        public int TabCount(WindowHandle window)
-        {
-            if (!_tabs.TryGetValue(window, out List<string>? tabs))
-                return 0;
-
-            return tabs.Count;
-        }
-
-        public int FrontTab(WindowHandle window)
-        {
-            return _front.GetValueOrDefault(window, -1);
+            return new BrowserWindow { Address = tabs[_front[window]], Page = page, TabCount = tabs.Count, FrontTab = _front[window] };
         }
 
         public bool SelectTab(WindowHandle window, int index)

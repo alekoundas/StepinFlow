@@ -331,7 +331,7 @@ namespace Business.Tests.Engine.Workers
             ExecutionStep result = await ExecuteAsync(LaunchOfTab());
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
-            _tabs.FrontAddress(new WindowHandle(1)).ShouldBe("shop.example.com/cart");
+            _tabs.Read(new WindowHandle(1)).Address.ShouldBe("shop.example.com/cart");
             _processes.Launched.ShouldBeEmpty();
         }
 

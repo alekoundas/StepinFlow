@@ -64,62 +64,24 @@ namespace Platform.Linux.Accessibility
         // Public methods
         // ================================================================
 
-        public string? FrontAddress(WindowHandle window)
+        public BrowserWindow Read(WindowHandle window)
         {
-            return Read(window)?.Address;
-        }
-
-        public Rectangle PageBounds(WindowHandle window)
-        {
-            BrowserParts? parts = Read(window);
+            BrowserParts? parts = Walk(window);
             if (parts == null)
-                return Rectangle.Empty;
+                return new BrowserWindow();
 
-            // Empty when minimised, as there is nothing of it to see.
-            Rectangle inside = _windows.GetWindowBounds(window, ignoreWindowBorders: true);
-            if (inside.IsEmpty || parts.Frame.Width <= 0)
-                return Rectangle.Empty;
-
-            // The page in front is the one showing. Each of a window's pages fills the same space, so
-            // where none says it is, the largest is the front one's.
-            Rectangle page = parts.VisiblePage;
-            if (AreaOf(page) == 0)
-                page = parts.Page;
-
-            if (AreaOf(page) == 0)
-                return Rectangle.Empty;
-
-            // Placed from the window's corner in the browser's own pixels, the desktop's or the
-            // screen's: the window's width in both says which.
-            double scale = (double)inside.Width / parts.Frame.Width;
-            return new Rectangle(
-                inside.X + (int)Math.Round((page.X - parts.Frame.X) * scale),
-                inside.Y + (int)Math.Round((page.Y - parts.Frame.Y) * scale),
-                (int)Math.Round(page.Width * scale),
-                (int)Math.Round(page.Height * scale));
-        }
-
-        public int TabCount(WindowHandle window)
-        {
-            BrowserParts? parts = Read(window);
-            if (parts == null)
-                return 0;
-
-            return parts.Tabs.Count;
-        }
-
-        public int FrontTab(WindowHandle window)
-        {
-            BrowserParts? parts = Read(window);
-            if (parts == null)
-                return -1;
-
-            return Answer(FrontTabAsync(parts), -1);
+            return new BrowserWindow
+            {
+                Address = parts.Address,
+                Page = PageOf(window, parts),
+                TabCount = parts.Tabs.Count,
+                FrontTab = Answer(FrontTabAsync(parts), -1),
+            };
         }
 
         public bool SelectTab(WindowHandle window, int index)
         {
-            BrowserParts? parts = Read(window);
+            BrowserParts? parts = Walk(window);
             if (parts == null || index < 0 || index >= parts.Tabs.Count)
                 return false;
 
@@ -133,18 +95,18 @@ namespace Platform.Linux.Accessibility
 
         // Null when the window is not open, its browser is not on the accessibility bus, or the
         // browser does not answer.
-        private BrowserParts? Read(WindowHandle window)
+        private BrowserParts? Walk(WindowHandle window)
         {
             LinuxWindow? found = _windows.WindowOf(window);
             if (found == null || _session == null)
                 return null;
 
-            return Answer(ReadAsync(_session, found), null);
+            return Answer(WalkAsync(_session, found), null);
         }
 
         // In the order they are drawn, so a tab's place in the strip is its place in the list: a tab
         // in a group sits deeper than one outside it, and still between its neighbours.
-        private async Task<BrowserParts?> ReadAsync(DBusConnection session, LinuxWindow window)
+        private async Task<BrowserParts?> WalkAsync(DBusConnection session, LinuxWindow window)
         {
             DBusConnection connection = await AccessibilityAsync(session);
 
@@ -258,6 +220,32 @@ namespace Platform.Linux.Accessibility
             return null;
         }
 
+        private Rectangle PageOf(WindowHandle window, BrowserParts parts)
+        {
+            // The page in front is the one showing. Each of a window's pages fills the same space, so
+            // where none says it is, the largest is the front one's.
+            Rectangle page = parts.VisiblePage;
+            if (AreaOf(page) == 0)
+                page = parts.Page;
+
+            if (AreaOf(page) == 0 || parts.Frame.Width <= 0)
+                return Rectangle.Empty;
+
+            // Empty when minimised, as there is nothing of it to see.
+            Rectangle inside = _windows.GetWindowBounds(window, ignoreWindowBorders: true);
+            if (inside.IsEmpty)
+                return Rectangle.Empty;
+
+            // Placed from the window's corner in the browser's own pixels, the desktop's or the
+            // screen's: the window's width in both says which.
+            double scale = (double)inside.Width / parts.Frame.Width;
+            return new Rectangle(
+                inside.X + (int)Math.Round((page.X - parts.Frame.X) * scale),
+                inside.Y + (int)Math.Round((page.Y - parts.Frame.Y) * scale),
+                (int)Math.Round(page.Width * scale),
+                (int)Math.Round(page.Height * scale));
+        }
+
         private static async Task<int> FrontTabAsync(BrowserParts parts)
         {
             for (int i = 0; i < parts.Tabs.Count; i++)
@@ -350,7 +338,7 @@ namespace Platform.Linux.Accessibility
         // Private types
         // ================================================================
 
-        // What a read found of the window, and the bus it was read over.
+        // What a walk found of the window, and the bus it was read over.
         private sealed record BrowserParts(DBusConnection Connection)
         {
             public string? Address { get; set; }

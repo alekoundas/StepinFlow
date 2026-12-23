@@ -221,7 +221,7 @@ namespace Business.Tests.Engine.Workers
             _windows.Actions.ShouldBe(["focus"]);
             _keyboard.Actions.ShouldBe(["press LeftCtrl+W"]);
             (result.Outcome, result.Message).ShouldBe((StepOutcomeEnum.SUCCESS, "Cart - tab closed"));
-            _tabs.FrontAddress(new WindowHandle(1)).ShouldBe("news.example.com");
+            _tabs.Read(new WindowHandle(1)).Address.ShouldBe("news.example.com");
         }
 
         // Ctrl+W would close whatever is in front instead.
@@ -279,7 +279,7 @@ namespace Business.Tests.Engine.Workers
                 x => x.ProcessName.ShouldBe("chrome"),
                 x => x.TitlePattern.ShouldBe(""));
             _tabs.Selected.ShouldBe(["1:1", "1:0", "2:1"]);
-            _tabs.FrontAddress(new WindowHandle(1)).ShouldBe("news.example.com");
+            _tabs.Read(new WindowHandle(1)).Address.ShouldBe("news.example.com");
             _windows.Actions.ShouldBe(["focus"]);
         }
 

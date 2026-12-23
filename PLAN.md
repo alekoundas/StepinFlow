@@ -140,11 +140,12 @@ the Application field, launching an area, and browser tabs.
       with a tab in front, a tab behind in a second window, a tab in a group, and none open. What
       may need adjusting: the address bar taken as the first text field outside a page, a tab
       selected through its selection pattern, the page measured as the largest visible document,
-      150 ms for the address bar to catch up, and Chrome building its accessibility tree only once
-      asked, so the first read can find no page. Tried 2026-11-09 with a tab in front: Chrome reads
+      and 150 ms for the address bar to catch up. Tried 2026-11-09 with a tab in front: Chrome reads
       as written; Firefox's address bar is a combo box, and it marks every page offscreen while
-      another window is in front, both now handled. Edge, a tab behind, a group and none open are
-      left.
+      another window is in front, both now handled. Tried 2026-12-24 with hidden windows of Chrome
+      and Edge, four tabs each: both read as written, a tab behind came to the front, and the first
+      read found no page and the second did, now handled. A tab behind in Firefox or in a second
+      window, a group and none open are left.
 - [ ] **A tab area on macOS.** macOS has AppleScript for Chrome and Safari - every tab's address,
       and setting the active one. Linux's reads AT-SPI since 2026-12-19: phase 16.1, below.
 - [ ] Epic's launcher has a link of its own, the way Steam's is found.
