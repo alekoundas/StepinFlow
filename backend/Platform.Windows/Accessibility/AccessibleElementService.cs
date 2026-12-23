@@ -2,7 +2,8 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using Core.Models.Business;
 using Core.Ports;
-using static Platform.Windows.Accessibility.UiAutomation;
+using Platform.Windows.Native;
+using static Platform.Windows.Native.NativeUiAutomation;
 
 namespace Platform.Windows.Accessibility
 {
@@ -15,25 +16,10 @@ namespace Platform.Windows.Accessibility
     /// Asking turns on an application's accessibility tree if nothing had, which a browser builds for
     /// the whole page: the first press of a recording can cost it a moment.
     ///
-    /// One automation object, free-threaded, asked from the thread pool: <see cref="UiAutomation"/>.
+    /// One automation object, free-threaded, asked from the thread pool: <see cref="NativeUiAutomation"/>.
     /// </summary>
     public sealed class AccessibleElementService : IAccessibleElementService
     {
-        // ================================================================
-        // Ids
-        // ================================================================
-        private const int UIA_CONTROL_TYPE_PROPERTY_ID = 30003;
-        private const int UIA_NAME_PROPERTY_ID = 30005;
-        private const int UIA_IS_ENABLED_PROPERTY_ID = 30010;
-        private const int UIA_IS_PASSWORD_PROPERTY_ID = 30019;
-        private const int UIA_IS_SELECTION_ITEM_PATTERN_AVAILABLE_PROPERTY_ID = 30036;
-        private const int UIA_IS_TOGGLE_PATTERN_AVAILABLE_PROPERTY_ID = 30041;
-        private const int UIA_SELECTION_ITEM_IS_SELECTED_PROPERTY_ID = 30079;
-        private const int UIA_TOGGLE_STATE_PROPERTY_ID = 30086;
-        private const int UIA_IS_DIALOG_PROPERTY_ID = 30174;
-
-        private const int TOGGLE_STATE_ON = 1;
-
         // Deep enough for a button in a card in a list in a page in a browser.
         private const int MAXIMUM_DEPTH = 24;
         private const int MAXIMUM_INSIDE = 4;
@@ -64,7 +50,7 @@ namespace Platform.Windows.Accessibility
 
             try
             {
-                IUIAutomationElement element = automation.ElementFromPoint(new NativePoint { X = point.X, Y = point.Y });
+                IUIAutomationElement element = automation.ElementFromPoint(point);
 
                 return new AccessibleElement
                 {

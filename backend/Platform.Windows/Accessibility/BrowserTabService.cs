@@ -2,7 +2,8 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using Core.Models.Business;
 using Core.Ports;
-using static Platform.Windows.Accessibility.UiAutomation;
+using Platform.Windows.Native;
+using static Platform.Windows.Native.NativeUiAutomation;
 
 namespace Platform.Windows.Accessibility
 {
@@ -16,26 +17,10 @@ namespace Platform.Windows.Accessibility
     /// Asking turns on the browser's accessibility tree if nothing had, so a first read can find
     /// less than the next. Each read walks the browser's own controls again, a few hundred at most.
     /// </summary>
-    public sealed partial class BrowserTabService : IBrowserTabService
+    public sealed class BrowserTabService : IBrowserTabService
     {
-        private const int UIA_CONTROL_TYPE_PROPERTY_ID = 30003;
-        private const int UIA_VALUE_VALUE_PROPERTY_ID = 30045;
-        private const int UIA_SELECTION_ITEM_IS_SELECTED_PROPERTY_ID = 30079;
-
-        private const int UIA_SELECTION_ITEM_PATTERN_ID = 10010;
-        private const int UIA_LEGACY_IACCESSIBLE_PATTERN_ID = 10018;
-
-        private const int UIA_COMBO_BOX_CONTROL_TYPE_ID = 50003;
-        private const int UIA_EDIT_CONTROL_TYPE_ID = 50004;
-        private const int UIA_TAB_ITEM_CONTROL_TYPE_ID = 50019;
-        private const int UIA_DOCUMENT_CONTROL_TYPE_ID = 50030;
-
         // Past this it is not a browser's own controls.
         private const int MAXIMUM_ELEMENTS = 3000;
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool IsIconic(IntPtr hWnd);
 
 
         // ================================================================
@@ -50,7 +35,7 @@ namespace Platform.Windows.Accessibility
 
             // A minimised window's pages keep where they were, far off screen.
             Rectangle page = parts.VisiblePage;
-            if (AreaOf(page) == 0 && !IsIconic(window.Value))
+            if (AreaOf(page) == 0 && !NativeWindow.IsIconic(window.Value))
                 page = parts.Page;
 
             return new BrowserWindow

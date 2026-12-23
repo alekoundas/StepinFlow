@@ -1,9 +1,9 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Text;
 
 using Core.Models.Business;
 using Core.Ports;
+using Platform.Windows.Native;
 
 namespace Platform.Windows.Shell
 {
@@ -11,13 +11,10 @@ namespace Platform.Windows.Shell
     /// PowerShell 5.1, which every Windows has. It and every program it starts write in the
     /// console's code page, the system's OEM one, so that is what the output is read in.
     /// </summary>
-    public sealed partial class ShellService : IShellService
+    public sealed class ShellService : IShellService
     {
         // -Command exits 0 or 1 whatever its last program returned, where cmd kept the program's code.
         private const string KEEP_EXIT_CODE = "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } exit 1 }";
-
-        [LibraryImport("kernel32.dll")]
-        private static partial uint GetOEMCP();
 
 
         public async Task<ShellOutput> ExecuteAsync(string command, string workingDirectory, CancellationToken ct)
@@ -74,7 +71,7 @@ namespace Platform.Windows.Shell
         // English Windows writes 437, not 737. .NET carries only UTF and Latin-1 without the provider.
         private static Encoding ConsoleEncoding()
         {
-            int codePage = (int)GetOEMCP();
+            int codePage = (int)NativeCodePage.GetOEMCP();
 
             Encoding? encoding = CodePagesEncodingProvider.Instance.GetEncoding(codePage);
             if (encoding != null)

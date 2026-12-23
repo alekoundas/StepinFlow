@@ -186,6 +186,15 @@ the first of it, in a `Common/` folder of this project until 2026-10-25; what st
 `System.Drawing.Common` is named Common and is **not** — GDI+ has been Windows-only since .NET 6,
 so it sits with the rest of the Win32 code.
 
+**`Native/` holds the raw system calls, and no other folder has one**, so the services beside it
+read as plain C#. A class there is named by what it is about - `NativeWindow`, `NativeCursor`,
+`NativePower` - keeps Win32's structs, flags and buffers to itself and answers in .NET's own types:
+`NativeWindow.GetBounds` gives a `Rectangle`. A call that takes and gives plain values already gets
+no wrapper and is called by its own name, as `NativeWindow.IsIconic` is. UI Automation's interfaces
+are declared there too, in `NativeUiAutomation`, and the services walk its elements themselves.
+.NET's own source does the same with its `Interop` folders. `Platform.Linux` keeps to the rule as
+well, and an architecture test holds both to it (§15).
+
 **A screenshot is GDI's copy of the screen as it shows**, for a search, a recording, the overlay and
 an area's preview alike, so a template is cut from what a search will see. A window comes with
 whatever covers it, which is also what a click there would land on. Windows.Graphics.Capture, which
@@ -341,7 +350,7 @@ with Windows, and before the split it could not be tested without Chrome actuall
 ```
 Core/Ports/IWindowService                 ListWindows, GetWindowBounds, Focus, Move, Resize, Close
 Core/Helpers/WindowNameMatchHelper        Matches(SystemWindow, WindowQuery) — pure
-Platform.Windows/Windowing/WindowService  the P/Invoke, and only that
+Platform.Windows/Windowing/WindowService  what the port asks, through Native/NativeWindow
 ```
 
 The port has one way to look windows up: `ListWindows` gives every open one with a title, front
@@ -3851,7 +3860,7 @@ These are not constants; they are queried, and a `Constants.cs` full of
 well-known precedent in Roslyn's `SyntaxFacts`.
 
 **Things that genuinely are constants** live in the class that uses them — `WM_CLOSE` in
-`WindowService`, the DPI awareness handles in `NativeScreenMetrics`, the line finder's thresholds in
+`NativeWindow`, the DPI awareness handles in `NativeScreenMetrics`, the line finder's thresholds in
 the internal `TextLineFinder`. There is no `Constants/` folder, for the same reason there is no
 `Helpers/` folder in `Business`.
 
@@ -3979,7 +3988,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2486 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2487 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
 tell what starts one, 170 start a D-Bus bus of their own, 42 need libxkbcommon, seven of those the
@@ -3993,7 +4002,7 @@ listener's, about a press with no known place, which only Linux has.
 | `Core.Tests` | 295 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures |
 | `Business.Tests` | 1388 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
-| `Architecture.Tests` | 15 | the layering in §2 as failing tests |
+| `Architecture.Tests` | 16 | the layering in §2 as failing tests |
 | `Transport.Tests` | 114 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; the windows an area's Test finds, with their sizes, the first brought to the front when asked; a screenshot of each monitor for the overlay, and a template cut from them; a capture of the keys and the mouse, and why not while a permission is off; an area's preview, or why it has none; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 32 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; a process started again by its program; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
 | `Platform.Linux.Tests` | 407 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, and a browser from before showing nothing until it is started again, with the switch left as it was; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
@@ -4104,10 +4113,11 @@ Seven layer rules, one per project but `App`, each naming what it may not depend
 or LibGit2Sharp outside `Platform.Shared`, SharpHook only there and in `Platform.Windows`, and
 AutoMapper only in `Transport` and `App`; `Core` using nothing but the framework; of the flow
 script, only its service and the types it shares used outside it, and no database touched by its
-scanner or its printer; and in `Business` and `Transport`, the ports of the mouse, the keyboard and
-the listener used by `Business/Input`'s services alone. A reference to `Platform.Windows` from a
-plain `net10.0` project does not build at all, but `Platform.Shared` and `Platform.Linux` are plain
-`net10.0` too: `Business` reaching for either would build, and these rules are what stop it.
+scanner or its printer; in `Business` and `Transport`, the ports of the mouse, the keyboard and the
+listener used by `Business/Input`'s services alone; and native calls declared nowhere but in the
+`Native/` folders of `Platform.Windows` and `Platform.Linux`. A reference to `Platform.Windows`
+from a plain `net10.0` project does not build at all, but `Platform.Shared` and `Platform.Linux` are
+plain `net10.0` too: `Business` reaching for either would build, and these rules are what stop it.
 
 ### Coverage, and why it is not one number
 
@@ -4138,7 +4148,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 2486 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 2487 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute on GNOME and KDE Plasma.
 Recording is not finished there and comes next (`PLAN.md` phase 16.2).

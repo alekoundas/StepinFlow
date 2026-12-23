@@ -26,21 +26,12 @@ namespace Platform.Windows.Native
         //==================================================
         // P/Invoke Get all Monitors and get Monitor info
         //==================================================
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RECT
-        {
-            public int Left;
-            public int Top;
-            public int Right;
-            public int Bottom;
-        }
-
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct MONITORINFOEX
         {
             public uint cbSize;
-            public RECT rcMonitor;
-            public RECT rcWork;
+            public NativeRect rcMonitor;
+            public NativeRect rcWork;
             public uint dwFlags;
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
             public string szDevice;
@@ -51,7 +42,7 @@ namespace Platform.Windows.Native
 
         [DllImport("user32.dll")]
         private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprcClip, MonitorEnumProc lpfnEnum, IntPtr dwData);
-        private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData);
+        private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref NativeRect lprcMonitor, IntPtr dwData);
 
 
         //==================================================
@@ -151,7 +142,7 @@ namespace Platform.Windows.Native
         {
             Dictionary<string, (Rectangle Bounds, int Dpi)> map = new Dictionary<string, (Rectangle, int)>(StringComparer.OrdinalIgnoreCase);
 
-            MonitorEnumProc callback = (IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData) =>
+            MonitorEnumProc callback = (IntPtr hMonitor, IntPtr hdcMonitor, ref NativeRect lprcMonitor, IntPtr dwData) =>
             {
                 MONITORINFOEX monitorInfo = new MONITORINFOEX();
                 monitorInfo.cbSize = (uint)Marshal.SizeOf<MONITORINFOEX>();

@@ -1,8 +1,8 @@
 using Core.Ports;
+using Platform.Windows.Native;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.InteropServices;
 
 namespace Platform.Windows.SystemActions
 {
@@ -10,20 +10,9 @@ namespace Platform.Windows.SystemActions
     /// Locks and sleeps through an API call, and shuts down through shutdown.exe, which turns on the
     /// privilege a shutdown takes and shows Windows' own notice of it.
     /// </summary>
-    public sealed partial class SystemActionService : ISystemActionService
+    public sealed class SystemActionService : ISystemActionService
     {
         private const int ERROR_NO_SHUTDOWN_IN_PROGRESS = 1116;
-
-        [LibraryImport("user32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool LockWorkStation();
-
-        [LibraryImport("powrprof.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool SetSuspendState(
-            [MarshalAs(UnmanagedType.Bool)] bool hibernate,
-            [MarshalAs(UnmanagedType.Bool)] bool forceCritical,
-            [MarshalAs(UnmanagedType.Bool)] bool disableWakeEvent);
 
 
         // ================================================================
@@ -32,7 +21,7 @@ namespace Platform.Windows.SystemActions
 
         public Task<string?> LockAsync(CancellationToken ct)
         {
-            if (LockWorkStation())
+            if (NativePower.LockWorkStation())
                 return Task.FromResult<string?>(null);
 
             return Task.FromResult<string?>(new Win32Exception().Message);
@@ -41,7 +30,7 @@ namespace Platform.Windows.SystemActions
         // The call itself returns once the PC is awake again.
         public Task<string?> SleepAsync(CancellationToken ct)
         {
-            if (SetSuspendState(false, true, false))
+            if (NativePower.SetSuspendState(hibernate: false, forceCritical: true, disableWakeEvent: false))
                 return Task.FromResult<string?>(null);
 
             return Task.FromResult<string?>(new Win32Exception().Message);

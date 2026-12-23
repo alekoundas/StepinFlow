@@ -843,8 +843,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **Windows' native calls all in `Native/`.** Twenty imports and UI Automation's declarations
-      sit in the services, and `RECT` and `POINT` are declared twice.
 - [ ] **Shared helpers for D-Bus.** Several Linux classes read an answer's values with the same
       private methods, and three wait for one by hand.
 - [ ] **Two long Linux files split, and no "Linux" in class names.** `RemoteDesktopSession`'s queue

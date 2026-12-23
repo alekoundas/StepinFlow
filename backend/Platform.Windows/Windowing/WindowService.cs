@@ -1,172 +1,40 @@
 using Core.Models.Business;
 using Core.Ports;
+using Platform.Windows.Native;
 using System.Diagnostics;
 using System.Drawing;
-using System.Runtime.InteropServices;
 
 namespace Platform.Windows.Windowing
 {
-    public sealed partial class WindowService : IWindowService
+    public sealed class WindowService : IWindowService
     {
-
-        //==================================================
-        // P/Invoke Ask a window to close
-        //==================================================
-        [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-        private const uint WM_CLOSE = 0x0010;
-
-
-        //==================================================
-        // P/Invoke See if window is visible
-        //==================================================
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool IsWindowVisible(IntPtr hWnd);
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool IsWindow(IntPtr hWnd);
-
-
-        //==================================================
-        // P/Invoke Get all app windows
-        //==================================================
-        [DllImport("user32.dll")]
-        private static extern bool EnumWindows(EnumWindowsProc enumProc, IntPtr lParam);
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-
-        //==================================================
-        // P/Invoke Get the window the user is actually in
-        //==================================================
-        [LibraryImport("user32.dll")]
-        private static partial IntPtr GetForegroundWindow();
-
-        private const int SW_RESTORE = 9;
-        private const uint SWP_NOSIZE = 0x0001;
-        private const uint SWP_NOMOVE = 0x0002;
-        private const uint SWP_NOZORDER = 0x0004;
-        private const uint SWP_NOACTIVATE = 0x0010;
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool SetForegroundWindow(IntPtr hWnd);
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool IsIconic(IntPtr hWnd);
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
-
-
-        //==================================================
-        // P/Invoke The window under a point
-        //==================================================
-        [LibraryImport("user32.dll")]
-        private static partial IntPtr WindowFromPoint(POINT point);
-
-        [LibraryImport("user32.dll")]
-        private static partial IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
-        private const uint GA_ROOT = 2;
-
-
-        //==================================================
-        // P/Invoke Get window name (max 512 chars)
-        //==================================================
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern int GetWindowText(IntPtr hWnd, [Out] char[] lpString, int nMaxCount);
-
-        // Reuse buffer to reduce allocations. ThreadStatic because the IPC pipe runs handlers on the
-        // thread pool: a shared buffer lets two concurrent lookups read each other's titles.
-        [ThreadStatic]
-        private static char[]? _titleBuffer;
-
-        private static string GetAppWindowText(IntPtr hWnd)
-        {
-            _titleBuffer ??= new char[512];
-
-            int length = GetWindowText(hWnd, _titleBuffer, _titleBuffer.Length);
-            return new string(_titleBuffer, 0, length);
-        }
-
-
-        //==================================================
-        // P/Invoke Get window size (RECT)
-        //==================================================
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RECT
-        {
-            public int Left;
-            public int Top;
-            public int Right;
-            public int Bottom;
-        }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct POINT
-        {
-            public int X;
-            public int Y;
-        }
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool GetWindowRect(IntPtr hWnd, ref RECT lpRect);
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool GetClientRect(IntPtr hWnd, ref RECT lpRect);
-
-        [LibraryImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
-
-        [LibraryImport("user32.dll")]
-        private static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-
-
-
-
-        //==================================================
+        // ================================================================
         // Public methods
-        //==================================================
+        // ================================================================
 
         public IReadOnlyList<SystemWindow> ListWindows()
         {
             List<SystemWindow> windows = new List<SystemWindow>();
 
-            EnumWindows((hWnd, lParam) =>
+            foreach (IntPtr hWnd in NativeWindow.GetTopLevelWindows())
             {
-                if (!IsWindowVisible(hWnd))
-                    return true;
+                if (!NativeWindow.IsWindowVisible(hWnd))
+                    continue;
 
-                string title = GetAppWindowText(hWnd);
+                string title = NativeWindow.GetTitle(hWnd);
                 if (string.IsNullOrWhiteSpace(title))
-                    return true;
+                    continue;
 
-                WindowHandle window = new WindowHandle(hWnd);
-                int processId = GetProcessId(window);
+                int processId = NativeWindow.GetProcessId(hWnd);
 
                 windows.Add(new SystemWindow
                 {
-                    Handle = window,
+                    Handle = new WindowHandle(hWnd),
                     Title = title,
                     ProcessId = processId,
                     ProcessName = GetProcessName(processId),
                 });
-
-                return true;
-
-            }, IntPtr.Zero);
+            }
 
             return windows;
         }
@@ -178,29 +46,10 @@ namespace Platform.Windows.Windowing
         /// </summary>
         public Rectangle GetWindowBounds(WindowHandle handle, bool ignoreWindowBorders)
         {
-            IntPtr hWnd = handle.Value;
+            if (ignoreWindowBorders)
+                return NativeWindow.GetClientBounds(handle.Value);
 
-            if (hWnd == IntPtr.Zero)
-                return Rectangle.Empty;
-
-            if (!ignoreWindowBorders)
-            {
-                RECT windowRect = new RECT();
-                if (!GetWindowRect(hWnd, ref windowRect))
-                    return Rectangle.Empty;
-
-                return Rectangle.FromLTRB(windowRect.Left, windowRect.Top, windowRect.Right, windowRect.Bottom);
-            }
-
-            RECT clientRect = new RECT();
-            if (!GetClientRect(hWnd, ref clientRect))
-                return Rectangle.Empty;
-
-            POINT origin = new POINT { X = clientRect.Left, Y = clientRect.Top };
-            if (!ClientToScreen(hWnd, ref origin))
-                return Rectangle.Empty;
-
-            return new Rectangle(origin.X, origin.Y, clientRect.Right - clientRect.Left, clientRect.Bottom - clientRect.Top);
+            return NativeWindow.GetBounds(handle.Value);
         }
 
         public bool FocusWindow(WindowHandle handle)
@@ -210,13 +59,13 @@ namespace Platform.Windows.Windowing
             if (hWnd == IntPtr.Zero)
                 return false;
 
-            if (IsIconic(hWnd))
-                ShowWindow(hWnd, SW_RESTORE);
+            if (NativeWindow.IsIconic(hWnd))
+                NativeWindow.Restore(hWnd);
 
-            if (!SetForegroundWindow(hWnd))
+            if (!NativeWindow.SetForegroundWindow(hWnd))
                 return false;
 
-            return GetForegroundWindow() == hWnd;
+            return NativeWindow.GetForegroundWindow() == hWnd;
         }
 
         public bool ResizeWindow(WindowHandle handle, int width, int height, bool ignoreWindowBorders)
@@ -226,14 +75,14 @@ namespace Platform.Windows.Windowing
             if (hWnd == IntPtr.Zero)
                 return false;
 
-            if (IsIconic(hWnd))
-                ShowWindow(hWnd, SW_RESTORE);
+            if (NativeWindow.IsIconic(hWnd))
+                NativeWindow.Restore(hWnd);
 
             if (!ignoreWindowBorders)
-                return SetWindowSize(hWnd, width, height);
+                return NativeWindow.Resize(hWnd, width, height);
 
             Size frame = FrameOf(hWnd);
-            if (!SetWindowSize(hWnd, width + frame.Width, height + frame.Height))
+            if (!NativeWindow.Resize(hWnd, width + frame.Width, height + frame.Height))
                 return false;
 
             // A menu that wraps onto another line, or a move onto a monitor with another scaling,
@@ -242,7 +91,7 @@ namespace Platform.Windows.Windowing
             if (after == frame)
                 return true;
 
-            return SetWindowSize(hWnd, width + after.Width, height + after.Height);
+            return NativeWindow.Resize(hWnd, width + after.Width, height + after.Height);
         }
 
         public bool MoveWindow(WindowHandle handle, int x, int y)
@@ -252,10 +101,10 @@ namespace Platform.Windows.Windowing
             if (hWnd == IntPtr.Zero)
                 return false;
 
-            if (IsIconic(hWnd))
-                ShowWindow(hWnd, SW_RESTORE);
+            if (NativeWindow.IsIconic(hWnd))
+                NativeWindow.Restore(hWnd);
 
-            return SetWindowPos(hWnd, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            return NativeWindow.Move(hWnd, x, y);
         }
 
         /// <summary>
@@ -269,38 +118,29 @@ namespace Platform.Windows.Windowing
             if (hWnd == IntPtr.Zero)
                 return false;
 
-            return PostMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            return NativeWindow.PostClose(hWnd);
         }
 
         public bool IsWindowOpen(WindowHandle handle)
         {
             IntPtr hWnd = handle.Value;
 
-            return hWnd != IntPtr.Zero && IsWindow(hWnd) && IsWindowVisible(hWnd);
+            return hWnd != IntPtr.Zero && NativeWindow.IsWindow(hWnd) && NativeWindow.IsWindowVisible(hWnd);
         }
 
-        // A point lands on the deepest control under it. The window a person sees is its root.
         public TopLevelWindow GetWindowAt(Point point)
         {
-            IntPtr hWnd = WindowFromPoint(new POINT { X = point.X, Y = point.Y });
-            if (hWnd == IntPtr.Zero)
-                return TopLevelWindow.None;
-
-            return Describe(GetAncestor(hWnd, GA_ROOT));
+            return Describe(NativeWindow.GetWindowAt(point));
         }
 
         public TopLevelWindow GetWindowInFront()
         {
-            return Describe(GetForegroundWindow());
+            return Describe(NativeWindow.GetForegroundWindow());
         }
 
         public int GetProcessId(WindowHandle handle)
         {
-            if (handle.Value == IntPtr.Zero)
-                return 0;
-
-            _ = GetWindowThreadProcessId(handle.Value, out uint processId);
-            return (int)processId;
+            return NativeWindow.GetProcessId(handle.Value);
         }
 
 
@@ -308,22 +148,10 @@ namespace Platform.Windows.Windowing
         // Private methods
         // ================================================================
 
-        private static bool SetWindowSize(IntPtr hWnd, int width, int height)
-        {
-            return SetWindowPos(hWnd, IntPtr.Zero, 0, 0, width, height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-        }
-
         // The title bar and borders: how much bigger the whole window is than its inside.
         private static Size FrameOf(IntPtr hWnd)
         {
-            RECT windowRect = new RECT();
-            RECT clientRect = new RECT();
-            if (!GetWindowRect(hWnd, ref windowRect) || !GetClientRect(hWnd, ref clientRect))
-                return Size.Empty;
-
-            return new Size(
-                (windowRect.Right - windowRect.Left) - (clientRect.Right - clientRect.Left),
-                (windowRect.Bottom - windowRect.Top) - (clientRect.Bottom - clientRect.Top));
+            return NativeWindow.GetBounds(hWnd).Size - NativeWindow.GetClientBounds(hWnd).Size;
         }
 
         private static TopLevelWindow Describe(IntPtr hWnd)
@@ -331,8 +159,7 @@ namespace Platform.Windows.Windowing
             if (hWnd == IntPtr.Zero)
                 return TopLevelWindow.None;
 
-            _ = GetWindowThreadProcessId(hWnd, out uint processId);
-            return new TopLevelWindow(new WindowHandle(hWnd), (int)processId, GetAppWindowText(hWnd));
+            return new TopLevelWindow(new WindowHandle(hWnd), NativeWindow.GetProcessId(hWnd), NativeWindow.GetTitle(hWnd));
         }
 
         private static string GetProcessName(int processId)

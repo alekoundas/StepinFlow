@@ -22,14 +22,7 @@ namespace Platform.Windows.Native
 
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool GetCursorPos(out POINT lpPoint);
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct POINT
-        {
-            public int X;
-            public int Y;
-        }
+        private static partial bool GetCursorPos(out NativePoint lpPoint);
 
 
         //==================================================
@@ -69,19 +62,19 @@ namespace Platform.Windows.Native
         //==================================================
 
         /// <summary>
-        /// Moves the cursor to an absolute point on the virtual desktop, in physical pixels.
-        /// Returns false when the virtual screen metrics cannot be read.
-        /// </summary>
-        /// <summary>
         /// Where the cursor actually is, in physical pixels. Read back after a move, because
         /// SendInput reports success and does nothing when the window in front is elevated.
         /// </summary>
         public static Point CurrentPosition()
         {
-            GetCursorPos(out POINT point);
+            GetCursorPos(out NativePoint point);
             return new Point(point.X, point.Y);
         }
 
+        /// <summary>
+        /// Moves the cursor to an absolute point on the virtual desktop, in physical pixels.
+        /// Returns false when the virtual screen metrics cannot be read.
+        /// </summary>
         public static bool MoveCursor(int x, int y)
         {
             int virtualLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);

@@ -21,6 +21,7 @@ namespace Architecture.Tests
     /// 2) Certain core libraries are used only by a specific project
     /// 3) Other features reach the flow script through FlowScriptService, and its scanner and printer touch no database
     /// 4) Everything above the platform projects uses the mouse, the keyboard and the global hook through Business/Input
+    /// 5) Native calls are declared only in the Native folders of the platform projects
     /// </summary>
     public sealed class LayerTests
     {
@@ -181,6 +182,23 @@ namespace Architecture.Tests
                 .And().AreNot(typeof(MouseService), typeof(KeyboardService), typeof(InputListenerService))
                 .Should().NotDependOnAny(typeof(IMousePlatform), typeof(IKeyboardPlatform), typeof(IInputListenerPlatform))
                 .Check(Solution);
+        }
+
+
+        // 5) Native calls
+        [Fact]
+        public void Only_the_Native_folders_declare_native_calls()
+        {
+            BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+            List<string> namespaces = new[] { Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App }
+                .SelectMany(x => x.GetTypes())
+                .Where(x => x.IsImport || x.GetMethods(declared).Any(m => m.Attributes.HasFlag(MethodAttributes.PinvokeImpl)))
+                .Select(x => x.Namespace ?? string.Empty)
+                .Distinct()
+                .ToList();
+
+            namespaces.ShouldBe(["Platform.Windows.Native", "Platform.Linux.Native"]);
         }
     }
 }
