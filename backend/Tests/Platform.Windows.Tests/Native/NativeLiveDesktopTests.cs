@@ -91,7 +91,8 @@ namespace Platform.Windows.Tests.Native
         [Fact]
         public void The_cursor_is_on_one_of_the_monitors()
         {
-            Point at = new MouseService().CursorPosition();
+            using MousePlatform mouse = new MousePlatform();
+            Point at = mouse.CursorPosition();
 
             NativeScreenMetrics.GetAllMonitors().ShouldContain(x => x.Bounds.Contains(at));
         }

@@ -1,7 +1,7 @@
 ﻿using System.Drawing;
 using Business.Engine.Memory;
 using Business.AreaPoint;
-using Core.Ports;
+using Business.Input;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Business.AreaPointResolution;
@@ -15,12 +15,12 @@ namespace Business.Engine.Workers
     /// </summary>
     public class CursorStepWorker : IStepWorker
     {
-        private readonly IInputSimulatorService _inputSimulatorService;
+        private readonly IMouseService _mouseService;
         private readonly IAreaPointResolver _areaPointResolver;
 
-        public CursorStepWorker(IInputSimulatorService inputSimulatorService, IAreaPointResolver areaPointResolver)
+        public CursorStepWorker(IMouseService mouseService, IAreaPointResolver areaPointResolver)
         {
-            _inputSimulatorService = inputSimulatorService;
+            _mouseService = mouseService;
             _areaPointResolver = areaPointResolver;
         }
 
@@ -32,10 +32,10 @@ namespace Business.Engine.Workers
                     return await MoveAsync(step, memory, ct);
 
                 case FlowStepTypeEnum.CURSOR_CLICK:
-                    return Click(step);
+                    return await ClickAsync(step);
 
                 case FlowStepTypeEnum.CURSOR_SCROLL:
-                    return Scroll(step, ct);
+                    return await ScrollAsync(step, ct);
 
                 case FlowStepTypeEnum.CURSOR_DRAG:
                     return await DragAsync(step, memory, ct);
@@ -56,49 +56,50 @@ namespace Business.Engine.Workers
             if (target == null)
                 return ExecutionStep.Failure("There is nowhere to move to.");
 
-            if (!_inputSimulatorService.MoveCursor(target.Value.X, target.Value.Y))
-                return ExecutionStep.Failure("The cursor did not move. The window in front is probably running as administrator.");
+            string? whyNot = _mouseService.MoveCursor(target.Value.X, target.Value.Y);
+            if (whyNot != null)
+                return ExecutionStep.Failure(whyNot);
 
             return ExecutionStep.Success(target.Value);
         }
 
-        private ExecutionStep Click(FlowStep step)
+        private async Task<ExecutionStep> ClickAsync(FlowStep step)
         {
-            Point at = _inputSimulatorService.CursorPosition();
+            Point at = _mouseService.CursorPosition();
             CursorButtonTypeEnum button = step.CursorButtonType ?? CursorButtonTypeEnum.LEFT_BUTTON;
 
             switch (step.CursorButtonActionType)
             {
                 case CursorButtonActionTypeEnum.DOUBLE_CLICK:
-                    _inputSimulatorService.SimulateMouseDoubleClick(at.X, at.Y, button);
+                    await _mouseService.DoubleClickAsync(button);
                     break;
 
                 // Held and released are two halves of one gesture, so each is a step of its own and
                 // whatever executes between them happens with the button down.
                 case CursorButtonActionTypeEnum.HOLD_CLICK:
-                    _inputSimulatorService.SimulateMouseDown(at.X, at.Y, button);
+                    await _mouseService.HoldButtonAsync(button);
                     break;
 
                 case CursorButtonActionTypeEnum.RELEASE_CLICK:
-                    _inputSimulatorService.SimulateMouseUp(at.X, at.Y, button);
+                    await _mouseService.ReleaseButtonAsync(button);
                     break;
 
                 default:
-                    _inputSimulatorService.SimulateMouseClick(at.X, at.Y, button);
+                    await _mouseService.ClickAsync(button);
                     break;
             }
 
             return ExecutionStep.Success(at);
         }
 
-        private ExecutionStep Scroll(FlowStep step, CancellationToken ct)
+        private async Task<ExecutionStep> ScrollAsync(FlowStep step, CancellationToken ct)
         {
-            Point at = _inputSimulatorService.CursorPosition();
+            Point at = _mouseService.CursorPosition();
 
             int notches = Math.Max(step.LoopCount, 1);
             CursorScrollDirectionTypeEnum direction = step.CursorScrollDirectionType ?? CursorScrollDirectionTypeEnum.DOWN;
 
-            _inputSimulatorService.SimulateMouseScroll(at.X, at.Y, direction, notches, ct);
+            await _mouseService.ScrollAsync(direction, notches, ct);
 
             return ExecutionStep.Success(at);
         }
@@ -113,10 +114,9 @@ namespace Business.Engine.Workers
             if (to == null)
                 return ExecutionStep.Failure("There is nowhere to drag to.");
 
-            if (!_inputSimulatorService.MoveCursor(from.Value.X, from.Value.Y))
-                return ExecutionStep.Failure("The cursor did not move. The window in front is probably running as administrator.");
-
-            _inputSimulatorService.SimulateMouseDrag(from.Value.X, from.Value.Y, to.Value.X, to.Value.Y, step.CursorButtonType ?? CursorButtonTypeEnum.LEFT_BUTTON);
+            string? whyNot = await _mouseService.DragAsync(from.Value, to.Value, step.CursorButtonType ?? CursorButtonTypeEnum.LEFT_BUTTON);
+            if (whyNot != null)
+                return ExecutionStep.Failure(whyNot);
 
             return ExecutionStep.Success(to.Value);
         }

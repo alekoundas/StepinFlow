@@ -1,4 +1,3 @@
-using System.Drawing;
 using Core.Enums;
 using Core.Ports;
 using Platform.Shared.Input;
@@ -11,7 +10,7 @@ namespace Platform.Shared.Tests.Input
     /// </summary>
     public sealed class InputRecordServiceFollowingTests : IDisposable
     {
-        private readonly CountingMouseService _mouse = new CountingMouseService();
+        private readonly FakeMousePlatform _mouse = new FakeMousePlatform();
         private readonly InputRecordService _service;
 
         public InputRecordServiceFollowingTests()
@@ -69,36 +68,6 @@ namespace Platform.Shared.Tests.Input
             public ValueTask SendAsync<T>(BroadcastTypeEnum type, T payload)
             {
                 return ValueTask.CompletedTask;
-            }
-        }
-
-        private sealed class CountingMouseService : IMouseService
-        {
-            public int Followers { get; private set; }
-
-            public Point CursorPosition()
-            {
-                return Point.Empty;
-            }
-
-            public bool MoveCursor(int x, int y)
-            {
-                return true;
-            }
-
-            public uint ScrollPerNotch(bool isHorizontal)
-            {
-                return 0;
-            }
-
-            public void StartFollowingCursor()
-            {
-                Followers++;
-            }
-
-            public void StopFollowingCursor()
-            {
-                Followers--;
             }
         }
     }

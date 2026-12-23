@@ -1,6 +1,6 @@
 ﻿using Business.Engine.Memory;
+using Business.Input;
 using Core.Catalogs;
-using Core.Ports;
 using Core.Enums;
 using Core.Enums.Business;
 using Core.Models.Business;
@@ -18,11 +18,11 @@ namespace Business.Engine.Workers
     /// </summary>
     public class KeyboardStepWorker : IStepWorker
     {
-        private readonly IInputSimulatorService _inputSimulatorService;
+        private readonly IKeyboardService _keyboardService;
 
-        public KeyboardStepWorker(IInputSimulatorService inputSimulatorService)
+        public KeyboardStepWorker(IKeyboardService keyboardService)
         {
-            _inputSimulatorService = inputSimulatorService;
+            _keyboardService = keyboardService;
         }
 
         public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
@@ -36,7 +36,7 @@ namespace Business.Engine.Workers
 
             if (step.KeyboardInputType != KeyboardInputTypeEnum.COMBINATION)
             {
-                string? whyNot = _inputSimulatorService.SimulateKeyboard(text.Text, ct);
+                string? whyNot = _keyboardService.TypeText(text.Text, ct);
                 if (whyNot != null)
                     return Task.FromResult(ExecutionStep.Failure(whyNot));
 
@@ -50,7 +50,7 @@ namespace Business.Engine.Workers
             if (!KeyCatalog.TryParse(text.Text, out List<KeyCodeEnum> modifiers, out KeyCodeEnum key))
                 return Task.FromResult(ExecutionStep.Failure($"\"{text.Text}\" is not a key combination this can press."));
 
-            _inputSimulatorService.SimulateKeyCombination(modifiers, key);
+            _keyboardService.PressCombination(modifiers, key);
 
             return Task.FromResult(ExecutionStep.Success(message: $"Pressed {text.Text}"));
         }
@@ -69,11 +69,11 @@ namespace Business.Engine.Workers
 
             if (keyAction == KeyboardKeyActionTypeEnum.HOLD)
             {
-                _inputSimulatorService.SimulateKeysDown(keys);
+                _keyboardService.HoldKeys(keys);
                 return ExecutionStep.Success(message: $"Holding {combination}");
             }
 
-            _inputSimulatorService.SimulateKeysUp(keys);
+            _keyboardService.ReleaseKeys(keys);
             return ExecutionStep.Success(message: $"Released {combination}");
         }
     }

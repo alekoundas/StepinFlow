@@ -53,7 +53,7 @@ namespace Platform.Shared.Input
         /// <summary>The gesture a press is, from the modifiers the hook saw held with it.</summary>
         public RecordingGestureEnum? Match(EventMask mask, MouseButton button)
         {
-            CursorButtonTypeEnum? pressed = ButtonOf(button);
+            CursorButtonTypeEnum? pressed = HookEventMap.Button(button);
             if (pressed == null)
                 return null;
 
@@ -63,21 +63,6 @@ namespace Platform.Shared.Input
                 .ToHashSet();
 
             return _gestures.FirstOrDefault(x => x.Matches(held, pressed.Value))?.Gesture;
-        }
-
-        public static CursorButtonTypeEnum? ButtonOf(MouseButton button)
-        {
-            switch (button)
-            {
-                case MouseButton.Button1:
-                    return CursorButtonTypeEnum.LEFT_BUTTON;
-                case MouseButton.Button2:
-                    return CursorButtonTypeEnum.RIGHT_BUTTON;
-                case MouseButton.Button3:
-                    return CursorButtonTypeEnum.MIDDLE_BUTTON;
-                default:
-                    return null;
-            }
         }
 
 

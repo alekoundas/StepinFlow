@@ -1,8 +1,8 @@
 using Business.AreaPoint;
+using Business.Input;
 using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Dtos;
-using Core.Ports;
 
 namespace Transport.Ipc.Handlers
 {
@@ -13,15 +13,13 @@ namespace Transport.Ipc.Handlers
     /// </summary>
     public class TestCursorStepHandler
     {
-        private const string CURSOR_DID_NOT_MOVE = "The cursor did not move. The window in front is probably running as administrator.";
-
         private readonly IAreaPointResolver _areaPointResolver;
-        private readonly IInputSimulatorService _inputSimulatorService;
+        private readonly IMouseService _mouseService;
 
-        public TestCursorStepHandler(IAreaPointResolver areaPointResolver, IInputSimulatorService inputSimulatorService)
+        public TestCursorStepHandler(IAreaPointResolver areaPointResolver, IMouseService mouseService)
         {
             _areaPointResolver = areaPointResolver;
-            _inputSimulatorService = inputSimulatorService;
+            _mouseService = mouseService;
         }
 
         public async Task<ResultDto<bool>> HandleAsync(FlowStepDto dto, CancellationToken ct)
@@ -50,8 +48,9 @@ namespace Transport.Ipc.Handlers
             if (!target.IsResolved)
                 return ResultDto<bool>.Failure(target.Error!);
 
-            if (!_inputSimulatorService.MoveCursor(target.Point.X, target.Point.Y))
-                return ResultDto<bool>.Failure(CURSOR_DID_NOT_MOVE);
+            string? whyNot = _mouseService.MoveCursor(target.Point.X, target.Point.Y);
+            if (whyNot != null)
+                return ResultDto<bool>.Failure(whyNot);
 
             return ResultDto<bool>.Success(true);
         }
@@ -66,11 +65,9 @@ namespace Transport.Ipc.Handlers
             if (!to.IsResolved)
                 return ResultDto<bool>.Failure(to.Error!);
 
-            if (!_inputSimulatorService.MoveCursor(from.Point.X, from.Point.Y))
-                return ResultDto<bool>.Failure(CURSOR_DID_NOT_MOVE);
-
-            CursorButtonTypeEnum button = dto.CursorButtonType ?? CursorButtonTypeEnum.LEFT_BUTTON;
-            _inputSimulatorService.SimulateMouseDrag(from.Point.X, from.Point.Y, to.Point.X, to.Point.Y, button);
+            string? whyNot = await _mouseService.DragAsync(from.Point, to.Point, dto.CursorButtonType ?? CursorButtonTypeEnum.LEFT_BUTTON);
+            if (whyNot != null)
+                return ResultDto<bool>.Failure(whyNot);
 
             return ResultDto<bool>.Success(true);
         }

@@ -13,11 +13,11 @@ namespace Business.Tests.Engine.Workers
     /// </summary>
     public sealed class KeyboardStepWorkerTests
     {
-        private readonly FakeInputSimulatorService _input = new FakeInputSimulatorService();
+        private readonly FakeKeyboardService _keyboard = new FakeKeyboardService();
 
         private async Task<ExecutionStep> Keyboard(FlowStep step, EngineMemory? memory = null)
         {
-            return await new KeyboardStepWorker(_input).ExecuteAsync(step, memory ?? WorkerMemory.For(step), Ct);
+            return await new KeyboardStepWorker(_keyboard).ExecuteAsync(step, memory ?? WorkerMemory.For(step), Ct);
         }
 
         [Fact]
@@ -30,7 +30,7 @@ namespace Business.Tests.Engine.Workers
 
             await Keyboard(type, memory);
 
-            _input.Actions.ShouldBe(["type hello alex"]);
+            _keyboard.Actions.ShouldBe(["type hello alex"]);
         }
 
         // An input and a step share one namespace, so either fills {{name}}.
@@ -42,7 +42,7 @@ namespace Business.Tests.Engine.Workers
 
             await Keyboard(type, memory);
 
-            _input.Actions.ShouldBe(["type ops@example.com"]);
+            _keyboard.Actions.ShouldBe(["type ops@example.com"]);
         }
 
         // Typing "{{password}}" into a password box and calling it a pass is the failure this prevents.
@@ -52,19 +52,19 @@ namespace Business.Tests.Engine.Workers
             ExecutionStep result = await Keyboard(new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{password}}" });
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
-            _input.Actions.ShouldBeEmpty();
+            _keyboard.Actions.ShouldBeEmpty();
         }
 
         // A Linux desktop whose active keyboard layout lacks a character of it.
         [Fact]
         public async Task Text_the_keyboard_cannot_type_fails_with_why()
         {
-            _input.CannotType = "The text could not be typed: the active keyboard layout, English (US), does not have ψ.";
+            _keyboard.CannotType = "The text could not be typed: the active keyboard layout, English (US), does not have ψ.";
 
             ExecutionStep result = await Keyboard(new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.TEXT, KeyboardInputText = "ψ" });
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
-            result.Message.ShouldBe(_input.CannotType);
+            result.Message.ShouldBe(_keyboard.CannotType);
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace Business.Tests.Engine.Workers
         {
             await Keyboard(new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Ctrl+Shift+T" });
 
-            _input.Actions.ShouldBe(["press LeftCtrl+LeftShift+T"]);
+            _keyboard.Actions.ShouldBe(["press LeftCtrl+LeftShift+T"]);
         }
 
         // Two halves of one gesture: what executes between them does so with the keys down.
@@ -83,7 +83,7 @@ namespace Business.Tests.Engine.Workers
         {
             await Keyboard(new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Ctrl+Shift", KeyboardKeyActionType = keyAction });
 
-            _input.Actions.ShouldBe([done]);
+            _keyboard.Actions.ShouldBe([done]);
         }
 
         [Fact]
@@ -92,7 +92,7 @@ namespace Business.Tests.Engine.Workers
             ExecutionStep result = await Keyboard(new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Ctrl+Nope", KeyboardKeyActionType = KeyboardKeyActionTypeEnum.HOLD });
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
-            _input.Actions.ShouldBeEmpty();
+            _keyboard.Actions.ShouldBeEmpty();
         }
 
         [Fact]
@@ -101,7 +101,7 @@ namespace Business.Tests.Engine.Workers
             ExecutionStep result = await Keyboard(new FlowStep { Id = 1, FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Ctrl+Nope" });
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
-            _input.Actions.ShouldBeEmpty();
+            _keyboard.Actions.ShouldBeEmpty();
         }
     }
 }

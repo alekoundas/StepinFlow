@@ -27,6 +27,8 @@ namespace Business.Tests.Engine
         private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
         private readonly ScriptedWorkers _workers = new ScriptedWorkers();
+        private readonly FakeMouseService _mouse = new FakeMouseService();
+        private readonly FakeKeyboardService _keyboard = new FakeKeyboardService();
         private readonly string _historyFolder = Path.Combine(Path.GetTempPath(), "stepinflow-history-" + Guid.NewGuid().ToString("N")[..8]);
 
         public void Dispose()
@@ -44,7 +46,7 @@ namespace Business.Tests.Engine
             FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
             ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
 
-            return new ExecutionEngine(_database, _workers, memory, history, _broadcast, new FakeInputSimulatorService(), TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
+            return new ExecutionEngine(_database, _workers, memory, history, _broadcast, _mouse, _keyboard, TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
         }
 
         // Steps in script order; a step with a ParentFlowStep sits under it.
@@ -311,6 +313,30 @@ namespace Business.Tests.Engine
             row.Status.ShouldBe(ExecutionStatusEnum.ERRORED);
             row.ErrorFlowStepId.ShouldBe(broken.Id);
             row.ErrorMessage.ShouldBe("The screen went away.");
+        }
+
+        // A release under the failed step is never reached, and Ctrl would stay down on the machine.
+        [Fact]
+        public async Task What_a_step_left_held_is_let_go_of_as_the_execution_ends()
+        {
+            int flowId = SeedFlow(false, Wait("Broken"));
+            _workers.Does("Broken", ct => throw new InvalidOperationException("The screen went away."));
+
+            (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.ERRORED);
+
+            _keyboard.Actions.ShouldBe(["release everything held"]);
+            _mouse.Actions.ShouldBe(["release everything held"]);
+        }
+
+        [Fact]
+        public async Task A_key_that_stays_down_does_not_keep_a_button_down()
+        {
+            int flowId = SeedFlow(false, Wait("Fine"));
+            _keyboard.CannotRelease = "Desktop control is off.";
+
+            (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.COMPLETED);
+
+            _mouse.Actions.ShouldBe(["release everything held"]);
         }
 
         [Fact]

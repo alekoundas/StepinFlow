@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Business.Engine.Memory;
 using Business.AreaPoint;
+using Business.Input;
 using Core.Helpers;
 using Core.Ports;
 using Core.Enums;
@@ -30,7 +31,7 @@ namespace Business.Engine.Workers
         private readonly IWindowService _windowService;
         private readonly BrowserTabFinder _browserTabFinder;
         private readonly IProcessService _processService;
-        private readonly IInputSimulatorService _inputSimulatorService;
+        private readonly IKeyboardService _keyboardService;
         private readonly TimeProvider _timeProvider;
 
         public WindowStepWorker(
@@ -38,14 +39,14 @@ namespace Business.Engine.Workers
             IWindowService windowService,
             BrowserTabFinder browserTabFinder,
             IProcessService processService,
-            IInputSimulatorService inputSimulatorService,
+            IKeyboardService keyboardService,
             TimeProvider timeProvider)
         {
             _areaPointResolver = areaPointResolver;
             _windowService = windowService;
             _browserTabFinder = browserTabFinder;
             _processService = processService;
-            _inputSimulatorService = inputSimulatorService;
+            _keyboardService = keyboardService;
             _timeProvider = timeProvider;
         }
 
@@ -182,7 +183,7 @@ namespace Business.Engine.Workers
                 return ExecutionStep.Failure(Detail(area, "the browser would not come to the front, so its tab was left open"));
 
             int tabs = _browserTabFinder.TabCount(window);
-            _inputSimulatorService.SimulateKeyCombination([KeyCodeEnum.LeftCtrl], KeyCodeEnum.W);
+            _keyboardService.PressCombination([KeyCodeEnum.LeftCtrl], KeyCodeEnum.W);
 
             if (await IsGoneWithinAsync(() => IsTabGone(area, window, tabs), timeout, ct))
                 return ExecutionStep.Success(message: Detail(area, "tab closed"));

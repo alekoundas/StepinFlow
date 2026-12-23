@@ -5,6 +5,9 @@ using ArchUnitNET.xUnitV3;
 
 using Business.FlowScript.Diagnostics;
 using Business.FlowScript.Models;
+using Business.Input;
+
+using Core.Ports;
 
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
@@ -17,6 +20,7 @@ namespace Architecture.Tests
     /// 1) Project references are correct between them.
     /// 2) Certain core libraries are used only by a specific project
     /// 3) Other features reach the flow script through FlowScriptService, and its scanner and printer touch no database
+    /// 4) Everything above the platform projects uses the mouse and the keyboard through MouseService and KeyboardService
     /// </summary>
     public sealed class LayerTests
     {
@@ -165,6 +169,17 @@ namespace Architecture.Tests
         {
             Types().That().ResideInNamespaceMatching(SCANNER_AND_PRINTER)
                 .Should().NotDependOnAny(Types().That().ResideInAssembly(DataAccess).Or().ResideInNamespaceMatching(DATA_SERVICES))
+                .Check(Solution);
+        }
+
+
+        // 4) The mouse and the keyboard
+        [Fact]
+        public void Only_MouseService_and_KeyboardService_use_the_system_s_own()
+        {
+            Types().That().ResideInAssembly(Business, Transport)
+                .And().AreNot(typeof(MouseService), typeof(KeyboardService))
+                .Should().NotDependOnAny(typeof(IMousePlatform), typeof(IKeyboardPlatform))
                 .Check(Solution);
         }
     }

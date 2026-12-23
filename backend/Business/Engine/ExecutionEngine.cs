@@ -2,6 +2,7 @@ using Business.Engine.FlowWalker;
 using Business.Engine.History;
 using Business.Engine.Memory;
 using Business.Engine.Workers;
+using Business.Input;
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Database;
@@ -32,7 +33,8 @@ namespace Business.Engine
         private readonly IEngineMemory _memory;
         private readonly IExecutionHistoryService _history;
         private readonly IIpcBroadcastService _broadcastService;
-        private readonly IInputSimulatorService _inputSimulatorService;
+        private readonly IMouseService _mouseService;
+        private readonly IKeyboardService _keyboardService;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<ExecutionEngine> _logger;
         private EngineFlowWalker _walker = null!;
@@ -65,7 +67,8 @@ namespace Business.Engine
             IEngineMemory memory,
             IExecutionHistoryService history,
             IIpcBroadcastService broadcastService,
-            IInputSimulatorService inputSimulatorService,
+            IMouseService mouseService,
+            IKeyboardService keyboardService,
             TimeProvider timeProvider,
             ILogger<ExecutionEngine> logger)
         {
@@ -74,7 +77,8 @@ namespace Business.Engine
             _memory = memory;
             _history = history;
             _broadcastService = broadcastService;
-            _inputSimulatorService = inputSimulatorService;
+            _mouseService = mouseService;
+            _keyboardService = keyboardService;
             _timeProvider = timeProvider;
             _logger = logger;
         }
@@ -177,11 +181,20 @@ namespace Business.Engine
                     // A step can leave a key or a mouse button down if the flow failed or was stopped between them.
                     try
                     {
-                        _inputSimulatorService.ReleaseHeld();
+                        _keyboardService.ReleaseHeld();
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Execution {ExecutionId} could not let go of what it held.", executionId);
+                        _logger.LogError(ex, "Execution {ExecutionId} could not let go of the keys it held.", executionId);
+                    }
+
+                    try
+                    {
+                        _mouseService.ReleaseHeld();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Execution {ExecutionId} could not let go of the mouse buttons it held.", executionId);
                     }
 
                     try

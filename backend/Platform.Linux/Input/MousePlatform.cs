@@ -1,3 +1,4 @@
+using Core.Enums;
 using Core.Ports;
 using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
@@ -7,10 +8,11 @@ using System.Drawing;
 namespace Platform.Linux.Input
 {
     /// <summary>
-    /// The pointer through the RemoteDesktop session.
-    /// Comes from the streams cursor metadata, moved by the session absolute move, and a notch lines from the desktop settings.
+    /// The mouse through the RemoteDesktop session: where the pointer is comes from the streams' cursor
+    /// metadata, a move is the session's absolute one, a button goes as its Linux evdev code, and a
+    /// notch's lines come from the desktop's settings.
     /// </summary>
-    public sealed class MouseService : IMouseService
+    public sealed class MousePlatform : IMousePlatform
     {
         private const string NOWHERE_KNOWN = "Where the pointer is is not known: no shared monitor shows it and no step has moved it. A Move step before this one puts it somewhere known.";
         private const uint LINES_PER_NOTCH = 3; // What GNOME and most toolkits scroll, and KDE's own default.
@@ -27,11 +29,16 @@ namespace Platform.Linux.Input
         private Point? _movedTo;
         private long _movedAt;
 
-        public MouseService(RemoteDesktopSession session, TimeProvider timeProvider)
+        public MousePlatform(RemoteDesktopSession session, TimeProvider timeProvider)
         {
             _session = session;
             _timeProvider = timeProvider;
         }
+
+
+        // ================================================================
+        // Public methods
+        // ================================================================
 
         // Where a move just put it, as the metadata lags an image or two behind; otherwise where
         // the metadata says, and where the last move put it when no stream shows it.
@@ -56,14 +63,13 @@ namespace Platform.Linux.Input
             throw new InvalidOperationException(NOWHERE_KNOWN);
         }
 
-        // False when no shared monitor holds the point.
-        public bool MoveCursor(int x, int y)
+        public string? MoveCursor(int x, int y)
         {
             Point physical = new Point(x, y);
 
             SharedMonitor? monitor = MonitorLayout.MonitorAt(_session.Streams().Monitors(), physical);
             if (monitor == null)
-                return false;
+                return $"The cursor could not go to {x}, {y}: no shared monitor has that point.";
 
             PointF onStream = MonitorLayout.ToStreamLogical(monitor, physical);
             if (_isMoveInPixels)
@@ -77,7 +83,29 @@ namespace Platform.Linux.Input
                 _movedAt = _timeProvider.GetTimestamp();
             }
 
-            return true;
+            return null;
+        }
+
+        public void ButtonDown(CursorButtonTypeEnum button)
+        {
+            _session.PressButton(LinuxInputMap.Button(button), true);
+        }
+
+        public void ButtonUp(CursorButtonTypeEnum button)
+        {
+            _session.PressButton(LinuxInputMap.Button(button), false);
+        }
+
+        // One discrete step; the session's sign is positive down or right.
+        public void ScrollNotch(CursorScrollDirectionTypeEnum direction)
+        {
+            bool isHorizontal = direction == CursorScrollDirectionTypeEnum.LEFT || direction == CursorScrollDirectionTypeEnum.RIGHT;
+
+            int step = 1;
+            if (direction == CursorScrollDirectionTypeEnum.UP || direction == CursorScrollDirectionTypeEnum.LEFT)
+                step = -1;
+
+            _session.Scroll(isHorizontal, step);
         }
 
         // Both ways alike: KDE has the one setting, and GNOME none.

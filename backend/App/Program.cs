@@ -18,6 +18,7 @@ using Business.Shell;
 using Business.Engine;
 using Business.Searching;
 using Business.AreaPoint;
+using Business.Input;
 using Business.Flows.DataService;
 using Business.Flows.DataService.DataHandlers;
 using Business.FlowScript;
@@ -102,6 +103,8 @@ namespace App
 
             // Services
             builder.Services.AddSingleton<BrowserTabFinder>();
+            builder.Services.AddSingleton<IMouseService, MouseService>();
+            builder.Services.AddSingleton<IKeyboardService, KeyboardService>();
             builder.Services.AddSingleton<IAreaPointResolver, AreaPointResolver>();
             builder.Services.AddSingleton<IImageSearcher, ImageSearcher>();
             builder.Services.AddSingleton<IShellCommandExecutor, ShellCommandExecutor>();

@@ -15,7 +15,7 @@ namespace Transport.Tests.FlowSteps
     public sealed class TestCursorStepHandlerTests
     {
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
-        private readonly FakeInputSimulatorService _input = new FakeInputSimulatorService();
+        private readonly FakeMouseService _mouse = new FakeMouseService();
 
         private static CancellationToken Ct
         {
@@ -24,7 +24,7 @@ namespace Transport.Tests.FlowSteps
 
         private Task<ResultDto<bool>> TestAsync(FlowStepDto dto)
         {
-            return new TestCursorStepHandler(_resolver, _input).HandleAsync(dto, Ct);
+            return new TestCursorStepHandler(_resolver, _mouse).HandleAsync(dto, Ct);
         }
 
         [Fact]
@@ -36,7 +36,21 @@ namespace Transport.Tests.FlowSteps
             ResultDto<bool> result = await TestAsync(new FlowStepDto { FlowStepType = FlowStepTypeEnum.CURSOR_DRAG, FlowPointId = 5, FlowPointEndId = 6 });
 
             result.IsSuccess.ShouldBeTrue();
-            _input.Actions.ShouldBe(["move 1,2", "drag 1,2 to 3,4 LEFT_BUTTON"]);
+            _mouse.Actions.ShouldBe(["drag 1,2 to 3,4 LEFT_BUTTON"]);
+        }
+
+        [Theory]
+        [InlineData(FlowStepTypeEnum.CURSOR_RELOCATE)]
+        [InlineData(FlowStepTypeEnum.CURSOR_DRAG)]
+        public async Task A_test_whose_cursor_does_not_get_there_is_told_why(FlowStepTypeEnum type)
+        {
+            _resolver.Points[5] = PointResolution.Ok(new Point(1, 2));
+            _resolver.Points[6] = PointResolution.Ok(new Point(3, 4));
+            _mouse.CannotMove = "The cursor did not move.";
+
+            ResultDto<bool> result = await TestAsync(new FlowStepDto { FlowStepType = type, FlowPointId = 5, FlowPointEndId = 6 });
+
+            result.ErrorMessage.ShouldBe(_mouse.CannotMove);
         }
 
         // A step result exists only while the flow executes.
@@ -48,7 +62,7 @@ namespace Transport.Tests.FlowSteps
             ResultDto<bool> result = await TestAsync(new FlowStepDto { FlowStepType = FlowStepTypeEnum.CURSOR_DRAG, FlowPointId = 5, FlowStepReferenceEndId = 9 });
 
             result.IsSuccess.ShouldBeFalse();
-            _input.Actions.ShouldBeEmpty();
+            _mouse.Actions.ShouldBeEmpty();
         }
 
         [Fact]
@@ -59,7 +73,7 @@ namespace Transport.Tests.FlowSteps
             ResultDto<bool> result = await TestAsync(new FlowStepDto { FlowStepType = FlowStepTypeEnum.CURSOR_DRAG, FlowPointId = 5, FlowPointEndId = 6 });
 
             result.ErrorMessage.ShouldBe("The point no longer exists.");
-            _input.Actions.ShouldBeEmpty();
+            _mouse.Actions.ShouldBeEmpty();
         }
     }
 }

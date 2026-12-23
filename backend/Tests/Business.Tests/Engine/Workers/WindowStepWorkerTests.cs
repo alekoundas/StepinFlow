@@ -22,7 +22,7 @@ namespace Business.Tests.Engine.Workers
         private readonly FakeWindowService _windows = new FakeWindowService { Window = new WindowHandle(42) };
         private readonly FakeBrowserTabService _tabs = new FakeBrowserTabService();
         private readonly FakeProcessService _processes = new FakeProcessService();
-        private readonly FakeInputSimulatorService _input = new FakeInputSimulatorService();
+        private readonly FakeKeyboardService _keyboard = new FakeKeyboardService();
 
         private static readonly FlowArea Browser = new FlowArea
         {
@@ -37,7 +37,7 @@ namespace Business.Tests.Engine.Workers
         private async Task<ExecutionStep> Window(FlowStep step)
         {
             BrowserTabFinder tabs = new BrowserTabFinder(_windows, _tabs, TimeProvider.System);
-            WindowStepWorker worker = new WindowStepWorker(_resolver, _windows, tabs, _processes, _input, TimeProvider.System);
+            WindowStepWorker worker = new WindowStepWorker(_resolver, _windows, tabs, _processes, _keyboard, TimeProvider.System);
             return await worker.ExecuteAsync(step, WorkerMemory.For(step), Ct);
         }
 
@@ -214,12 +214,12 @@ namespace Business.Tests.Engine.Workers
         {
             _windows.Windows.Add(new WindowHandle(1));
             _tabs.With(new WindowHandle(1), 1, "news.example.com", "shop.example.com/cart");
-            _input.OnCombination = () => _tabs.CloseFront(new WindowHandle(1));
+            _keyboard.OnCombination = () => _tabs.CloseFront(new WindowHandle(1));
 
             ExecutionStep result = await Window(Close(Cart));
 
             _windows.Actions.ShouldBe(["focus"]);
-            _input.Actions.ShouldBe(["press LeftCtrl+W"]);
+            _keyboard.Actions.ShouldBe(["press LeftCtrl+W"]);
             (result.Outcome, result.Message).ShouldBe((StepOutcomeEnum.SUCCESS, "Cart - tab closed"));
             _tabs.FrontAddress(new WindowHandle(1)).ShouldBe("news.example.com");
         }
@@ -234,7 +234,7 @@ namespace Business.Tests.Engine.Workers
 
             ExecutionStep result = await Window(Close(Cart));
 
-            _input.Actions.ShouldBeEmpty();
+            _keyboard.Actions.ShouldBeEmpty();
             (result.Outcome, result.Message).ShouldBe((StepOutcomeEnum.FAILURE, "Cart - the browser would not come to the front, so its tab was left open"));
         }
 

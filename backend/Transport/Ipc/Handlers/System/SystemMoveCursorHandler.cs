@@ -1,23 +1,22 @@
-using Core.Ports;
+using Business.Input;
 using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
     public class SystemMoveCursorHandler
     {
-        private readonly IInputSimulatorService _inputSimulatorService;
+        private readonly IMouseService _mouseService;
 
-        public SystemMoveCursorHandler(IInputSimulatorService inputSimulatorService)
+        public SystemMoveCursorHandler(IMouseService mouseService)
         {
-            _inputSimulatorService = inputSimulatorService;
+            _mouseService = mouseService;
         }
 
         public async Task<ResultDto<bool>> HandleAsync(ScreenPointDto dto, CancellationToken ct)
         {
-            bool moved = _inputSimulatorService.MoveCursor(dto.X, dto.Y);
-
-            if (!moved)
-                return ResultDto<bool>.Failure("Could not move the cursor to the requested point.");
+            string? whyNot = _mouseService.MoveCursor(dto.X, dto.Y);
+            if (whyNot != null)
+                return ResultDto<bool>.Failure(whyNot);
 
             return ResultDto<bool>.Success(true);
         }

@@ -40,13 +40,13 @@ namespace App.DependencyInjection
             services.AddSingleton<LinuxWindowService>();
             services.AddSingleton<IWindowService>(x => x.GetRequiredService<LinuxWindowService>());
             services.AddSingleton<IShellService, ShellService>();
-            services.AddSingleton<IMouseService, MouseService>();
+            services.AddSingleton<IMousePlatform, MousePlatform>();
             services.AddSingleton<IScreenService, ScreenService>();
             services.AddSingleton<IProcessService, ProcessService>();
+            services.AddSingleton<IKeyboardPlatform, KeyboardPlatform>();
             services.AddSingleton<IBrowserTabService, BrowserTabService>();
             services.AddSingleton<IScreenshotService, ScreenshotService>();
             services.AddSingleton<ISystemActionService, SystemActionService>();
-            services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
             services.AddSingleton<IKeyTextService, KeyTextService>();
             services.AddSingleton<ISystemPermissionService, SystemPermissionService>();
             services.AddSingleton<IAccessibleElementService, AccessibleElementService>();

@@ -201,7 +201,7 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 
 `Business` holds the domain — validation, the flow script, the execution walker, the searcher — and
 **cannot reach native code**, because it references none of the platform projects. The ports it
-calls (`IScreenshotService`, `IInputSimulatorService`, `IGitService` …) are declared in `Core` and
+calls (`IScreenshotService`, `IMousePlatform`, `IGitService` …) are declared in `Core` and
 bound to their adapters in `App`, the composition root - the Windows or the Linux ones, by the
 framework `App` is built for, or the shared ones that are the same on every system. `Transport` is
 how a request gets in and cannot reach the machine either. That boundary is what keeps the domain
@@ -217,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**2356 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**2406 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.

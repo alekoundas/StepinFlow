@@ -52,13 +52,6 @@ namespace Platform.Linux.RemoteDesktop
             return _unsupportedReason;
         }
 
-        /// <summary>Whether a session is open.</summary>
-        public bool IsOpen()
-        {
-            lock (_lock)
-                return _session != null;
-        }
-
         /// <summary>
         /// Opens the session: 
         /// Connects to D-Bus and asks the desktop for the keyboard, the mouse and the monitors, which brings up its permission dialog.
@@ -187,7 +180,7 @@ namespace Platform.Linux.RemoteDesktop
 
         /// <summary>
         /// Moves the pointer to a point on a monitor's stream, exactly as given: GNOME reads it in
-        /// the stream's pixels and KDE in its logical units, so MouseService picks.
+        /// the stream's pixels and KDE in its logical units, so MousePlatform picks.
         /// </summary>
         public void MovePointer(SharedMonitor monitor, PointF onStream)
         {

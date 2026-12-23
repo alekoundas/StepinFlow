@@ -1,4 +1,3 @@
-using System.Drawing;
 using Core.Enums;
 using Core.Ports;
 using Platform.Shared.Input;
@@ -25,7 +24,7 @@ namespace Platform.Shared.Tests.Input
         public async Task The_hook_ends_when_it_is_cancelled()
         {
             using CancellationTokenSource stopping = new CancellationTokenSource();
-            using InputRecordService service = new InputRecordService(new FakeBroadcastService(), new FakeMouseService(), TimeProvider.System);
+            using InputRecordService service = new InputRecordService(new FakeBroadcastService(), new FakeMousePlatform(), TimeProvider.System);
 
             Task hook = service.StartGlobalHookAsync(stopping.Token);
             await Task.Delay(TO_START, Ct);
@@ -40,32 +39,6 @@ namespace Platform.Shared.Tests.Input
             public ValueTask SendAsync<T>(BroadcastTypeEnum type, T payload)
             {
                 return ValueTask.CompletedTask;
-            }
-        }
-
-        private sealed class FakeMouseService : IMouseService
-        {
-            public Point CursorPosition()
-            {
-                return Point.Empty;
-            }
-
-            public bool MoveCursor(int x, int y)
-            {
-                return true;
-            }
-
-            public uint ScrollPerNotch(bool isHorizontal)
-            {
-                return 0;
-            }
-
-            public void StartFollowingCursor()
-            {
-            }
-
-            public void StopFollowingCursor()
-            {
             }
         }
     }

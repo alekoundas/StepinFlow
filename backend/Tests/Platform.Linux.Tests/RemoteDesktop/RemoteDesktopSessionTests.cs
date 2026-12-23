@@ -29,9 +29,9 @@ namespace Platform.Linux.Tests.RemoteDesktop
         {
             Assert.SkipUnless(_session.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
             using KdeActiveLayout activeLayout = new KdeActiveLayout(null);
-            InputSimulatorService input = new InputSimulatorService(new MouseService(_session, TimeProvider.System), _session, activeLayout);
+            KeyboardPlatform keyboard = new KeyboardPlatform(_session, activeLayout);
 
-            Should.Throw<InvalidOperationException>(() => input.SimulateKeyboard("ψ", TestContext.Current.CancellationToken)).Message.ShouldBe(_session.UnsupportedReason());
+            Should.Throw<InvalidOperationException>(() => keyboard.TypeText("ψ", TestContext.Current.CancellationToken)).Message.ShouldBe(_session.UnsupportedReason());
         }
 
         [Fact]
@@ -42,7 +42,7 @@ namespace Platform.Linux.Tests.RemoteDesktop
             InvalidOperationException refused = await Should.ThrowAsync<InvalidOperationException>(() => _session.OpenAsync((string reason) => { }, CancellationToken.None));
 
             refused.Message.ShouldBe(_session.UnsupportedReason());
-            _session.IsOpen().ShouldBeFalse();
+            _session.Close().ShouldBeFalse();
         }
 
         [Fact]
@@ -77,7 +77,7 @@ namespace Platform.Linux.Tests.RemoteDesktop
         private List<Action> Uses()
         {
             SharedMonitor monitor = new SharedMonitor { DeviceId = "DP-1", NodeId = 41, Bounds = new Rectangle(0, 0, 1920, 1080) };
-            MouseService mouse = new MouseService(_session, TimeProvider.System);
+            MousePlatform mouse = new MousePlatform(_session, TimeProvider.System);
             ScreenService screen = new ScreenService(_session);
 
             return

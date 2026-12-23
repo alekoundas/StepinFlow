@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.Threading.Channels;
 using Core.Enums;
 using Core.Enums.Business;
@@ -31,7 +30,7 @@ namespace Platform.Shared.Tests.Input
 
         public InputRecordServiceTypingTests()
         {
-            _service = new InputRecordService(new SilentBroadcastService(), new SilentMouseService(), TimeProvider.System, _keyText, _hook);
+            _service = new InputRecordService(new SilentBroadcastService(), new FakeMousePlatform(), TimeProvider.System, _keyText, _hook);
             _service.ActionRecorded += x => _heard.Writer.TryWrite(x);
         }
 
@@ -284,32 +283,6 @@ namespace Platform.Shared.Tests.Input
             public ValueTask SendAsync<T>(BroadcastTypeEnum type, T payload)
             {
                 return ValueTask.CompletedTask;
-            }
-        }
-
-        private sealed class SilentMouseService : IMouseService
-        {
-            public Point CursorPosition()
-            {
-                return Point.Empty;
-            }
-
-            public bool MoveCursor(int x, int y)
-            {
-                return true;
-            }
-
-            public uint ScrollPerNotch(bool isHorizontal)
-            {
-                return 0;
-            }
-
-            public void StartFollowingCursor()
-            {
-            }
-
-            public void StopFollowingCursor()
-            {
             }
         }
     }
