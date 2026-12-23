@@ -1,3 +1,4 @@
+using Core.Helpers;
 using Core.Ports;
 
 namespace Business.Shell
@@ -12,30 +13,21 @@ namespace Business.Shell
     /// </summary>
     public static class LaunchCommandHelper
     {
-        private const string STEAM_LINK = "steam://rungameid/";
-
         /// <summary>
-        /// What starts the app a process is one of: its Steam game's link, its package's launcher, or
-        /// its program. Null when none can be read, which an app running as administrator does to one
-        /// that is not.
+        /// What starts the app a process is one of. Null when it cannot be read, which an app running
+        /// as administrator does to one that is not.
         /// </summary>
         public static string? OfProcess(IProcessService processService, int processId)
         {
-            // First: a game under Proton executes Proton's program, and one from a Snap or Flatpak
-            // Steam runs in Steam's package.
-            string? game = processService.FindSteamGame(processId);
-            if (game != null)
-                return STEAM_LINK + game;
-
             string? launcher = processService.FindLauncher(processId);
-            if (launcher != null)
-                return Of(launcher);
-
-            string? program = processService.GetExecutablePath(processId);
-            if (string.IsNullOrEmpty(program))
+            if (string.IsNullOrEmpty(launcher))
                 return null;
 
-            return Of(program);
+            // A Steam game's, which Linux knows by the process itself.
+            if (CommandLineHelper.IsLink(launcher))
+                return launcher;
+
+            return Of(launcher);
         }
 
         /// <summary>The program, quoted when its path has a space, or its game's Steam link.</summary>
@@ -74,7 +66,7 @@ namespace Business.Shell
                     if (gameId == null)
                         return null;
 
-                    return STEAM_LINK + gameId;
+                    return CommandLineHelper.STEAM_GAME_LINK + gameId;
                 }
 
                 folder = folder.Parent;

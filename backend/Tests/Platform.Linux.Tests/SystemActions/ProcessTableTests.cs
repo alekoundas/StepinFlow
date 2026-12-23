@@ -94,6 +94,27 @@ namespace Platform.Linux.Tests.SystemActions
             _processes.IdsOf(name).ShouldBeEmpty();
         }
 
+        // Read where the kernel has it, from the one process a test can be sure of.
+        [Fact]
+        public void The_tests_own_program_environment_and_control_groups_are_read()
+        {
+            Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux has /proc.");
+            ProcessTable processes = new ProcessTable();
+
+            processes.ProgramOf(Environment.ProcessId).ShouldBe(Environment.ProcessPath);
+            processes.VariableOf(Environment.ProcessId, "PATH").ShouldBe(Environment.GetEnvironmentVariable("PATH"));
+            processes.VariableOf(Environment.ProcessId, "NO_SUCH_VARIABLE").ShouldBeNull();
+            processes.CgroupOf(Environment.ProcessId).ShouldNotBeEmpty();
+        }
+
+        [Fact]
+        public void A_process_that_has_exited_says_nothing()
+        {
+            _processes.ProgramOf(42).ShouldBeNull();
+            _processes.VariableOf(42, "PATH").ShouldBeNull();
+            _processes.CgroupOf(42).ShouldBeEmpty();
+        }
+
 
         // ================================================================
         // Private methods

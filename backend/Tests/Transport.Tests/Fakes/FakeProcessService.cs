@@ -25,17 +25,7 @@ namespace Transport.Tests.Fakes
             throw new NotImplementedException();
         }
 
-        public string? GetExecutablePath(int processId)
-        {
-            throw new NotImplementedException();
-        }
-
         public string? FindLauncher(int processId)
-        {
-            throw new NotImplementedException();
-        }
-
-        public string? FindSteamGame(int processId)
         {
             throw new NotImplementedException();
         }

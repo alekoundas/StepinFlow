@@ -12,6 +12,7 @@ namespace Platform.Linux.SystemActions
     {
         private const int CUT_BYTES = 15; // The kernel keeps no more of a program's name: Firestone.x86_6.
         private const byte EXITED = (byte)'Z'; // Its parent has not noticed yet, so it is still listed.
+        private const string REPLACED = " (deleted)"; // After a program's path, once an update has replaced its file.
 
         private readonly string _folder;
 
@@ -33,12 +34,10 @@ namespace Platform.Linux.SystemActions
         /// <summary>Empty when it is not running.</summary>
         public string NameOf(int processId)
         {
-            string folder = Path.Combine(_folder, processId.ToString(CultureInfo.InvariantCulture));
-
             try
             {
                 // "4242 (Firestone.x86_6) S 1 ...": a name may hold spaces and brackets of its own.
-                byte[] stat = File.ReadAllBytes(Path.Combine(folder, "stat"));
+                byte[] stat = File.ReadAllBytes(PathOf(processId, "stat"));
                 int open = Array.IndexOf(stat, (byte)'(');
                 int close = Array.LastIndexOf(stat, (byte)')');
                 if (open < 0 || close < open || close + 2 >= stat.Length || stat[close + 2] == EXITED)
@@ -46,7 +45,7 @@ namespace Platform.Linux.SystemActions
 
                 byte[] name = stat[(open + 1)..close];
                 if (name.Length >= CUT_BYTES)
-                    name = WholeName(name, File.ReadAllBytes(Path.Combine(folder, "cmdline")));
+                    name = WholeName(name, File.ReadAllBytes(PathOf(processId, "cmdline")));
 
                 return ProcessNameHelper.WithoutEnding(Encoding.UTF8.GetString(name));
             }
@@ -77,10 +76,53 @@ namespace Platform.Linux.SystemActions
             return processIds;
         }
 
+        /// <summary>Its program's file. Null when it has exited or is another user's.</summary>
+        public string? ProgramOf(int processId)
+        {
+            string? program = new FileInfo(PathOf(processId, "exe")).LinkTarget;
+            if (program != null && program.EndsWith(REPLACED, StringComparison.Ordinal))
+                return program[..^REPLACED.Length];
+
+            return program;
+        }
+
+        /// <summary>A variable of its environment, as it was started. Null when it has none, has exited or is another user's.</summary>
+        public string? VariableOf(int processId, string name)
+        {
+            // NAME=value each.
+            string[] variables = ReadOrEmpty(processId, "environ").Split('\0');
+            string? variable = variables.FirstOrDefault(x => x.StartsWith(name + "=", StringComparison.Ordinal));
+
+            return variable?[(name.Length + 1)..];
+        }
+
+        /// <summary>The control groups it is in, a line each. Empty when it has exited.</summary>
+        public string CgroupOf(int processId)
+        {
+            return ReadOrEmpty(processId, "cgroup");
+        }
+
 
         // ================================================================
         // Private methods
         // ================================================================
+
+        private string PathOf(int processId, string file)
+        {
+            return Path.Combine(_folder, processId.ToString(CultureInfo.InvariantCulture), file);
+        }
+
+        private string ReadOrEmpty(int processId, string file)
+        {
+            try
+            {
+                return File.ReadAllText(PathOf(processId, file));
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return string.Empty;
+            }
+        }
 
         // The command line's first argument whose file the cut name begins: the program itself, or
         // the script an interpreter executes. A Windows program under Wine has its path with

@@ -3,6 +3,7 @@ using System.Text;
 
 using Core.Models.Business;
 using Core.Ports;
+using Platform.Linux.SystemActions;
 
 namespace Platform.Linux.Shell
 {
@@ -12,7 +13,8 @@ namespace Platform.Linux.Shell
     /// </summary>
     public sealed class ShellService : IShellService
     {
-        private readonly string _shellPath = FindShell();
+        // NixOS has bash only on the PATH.
+        private readonly string _shellPath = ProgramFinder.Find("/bin/bash") ?? ProgramFinder.Find("bash") ?? "/bin/sh";
 
         public async Task<ShellOutput> ExecuteAsync(string command, string workingDirectory, CancellationToken ct)
         {
@@ -52,29 +54,6 @@ namespace Platform.Linux.Shell
             }
 
             return new ShellOutput(process.ExitCode, (await standardOutput).TrimEnd('\n'), (await standardError).TrimEnd('\n'));
-        }
-
-
-        // ================================================================
-        // Private methods
-        // ================================================================
-
-        // NixOS has bash only on the PATH.
-        private static string FindShell()
-        {
-            if (File.Exists("/bin/bash"))
-                return "/bin/bash";
-
-            string[] folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (string folder in folders)
-            {
-                string bash = Path.Combine(folder, "bash");
-                if (File.Exists(bash))
-                    return bash;
-            }
-
-            return "/bin/sh";
         }
     }
 }

@@ -2,10 +2,10 @@ using Core.Ports;
 
 namespace Business.Tests.Fakes
 {
-    /// <summary>The program files of running processes, by id. Anything else has exited or will not say.</summary>
+    /// <summary>What starts each running process's app, by id. Anything else has exited or will not say.</summary>
     public sealed class FakeProcessService : IProcessService
     {
-        public Dictionary<int, string> ExecutablePaths { get; } = new Dictionary<int, string>();
+        public Dictionary<int, string> Launchers { get; } = new Dictionary<int, string>();
 
         // Each process ended by its id, whether it would end, and what ending it does - close its
         // window, say.
@@ -43,23 +43,9 @@ namespace Business.Tests.Fakes
             return null;
         }
 
-        public string? GetExecutablePath(int processId)
-        {
-            return ExecutablePaths.GetValueOrDefault(processId);
-        }
-
-        // The launcher and the Steam game of each process that has one.
-        public Dictionary<int, string> Launchers { get; } = new Dictionary<int, string>();
-        public Dictionary<int, string> SteamGames { get; } = new Dictionary<int, string>();
-
         public string? FindLauncher(int processId)
         {
             return Launchers.GetValueOrDefault(processId);
-        }
-
-        public string? FindSteamGame(int processId)
-        {
-            return SteamGames.GetValueOrDefault(processId);
         }
 
         // The programs this machine lacks, and each one looked for. Any other is where it was asked for.

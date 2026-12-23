@@ -43,8 +43,8 @@ the history.
       `Process.Start` with shell execute, which is `open` on macOS - and a program this machine does
       not have is a validation error since 2026-12-10 (`LAUNCH_PROGRAM_NOT_FOUND`), fixed by picking
       the app again. A macOS adapter's `FindProgram` has to know an application by its `.app`
-      bundle, as `open -a "Google Chrome"` does, and picking an app should write the bundle rather
-      than the program inside it, which the recording setup writes now.
+      bundle, as `open -a "Google Chrome"` does, and its `FindLauncher`, which is asked when an app
+      is picked, should answer with the bundle rather than the program inside it.
 - [ ] **`Close Window` on macOS.** `IWindowService.CloseWindow` posts `WM_CLOSE` and `IsWindowOpen`
       asks `IsWindow` and `IsWindowVisible`, both Windows. macOS presses the window's close button
       through Accessibility, and a tab's close presses Cmd+W there rather than Ctrl+W.
@@ -843,9 +843,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **One question about what starts a program.** `LaunchCommandHelper` asks for a Steam game, a
-      launcher and the program's path in a row. The port would answer once, and each system look in
-      its own order.
 - [ ] **A browser window read once.** Its address, its page, how many tabs it has and which is in
       front are four methods, and each walks the whole window. One would return all four.
 - [ ] **The image code named by its job.** `OpenCvService` matches templates, and also shrinks and

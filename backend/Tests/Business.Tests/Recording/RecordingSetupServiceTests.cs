@@ -38,7 +38,7 @@ namespace Business.Tests.Recording
 
             _resolver.AreasByName["chrome"] = AreaResolution.Ok(new Rectangle(0, 0, 800, 600), CHROME_WINDOW);
             _windows.WindowProcessId = CHROME;
-            _processes.ExecutablePaths[CHROME] = CHROME_PATH;
+            _processes.Launchers[CHROME] = CHROME_PATH;
         }
 
         public void Dispose()

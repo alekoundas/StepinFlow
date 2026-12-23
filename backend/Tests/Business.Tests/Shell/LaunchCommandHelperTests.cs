@@ -57,38 +57,28 @@ namespace Business.Tests.Shell
             LaunchCommandHelper.Of(program).ShouldBe(program.Contains(' ', StringComparison.Ordinal) ? $"\"{program}\"" : program);
         }
 
-        // Proton's program, in Steam's library, would give Proton's id, and a Flatpak Steam's launcher Steam.
+        // Windows gives the game's program, whose library names it, and Linux the game's link.
         [Fact]
-        public void A_process_steam_started_a_game_as_is_started_by_its_game_first()
+        public void A_process_of_a_steam_game_is_started_through_steam()
         {
             FakeProcessService processes = new FakeProcessService();
-            processes.SteamGames[7] = "1013320";
-            processes.Launchers[7] = "/var/lib/flatpak/exports/bin/com.valvesoftware.Steam";
-            processes.ExecutablePaths[7] = "/home/me/.steam/steam/steamapps/common/Proton 9.0/files/bin/wine64-preloader";
+            processes.Launchers[7] = Library(manifest: MANIFEST, "Firestone", "Firestone.exe");
+            processes.Launchers[8] = "steam://rungameid/1013320";
 
             LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("steam://rungameid/1013320");
+            LaunchCommandHelper.OfProcess(processes, 8).ShouldBe("steam://rungameid/1013320");
         }
 
         [Fact]
-        public void A_process_of_a_packaged_app_is_started_by_its_launcher()
+        public void Any_other_process_is_started_by_its_launcher_and_one_that_will_not_say_by_nothing()
         {
             FakeProcessService processes = new FakeProcessService();
             processes.Launchers[7] = "/snap/bin/firefox";
-            processes.Launchers[8] = "/home/me/My Apps/App.AppImage";
-            processes.ExecutablePaths[7] = "/snap/firefox/7423/usr/lib/firefox/firefox";
+            processes.Launchers[8] = @"C:\Program Files\App\app.exe";
 
             LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("/snap/bin/firefox");
-            LaunchCommandHelper.OfProcess(processes, 8).ShouldBe("\"/home/me/My Apps/App.AppImage\"");
-        }
-
-        [Fact]
-        public void Any_other_process_is_started_by_its_program_and_one_that_will_not_say_by_nothing()
-        {
-            FakeProcessService processes = new FakeProcessService();
-            processes.ExecutablePaths[7] = @"C:\Program Files\App\app.exe";
-
-            LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("\"C:\\Program Files\\App\\app.exe\"");
-            LaunchCommandHelper.OfProcess(processes, 8).ShouldBeNull();
+            LaunchCommandHelper.OfProcess(processes, 8).ShouldBe("\"C:\\Program Files\\App\\app.exe\"");
+            LaunchCommandHelper.OfProcess(processes, 9).ShouldBeNull();
         }
 
 

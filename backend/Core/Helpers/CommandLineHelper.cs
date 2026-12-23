@@ -6,6 +6,9 @@ namespace Core.Helpers
     /// </summary>
     public static class CommandLineHelper
     {
+        /// <summary>The link that starts a Steam game, with the game's id after it.</summary>
+        public const string STEAM_GAME_LINK = "steam://rungameid/";
+
         /// <summary>The program, without its quotes. What follows it comes back as the arguments, trimmed.</summary>
         public static string SplitProgram(string commandLine, out string arguments)
         {

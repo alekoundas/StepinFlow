@@ -47,6 +47,13 @@ namespace Platform.Windows.Tests.SystemActions
             _processes.IsRunning("no-such-program.exe").ShouldBeFalse();
         }
 
+        [Fact]
+        public void A_process_is_started_again_by_its_program()
+        {
+            _processes.FindLauncher(Environment.ProcessId).ShouldBe(Environment.ProcessPath);
+            _processes.FindLauncher(int.MaxValue).ShouldBeNull();
+        }
+
         // .NET takes a blank name for every process there is, which a kill would then end.
         [Theory]
         [InlineData("")]
