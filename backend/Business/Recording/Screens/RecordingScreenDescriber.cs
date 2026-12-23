@@ -168,7 +168,7 @@ namespace Business.Recording.Screens
                 return null;
 
             ClickedElementDto? element = recording.ClickedElements.FirstOrDefault(x => x.ActionIndex == action.Index);
-            if (element == null || element.Image.Length == 0 || element.Text.Trim().Length > 0)
+            if (element == null || element.FoundBy == ElementFoundByEnum.NOTHING || element.Image.Length == 0 || element.Text.Trim().Length > 0)
                 return null;
 
             bool isNamed = recording.PressedElements.Any(x => x.ActionIndex == action.Index && x.Name.Trim().Length > 0);

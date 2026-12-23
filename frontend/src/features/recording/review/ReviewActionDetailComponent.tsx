@@ -273,7 +273,7 @@ export default function ReviewActionDetailComponent({ result, action, review, on
           className="m-0 text-sm"
           style={MUTED}
         >
-          {noteOf(action, review, element?.foundBy === ElementFoundByEnum.FALLBACK ? element.note : null)}
+          {noteOf(action, review, element?.note)}
         </p>
       </div>
     </section>
@@ -324,14 +324,16 @@ function factsOf(result: RecordingResultDto, action: RecordedActionDto, review: 
   if (Review.isPointed(action)) {
     let read = "No text: an icon";
     if (!element) read = "Nothing: it was outside the window you picked";
+    else if (element.foundBy === ElementFoundByEnum.NOTHING) read = "Nothing: the spot is empty";
     else if (element.text.length > 0) read = `“${element.text}”`;
     facts.push({ name: "Read under the click", value: read });
 
     const pressed = Review.pressedOf(result, action);
     if (pressed) facts.push({ name: "Windows says", value: Review.describePressed(pressed) });
 
-    const waited = action.waitedMilliseconds;
-    facts.push({ name: "Waited before", value: `${Review.toSeconds(waited)}, so it waits up to ${Review.toSeconds(Review.waitFor(waited))}` });
+    let waited = Review.toSeconds(action.waitedMilliseconds);
+    if (Review.isTemplateChoice(review.choice)) waited += `, so it waits up to ${Review.toSeconds(Review.waitFor(action.waitedMilliseconds))}`;
+    facts.push({ name: "Waited before", value: waited });
 
     const group = Review.groupOf(result, action);
     if (group) facts.push({ name: "Same picture as", value: describeGroup(result, group.actionIndexes, group.isMoving) });

@@ -54,6 +54,28 @@ namespace Platform.Linux.Input
             return active;
         }
 
+        /// <summary>
+        /// The active layout. One that lacks some of the text is read again for up to a second once the
+        /// presses before it are sent, as a shortcut among them may still be switching it.
+        /// </summary>
+        public static KeyboardLayout ReadActiveFor(string text, Func<KeyboardLayout> readActive, Action waitForPresses, TimeProvider timeProvider, CancellationToken ct)
+        {
+            KeyboardLayout layout = readActive();
+            if (Untypable(text, layout).Count == 0)
+                return layout;
+
+            waitForPresses();
+
+            long began = timeProvider.GetTimestamp();
+            while (Untypable(text, layout).Count > 0 && timeProvider.GetElapsedTime(began).TotalSeconds < 1 && !ct.IsCancellationRequested)
+            {
+                Thread.Sleep(50);
+                layout = readActive();
+            }
+
+            return layout;
+        }
+
         /// <summary>The locale applications compose dead keys by: LC_ALL over LC_CTYPE over LANG, as setlocale reads them.</summary>
         public static string ComposeLocale()
         {

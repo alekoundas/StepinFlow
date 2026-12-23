@@ -110,6 +110,10 @@ namespace Platform.Shared.Vision
                     }
                 }
 
+                // OpenCV finds such a template at every place, with a perfect score.
+                if (IsPlain(needle, needleMask))
+                    return new TemplateMatchOutcome { Error = "it is one plain colour, so there is nothing to find it by." };
+
                 using Mat result = new Mat();
 
                 // CCoeffNormed in both modes, masked as it is. A "mask capable" substitute used to
@@ -130,6 +134,18 @@ namespace Platform.Shared.Vision
                 scaledMask?.Dispose();
                 colour?.Dispose();
             }
+        }
+
+        private static bool IsPlain(Mat template, Mat? mask)
+        {
+            double darkest;
+            double lightest;
+            if (mask == null)
+                Cv2.MinMaxLoc(template, out darkest, out lightest);
+            else
+                Cv2.MinMaxLoc(template, out darkest, out lightest, out Point _, out Point _, mask);
+
+            return darkest == lightest;
         }
 
         // Every peak over the threshold, best first. Each one blanks its own footprint so the
@@ -455,6 +471,12 @@ namespace Platform.Shared.Vision
                 foreach (DecodedElement element in usable)
                     element.Dispose();
             }
+        }
+
+        public bool HasDetail(byte[] image)
+        {
+            using Mat decoded = Cv2.ImDecode(image, ImreadModes.Color);
+            return !decoded.Empty() && HasDetail(decoded);
         }
 
         // Both ways, so a small element is never "found" inside a bigger one it is only part of.

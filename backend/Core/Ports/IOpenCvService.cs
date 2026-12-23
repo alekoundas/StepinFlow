@@ -32,6 +32,9 @@ namespace Core.Ports
         /// </summary>
         IReadOnlyList<IReadOnlyList<int>> GroupSameElements(IReadOnlyList<ElementPicture> elements);
 
+        /// <summary>Whether a picture shows enough to be found again, which an empty page does not.</summary>
+        bool HasDetail(byte[] image);
+
         /// <summary>
         /// Fully erased pixels turned white, so a template image can be shown to a model that has
         /// been told what white means. Null when the bytes are not a readable image.

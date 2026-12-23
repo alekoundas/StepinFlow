@@ -119,6 +119,19 @@ namespace Business.Tests.Recording
             Asked(AiPromptHelper.NameWordlessElement).ShouldBe(1);
         }
 
+        [Fact]
+        public async Task A_click_on_nothing_is_not_looked_at()
+        {
+            Click(0, "Login");
+            Click(1, "");
+            _recording.ClickedElements[1].FoundBy = ElementFoundByEnum.NOTHING;
+
+            IReadOnlyList<ScreenDescriptionDto> seen = await DescribeAsync();
+
+            seen.ShouldHaveSingleItem().ActionIndex.ShouldBe(0);
+            Asked(AiPromptHelper.NameWordlessElement).ShouldBe(0);
+        }
+
         // Sixteen pixels is too little for a model to see.
         [Fact]
         public async Task A_tiny_cutout_is_enlarged_before_it_is_looked_at()

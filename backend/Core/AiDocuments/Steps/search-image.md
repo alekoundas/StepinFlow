@@ -30,6 +30,10 @@ as neither found nor gone, and the next try looks again. A wait that gives up sa
 could not look. An area that no try can find - deleted, or a region with no size - fails the step at
 once.
 
+A template of one plain colour, such as a square of an empty page, is never found, because it would
+match every place equally. The step says it is one plain colour: cut the template where there is
+something to see, or click a point instead.
+
 ## Which mode to use, and why it matters for speed
 
 `WAIT_UNTIL_STILL` costs little when the image is already there: the first search comes before any

@@ -1,4 +1,5 @@
 import { RecordedWindowEnum } from "../../../../../electron/shared/types";
+import { ElementFoundByEnum } from "@/shared/enums/backend/element-found-by-enum";
 import { RecordedActionKindEnum } from "@/shared/enums/backend/recorded-action-kind-enum";
 import { ReviewChoiceEnum } from "@/shared/enums/backend/review-choice-enum";
 import { SearchByEnum } from "@/shared/enums/backend/search-by-enum";
@@ -144,6 +145,10 @@ function optionsFor(
       label: isDrag ? "Wait for it, then drag" : "Wait for it, then click",
       value: ReviewChoiceEnum.WAIT_AND_CLICK,
     };
+
+    // With nothing there to look for, a search would click the wrong place.
+    if (element.foundBy === ElementFoundByEnum.NOTHING) return [atSpot, waitFor, leaveOut];
+
     return [waitFor, atSpot, leaveOut];
   }
 

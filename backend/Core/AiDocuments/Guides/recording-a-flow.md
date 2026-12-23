@@ -92,7 +92,8 @@ draws its own pixels and does not. Windows only.
 
 A box around the click stands in for the element when the model had nothing to say: no element was
 under the click, the element was bigger than the area it looked at, or the model file is not
-installed.
+installed. When there is nothing to see in that box either, as on an empty page, a search for it
+would find the wrong place, so Review starts the click at its exact spot.
 
 ## Review
 
@@ -101,7 +102,8 @@ that moment, where you clicked, and the rectangle the template will be cut from;
 to change it. Each action says what it becomes:
 
 - **A click**: wait for it, then click (the default); click this exact spot without looking for
-  anything; or leave it out. A click outside the window you picked starts left out.
+  anything (the default where there is nothing to see); or leave it out. A click outside the window
+  you picked starts left out.
 - **Typed text**: an input, named from the field you clicked before typing, with what you typed as
   its default; or the text as written. A field Windows says is a password field, or that reads as
   one, makes the input secret, which is never written to a file: its value is typed once on the

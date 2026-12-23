@@ -165,6 +165,11 @@ namespace DataAccess.Tests
                 throw new NotImplementedException();
             }
 
+            public bool HasDetail(byte[] image)
+            {
+                throw new NotImplementedException();
+            }
+
             public byte[]? FlattenErasedPixels(byte[] png)
             {
                 throw new NotImplementedException();

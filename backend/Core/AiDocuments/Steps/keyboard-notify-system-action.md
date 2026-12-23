@@ -16,7 +16,8 @@ not. To act on what a press did, check the screen after it.
 Windows types any character. On Linux, text is typed on the keyboard layout that is active as the
 step starts, and typing never switches it: a character that layout lacks, Greek while English is
 active or an emoji, fails the step before anything is typed, and its message names the character and
-the layout. The person switches to a layout that has the whole text before the flow gets there.
+the layout. The person switches to a layout that has the whole text before the flow gets there: on
+KDE, a flow that presses the layout's shortcut itself does not always switch it.
 
 ### Press, Hold and Release
 

@@ -100,5 +100,23 @@ namespace Platform.Shared.Tests.Vision
 
             groups.ShouldBeEmpty();
         }
+
+        // The second as where a text editor faintly lights the line being typed on.
+        [Fact]
+        public void An_empty_page_shows_no_detail_nor_does_the_edge_of_a_faintly_lit_line()
+        {
+            using Mat page = new Mat(64, 64, MatType.CV_8UC3, new Scalar(41, 38, 35));
+            _openCv.HasDetail(page.ImEncode(".png")).ShouldBeFalse();
+
+            using Mat line = page[new Rect(0, 40, 64, 24)];
+            line.SetTo(new Scalar(50, 46, 42));
+            _openCv.HasDetail(page.ImEncode(".png")).ShouldBeFalse();
+        }
+
+        [Fact]
+        public void An_icon_shows_detail()
+        {
+            _openCv.HasDetail(Clicked(Arrow, "Toolbar").Element).ShouldBeTrue();
+        }
     }
 }

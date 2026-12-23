@@ -18,13 +18,14 @@ namespace Business.Tests.Recording
 
         private readonly FakeElementLocator _locator = new FakeElementLocator();
         private readonly FakeOcrService _ocr = new FakeOcrService();
+        private readonly FakeOpenCvService _openCv = new FakeOpenCvService();
         private readonly ClickedElementFinder _finder;
         private readonly Dictionary<int, RecordedPress> _presses = new Dictionary<int, RecordedPress>();
         private readonly Dictionary<int, ClickedElementDto> _foundWhileAsking = new Dictionary<int, ClickedElementDto>();
 
         public ClickedElementFinderTests()
         {
-            _finder = new ClickedElementFinder(_locator, _ocr, new FakeImageCodecService());
+            _finder = new ClickedElementFinder(_locator, _ocr, new FakeImageCodecService(), _openCv);
         }
 
         public void Dispose()
@@ -68,6 +69,38 @@ namespace Business.Tests.Recording
 
             elements.Single().Text.ShouldBe("+ New");
             _ocr.ReadCount.ShouldBe(2);
+        }
+
+        // An empty page looks the same everywhere, so a search for it clicks wherever it looks first.
+        [Fact]
+        public async Task A_box_around_the_click_with_nothing_to_see_in_it_is_told_apart()
+        {
+            _locator.FoundBy = ElementFoundByEnum.FALLBACK;
+            _openCv.ShowsDetail = false;
+
+            IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350));
+
+            ClickedElementDto found = elements.ShouldHaveSingleItem();
+            found.FoundBy.ShouldBe(ElementFoundByEnum.NOTHING);
+            found.Note.ShouldBe("There is nothing to see there, so a search for it would find the wrong place.");
+        }
+
+        [Theory]
+        [InlineData(ElementFoundByEnum.MODEL, "", false)]
+        [InlineData(ElementFoundByEnum.FALLBACK, "Cancel", false)]
+        [InlineData(ElementFoundByEnum.FALLBACK, "", true)]
+        public async Task An_element_words_or_a_picture_with_something_in_it_stays_as_it_was_found(ElementFoundByEnum foundBy, string text, bool showsDetail)
+        {
+            _locator.FoundBy = foundBy;
+            _locator.Note = "The locator's own.";
+            _ocr.Reads(text);
+            _openCv.ShowsDetail = showsDetail;
+
+            IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350));
+
+            ClickedElementDto found = elements.ShouldHaveSingleItem();
+            found.FoundBy.ShouldBe(foundBy);
+            found.Note.ShouldBe("The locator's own.");
         }
 
         [Fact]

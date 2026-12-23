@@ -13,6 +13,9 @@ namespace Business.Tests.Fakes
         public bool IsLoaded { get; private set; }
         public int UnloadCount { get; private set; }
 
+        public ElementFoundByEnum FoundBy { get; set; } = ElementFoundByEnum.MODEL;
+        public string? Note { get; set; }
+
         public bool Load()
         {
             IsLoaded = true;
@@ -26,7 +29,8 @@ namespace Business.Tests.Fakes
             return new LocatedElement
             {
                 Bounds = new Rectangle(point.X - 20, point.Y - 10, 40, 20),
-                FoundBy = ElementFoundByEnum.MODEL,
+                FoundBy = FoundBy,
+                Note = Note,
                 Score = 0.9f,
             };
         }

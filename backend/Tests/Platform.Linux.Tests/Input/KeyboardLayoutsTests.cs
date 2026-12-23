@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Time.Testing;
 using Platform.Linux.Input;
 using Platform.Linux.Models;
 using static Platform.Linux.Tests.Input.TestKeymap;
@@ -152,6 +153,71 @@ namespace Platform.Linux.Tests.Input
 
             KeyboardLayouts.Untypable("ψ😀e😀ψ", layouts[ENGLISH]).ShouldBe(["ψ", "😀"]);
             KeyboardLayouts.Untypable("ψ1 \n\t\b", layouts[GREEK]).ShouldBeEmpty();
+        }
+
+        // GNOME switches it a moment after the shortcut's keys.
+        [Fact]
+        public void A_layout_that_lacks_the_text_is_read_again_until_the_switch_is_through()
+        {
+            KeyboardLayout english = new KeyboardLayout { Name = "English (US)" };
+            KeyboardLayout greek = new KeyboardLayout { Name = "Greek", Presses = { ['ψ'] = [GREEK_PSI] } };
+            Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([english, english, greek]);
+
+            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => { }, new FakeTimeProvider(), TestContext.Current.CancellationToken).ShouldBe(greek);
+
+            active.ShouldBeEmpty();
+        }
+
+        // Behind a long text the shortcut's keys go out only seconds later.
+        [Fact]
+        public void The_second_counts_from_when_the_presses_before_the_text_are_sent()
+        {
+            FakeTimeProvider clock = new FakeTimeProvider();
+            KeyboardLayout english = new KeyboardLayout { Name = "English (US)" };
+            KeyboardLayout greek = new KeyboardLayout { Name = "Greek", Presses = { ['ψ'] = [GREEK_PSI] } };
+            Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([english, english, greek]);
+
+            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => clock.Advance(TimeSpan.FromSeconds(5)), clock, TestContext.Current.CancellationToken).ShouldBe(greek);
+        }
+
+        [Fact]
+        public void A_layout_that_has_the_text_is_read_once_and_nothing_waited_for()
+        {
+            KeyboardLayout greek = new KeyboardLayout { Name = "Greek", Presses = { ['ψ'] = [GREEK_PSI] } };
+            Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([greek, greek]);
+
+            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => Assert.Fail("It waited for the presses."), new FakeTimeProvider(), TestContext.Current.CancellationToken).ShouldBe(greek);
+
+            active.Count.ShouldBe(1);
+        }
+
+        [Fact]
+        public void After_a_second_the_layout_is_the_one_there_is()
+        {
+            FakeTimeProvider clock = new FakeTimeProvider();
+            KeyboardLayout english = new KeyboardLayout { Name = "English (US)" };
+            int reads = 0;
+
+            KeyboardLayout layout = KeyboardLayouts.ReadActiveFor("ψ", () =>
+            {
+                reads++;
+                clock.Advance(TimeSpan.FromSeconds(0.4));
+                return english;
+            }, () => { }, clock, TestContext.Current.CancellationToken);
+
+            layout.ShouldBe(english);
+            reads.ShouldBe(4);
+        }
+
+        [Fact]
+        public void A_stop_does_not_wait_for_the_switch()
+        {
+            KeyboardLayout english = new KeyboardLayout { Name = "English (US)" };
+            Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([english, english]);
+
+            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => { }, new FakeTimeProvider(), new CancellationToken(canceled: true));
+
+            active.Count.ShouldBe(1);
         }
 
         [Fact]

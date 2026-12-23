@@ -636,14 +636,14 @@ click through it. The Firestone research screen was not among the screenshots.
       for 10 two seconds after it closes, in the same session and with no dialog; the log says what
       was asked, not what the compositor delivers (*spike*). After a Move the arrow stays on the
       host's mouse until that moves, as VMware draws it there, yet the pointer moved: the target
-      shows hover and a click lands on it. Still open: a recording; where a press lands and where
-      the arrow is on a real PC's mouse, which reports only movement (*unchecked*); whether a notch
-      is 120 there, as on Windows (*unchecked*); whether a hook that cannot start turns the
-      permission off with why; and whether a screenshot taken across a rate change still has its
-      image. CI machines have no keyboard or mouse devices, so this is tried by hand. An
-      execution's rate, 10 today, is set from what 5, 10 and 20 cost in CPU over a long Firestone
-      execution: a lower rate lets a screenshot be older, up to 200 ms at 5, where Windows takes
-      each one as the step asks.
+      shows hover and a click lands on it. A recording on each (2026-12-23) has its clicks, double
+      clicks, drags, wheel, keys and text. Still open: where a press lands and where the arrow is
+      on a real PC's mouse, which reports only movement (*unchecked*); whether a notch is 120
+      there, as on Windows (*unchecked*); whether a hook that cannot start turns the permission off
+      with why; and whether a screenshot taken across a rate change still has its image. CI machines
+      have no keyboard or mouse devices, so this is tried by hand. An execution's rate, 10 today, is
+      set from what 5, 10 and 20 cost in CPU over a long Firestone execution: a lower rate lets a
+      screenshot be older, up to 200 ms at 5, where Windows takes each one as the step asks.
 - [ ] **Desktop control on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
       answer across a reboot, and KDE Plasma 6.8 across a restart of StepinFlow (2026-12-13). From
       which GNOME version this holds is not confirmed, so 46 may ask at every start.
@@ -661,9 +661,12 @@ click through it. The Firestone research screen was not among the screenshots.
       with Plasma Keyboard on (2026-12-22). An accent and its letter each wait for the keys before
       them. Tried 2026-12-22 on GNOME and KDE: Greek words keep their accents while Greek is active,
       and a text the active layout lacks - ψ while English is, an emoji - fails its step with
-      nothing typed. GNOME's Text Editor loses the accents, `έ` coming out as `ε`, when it opens a
-      file with its Restore Session setting off, until its window loses the focus and gets it back.
-      The setting is on by default, and the bug is the editor's own, unfixed on 2026-12-23:
+      nothing typed. A recorded flow's Greek failed so on both, typed right behind the layout's
+      shortcut (2026-12-23). GNOME's layout is now read again for up to a second, and the Greek came
+      out in both executions there. On KDE that did not help: a known issue, in `TODO.md`. GNOME's
+      Text Editor loses the accents, `έ` coming out as `ε`, when it opens a file with its Restore
+      Session setting off, until its window loses the focus and gets it back. The setting is on by
+      default, and the bug is the editor's own, unfixed on 2026-12-23:
       [gnome-text-editor 840](https://gitlab.gnome.org/GNOME/gnome-text-editor/-/issues/840). Still
       open: with Caps Lock on, "Hello" came out as "hELLO" on both, as on a keyboard, where Windows
       types it as written.
@@ -729,12 +732,6 @@ fullscreen window sits above the windows kept on top.
 
 ### 16.2. Recording
 
-- [ ] **Keys as the layout types them.** Built 2026-12-23: a recording keeps what was typed,
-      capitals, accents, AltGr and a layout switched midway included, worked out by libxkbcommon
-      (`PROJECT.md` §2, Linux). A key held down is one press, and a held Backspace takes back one
-      character, as libinput tells no repeats. Tried 2026-12-23 in WSL on the layouts Linux brings -
-      English, Greek, German, French and Neo - with no desktop and no real keyboard. Still to see: a
-      recording on GNOME and on KDE, with text in two layouts, Caps Lock, an accent and a shortcut.
 - [ ] **No held-back gesture presses on Wayland**, and the recorder says so. Only the compositor
       could; the GNOME extension, later.
 - [ ] **The recording bar shows in screenshots.** Linux has no content protection, and every

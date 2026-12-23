@@ -23,16 +23,20 @@ namespace Business.Recording.Elements
     /// </summary>
     public sealed class ClickedElementFinder : IClickedElementFinder, IDisposable
     {
+        private const string NOTHING_THERE = "There is nothing to see there, so a search for it would find the wrong place.";
+
         private readonly IElementLocator _elementLocator;
         private readonly IOcrService _ocrService;
         private readonly IImageCodecService _imageCodecService;
+        private readonly IOpenCvService _openCvService;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
 
-        public ClickedElementFinder(IElementLocator elementLocator, IOcrService ocrService, IImageCodecService imageCodecService)
+        public ClickedElementFinder(IElementLocator elementLocator, IOcrService ocrService, IImageCodecService imageCodecService, IOpenCvService openCvService)
         {
             _elementLocator = elementLocator;
             _ocrService = ocrService;
             _imageCodecService = imageCodecService;
+            _openCvService = openCvService;
         }
 
 
@@ -153,6 +157,15 @@ namespace Business.Recording.Elements
             LocatedElement element = _elementLocator.Locate(image, point, press.Dpi);
             RawImage crop = RawImageHelper.Crop(image, whole, element.Bounds);
             string text = await ReadTextAsync(crop, press.Dpi, ct);
+            byte[] picture = _imageCodecService.Encode(crop, ScreenshotFormatEnum.PNG, 100);
+
+            ElementFoundByEnum foundBy = element.FoundBy;
+            string? note = element.Note;
+            if (foundBy == ElementFoundByEnum.FALLBACK && text.Length == 0 && !_openCvService.HasDetail(picture))
+            {
+                foundBy = ElementFoundByEnum.NOTHING;
+                note = NOTHING_THERE;
+            }
 
             return new ClickedElementDto
             {
@@ -162,9 +175,9 @@ namespace Business.Recording.Elements
                 Width = element.Bounds.Width,
                 Height = element.Bounds.Height,
                 Text = text,
-                FoundBy = element.FoundBy,
-                Note = element.Note,
-                Image = _imageCodecService.Encode(crop, ScreenshotFormatEnum.PNG, 100),
+                FoundBy = foundBy,
+                Note = note,
+                Image = picture,
             };
         }
 

@@ -97,6 +97,14 @@ namespace Business.Tests.Fakes
             return [all];
         }
 
+        /// <summary>Whether every picture shows enough to be found again.</summary>
+        public bool ShowsDetail { get; set; } = true;
+
+        public bool HasDetail(byte[] image)
+        {
+            return ShowsDetail;
+        }
+
         public byte[]? FlattenErasedPixels(byte[] png)
         {
             throw new NotImplementedException();

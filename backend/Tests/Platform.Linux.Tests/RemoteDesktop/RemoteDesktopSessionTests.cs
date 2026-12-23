@@ -29,7 +29,7 @@ namespace Platform.Linux.Tests.RemoteDesktop
         {
             Assert.SkipUnless(_session.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
             using KdeActiveLayout activeLayout = new KdeActiveLayout(null);
-            KeyboardPlatform keyboard = new KeyboardPlatform(_session, activeLayout);
+            KeyboardPlatform keyboard = new KeyboardPlatform(_session, activeLayout, TimeProvider.System);
 
             Should.Throw<InvalidOperationException>(() => keyboard.TypeText("ψ", TestContext.Current.CancellationToken)).Message.ShouldBe(_session.UnsupportedReason());
         }

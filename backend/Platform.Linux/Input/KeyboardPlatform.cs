@@ -20,12 +20,14 @@ namespace Platform.Linux.Input
 
         private readonly RemoteDesktopSession _session;
         private readonly IActiveLayout _activeLayout;
+        private readonly TimeProvider _timeProvider;
         private readonly bool _isGnome = LinuxDesktop.IsGnome();
 
-        public KeyboardPlatform(RemoteDesktopSession session, IActiveLayout activeLayout)
+        public KeyboardPlatform(RemoteDesktopSession session, IActiveLayout activeLayout, TimeProvider timeProvider)
         {
             _session = session;
             _activeLayout = activeLayout;
+            _timeProvider = timeProvider;
         }
 
 
@@ -57,7 +59,11 @@ namespace Platform.Linux.Input
             KeyboardLayout layout;
             try
             {
-                layout = ReadActiveLayout();
+                // GNOME may still be switching it after a shortcut.
+                if (_isGnome)
+                    layout = KeyboardLayouts.ReadActiveFor(text, ReadActiveLayout, _session.WaitForPresses, _timeProvider, ct);
+                else
+                    layout = ReadActiveLayout();
             }
             catch (InvalidOperationException ex)
             {

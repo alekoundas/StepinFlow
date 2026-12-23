@@ -8,7 +8,7 @@ namespace Platform.Shared.Tests.Vision
 {
     /// <summary>
     /// A template with erased pixels, on a drawn screenshot: seeded noise with a flat black patch,
-    /// where the masked correlation divides by zero.
+    /// where the masked correlation divides by zero. And one with nothing in it.
     /// </summary>
     public sealed class OpenCvServiceMatchTests
     {
@@ -100,6 +100,42 @@ namespace Platform.Shared.Tests.Vision
             match.X.ShouldBe(TemplateSpot.X);
             match.Y.ShouldBe(TemplateSpot.Y);
             match.Score.ShouldBeGreaterThan(0.99f);
+        }
+
+        // OpenCV scores it 1.0 at every place, so it was found in the top left corner of any screen.
+        [Fact]
+        public void A_template_of_one_colour_is_refused_and_not_found_everywhere()
+        {
+            using Mat screen = ScreenWithFlatPatch();
+            using Mat plain = new Mat(TEMPLATE, TEMPLATE, MatType.CV_8UC3, new Scalar(41, 38, 35));
+
+            TemplateMatchOutcome outcome = Match(screen, plain.ImEncode(".png"));
+
+            outcome.Matches.ShouldBeEmpty();
+            outcome.Error.ShouldBe("it is one plain colour, so there is nothing to find it by.");
+        }
+
+        [Fact]
+        public void So_is_one_with_a_single_colour_left_after_erasing()
+        {
+            using Mat screen = ScreenWithFlatPatch();
+            using Mat grey = new Mat(HEIGHT, WIDTH, MatType.CV_8UC1, Scalar.All(120));
+
+            Match(screen, TemplateWithErasedCorner(grey)).Error.ShouldBe("it is one plain colour, so there is nothing to find it by.");
+        }
+
+        [Fact]
+        public void However_faint_what_a_template_shows_it_is_still_found()
+        {
+            using Mat screen = ScreenWithFlatPatch();
+            using (Mat faint = screen[new Rect(400, 200, 12, 12)])
+                faint.SetTo(Scalar.All(2));
+
+            using Mat template = new Mat(screen, new Rect(390, 190, 32, 32));
+
+            TemplateMatchResult match = Match(screen, template.ImEncode(".png")).Matches[0];
+
+            (match.X, match.Y).ShouldBe((390, 190));
         }
     }
 }

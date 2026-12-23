@@ -102,6 +102,13 @@ the history.
       an X11 program has none for it and takes keys. On KDE, KWin 6.8 takes text over libei
       (`EIS_DEVICE_CAP_TEXT` in its `eisbackend.cpp`), which takes every key, button and wheel step
       through `ConnectToEIS` too, as above.
+- [ ] **A typed line that went missing once, on GNOME. To look into if it comes back.** On Ubuntu
+      26.04, 2026-12-23, the first execution of a recorded flow typed `CAPS` on a line of its own
+      and the step succeeded, but the line seems to have stayed blank: a later search, whose
+      template image shows that line too, scored 0.7014, just what the image scores with the line
+      blanked out. The second execution found it. In the first one typing took three to four times
+      longer, which may be part of it. The screenshots in that execution's history, on the virtual
+      machine, would tell.
 - [ ] **A refused move does not stop the click.** `RemoteDesktopSession.MovePointer` queues a move
       and `SendPressesAsync` only logs the desktop's refusal, so the Move step reports success with
       the pointer where it was, and the Click after it presses there: on 2026-12-20 that opened an
@@ -557,6 +564,19 @@ the history.
       - macOS: Option alone types characters there (Option+2 is ™), and Option is a held Alt, so
         those record as Hold Alt, Press 2, Release Alt - right on the same layout, as AltGr is.
         Revisit with the macOS adapter.
+- [ ] **A flow that switches the keyboard layout, on KDE. A minor known issue**, left 2026-12-23, as
+      nobody is expected to switch it while recording. On Fedora 45 a flow's Win+Alt+K left the
+      layout as it was in two of three executions, and the Greek text behind it failed its step. By
+      hand it works. Why, read in KWin 6.8's code and not seen happen: KWin passes each change of
+      Win, Alt, Ctrl and Shift through the input method, Plasma Keyboard by default, which sends it
+      back with the layout it came with. A flow lets go of the shortcut's keys before KWin has
+      switched, so the old layout can come back right after the new one. A KWin developer calls that
+      path racy ([bugs.kde.org 520990](https://bugs.kde.org/show_bug.cgi?id=520990)). Waiting a
+      second for the new layout did not help, so on KDE typing reads it once. To try: some 50 ms
+      between a shortcut's keys there, as a hand leaves them, then GNOME's second look
+      (`KeyboardLayouts.ReadActiveFor`) for KDE too, and a flow that switches 20 times and counts.
+      A switch that comes late is no error where both layouts have the text: from English to German,
+      y and z would swap.
 - [ ] **The mouse and the keyboard on macOS. Check with their adapters.** `IMousePlatform` and
       `IKeyboardPlatform` have no macOS implementation. The code every system shares also carries
       Windows numbers: a double click's presses 40 ms apart, inside Windows' 500 ms
