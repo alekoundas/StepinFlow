@@ -2,7 +2,6 @@
 {
     public enum ScreenshotFormatEnum
     {
-        RAW,
         JPEG,
         PNG,
     }

@@ -1,5 +1,3 @@
-using System.Drawing;
-
 using Core.Models.Business;
 using Core.Ports;
 
@@ -13,11 +11,6 @@ namespace Transport.Tests.Fakes
         public IReadOnlyList<MonitorInfo> GetAllMonitors()
         {
             return Monitors;
-        }
-
-        public Rectangle GetVirtualScreenBounds()
-        {
-            throw new NotImplementedException();
         }
     }
 }

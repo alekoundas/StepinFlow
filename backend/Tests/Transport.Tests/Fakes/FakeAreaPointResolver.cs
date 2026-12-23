@@ -5,10 +5,11 @@ using Core.Models.Database;
 
 namespace Transport.Tests.Fakes
 {
-    /// <summary>Points by id, already resolved. The resolver has tests of its own.</summary>
+    /// <summary>Points and areas by id, already resolved. The resolver has tests of its own.</summary>
     public sealed class FakeAreaPointResolver : IAreaPointResolver
     {
         public Dictionary<int, PointResolution> Points { get; } = new Dictionary<int, PointResolution>();
+        public Dictionary<int, AreaResolution> Areas { get; } = new Dictionary<int, AreaResolution>();
 
         public Task<PointResolution> ResolvePointAsync(int flowPointId, CancellationToken ct = default)
         {
@@ -27,7 +28,7 @@ namespace Transport.Tests.Fakes
 
         public AreaResolution ResolveArea(FlowArea area)
         {
-            throw new NotImplementedException();
+            return Areas[area.Id];
         }
 
         public AreaResolution ResolveTabPage(FlowArea area, WindowHandle window)

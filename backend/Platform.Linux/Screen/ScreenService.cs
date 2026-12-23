@@ -2,7 +2,6 @@ using Core.Models.Business;
 using Core.Ports;
 using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
-using System.Drawing;
 
 namespace Platform.Linux.Screen
 {
@@ -21,11 +20,6 @@ namespace Platform.Linux.Screen
         public IReadOnlyList<MonitorInfo> GetAllMonitors()
         {
             return _session.Streams().Monitors().Select(ToMonitorInfo).ToList();
-        }
-
-        public Rectangle GetVirtualScreenBounds()
-        {
-            return MonitorLayout.VirtualBounds(_session.Streams().Monitors());
         }
 
 

@@ -21,7 +21,7 @@ const PIPE_NAMES = {
 };
 
 // The framework App.csproj builds for this system, which dotnet run has to be told.
-const BACKEND_FRAMEWORK = process.platform === "win32" ? "net10.0-windows10.0.22621.0" : "net10.0";
+const BACKEND_FRAMEWORK = process.platform === "win32" ? "net10.0-windows" : "net10.0";
 
 // A request that finds no connection fails after about 30 seconds rather than hanging.
 export const ON_DEMAND_CONNECT_ATTEMPTS = 100;

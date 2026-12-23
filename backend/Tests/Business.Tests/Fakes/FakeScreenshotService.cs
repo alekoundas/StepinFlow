@@ -1,8 +1,6 @@
 using System.Drawing;
 
-using Core.Enums;
 using Core.Models.Business;
-using Core.Models.Database;
 using Core.Ports;
 
 namespace Business.Tests.Fakes
@@ -12,35 +10,10 @@ namespace Business.Tests.Fakes
     {
         public List<Rectangle> Captured { get; } = new List<Rectangle>();
 
-        public RawImage CaptureRaw(Rectangle rect)
+        public RawImage Capture(Rectangle bounds)
         {
-            Captured.Add(rect);
-            return new RawImage { Width = rect.Width, Height = rect.Height, Stride = rect.Width * 4, Pixels = new byte[rect.Width * rect.Height * 4] };
-        }
-
-        public byte[] Capture(Rectangle rect, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            throw new NotImplementedException();
-        }
-
-        public byte[] CaptureVirtualScreen(ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            throw new NotImplementedException();
-        }
-
-        public byte[] CaptureResolvedArea(FlowArea area, Rectangle bounds, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            throw new NotImplementedException();
-        }
-
-        public byte[] CaptureAppWindow(string appWindowName, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            throw new NotImplementedException();
-        }
-
-        public byte[] CaptureMonitor(string deviceName, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-        {
-            throw new NotImplementedException();
+            Captured.Add(bounds);
+            return new RawImage { Width = bounds.Width, Height = bounds.Height, Stride = bounds.Width * 4, Pixels = new byte[bounds.Width * bounds.Height * 4] };
         }
     }
 }

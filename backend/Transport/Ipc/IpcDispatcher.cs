@@ -196,7 +196,6 @@ namespace Transport.Ipc
                 "Settings.set" => InTurn(() => Handler<SetAppSettingHandler>().HandleAsync(Payload<SetAppSettingDto>(request), ct)),
 
                 // System IO
-                "System.takeScreenshot" => SideBySide(() => Handler<SystemTakeScreenshotHandler>().HandleAsync(Payload<ScreenshotRequestDto>(request), ct)),
                 "System.captureForOverlay" => SideBySide(() => Handler<SystemCaptureForOverlayHandler>().HandleAsync(ct)),
                 "System.cropScreenshots" => SideBySide(() => Handler<SystemCropScreenshotsHandler>().HandleAsync(Payload<ScreenshotCropRequestDto>(request), ct)),
                 "System.moveCursor" => InTurn(() => Handler<SystemMoveCursorHandler>().HandleAsync(Payload<ScreenPointDto>(request), ct)),

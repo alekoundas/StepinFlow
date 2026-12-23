@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// Windows has a framework of its own, for WinRT; Linux is net10.0 (backend/App/App.csproj).
+// The framework App.csproj builds for each system.
 const TARGETS = {
-  win32: { runtime: "win-x64", framework: "net10.0-windows10.0.22621.0" },
+  win32: { runtime: "win-x64", framework: "net10.0-windows" },
   linux: { runtime: "linux-x64", framework: "net10.0" },
 };
 

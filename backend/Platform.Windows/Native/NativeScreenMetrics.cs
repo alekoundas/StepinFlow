@@ -8,8 +8,8 @@ namespace Platform.Windows.Native
     /// Monitor geometry in real device pixels.
     ///
     /// <see cref="EnablePerMonitorDpiAwareness"/> must run before anything else touches a
-    /// coordinate API. Without it Windows virtualizes every rect to 96 DPI and nothing lines up
-    /// with the capture buffers or the low level input hook, both of which are always physical.
+    /// coordinate API. Without it Windows virtualizes every rect to 96 DPI, so a screenshot comes
+    /// out scaled and nothing lines up with the low level input hook, which is always physical.
     /// </summary>
     public static partial class NativeScreenMetrics
     {
@@ -102,18 +102,9 @@ namespace Platform.Windows.Native
             return SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         }
 
-        /// <summary>
-        /// Bounding box of every monitor, in real device pixels. This is the canvas size a
-        /// stitched all-monitor screenshot has to be.
-        /// </summary>
-        public static Rectangle GetVirtualScreenBounds()
-        {
-            return UnionBounds(GetEveryMonitorInfo().Values.Select(x => x.Bounds));
-        }
-
         public static IReadOnlyList<MonitorInfo> GetAllMonitors()
         {
-            Dictionary<string, (IntPtr HMonitor, Rectangle Bounds, int Dpi)> everyMonitorInfos = GetEveryMonitorInfo();
+            Dictionary<string, (Rectangle Bounds, int Dpi)> everyMonitorInfos = GetEveryMonitorInfo();
             List<MonitorInfo> result = new List<MonitorInfo>();
             int index = 1; // for fallback display numbering
 
@@ -128,7 +119,7 @@ namespace Platform.Windows.Native
                 {
                     bool isVirtual = !monitor.DeviceID.StartsWith("MONITOR\\", StringComparison.OrdinalIgnoreCase);
 
-                    everyMonitorInfos.TryGetValue(adapter.DeviceName, out var monitorInfo);
+                    everyMonitorInfos.TryGetValue(adapter.DeviceName, out (Rectangle Bounds, int Dpi) monitorInfo);
 
                     string friendlyName = BuildFriendlyName(monitor, adapter, monitorInfo.Bounds, index, isVirtual);
 
@@ -150,33 +141,15 @@ namespace Platform.Windows.Native
             return result;
         }
 
-        public static IntPtr FindHMonitorById(string deviceId)
-        {
-            GetEveryMonitorInfo().TryGetValue(deviceId, out var monitorInfo);
-            return monitorInfo.HMonitor;
-        }
-
-        /// <summary>
-        /// The monitor a rectangle sits on, or null when it spans several.
-        /// </summary>
-        public static MonitorInfo? FindMonitorContaining(Rectangle rect)
-        {
-            IReadOnlyList<MonitorInfo> monitors = GetAllMonitors();
-            List<MonitorInfo> touched = monitors.Where(x => x.Bounds.IntersectsWith(rect)).ToList();
-
-            return touched.Count == 1 ? touched[0] : null;
-        }
-
 
 
         // ================================================================
         // Private helpers
         // ================================================================
 
-        private static Dictionary<string, (IntPtr HMonitor, Rectangle Bounds, int Dpi)> GetEveryMonitorInfo()
+        private static Dictionary<string, (Rectangle Bounds, int Dpi)> GetEveryMonitorInfo()
         {
-            Dictionary<string, (IntPtr HMonitor, Rectangle Bounds, int Dpi)> map =
-                new Dictionary<string, (IntPtr, Rectangle, int)>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, (Rectangle Bounds, int Dpi)> map = new Dictionary<string, (Rectangle, int)>(StringComparer.OrdinalIgnoreCase);
 
             MonitorEnumProc callback = (IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData) =>
             {
@@ -190,7 +163,7 @@ namespace Platform.Windows.Native
                         monitorInfo.rcMonitor.Right,
                         monitorInfo.rcMonitor.Bottom);
 
-                    map[monitorInfo.szDevice] = (hMonitor, bounds, GetDpi(hMonitor));
+                    map[monitorInfo.szDevice] = (bounds, GetDpi(hMonitor));
                 }
 
                 return true;
@@ -207,29 +180,6 @@ namespace Platform.Windows.Native
                 return 96;
 
             return (int)dpiX;
-        }
-
-        private static Rectangle UnionBounds(IEnumerable<Rectangle> rectangles)
-        {
-            int minX = int.MaxValue;
-            int minY = int.MaxValue;
-            int maxX = int.MinValue;
-            int maxY = int.MinValue;
-            bool any = false;
-
-            foreach (Rectangle bounds in rectangles)
-            {
-                if (bounds.Width <= 0 || bounds.Height <= 0)
-                    continue;
-
-                any = true;
-                minX = Math.Min(minX, bounds.X);
-                minY = Math.Min(minY, bounds.Y);
-                maxX = Math.Max(maxX, bounds.Right);
-                maxY = Math.Max(maxY, bounds.Bottom);
-            }
-
-            return any ? new Rectangle(minX, minY, maxX - minX, maxY - minY) : Rectangle.Empty;
         }
 
         private static string BuildFriendlyName(

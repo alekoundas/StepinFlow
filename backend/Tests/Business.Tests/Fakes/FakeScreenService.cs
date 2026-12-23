@@ -19,10 +19,5 @@ namespace Business.Tests.Fakes
         {
             return Monitors;
         }
-
-        public Rectangle GetVirtualScreenBounds()
-        {
-            throw new NotImplementedException();
-        }
     }
 }

@@ -12,7 +12,7 @@ namespace Core.Ports
     /// </summary>
     public interface IImageCodecService
     {
-        /// <summary>JPEG drops the alpha. RAW is not an encoding and is refused.</summary>
+        /// <summary>JPEG drops the alpha.</summary>
         byte[] Encode(RawImage image, ScreenshotFormatEnum screenshotFormat, int jpegQuality);
 
         /// <summary>A PNG or JPEG back to pixels, laid out as a capture is, whatever the file holds.</summary>

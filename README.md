@@ -254,7 +254,7 @@ npm run coverage:backend
 | Data | EF Core 10 + SQLite |
 | Input | SharpHook — global hook and event simulation; on Linux the desktop's RemoteDesktop service sends the input |
 | Vision | OpenCvSharp4 template matching, PaddleOCR PP-OCRv5 on ONNX Runtime |
-| Capture | `Windows.Graphics.Capture` over Direct3D11 on Windows, PipeWire on Linux |
+| Capture | GDI on Windows, PipeWire on Linux |
 | AI | Microsoft.Extensions.AI with tool calling, OllamaSharp, OpenAI |
 | Docs search | ONNX Runtime embeddings, Microsoft.ML.Tokenizers, USearch vector index |
 | IPC | Named pipes, Unix sockets on Linux, protobuf-net ↔ protobufjs |

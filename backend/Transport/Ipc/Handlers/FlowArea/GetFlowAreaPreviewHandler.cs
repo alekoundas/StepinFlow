@@ -1,6 +1,7 @@
 using Business.AreaPoint;
 using Core.Ports;
 using Core.Enums;
+using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
@@ -13,15 +14,18 @@ namespace Transport.Ipc.Handlers
     {
         private readonly IAreaPointResolver _areaPointResolver;
         private readonly IScreenshotService _screenshotService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 
         public GetFlowAreaPreviewHandler(
             IAreaPointResolver areaPointResolver,
             IScreenshotService screenshotService,
+            IImageCodecService imageCodecService,
             IDbContextFactory<AppDbContext> dbContextFactory)
         {
             _areaPointResolver = areaPointResolver;
             _screenshotService = screenshotService;
+            _imageCodecService = imageCodecService;
             _dbContextFactory = dbContextFactory;
         }
 
@@ -48,6 +52,8 @@ namespace Transport.Ipc.Handlers
                 });
             }
 
+            RawImage screenshot = _screenshotService.Capture(resolution.Bounds);
+
             return ResultDto<FlowAreaPreviewDto>.Success(new FlowAreaPreviewDto
             {
                 IsResolved = true,
@@ -58,7 +64,7 @@ namespace Transport.Ipc.Handlers
                 Dpi = resolution.Dpi,
                 ScalingAreaWidth = resolution.ScalingAreaSize.Width,
                 ScalingAreaHeight = resolution.ScalingAreaSize.Height,
-                Screenshot = _screenshotService.CaptureResolvedArea(area, resolution.Bounds, ScreenshotFormatEnum.JPEG, 85),
+                Screenshot = _imageCodecService.Encode(screenshot, ScreenshotFormatEnum.JPEG, 85),
             });
         }
     }

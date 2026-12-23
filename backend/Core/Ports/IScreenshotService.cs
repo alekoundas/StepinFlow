@@ -1,6 +1,4 @@
-using Core.Enums;
 using Core.Models.Business;
-using Core.Models.Database;
 using System.Drawing;
 
 namespace Core.Ports
@@ -8,18 +6,11 @@ namespace Core.Ports
     // Dependency Inversion Principle(DIP)
 
     /// <summary>
-    /// Takes Screenshots.
+    /// Takes screenshots, as pixels. Whoever shows or keeps one encodes it with <see cref="IImageCodecService"/>.
     /// </summary>
     public interface IScreenshotService
     {
-        byte[] Capture(Rectangle rect, ScreenshotFormatEnum screenshotFormat, int jpegQuality);
-        RawImage CaptureRaw(Rectangle rect);
-        byte[] CaptureVirtualScreen(ScreenshotFormatEnum screenshotFormat, int jpegQuality);
-
-        /// <summary>Bounds come from IAreaPointResolver, so nesting is already applied.</summary>
-        byte[] CaptureResolvedArea(FlowArea area, Rectangle bounds, ScreenshotFormatEnum screenshotFormat, int jpegQuality);
-
-        byte[] CaptureAppWindow(string appWindowName, ScreenshotFormatEnum screenshotFormat, int jpegQuality);
-        byte[] CaptureMonitor(string deviceName, ScreenshotFormatEnum screenshotFormat, int jpegQuality);
+        /// <summary>The pixels of a rectangle of the screen, in physical pixels. Empty when the rectangle is.</summary>
+        RawImage Capture(Rectangle bounds);
     }
 }

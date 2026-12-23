@@ -1,5 +1,4 @@
 using Core.Models.Business;
-using System.Drawing;
 
 namespace Core.Ports
 {
@@ -16,8 +15,5 @@ namespace Core.Ports
     public interface IScreenService
     {
         IReadOnlyList<MonitorInfo> GetAllMonitors();
-
-        /// <summary>The rectangle covering every monitor, which is what a capture spans.</summary>
-        Rectangle GetVirtualScreenBounds();
     }
 }

@@ -155,7 +155,7 @@ namespace Business.Engine.Workers
 
         private async Task<Reading> ReadAsync(FlowStep step, AreaResolution area, string expected, string expectedEnd, CancellationToken ct)
         {
-            RawImage image = _screenshotService.CaptureRaw(area.Bounds);
+            RawImage image = _screenshotService.Capture(area.Bounds);
 
             string text = await _ocrService.ReadAsync(image, step.OcrLanguage, area.Dpi, ct);
             string value = RegexHelper.Extract(text, step.ResultExtractPattern);

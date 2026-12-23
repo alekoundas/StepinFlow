@@ -69,7 +69,7 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 | `Core` | `net10.0` | Models, DTOs, enums, ports, pure logic | — |
 | `DataAccess` | `net10.0` | `AppDbContext`, configurations, migrations | Core |
 | `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV for matching and encoding, the global hook | Core |
-| `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, WinRT, GDI+, and simulated input through SharpHook | Core |
+| `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, GDI+, and simulated input through SharpHook | Core |
 | `Platform.Linux` | `net10.0` | What touches the machine the Linux way: screenshots and input through the desktop's portals, programs through `/proc`, windows through KWin or a GNOME Shell extension, browser tabs through AT-SPI, and a C library for PipeWire and Wayland. It cannot tell a recording what a press landed on until phase 16.3 | Core |
 | `Business` | `net10.0` | The features: execution, search, the flow script, validation, AI | Core, DataAccess |
 | `Transport` | `net10.0` | The IPC pipes, the dispatcher and one handler per action | Business |
@@ -161,9 +161,8 @@ again and the name would stop carrying information.
 
 ### What goes in Platform.Windows
 
-> **A file belongs in Platform if it touches the machine rather than the model** — a `DllImport`, a
-> `using Windows.*`, or a type wrapping a native handle (GDI+ `Bitmap`, OpenCvSharp `Mat`,
-> SharpHook's global hook).
+> **A file belongs in Platform if it touches the machine rather than the model** — a `DllImport`,
+> or a type wrapping a native handle (GDI+ `Bitmap`, OpenCvSharp `Mat`, SharpHook's global hook).
 
 Falsifiable form: *would removing it let the project drop `-windows` or a `.runtime.win` package?*
 
@@ -175,7 +174,7 @@ site.
 
 ```
 Platform.Windows/
-  Screen/  Input/  Windowing/  SystemActions/  Native/   — Win32, WinRT, GDI+
+  Screen/  Input/  Windowing/  SystemActions/  Native/   — Win32, GDI+
 ```
 
 There is no `Windows/` wrapper folder: the project name already carries the OS. Code that would
@@ -184,6 +183,12 @@ the first of it, in a `Common/` folder of this project until 2026-10-25; what st
 `OpenCvSharp4.runtime.win`, OpenCV's Windows binaries with no code. Note the trap:
 `System.Drawing.Common` is named Common and is **not** — GDI+ has been Windows-only since .NET 6,
 so it sits with the rest of the Win32 code.
+
+**A screenshot is GDI's copy of the screen as it shows**, for a search, a recording, the overlay and
+an area's preview alike, so a template is cut from what a search will see. A window comes with
+whatever covers it, which is also what a click there would land on. Windows.Graphics.Capture, which
+can read a covered window, took only the preview of a whole monitor. It went on 2026-12-23, and with
+it Direct3D, WinRT and 27 MB of the backend.
 
 What this rule deliberately **excludes**: `DiscordNotifier` and the Ollama client are external
 *system* adapters, not platform adapters. They sit behind interfaces already and they do not
@@ -212,13 +217,13 @@ physical pixels, and know how far a notch of the wheel scrolls - is `IMouseServi
 desktop's session. It is in `Core/Ports` with the rest, since the recorder in `Platform.Shared` asks
 it how far a notch scrolls, and no platform project may reference another.
 
-**PNG and JPEG encoding is here too**, behind a port of its own, `IImageCodecService`, so a
-screenshot adapter only produces BGRA pixels. Windows' `ScreenshotService` encodes its captures
-through it, as a platform project depends on `Core` alone, and the recorder, the overlay's cut and
-the execution history ask for the codec without a screenshot service. A decode is BGRA whatever the
-PNG holds - grey, colour, alpha, a palette, 16 bits - and a JPEG drops the alpha. PNG keeps OpenCV's
-fast default, about twice GDI+'s size in two thirds of its time; a JPEG's quality means what it did
-with GDI+, within 2% in size.
+**PNG and JPEG encoding is here too**, behind a port of its own, `IImageCodecService`. A screenshot
+adapter only hands over BGRA pixels, through the one method of `IScreenshotService`, and whoever
+shows or keeps a picture encodes it: the overlay and the template cut from it, an area's preview,
+the recorder and the execution history. A decode is BGRA whatever the PNG holds - grey, colour,
+alpha, a palette, 16 bits - and a JPEG drops the alpha. PNG keeps OpenCV's fast default, about twice
+GDI+'s size in two thirds of its time; a JPEG's quality means what it did with GDI+, within 2% in
+size.
 
 ### Why this boundary exists
 
@@ -284,15 +289,13 @@ switching it off excuses all of them wherever it reaches. The executor's, writte
 `Business/Shell/**.cs`, once quietly let the regex ban off in the one file most likely to break it
 — the executor is where the duplicated pattern matching used to live.
 
-**Platform internals can be `internal`.** `Direct3D11Interop` and `NativeCursor` are called only
-from inside Platform, as OCR's line finder and readers are only from inside `Platform.Shared`.
-They were `public static` solely because one assembly left no other option, and the assembly
-boundary makes "this is a private detail of the screenshot adapter" a compiler fact.
+**Platform internals can be `internal`.** `NativeCursor` and `NativeWheel` are called only from
+inside `Platform.Windows`, as OCR's line finder and readers are only from inside `Platform.Shared`.
+Such a class used to be `public static` solely because one assembly left no other option, and the
+assembly boundary makes "this is a private detail of the mouse adapter" a compiler fact.
 
-Two could not follow. `ScreenMetrics` stays public because `App` calls
+One could not follow. `NativeScreenMetrics` stays public because `App` calls
 `EnablePerMonitorDpiAwareness` at startup, before a container exists.
-`IWindowsGraphicsCaptureService` stays public because registration lives in `App` by house rule,
-so `App` has to be able to name the type.
 
 **The verification:** `Business` drops the `System.Drawing.Common` package reference entirely and
 still compiles, so the domain is genuinely GDI-free. `Rectangle`, `Point` and `Size` come from
@@ -328,9 +331,9 @@ Notepad++, and adding the process name separates them.
 Ask the same question of all nine: *what here is the machine, and what here is a decision?* The
 decisions go up, the machine stays down.
 
-And the corollary — **most of Platform needs no interface at all.** `Direct3D11Interop` is called
-only by `WindowsGraphicsCaptureService`, both inside Platform. It is an implementation detail, not a
-port. Only the things `Business` calls get an interface.
+And the corollary — **most of Platform needs no interface at all.** `NativeWheel` is called only by
+`MouseService`, both inside Platform. It is an implementation detail, not a port. Only the things
+`Business` calls get an interface.
 
 ### Linux
 
@@ -377,13 +380,12 @@ second, so a press is placed where it happened (below), and go back to 10 two se
 last listener stops. A stream changes its rate by offering its formats again, which agrees a new
 one in the same session, with no dialog (`PLAN.md` 16.1). The library also reads Wayland's
 `wl_output` and `xdg-output` for each monitor's connector name, scale and logical place. A
-monitor's `DeviceId` is its connector, `DP-1`, or `stream-0` where the desktop names none, and
-`CaptureMonitor` finds nothing for a name no shared monitor has. Wayland has no primary monitor, so
-the primary is the one at the logical origin, where desktops put it. A monitor's physical size is
-its stream's image and its corner its logical corner times the largest scale among them, so no two
-overlap whatever their scales. It reads the keyboard's keymap too, from Wayland's `wl_keyboard`,
-for typing (below). `Platform.Linux.csproj` compiles the library as it builds on Linux, with gcc,
-pkg-config and the development files of PipeWire and Wayland.
+monitor's `DeviceId` is its connector, `DP-1`, or `stream-0` where the desktop names none. Wayland
+has no primary monitor, so the primary is the one at the logical origin, where desktops put it. A
+monitor's physical size is its stream's image and its corner its logical corner times the largest
+scale among them, so no two overlap whatever their scales. It reads the keyboard's keymap too, from
+Wayland's `wl_keyboard`, for typing (below). `Platform.Linux.csproj` compiles the library as it
+builds on Linux, with gcc, pkg-config and the development files of PipeWire and Wayland.
 
 **Presses go through the same session.** A move is the portal's absolute one, on the stream of the
 monitor holding the point: GNOME reads it in the stream's pixels and KDE in logical units, as the
@@ -860,16 +862,18 @@ platform's name from the start. The other route, one multi-targeted platform pro
 `Windows/**` out of the portable build as MAUI does with its `Platforms/` folder, was not taken.
 
 An unsuffixed project cannot reference a platform-suffixed one, so `App` targets
-`net10.0-windows10.0.22621.0;net10.0`: `Platform.Windows` for the first, `Platform.Linux` for the
-second. Each platform's adapters are registered by a file of its own in `App/DependencyInjection/`,
+`net10.0-windows;net10.0`: `Platform.Windows` for the first, `Platform.Linux` for the second. Each
+platform's adapters are registered by a file of its own in `App/DependencyInjection/`,
 `PlatformWindowsRegistration` and `PlatformLinuxRegistration`, and `App.csproj` leaves the other
 out with `Compile Remove`. Neither class exists in the other framework's build, so `Program.cs`
 picks with `#if WINDOWS`; an `OperatingSystem` check there could not compile. The DPI awareness,
-the first line of `Main`, has an `#if WINDOWS` of its own, since `ScreenMetrics` is in
-`Platform.Windows` too. They are the backend's only `#if`s. A platform gets a framework of its own only where it needs that SDK, as Windows does for WinRT. .NET
-has no Linux framework, so plain `net10.0` is Linux's, and macOS is planned inside it too. The
-Windows framework is listed only when building on Windows, since a restore elsewhere stops at it
-with NETSDK1100, and it is listed first, so Visual Studio starts it.
+the first line of `Main`, has an `#if WINDOWS` of its own, since `NativeScreenMetrics` is in
+`Platform.Windows` too. They are the backend's only `#if`s. Windows' framework names no version of
+its SDK, as nothing calls WinRT. The suffix is what keeps `Business` off `Platform.Windows`, and
+what tells the analyzers that GDI+ and the registry are fine there. .NET has no Linux framework, so
+plain `net10.0` is Linux's, and macOS is planned inside it too. The Windows framework is listed
+only when building on Windows, since a restore elsewhere stops at it with NETSDK1100, and it is
+listed first, so Visual Studio starts it.
 A build on Windows makes both, so a change that breaks the Linux build fails there and then, not
 first on the Linux runner, which runs only with a release. `dotnet run` and `dotnet publish` are
 told which one to build. `npm run test:backend` runs `backend.slnx` on Windows and
@@ -1059,8 +1063,8 @@ going, on the snapshot SQLite's write-ahead log gave it. Each action's line in `
 lane, `InTurn` or `SideBySide`, and an action nobody routed waits its turn. Answers are written one at
 a time and whole, and come back in any order, since Electron matches each to its request by the
 correlation id. At a stop the pipe waits for the answers still going, so none outlives the services it
-uses. What a side-by-side request shares it guards itself: the screen capture's Direct3D context takes
-one capture at a time, and the repository's fetches and pushes take turns. It is Roslyn's request
+uses. What a side-by-side request shares it guards itself: on Linux a screenshot copies out of the
+streams under a lock, and the repository's fetches and pushes take turns. It is Roslyn's request
 queue, where a handler says whether it mutates the solution: a mutating request is a barrier and the
 rest go in parallel. Until 2026-11-27 every request waited for the one before it, so a delete, a push
 or Explain held up every page, and Stop with them.
@@ -2657,9 +2661,9 @@ picked one: a sub-flow keeps no value for its caller.
 Everything persisted is in **physical pixels**, and every set of pixels carries the DPI it was
 captured at - a template, a child area's offset and size, a point - because each is captured at its
 own moment, possibly on a different monitor. The process is Per-Monitor-DPI-V2 aware.
-`ScreenMetrics.EnablePerMonitorDpiAwareness` must run before anything else touches a coordinate API
-— without it Windows virtualises every rect to 96 DPI and nothing lines up with the capture buffers
-or the low-level input hook, both of which are always physical.
+`NativeScreenMetrics.EnablePerMonitorDpiAwareness` must run before anything else touches a
+coordinate API — without it Windows virtualises every rect to 96 DPI, so a screenshot comes out
+scaled and nothing lines up with the low-level input hook, which is always physical.
 
 What makes a flow authored at 150% work at 100% is the area. Each says what its contents scale
 with, and everything inside it inherits the answer:
@@ -3784,9 +3788,9 @@ These are not constants; they are queried, and a `Constants.cs` full of
 well-known precedent in Roslyn's `SyntaxFacts`.
 
 **Things that genuinely are constants** live in the class that uses them — `WM_CLOSE` in
-`WindowService`, the DPI awareness handles in `ScreenMetrics`, the line finder's thresholds in the
-internal `TextLineFinder`. There is no `Constants/` folder, for the same reason there is no `Helpers/`
-folder in `Business`.
+`WindowService`, the DPI awareness handles in `NativeScreenMetrics`, the line finder's thresholds in
+the internal `TextLineFinder`. There is no `Constants/` folder, for the same reason there is no
+`Helpers/` folder in `Business`.
 
 ### Backend
 

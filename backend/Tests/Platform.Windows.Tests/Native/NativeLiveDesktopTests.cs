@@ -93,7 +93,7 @@ namespace Platform.Windows.Tests.Native
         {
             Point at = new MouseService().CursorPosition();
 
-            NativeScreenMetrics.GetVirtualScreenBounds().Contains(at).ShouldBeTrue();
+            NativeScreenMetrics.GetAllMonitors().ShouldContain(x => x.Bounds.Contains(at));
         }
     }
 }

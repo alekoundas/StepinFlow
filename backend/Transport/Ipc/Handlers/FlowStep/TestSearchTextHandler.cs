@@ -38,7 +38,7 @@ namespace Transport.Ipc.Handlers
             if (!area.IsResolved)
                 return Unresolved(area.Error);
 
-            RawImage image = _screenshotService.CaptureRaw(area.Bounds);
+            RawImage image = _screenshotService.Capture(area.Bounds);
             if (image.IsEmpty)
                 return Unresolved("The area produced no pixels.");
 

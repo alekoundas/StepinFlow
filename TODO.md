@@ -18,11 +18,10 @@ the history.
 - [ ] **A screenshot allocates a new full-window buffer every time.** Profiled 2026-11-02 on
       Firestone: about 10.5 GB of large byte arrays in 15 minutes (12 MB/s), and 560 full garbage
       collections, one every 1.6 s, every one set off by large-object allocations; the large-object
-      heap sat 30-50% fragmented. `Direct3D11Interop.ReadStagingBytes` allocates each frame's
-      pixels and the copies after it allocate again, and `WindowsGraphicsCaptureService.CaptureItem`
-      builds a frame pool, a session and a staging texture for every capture. A buffer reused per
-      size (`ArrayPool`, or one held for the window being searched) and a capture session kept per
-      window while an execution goes would leave most of it out.
+      heap sat 30-50% fragmented. `ScreenshotService.Capture` makes a new `Bitmap` and a new
+      array of the whole area for every screenshot, and Linux's streams copy into a new array too.
+      One of each kept per size and used again would leave most of it out. A recording holds on to
+      its screenshots, so it would still need its own.
 - [ ] **Every search finds its window from scratch.** `AreaPointResolver.ResolveApplication` asks
       `WindowService.FindWindows`, which walks every top-level window and opens a `Process` for each
       to read its name (`GetProcessName`), on every step. Remember the window for the execution, and
@@ -531,8 +530,8 @@ the history.
       second 25 is burning a core on something about to time out anyway - 100ms for the first
       second, 200ms to five, 500ms after that would cost nothing in latency where it matters. Do
       not go below ~100ms at any point: the matching competes for CPU with the application being
-      waited on, so past a point it slows down the very thing it is timing. The screenshot is a
-      GPU copy and cheap; the match is the cost, and it scales with search area × template area.
+      waited on, so past a point it slows down the very thing it is timing. The match is the cost,
+      not the screenshot, and it scales with search area × template area.
 
 - [ ] **Warn on a step with both a populated Failure branch and a long timeout.** That combination
       is almost always a branch point written as a wait - "which layout am I in" asked with ten
@@ -823,6 +822,48 @@ the history.
 - [ ] **One `internal` member left.** House style since 2026-12-01 (PROJECT.md, C# style): a member
       is public or private. `IpcRequestPipe.HandleRequestsAsync` is internal only so
       `IpcRequestPipeTests` can hand it a stream of its own; public would open it to App as well.
+
+## Platform projects
+
+From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on 2026-12-23, in the
+order to do them: one at a time, each with its docs. The folders come last, in a commit of their
+own.
+
+- [ ] **Clicks and keys written once.** `InputSimulatorService` stands twice, with the same clicks,
+      holds, drags, shortcuts and waits, and neither has a test. The order and the waits go to
+      `Business`, tested, and the port keeps four methods: press a button, press a key, turn the
+      wheel, type text. SharpHook's presses move to `Platform.Shared`, beside the hook, with one
+      key table for both directions. With it, a Drag that ends outside the screens fails instead of
+      reporting success.
+- [ ] **The global hook only listens.** `InputRecordService` also knows its four uses, and sends
+      what each one hears to the window. A service in `Business` would say who is listening and do
+      the sending, and six start and stop requests become two.
+- [ ] **Permissions, to talk over before any change.** `ISystemPermissionService` has a request and
+      a stop for each of the four permissions, and so do the handlers and the frontend. One of each
+      that takes the permission would do; eight are clearer to read. Either way the four Linux
+      classes behind them repeat about 50 lines each.
+- [ ] **One question about what starts a program.** `LaunchCommandHelper` asks for a Steam game, a
+      launcher and the program's path in a row. The port would answer once, and each system look in
+      its own order.
+- [ ] **A browser window read once.** Its address, its page, how many tabs it has and which is in
+      front are four methods, and each walks the whole window. One would return all four.
+- [ ] **The image code named by its job.** `OpenCvService` matches templates, and also shrinks and
+      flattens pictures. The pictures go to `ImageCodecService`, and the rest is an
+      `ImageMatchService`.
+- [ ] **One list of open windows.** Four methods of `IWindowService` look windows up. One that lists
+      them all is enough, matched above the platform projects by `WindowNameMatchHelper`.
+- [ ] **Windows' native calls all in `Native/`.** Twenty imports and UI Automation's declarations
+      sit in the services, and `RECT` and `POINT` are declared twice.
+- [ ] **Shared helpers for D-Bus.** Several Linux classes read an answer's values with the same
+      private methods, and three wait for one by hand.
+- [ ] **Two long Linux files split, and no "Linux" in class names.** `RemoteDesktopSession`'s queue
+      of presses becomes a class of its own, and `stepinflow-screen.c` becomes PipeWire's file and
+      Wayland's. `LinuxWindowService` becomes `WindowService`, as on Windows, and so on.
+- [ ] **Five API methods nobody calls** in `backend-api-service.ts`: `DiscordBot.get`,
+      `FlowStep.getDataTable`, `FlowArea.get`, `FlowArea.getLazy` and `FlowPoint.get`, with their
+      routes where nothing else uses them.
+- [ ] **A folder is one job, with the same name in each project that has it.** Raw system calls only
+      in `Native/` and `DBus/`, and the browser tabs' code in `Browser/`, not `Accessibility/`.
 
 ## Dependencies
 

@@ -318,7 +318,6 @@ namespace App
             builder.Services.AddTransient<CancelRecordingDraftGenerationHandler>();
             builder.Services.AddTransient<GetAppSettingsHandler>();
             builder.Services.AddTransient<SetAppSettingHandler>();
-            builder.Services.AddTransient<SystemTakeScreenshotHandler>();
             builder.Services.AddTransient<SystemCaptureForOverlayHandler>();
             builder.Services.AddTransient<SystemCropScreenshotsHandler>();
             builder.Services.AddTransient<SystemMoveCursorHandler>();

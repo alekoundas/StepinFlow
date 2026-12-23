@@ -68,7 +68,7 @@ namespace Business.Recording.Session
 
             int processId = _windowService.GetProcessId(area.Window);
             RecordingTarget target = new RecordingTarget(area.Bounds, area.Dpi, area.Window, processId);
-            RawImage image = _screenshotService.CaptureRaw(area.Bounds);
+            RawImage image = _screenshotService.Capture(area.Bounds);
             DateTime capturedOn = _timeProvider.GetLocalNow().DateTime;
 
             _cache.AddRecentScreenshot(new RecordingScreenshot(capturedOn, target, image));

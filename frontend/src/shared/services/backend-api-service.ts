@@ -41,7 +41,6 @@ import type { ExtractSubFlowDto } from "@/shared/models/database/extract-sub-flo
 import type { CloneFlowDto } from "@/shared/models/database/clone-flow-dto";
 import type { FlowHealthDto } from "@/shared/models/database/flow-health-dto";
 import type { FlowSearchHitDto } from "@/shared/models/flow-search-hit-dto";
-import type { ScreenshotRequestDto } from "@/shared/models/lazy-data/screenshot-request.dto";
 import type { ScreenPointDto } from "@/shared/models/screen-point.dto";
 import type { ExecutionDto } from "@/shared/models/database/execution-dto";
 import type { ExecutionStartDto } from "@/shared/models/execution-start-dto";
@@ -350,9 +349,6 @@ export const BackendApiService = {
   },
 
   System: {
-    // .Net returns byte[], which arrives here as a base64 string
-    takeScreenshot: (dto: ScreenshotRequestDto) =>
-      call<string>("System.takeScreenshot", dto),
     moveCursor: (dto: ScreenPointDto) =>
       call<boolean>("System.moveCursor", dto),
     downloadOcrLanguage: (language: string) =>

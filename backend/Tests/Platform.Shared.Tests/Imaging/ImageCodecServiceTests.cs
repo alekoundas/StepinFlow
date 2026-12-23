@@ -11,7 +11,7 @@ namespace Platform.Shared.Tests.Imaging
     /// 1) A PNG gives back exactly the pixels it was made from, and a padded row comes back without its padding
     /// 2) Every PNG a flow may hold decodes to BGRA: grey, colour, a palette with a transparent entry, 16 bits
     /// 3) A JPEG keeps the colour, drops the alpha and is encoded at the quality asked for
-    /// 4) Nothing in is nothing out, RAW is not an encoding, and bytes that are not an image are refused
+    /// 4) Nothing in is nothing out, and bytes that are not an image are refused
     /// </summary>
     public sealed class ImageCodecServiceTests
     {
@@ -137,12 +137,6 @@ namespace Platform.Shared.Tests.Imaging
         {
             _codec.Encode(new RawImage(), ScreenshotFormatEnum.PNG, 100).ShouldBeEmpty();
             _codec.Decode([]).IsEmpty.ShouldBeTrue();
-        }
-
-        [Fact]
-        public void Raw_is_not_an_encoding()
-        {
-            Should.Throw<NotSupportedException>(() => _codec.Encode(Picture(2, 2, 8), ScreenshotFormatEnum.RAW, 100));
         }
 
         [Fact]

@@ -18,9 +18,6 @@ namespace Platform.Shared.Imaging
             if (image.IsEmpty)
                 return [];
 
-            if (screenshotFormat == ScreenshotFormatEnum.RAW)
-                throw new NotSupportedException("RAW is not an encoded format. Use CaptureRaw to get pixels, or ask for PNG or JPEG.");
-
             using Mat bgra = Mat.FromPixelData(image.Height, image.Width, MatType.CV_8UC4, image.Pixels, image.Stride);
 
             if (screenshotFormat == ScreenshotFormatEnum.PNG)

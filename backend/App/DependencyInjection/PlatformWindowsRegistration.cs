@@ -29,7 +29,6 @@ namespace App.DependencyInjection
             services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
             services.AddSingleton<ISystemPermissionService, SystemPermissionService>();
             services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
-            services.AddSingleton<IWindowsGraphicsCaptureService, WindowsGraphicsCaptureService>();
         }
     }
 }

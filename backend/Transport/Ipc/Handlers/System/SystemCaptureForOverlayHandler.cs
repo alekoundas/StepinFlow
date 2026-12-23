@@ -9,11 +9,13 @@ namespace Transport.Ipc.Handlers
     {
         private readonly IScreenshotService _screenshotService;
         private readonly IScreenService _screenService;
+        private readonly IImageCodecService _imageCodecService;
 
-        public SystemCaptureForOverlayHandler(IScreenshotService screenshotService, IScreenService screenService)
+        public SystemCaptureForOverlayHandler(IScreenshotService screenshotService, IScreenService screenService, IImageCodecService imageCodecService)
         {
             _screenshotService = screenshotService;
             _screenService = screenService;
+            _imageCodecService = imageCodecService;
         }
 
         public async Task<ResultDto<IReadOnlyList<ScreenshotMonitorResponseDto>>> HandleAsync(CancellationToken ct)
@@ -25,11 +27,11 @@ namespace Transport.Ipc.Handlers
             // after confirming would race the overlay fading out and catch its selection border.
             foreach (MonitorInfo monitor in _screenService.GetAllMonitors())
             {
-                byte[] screenshot = _screenshotService.Capture(monitor.Bounds, ScreenshotFormatEnum.PNG, 100);
+                RawImage screenshot = _screenshotService.Capture(monitor.Bounds);
 
                 response.Add(new ScreenshotMonitorResponseDto
                 {
-                    Screenshot = screenshot,
+                    Screenshot = _imageCodecService.Encode(screenshot, ScreenshotFormatEnum.PNG, 100),
                     DeviceId = monitor.DeviceId,
                     X = monitor.Bounds.X,
                     Y = monitor.Bounds.Y,

@@ -39,7 +39,7 @@ namespace Business.Searching
             int? bestRefusedTemplateIndex = null;
 
             // Take screenshot.
-            RawImage haystack = _screenshotService.CaptureRaw(bounds);
+            RawImage haystack = _screenshotService.Capture(bounds);
             if (haystack.IsEmpty)
                 return new ImageSearchResult { Error = "The search area produced no pixels." };
 
