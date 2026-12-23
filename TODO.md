@@ -71,7 +71,8 @@ the history.
       - Gesture presses held back by passive grabs, `GrabButton` with `AllowEvents(ReplayPointer)`
         letting the rest through, as sxhkd does.
       - X11's auto-repeat sends a fake key-up before each repeated key-down, at the same timestamp,
-        so `InputRecordService` would drop a key-up followed at once by a key-down of the same key.
+        so `InputListenerPlatform` would drop a key-up followed at once by a key-down of the same
+        key.
       - XCB through our own `LibraryImport`s rather than Xlib, whose default error handler ends the
         process on BadWindow, and the XCB extension libraries as package dependencies, since
         `libxcb-res0` is not on every desktop.
@@ -86,7 +87,7 @@ the history.
       inside the stream's `size` (`check_position` in xdg-desktop-portal's `remote-desktop.c`),
       which GNOME gives in logical units, as the portal's spec has it; mutter then reads the
       numbers as stream pixels and divides them by the scale (`meta-stream-monitor.c`), and
-      xdg-desktop-portal-gnome passes them on unconverted. So `MouseService`'s stream pixels reach
+      xdg-desktop-portal-gnome passes them on unconverted. So `MousePlatform`'s stream pixels reach
       only the top-left 1/scale of each side, and logical units would stop at 1/scale of the way.
       If it stays, two ways round it: an absolute move to the farthest point accepted and a
       relative one for the rest, which mutter applies in logical units at any scale and the portal
@@ -518,13 +519,6 @@ the history.
       not open or would not resize - the way the crude oil example was fixed by hand. It changes
       what every plain draft looks like, so it is a decision first.
 
-- [ ] **Mouse moves are broadcast unthrottled while drags are throttled to 16ms.**
-      `InputRecordService` held `_lastMovedBroadcastTicks` and a `MoveThrottleTicks` constant that
-      nothing ever read - only `_lastDragBroadcastTicks` is wired into `TryPassThrottle`. Both were
-      deleted on 2026-09-21 when CS0169 found them, so this note is the only thing left saying
-      somebody meant to. Either every mouse move during a recording crosses the IPC boundary and
-      that is fine, or it is the same 16ms gate as the drag. Decide which.
-
 - [ ] **Back the poll interval off as a wait drags on.** The default is now 200ms, which is right
       for the first second or two. Most elements appear early, so polling five times a second at
       second 25 is burning a core on something about to time out anyway - 100ms for the first
@@ -546,8 +540,8 @@ the history.
         that types no text. "κέ" becomes Typed "κ", Pressed Semicolon and a text of its own for the
         letter; whether that is "έ" or "ε" is unknown. On Linux `KeyTextService` says the key typed
         nothing yet, an empty `KEY_TYPED`, which keeps the text whole. SharpHook warns the event has
-        "subtle system-wide side effects"; it was on by default until SharpHook 8, and
-        `InputRecordService` has turned it on since, so they are not new.
+        "subtle system-wide side effects"; it was on by default until SharpHook 8, and since
+        2026-12-23 it is on only during a recording.
       - AltGr characters ("@" on a German keyboard) record on Windows as Hold Ctrl, Hold Alt,
         Press Q and the releases, and replay as the keys - right on the same layout, not on another.
         Five steps for a character; a typed "@" would need the hook to tell AltGr from a held
@@ -563,13 +557,13 @@ the history.
       - macOS: Option alone types characters there (Option+2 is ™), and Option is a held Alt, so
         those record as Hold Alt, Press 2, Release Alt - right on the same layout, as AltGr is.
         Revisit with the macOS adapter.
-- [ ] **The mouse on macOS. Check with its adapter.** `IMouseService` - where the cursor is,
-      moving it, and how far a wheel notch scrolls - has a Windows implementation only. The shared
-      input services also carry Windows numbers: a notch simulated as 120 wheel units, Windows'
-      `WHEEL_DELTA`; a double click's presses 40 ms apart, inside Windows' 500 ms; and a recorded
-      notch multiplied by the lines Windows scrolls. SharpHook 8's documentation answers one: it
-      recommends wheel values between -10 and 10 on macOS, where StepinFlow sends 120 a notch. The
-      rest is not checked. Linux's is `PLAN.md` phase 16.1.
+- [ ] **The mouse and the keyboard on macOS. Check with their adapters.** `IMousePlatform` and
+      `IKeyboardPlatform` have no macOS implementation. The code every system shares also carries
+      Windows numbers: a double click's presses 40 ms apart, inside Windows' 500 ms
+      (`MouseService`), and a recorded notch multiplied by the lines Windows scrolls
+      (`InputListenerPlatform`). If macOS presses through SharpHook as Windows does, its notch
+      cannot be Windows' 120 wheel units: SharpHook 8's documentation recommends values between -10
+      and 10 there. The rest is not checked. Linux's is `PLAN.md` phase 16.1.
 - [ ] **Whether a recording outlives the app. To decide.** A session lives in memory, and its
       screenshots go when it is discarded. A `Recording` table, with the screenshots in a folder
       beside the database, would let a flow be generated again later from the same recording, and
@@ -829,15 +823,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **Clicks and keys written once.** `InputSimulatorService` stands twice, with the same clicks,
-      holds, drags, shortcuts and waits, and neither has a test. The order and the waits go to
-      `Business`, tested, and the port keeps four methods: press a button, press a key, turn the
-      wheel, type text. SharpHook's presses move to `Platform.Shared`, beside the hook, with one
-      key table for both directions. With it, a Drag that ends outside the screens fails instead of
-      reporting success.
-- [ ] **The global hook only listens.** `InputRecordService` also knows its four uses, and sends
-      what each one hears to the window. A service in `Business` would say who is listening and do
-      the sending, and six start and stop requests become two.
 - [ ] **Permissions, to talk over before any change.** `ISystemPermissionService` has a request and
       a stop for each of the four permissions, and so do the handlers and the frontend. One of each
       that takes the permission would do; eight are clearer to read. Either way the four Linux

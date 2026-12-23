@@ -14,7 +14,7 @@ namespace Business.Tests.Engine.Debugging
     public sealed class DebuggerHotkeyServiceTests
     {
         private readonly FakeExecutionEngine _engine = new FakeExecutionEngine { IsExecuting = true };
-        private readonly FakeInputRecordService _hook = new FakeInputRecordService();
+        private readonly FakeInputListenerService _listener = new FakeInputListenerService();
         private readonly FakeAppSettingService _settings = new FakeAppSettingService();
 
         // The execution being listened through, which a test ends when it wants.
@@ -24,7 +24,7 @@ namespace Business.Tests.Engine.Debugging
 
         private async Task BindAsync()
         {
-            _service = new DebuggerHotkeyService(_engine, _hook, _settings);
+            _service = new DebuggerHotkeyService(_engine, _listener, _settings);
             await _service.BindAsync(Ct);
             _listening = _service.ListenUntilAsync(_execution.Task);
         }
@@ -37,8 +37,8 @@ namespace Business.Tests.Engine.Debugging
 
         private void Tap(string key)
         {
-            _hook.Press(key);
-            _hook.Release(key);
+            _listener.Press(key);
+            _listener.Release(key);
         }
 
         [Theory]
@@ -59,12 +59,12 @@ namespace Business.Tests.Engine.Debugging
         [Fact]
         public async Task Nothing_is_listened_for_before_an_execution_starts()
         {
-            DebuggerHotkeyService service = new DebuggerHotkeyService(_engine, _hook, _settings);
+            DebuggerHotkeyService service = new DebuggerHotkeyService(_engine, _listener, _settings);
             await service.BindAsync(Ct);
 
             Tap("VcF8");
 
-            _hook.KeyListeners.ShouldBe(0);
+            _listener.KeyListeners.ShouldBe(0);
             _engine.Commands.ShouldBeEmpty();
         }
 
@@ -72,12 +72,12 @@ namespace Business.Tests.Engine.Debugging
         public async Task Nothing_is_listened_for_once_the_execution_ends()
         {
             await BindAsync();
-            _hook.KeyListeners.ShouldBe(1);
+            _listener.KeyListeners.ShouldBe(1);
 
             await EndExecutionAsync();
             Tap("VcF8");
 
-            _hook.KeyListeners.ShouldBe(0);
+            _listener.KeyListeners.ShouldBe(0);
             _engine.Commands.ShouldBeEmpty();
         }
 
@@ -86,7 +86,7 @@ namespace Business.Tests.Engine.Debugging
         public async Task A_key_let_go_between_two_executions_is_not_held_in_the_second()
         {
             await BindAsync();
-            _hook.Press("VcF9");
+            _listener.Press("VcF9");
             await EndExecutionAsync();
             _engine.Commands.Clear();
 
@@ -101,9 +101,9 @@ namespace Business.Tests.Engine.Debugging
         {
             await BindAsync();
 
-            _hook.Press("VcF9");
-            _hook.Press("VcF9");
-            _hook.Press("VcF9");
+            _listener.Press("VcF9");
+            _listener.Press("VcF9");
+            _listener.Press("VcF9");
 
             _engine.Commands.ShouldBe(["Pause"]);
         }
@@ -115,10 +115,10 @@ namespace Business.Tests.Engine.Debugging
             await BindAsync();
 
             Tap("VcF8");
-            _hook.Press("VcLeftShift");
-            _hook.Press("VcLeftControl");
+            _listener.Press("VcLeftShift");
+            _listener.Press("VcLeftControl");
             Tap("VcF8");
-            _hook.Release("VcLeftShift");
+            _listener.Release("VcLeftShift");
             Tap("VcF8");
 
             _engine.Commands.ShouldBe(["Stop"]);

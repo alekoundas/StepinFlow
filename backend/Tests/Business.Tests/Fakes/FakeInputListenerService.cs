@@ -1,13 +1,13 @@
+using Business.Input;
 using Core.Enums;
 using Core.Models.Business;
-using Core.Ports;
 
 namespace Business.Tests.Fakes
 {
-    /// <summary>A hook a test drives by hand: what it raises is what the session hears.</summary>
-    public sealed class FakeInputRecordService : IInputRecordService
+    /// <summary>A listener a test drives by hand: what it raises is what the session hears.</summary>
+    public sealed class FakeInputListenerService : IInputListenerService
     {
-        public event Action<RecordedInput>? ActionRecorded;
+        public event Action<RecordedInput>? InputRecorded;
         public event Action<RecordedInput>? PersonKeyChanged;
 
         public bool IsRecording { get; private set; }
@@ -17,7 +17,7 @@ namespace Business.Tests.Fakes
 
         public void Raise(RecordedInput input)
         {
-            ActionRecorded?.Invoke(input);
+            InputRecorded?.Invoke(input);
         }
 
         public int KeyListeners { get; private set; }
@@ -48,17 +48,16 @@ namespace Business.Tests.Fakes
         /// <summary>Why the next start is refused, as on a Linux desktop that does not say which layout is active.</summary>
         public string? WhyNot { get; set; }
 
-        public Task<string?> StartRecordingAllAsync()
+        public string? StartRecording()
         {
             IsRecording = WhyNot == null;
-            return Task.FromResult(WhyNot);
+            return WhyNot;
         }
 
-        public Task<bool> StopRecordingAllAsync()
+        public void StopRecording()
         {
             IsRecording = false;
             HeldBack = [];
-            return Task.FromResult(true);
         }
 
         public void HoldBackPresses(IReadOnlyList<PressGesture> gestures)
@@ -66,37 +65,12 @@ namespace Business.Tests.Fakes
             HeldBack = gestures;
         }
 
-        public Task StartGlobalHookAsync(CancellationToken ct)
+        public string? StartCapture(InputCaptureEnum capture)
         {
             throw new NotImplementedException();
         }
 
-        public Task<bool> StartRecordingOverlayAsync()
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<bool> StopRecordingOverlayAsync()
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<bool> StartRecordingPointCaptureAsync()
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<bool> StopRecordingPointCaptureAsync()
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<bool> StartRecordingHotkeyAsync()
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<bool> StopRecordingHotkeyAsync()
+        public void StopCapture(InputCaptureEnum capture)
         {
             throw new NotImplementedException();
         }

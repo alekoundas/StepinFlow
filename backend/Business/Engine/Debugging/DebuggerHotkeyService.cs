@@ -1,8 +1,8 @@
 using Business.AppSettings;
+using Business.Input;
 using Core.Catalogs;
 using Core.Enums;
 using Core.Models.Business;
-using Core.Ports;
 
 namespace Business.Engine.Debugging
 {
@@ -22,7 +22,7 @@ namespace Business.Engine.Debugging
         private const char SEPARATOR = '+';
 
         private readonly IExecutionEngine _executionEngine;
-        private readonly IInputRecordService _inputRecordService;
+        private readonly IInputListenerService _inputListenerService;
         private readonly IAppSettingService _appSettingService;
 
         // Bound on the request thread, read on the hook's.
@@ -30,15 +30,14 @@ namespace Business.Engine.Debugging
         private readonly Dictionary<DebuggerHotkeyEnum, string[]> _combinations = new Dictionary<DebuggerHotkeyEnum, string[]>();
         private readonly HashSet<string> _held = new HashSet<string>();
 
-        public DebuggerHotkeyService(IExecutionEngine executionEngine, IInputRecordService inputRecordService, IAppSettingService appSettingService)
+        public DebuggerHotkeyService(IExecutionEngine executionEngine, IInputListenerService inputListenerService, IAppSettingService appSettingService)
         {
             _executionEngine = executionEngine;
-            _inputRecordService = inputRecordService;
+            _inputListenerService = inputListenerService;
             _appSettingService = appSettingService;
 
-            // Subscribed once, as the recording session is: the hook raises nothing until it is
-            // asked to listen, and the subscriptions cannot drift out of balance.
-            inputRecordService.PersonKeyChanged += OnPersonKeyChanged;
+            // Subscribed once: nothing is raised until it asks to listen.
+            _inputListenerService.PersonKeyChanged += OnPersonKeyChanged;
         }
 
         public async Task BindAsync(CancellationToken ct)
@@ -58,7 +57,7 @@ namespace Business.Engine.Debugging
                 _held.Clear();
             }
 
-            _inputRecordService.StartListeningForKeys();
+            _inputListenerService.StartListeningForKeys();
 
             try
             {
@@ -66,7 +65,7 @@ namespace Business.Engine.Debugging
             }
             finally
             {
-                _inputRecordService.StopListeningForKeys();
+                _inputListenerService.StopListeningForKeys();
             }
         }
 

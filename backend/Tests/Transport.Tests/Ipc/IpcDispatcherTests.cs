@@ -23,6 +23,8 @@ namespace Transport.Tests.Ipc
         [InlineData("Execution.start", true)]
         [InlineData("Execution.stop", true)]
         [InlineData("Repository.switchBranch", true)]
+        [InlineData("System.startInputCapture", true)]
+        [InlineData("System.stopInputCapture", true)]
         [InlineData("No.suchAction", true)]
         [InlineData("Flow.get", false)]
         [InlineData("FlowArea.getPreview", false)]

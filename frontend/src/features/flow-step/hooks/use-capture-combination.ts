@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BackendApiService } from "@/shared/services/backend-api-service";
 import {
+  InputCaptureEnum,
   type IpcBroadcastMessage,
   KeyCodeEnum,
   type RecordedInput,
@@ -50,7 +51,7 @@ export function useCaptureCombination(): Props {
         teardownRef.current = null;
 
         unsubscribe?.();
-        BackendApiService.System.inputRecordHotkeyStop().catch(() => {});
+        BackendApiService.System.stopInputCapture(InputCaptureEnum.HOTKEY).catch(() => {});
         setIsCapturing(false);
         setHeldKeys([]);
         heldRef.current = [];
@@ -92,7 +93,7 @@ export function useCaptureCombination(): Props {
         },
       );
 
-      BackendApiService.System.inputRecordHotkeyStart().catch(() => finish(null));
+      BackendApiService.System.startInputCapture(InputCaptureEnum.HOTKEY).catch(() => finish(null));
     });
   }, []);
 

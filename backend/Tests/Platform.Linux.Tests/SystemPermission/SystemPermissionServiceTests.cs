@@ -19,7 +19,7 @@ namespace Platform.Linux.Tests.SystemPermission
 
         public SystemPermissionServiceTests()
         {
-            _permissions = new SystemPermissionService(_session, _broadcast, new SilentInputRecordService(), TimeProvider.System);
+            _permissions = new SystemPermissionService(_session, _broadcast, new SilentInputListenerPlatform(), TimeProvider.System);
         }
 
         [Fact]
@@ -116,67 +116,35 @@ namespace Platform.Linux.Tests.SystemPermission
             }
         }
 
-        // A hook that hears nothing: these tests never start it.
-        private sealed class SilentInputRecordService : IInputRecordService
+        // A listener that hears nothing: these tests never start it.
+        private sealed class SilentInputListenerPlatform : IInputListenerPlatform
         {
-            public event Action<RecordedInput>? ActionRecorded { add { } remove { } }
-            public event Action<RecordedInput>? PersonKeyChanged { add { } remove { } }
-
-            public void StartListeningForKeys()
-            {
-            }
-
-            public void StopListeningForKeys()
-            {
-            }
+            public event Action<RecordedInput>? InputHeard { add { } remove { } }
 
             public Task StartGlobalHookAsync(CancellationToken ct)
             {
                 return Task.CompletedTask;
             }
 
-            public Task<string?> StartRecordingAllAsync()
+            public void StartListeningForMouse()
             {
-                return Task.FromResult<string?>(null);
             }
 
-            public Task<bool> StopRecordingAllAsync()
+            public void StopListeningForMouse()
             {
-                return Task.FromResult(false);
+            }
+
+            public string? StartListeningForText()
+            {
+                return null;
+            }
+
+            public void StopListeningForText()
+            {
             }
 
             public void HoldBackPresses(IReadOnlyList<PressGesture> gestures)
             {
-            }
-
-            public Task<bool> StartRecordingOverlayAsync()
-            {
-                return Task.FromResult(false);
-            }
-
-            public Task<bool> StopRecordingOverlayAsync()
-            {
-                return Task.FromResult(false);
-            }
-
-            public Task<bool> StartRecordingPointCaptureAsync()
-            {
-                return Task.FromResult(false);
-            }
-
-            public Task<bool> StopRecordingPointCaptureAsync()
-            {
-                return Task.FromResult(false);
-            }
-
-            public Task<bool> StartRecordingHotkeyAsync()
-            {
-                return Task.FromResult(false);
-            }
-
-            public Task<bool> StopRecordingHotkeyAsync()
-            {
-                return Task.FromResult(false);
             }
         }
     }

@@ -90,7 +90,8 @@ Feature folders, each named for what it does rather than for what its classes ar
 Business/
   Engine/        ExecutionEngine, and Memory/ FlowWalker/ History/ Workers/ Debugging/ - the hotkeys
   Searching/     ImageSearcher - shared by the engine and the editor's Test now
-  Input/         MouseService and KeyboardService - clicks, drags, scrolls and key combinations
+  Input/         MouseService and KeyboardService - clicks, drags, scrolls and key combinations -
+                 and InputListenerService, which says who hears the keyboard and the mouse
   FlowScript/    FlowScriptService, the one way in, over Import/ Export/ Files/ Models/ Enums/ Catalogs/ Diagnostics/
   Flows/         DataService/ - every write to a flow - FlowValidationService/ with its Rules/ -
                  what every write is checked against - and the tree maths a move uses
@@ -132,7 +133,7 @@ Core/Ports/IImageCodecService        →  Platform.Shared/Imaging/ImageCodecServ
 Core/Ports/IScreenService            →  Platform.Windows/Screen/ScreenService
 Core/Ports/IMousePlatform            →  Platform.Windows/Input/MousePlatform
 Core/Ports/IKeyboardPlatform         →  Platform.Windows/Input/KeyboardPlatform
-Core/Ports/IInputRecordService       →  Platform.Shared/Input/InputRecordService
+Core/Ports/IInputListenerPlatform    →  Platform.Shared/Input/InputListenerPlatform
 Core/Ports/IKeyTextService           →  Platform.Linux/Input/KeyTextService
 Core/Ports/ISystemPermissionService  →  Platform.Linux/SystemPermission/SystemPermissionService
 Core/Ports/IWindowService            →  Platform.Windows/Windowing/WindowService
@@ -198,8 +199,8 @@ constrain the target framework, so they stay in `Business`.
 ### What goes in Platform.Shared
 
 An adapter that touches the machine the same way on Windows, macOS and Linux: git through
-LibGit2Sharp, template matching through OpenCvSharp, and the global hook, which the recorder and the
-gestures listen to, through SharpHook. LibGit2Sharp and SharpHook carry their native library for
+LibGit2Sharp, template matching through OpenCvSharp, and the global hook, which hears the keys and
+the mouse everywhere, through SharpHook. LibGit2Sharp and SharpHook carry their native library for
 each system, so nothing has to be installed; OpenCV's comes from the platform projects:
 `OpenCvSharp4.runtime.win` in `Platform.Windows`, and in `Platform.Linux` the slim
 `OpenCvSharp4.official.runtime.linux-x64`, restored only on Linux, which leaves out GTK, since
@@ -229,9 +230,17 @@ each browser, one `Mouse` and one `Keyboard` over them.
 A move that does not get there says why, for the step to show, and each system has its own reason:
 on Windows the window in front is probably running as administrator, on Linux no shared monitor has
 the point. `Platform.Windows` moves the cursor through `NativeCursor`, not SharpHook, whose absolute
-coordinates are DPI virtualized, and `Platform.Linux` through the desktop's session. The recorder in
+coordinates are DPI virtualized, and `Platform.Linux` through the desktop's session. The listener in
 `Platform.Shared` asks `IMousePlatform` itself where the cursor is and how far a notch scrolls: it
 cannot see `Business`, and no platform project may reference another, so it asks the port.
+
+**The listener reports what it hears; who gets it is `Business`'s.** `IInputListenerPlatform` raises
+every key, and the mouse and the typed text only while they are asked for. `InputListenerService` in
+`Business/Input` says who gets them. A recording gets every input. A capture - the area overlay,
+Pick a point, or a hotkey, F3 in Add a template among them - is broadcast to its window. A
+recording and a capture refuse each other, and so do two captures, each saying why, and a stop ends
+only the capture it names. The debugger's keys are heard beside either. The frontend names its
+capture in two requests, `System.startInputCapture` and `System.stopInputCapture`.
 
 **PNG and JPEG encoding is here too**, behind a port of its own, `IImageCodecService`. A screenshot
 adapter only hands over BGRA pixels, through the one method of `IScreenshotService`, and whoever
@@ -390,8 +399,8 @@ read back from the graphics card: it gives the one before back to the stream, an
 a screenshot asks for. When a stream takes its buffers back, as on a new format, the held image is
 copied out first. The streams ask for at most 10 images a second, as the desktop copies one off the
 graphics card whenever the screen changes, which in a game is all the time. They pause once no
-screenshot has been asked for in 5 seconds, and the next screenshot resumes them. While the hook
-listens - the overlay, Pick a point, Add a template for F3, a recording - they stay awake at 20 a
+screenshot has been asked for in 5 seconds, and the next screenshot resumes them. While the mouse
+is heard - the overlay, Pick a point, Add a template for F3, a recording - they stay awake at 20 a
 second, so a press is placed where it happened (below), and go back to 10 two seconds after the
 last listener stops. A stream changes its rate by offering its formats again, which agrees a new
 one in the same session, with no dialog (`PLAN.md` 16.1). The library also reads Wayland's
@@ -496,10 +505,10 @@ reads its own window. `InputPermission` starts it once the permission is on, at 
 Request, and stops it with Stop, since a device already open stays readable after the rule is gone.
 A hook that cannot start, or ends by itself, turns the permission off with why, and Request starts
 it again with no password while the keyboard still opens. libinput gives a press no place - its
-buttons come at (0, 0) and its movement only relative - so `InputRecordService` places each press,
+buttons come at (0, 0) and its moves only relative - so `InputListenerPlatform` places each press,
 release, drag and scroll where `IMousePlatform` says the pointer is: the streams' cursor metadata,
-every 50 ms while the hook listens (above). An event with no known place is dropped, and a press or
-a scroll logs why. What the portal sends never reaches the devices, so the hook cannot mistake
+every 50 ms while the mouse is heard (above). An event with no known place is dropped, and a press
+or a scroll logs why. What the portal sends never reaches the devices, so the hook cannot mistake
 StepinFlow's own presses for the person's. There is no fallback to X11's XRecord, which would hear
 XWayland's windows without the rule but not a browser: hearing some applications and not others
 would confuse. The hotkeys reach the window in front too, as on Windows, and need no
@@ -742,7 +751,7 @@ X11 sessions - Linux Mint's default Cinnamon, Xfce, MATE - are left out until so
 Project references resolve at **build** time, not runtime: the adapters `App` binds are those of
 the framework it was built for. Inside one framework the backend asks which system it is on in
 four places, through `OperatingSystem`: the pipes' path, the data folder's mode, whether the input
-hook starts with the app, and in `InputRecordService` the hook's backend and where a press is.
+hook starts with the app, and in `InputListenerPlatform` the hook's backend and where a press is.
 
 `npm run build` builds the renderer into `dist/frontend/`, the backend into `dist/backend/` and
 Electron into `dist/electron/`, with `protobuf.proto` beside the code that reads it. The backend is
@@ -3678,10 +3687,10 @@ few passes that did:
   executed at, with the debugger beside it - or, for a past execution, Explain and Ask.
 - **The debugger:** Continue, Pause, Step into, Step over and Stop, each with its key from
   Settings. The keys work whatever window is in front: from an execution's start to its end, and
-  only then, the hook raises every key a person presses (`IInputRecordService.PersonKeyChanged`,
-  turned on by `StartListeningForKeys`), and `DebuggerHotkeyService` calls the engine as the
-  buttons do. The engine refuses what does not apply, and the page follows from its events like
-  any other change - nothing in the page listens for keys. A flow's own presses never arrive: SharpHook marks
+  only then, every key a person presses is passed on (`IInputListenerService.PersonKeyChanged`,
+  turned on by `StartListeningForKeys`), and `DebuggerHotkeyService` calls the engine as the buttons
+  do. The engine refuses what does not apply, and the page follows from its events like any other
+  change - nothing in the page listens for keys. A flow's own presses never arrive: SharpHook marks
   what SendInput injected as simulated, so a flow that presses F9 cannot pause itself. Start reads
   the keys from Settings for each execution. They still reach the window in front, as the Settings
   page says, and on macOS the F-keys are media keys unless Fn is held.
@@ -3746,19 +3755,19 @@ cuts it out, across monitors when it spans two.
 
 **F3 captures a template from where the cursor rests.** The screenshot is taken as the overlay
 opens, so a click on Add template's "Capture now (F3)" leaves the cursor on the dialog and loses
-whatever the application shows on hover. While the dialog's choices show, the global hook is in
-hotkey mode (`System.inputRecordHotkeyStart`), whichever window has the keyboard - one clicked
+whatever the application shows on hover. While the dialog's choices show, it listens to the global
+hook (`System.startInputCapture`, `HOTKEY`), whichever window has the keyboard - one clicked
 into first to open a menu included - and the first F3 `KEY_DOWN` stops it and captures, as the
 click does (`FlowTemplateAddDialogComponent`). Closing the dialog, Reuse a template, or the
-capture itself stops it too, and it is stopped before the overlay starts, since the hook listens
-in one mode at a time. F3 is not held back, so the window with the keyboard gets it as well: a
+capture itself stops it too, and it is stopped before the overlay starts, since one window listens
+at a time. F3 is not held back, so the window with the keyboard gets it as well: a
 browser's find bar can open and show in the picture. The screenshot is a screen copy
 (`CopyFromScreen`), which leaves the cursor out.
 
-**Point capture** (for `FlowPoint`) is deliberately not a window. The always-running global hook is
-put into point-capture mode and resolves on the first `BUTTON_DOWN` — not `BUTTON_UP`, because the
-press that armed the capture happened before recording started, so its release is the only stale
-event that can arrive.
+**Point capture** (for `FlowPoint`) is deliberately not a window. The page listens to the
+always-running global hook (`POINT`) and resolves on the first `BUTTON_DOWN` — not `BUTTON_UP`,
+because the press that armed the capture happened before it started, so its release is the only
+stale event that can arrive.
 
 > The click is **not swallowed**. SharpHook observes, it does not suppress. That is what allows
 > picking a point inside a live application, but it also means the click reaches whatever is
@@ -3940,24 +3949,25 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2406 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
-`Architecture.Tests` - and seven more that need a live desktop, left out unless asked for. Some in
+2437 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+`Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: sixteen find, start and end programs on Linux,
 170 start a D-Bus bus of their own, 42 need libxkbcommon, seven of those the en_US compose table and
 two a Wayland compositor, nine need gsettings or a stand-in for it on Linux, three need a GNOME or
 KDE session on Wayland, and others a machine without one, so Windows skips 240. Those of windows
-also need Node, and KDE's `dbus-send` as well.
+also need Node, and KDE's `dbus-send` as well. Windows also skips one of the listener's, about a
+press with no known place, which only Linux has.
 
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 293 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures |
-| `Business.Tests` | 1368 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Business.Tests` | 1382 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 15 | the layering in §2 as failing tests |
-| `Transport.Tests` | 98 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; a screenshot of each monitor for the overlay, and a template cut from them; an area's preview, or why it has none; the header's search over flows and steps |
+| `Transport.Tests` | 109 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; a screenshot of each monitor for the overlay, and a template cut from them; a capture of the keys and the mouse, and why not while a permission is off; an area's preview, or why it has none; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 31 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
 | `Platform.Linux.Tests` | 382 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and an AppImage's program found as started by its file, which what it starts and any other program are not; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, and a browser from before showing nothing until it is started again, with the switch left as it was; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
-| `Platform.Shared.Tests` | 112 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the recorder, its keys raised by a stand-in for SharpHook's hook - what each typed kept right after it, and a start refused with why; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
+| `Platform.Shared.Tests` | 118 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture's press held back with its release; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
 ```bash
@@ -4064,9 +4074,9 @@ Seven layer rules, one per project but `App`, each naming what it may not depend
 or LibGit2Sharp outside `Platform.Shared`, SharpHook only there and in `Platform.Windows`, and
 AutoMapper only in `Transport` and `App`; `Core` using nothing but the framework; of the flow
 script, only its service and the types it shares used outside it, and no database touched by its
-scanner or its printer; and in `Business` and `Transport`, the ports of the mouse and the keyboard
-used by `MouseService` and `KeyboardService` alone. A reference to `Platform.Windows` from a plain
-`net10.0` project does not build at all, but `Platform.Shared` and `Platform.Linux` are plain
+scanner or its printer; and in `Business` and `Transport`, the ports of the mouse, the keyboard and
+the listener used by `Business/Input`'s services alone. A reference to `Platform.Windows` from a
+plain `net10.0` project does not build at all, but `Platform.Shared` and `Platform.Linux` are plain
 `net10.0` too: `Business` reaching for either would build, and these rules are what stop it.
 
 ### Coverage, and why it is not one number
@@ -4098,7 +4108,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 2406 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 2437 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute on GNOME and KDE Plasma.
 Recording is not finished there and comes next (`PLAN.md` phase 16.2).

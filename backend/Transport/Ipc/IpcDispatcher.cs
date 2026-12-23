@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Core.Enums;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
 using Core.Models.Dtos.Repository;
@@ -200,15 +201,8 @@ namespace Transport.Ipc
                 "System.cropScreenshots" => SideBySide(() => Handler<SystemCropScreenshotsHandler>().HandleAsync(Payload<ScreenshotCropRequestDto>(request), ct)),
                 "System.moveCursor" => InTurn(() => Handler<SystemMoveCursorHandler>().HandleAsync(Payload<ScreenPointDto>(request), ct)),
                 "System.downloadOcrLanguage" => SideBySide(() => Handler<SystemDownloadOcrLanguageHandler>().HandleAsync(Payload<string>(request), ct)),
-
-                "System.inputRecordAllStart" => InTurn(() => Handler<SystemInputRecordAllStartHandler>().HandleAsync(ct)),
-                "System.inputRecordAllStop" => InTurn(() => Handler<SystemInputRecordAllStopHandler>().HandleAsync(ct)),
-                "System.inputRecordOverlayStart" => InTurn(() => Handler<SystemInputRecordOverlayStartHandler>().HandleAsync(ct)),
-                "System.inputRecordOverlayStop" => InTurn(() => Handler<SystemInputRecordOverlayStopHandler>().HandleAsync(ct)),
-                "System.inputRecordPointCaptureStart" => InTurn(() => Handler<SystemInputRecordPointCaptureStartHandler>().HandleAsync(ct)),
-                "System.inputRecordPointCaptureStop" => InTurn(() => Handler<SystemInputRecordPointCaptureStopHandler>().HandleAsync(ct)),
-                "System.inputRecordHotkeyStart" => InTurn(() => Handler<SystemInputRecordHotkeyStartHandler>().HandleAsync(ct)),
-                "System.inputRecordHotkeyStop" => InTurn(() => Handler<SystemInputRecordHotkeyStopHandler>().HandleAsync(ct)),
+                "System.startInputCapture" => InTurn(() => Handler<SystemStartInputCaptureHandler>().HandleAsync(Payload<InputCaptureEnum>(request), ct)),
+                "System.stopInputCapture" => InTurn(() => Handler<SystemStopInputCaptureHandler>().HandleAsync(Payload<InputCaptureEnum>(request), ct)),
 
                 // Execution
                 "Execution.start" => InTurn(() => Handler<StartExecutionHandler>().HandleAsync(Payload<ExecutionStartDto>(request), ct)),

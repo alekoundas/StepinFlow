@@ -1,4 +1,4 @@
-import type { BackendStatus, IpcBroadcastMessage, IpcRequestMessage } from "../../../../electron/shared/types";
+import type { BackendStatus, InputCaptureEnum, IpcBroadcastMessage, IpcRequestMessage } from "../../../../electron/shared/types";
 import type { LazyResponseDto } from "@/shared/models/lazy-data/lazy-response-dto";
 import type { LazyDto } from "@/shared/models/lazy-data/lazy-dto";
 import type { FlowDto } from "@/shared/models/database/flow-dto";
@@ -353,16 +353,10 @@ export const BackendApiService = {
       call<boolean>("System.moveCursor", dto),
     downloadOcrLanguage: (language: string) =>
       call<boolean>("System.downloadOcrLanguage", language),
-    inputRecordOverlayStart: () =>
-      call<boolean>("System.inputRecordOverlayStart"),
-    inputRecordOverlayStop: () =>
-      call<boolean>("System.inputRecordOverlayStop"),
-    inputRecordPointCaptureStart: () =>
-      call<boolean>("System.inputRecordPointCaptureStart"),
-    inputRecordPointCaptureStop: () =>
-      call<boolean>("System.inputRecordPointCaptureStop"),
-    inputRecordHotkeyStart: () => call<boolean>("System.inputRecordHotkeyStart"),
-    inputRecordHotkeyStop: () => call<boolean>("System.inputRecordHotkeyStop"),
+    startInputCapture: (capture: InputCaptureEnum) =>
+      call<boolean>("System.startInputCapture", capture),
+    stopInputCapture: (capture: InputCaptureEnum) =>
+      call<boolean>("System.stopInputCapture", capture),
   },
 
   Execution: {

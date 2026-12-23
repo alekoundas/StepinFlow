@@ -1,5 +1,6 @@
 using Business.AppSettings;
 using Business.AreaPoint;
+using Business.Input;
 using Business.Recording.ActionBuilder;
 using Business.Recording.Elements;
 using Business.Recording.Models.Session;
@@ -57,7 +58,7 @@ namespace Business.Recording.Session
         // Often enough that the live list keeps up, and no more: a fold reads the whole recording.
         private static readonly TimeSpan FOLD_INTERVAL = TimeSpan.FromMilliseconds(250);
 
-        private readonly IInputRecordService _inputRecordService;
+        private readonly IInputListenerService _inputListenerService;
         private readonly IImageCodecService _imageCodecService;
         private readonly IAppSettingService _appSettingService;
         private readonly IIpcBroadcastService _broadcastService;
@@ -91,7 +92,7 @@ namespace Business.Recording.Session
         private CancellationTokenSource? _loopsCts;
 
         public RecordingSessionService(
-            IInputRecordService inputRecordService,
+            IInputListenerService inputListenerService,
             IScreenshotService screenshotService,
             IImageCodecService imageCodecService,
             IAppSettingService appSettingService,
@@ -105,7 +106,7 @@ namespace Business.Recording.Session
             IDbContextFactory<AppDbContext> dbContextFactory,
             TimeProvider timeProvider)
         {
-            _inputRecordService = inputRecordService;
+            _inputListenerService = inputListenerService;
             _imageCodecService = imageCodecService;
             _appSettingService = appSettingService;
             _broadcastService = broadcastService;
@@ -150,7 +151,7 @@ namespace Business.Recording.Session
                 return;
 
             // Paused, a Ctrl + click is the tester's own and reaches the application.
-            _inputRecordService.HoldBackPresses([]);
+            _inputListenerService.HoldBackPresses([]);
             _filter.IsPaused = true;
             _cache.State = RecordingStateEnum.PAUSED;
             _ = SendProgressAsync();
@@ -173,7 +174,7 @@ namespace Business.Recording.Session
             };
 
             queue.Writer.TryWrite(new PendingInput(resumed, null));
-            _inputRecordService.HoldBackPresses(_gestures);
+            _inputListenerService.HoldBackPresses(_gestures);
             _filter.IsPaused = false;
             _cache.State = RecordingStateEnum.RECORDING;
             _ = SendProgressAsync();
@@ -322,7 +323,7 @@ namespace Business.Recording.Session
 
         public void Dispose()
         {
-            _inputRecordService.ActionRecorded -= OnActionRecorded;
+            _inputListenerService.InputRecorded -= OnInputRecorded;
             _queue?.Writer.TryComplete();
             _queue = null;
             _loopsCts?.Cancel();
@@ -377,11 +378,11 @@ namespace Business.Recording.Session
             if (notOnScreen != null)
                 return ResultDto<bool>.Failure(notOnScreen);
 
-            string? notHeard = await _inputRecordService.StartRecordingAllAsync();
+            string? notHeard = _inputListenerService.StartRecording();
             if (notHeard != null)
                 return ResultDto<bool>.Failure(notHeard);
 
-            _inputRecordService.HoldBackPresses(_gestures);
+            _inputListenerService.HoldBackPresses(_gestures);
 
             _cache.StartedOn = _timeProvider.GetLocalNow().DateTime;
             _cache.State = RecordingStateEnum.RECORDING;
@@ -390,7 +391,7 @@ namespace Business.Recording.Session
 
             _queue = queue;
             _drain = Task.Run(() => DrainAsync(queue), CancellationToken.None);
-            _inputRecordService.ActionRecorded += OnActionRecorded;
+            _inputListenerService.InputRecorded += OnInputRecorded;
 
             CancellationTokenSource loopsCts = new CancellationTokenSource();
             _loopsCts = loopsCts;
@@ -458,8 +459,8 @@ namespace Business.Recording.Session
             if (queue == null)
                 return false;
 
-            await _inputRecordService.StopRecordingAllAsync();
-            _inputRecordService.ActionRecorded -= OnActionRecorded;
+            _inputListenerService.StopRecording();
+            _inputListenerService.InputRecorded -= OnInputRecorded;
             _cache.EndedOn = _timeProvider.GetLocalNow().DateTime;
 
             // Stopped while a gesture asked: left for Review.
@@ -520,7 +521,7 @@ namespace Business.Recording.Session
 
         // On the hook's event thread, which every input after this one waits on. Nothing here may
         // block, a stop included.
-        private void OnActionRecorded(RecordedInput input)
+        private void OnInputRecorded(RecordedInput input)
         {
             if (_queue == null)
                 return;

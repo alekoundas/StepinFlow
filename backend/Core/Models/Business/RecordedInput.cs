@@ -10,13 +10,17 @@ namespace Core.Models.Business
         public RecordedInputTypeEnum Type { get; set; }
         public DateTime CreatedOn { get; set; }
 
+        /// <summary> Pressed by a program, as a flow's own presses are, not by a person. </summary>
+        [JsonIgnore]
+        public bool IsSimulated { get; set; }
+
 
         // Cursor
         public int PhysicalX { get; set; }
         public int PhysicalY { get; set; }
         public CursorButtonTypeEnum? CursorButtonType { get; set; }
 
-        /// <summary> A press, or its release, that the application never got: a recording gesture. </summary>
+        /// <summary> On a press the application never got: the recording gesture it is. </summary>
         public RecordingGestureEnum? Gesture { get; set; }
 
         // Scroll

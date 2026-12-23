@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { BackendApiService } from "@/shared/services/backend-api-service";
 import type { ScreenPointDto } from "@/shared/models/screen-point.dto";
-import type {
-  IpcBroadcastMessage,
-  RecordedInput,
+import {
+  InputCaptureEnum,
+  type IpcBroadcastMessage,
+  type RecordedInput,
 } from "../../../../../electron/shared/types";
 
 interface Props {
@@ -42,7 +43,7 @@ export function useCapturePoint(): Props {
         teardownRef.current = null;
 
         unsubscribe?.();
-        BackendApiService.System.inputRecordPointCaptureStop().catch(() => {});
+        BackendApiService.System.stopInputCapture(InputCaptureEnum.POINT).catch(() => {});
         setIsCapturing(false);
         resolve(point);
       };
@@ -53,8 +54,8 @@ export function useCapturePoint(): Props {
         (event: IpcBroadcastMessage<RecordedInput>) => {
           if (event.type !== "POINT_CAPTURE_EVENT") return;
 
-          // BUTTON_DOWN, not BUTTON_UP: the press that armed this capture happened before
-          // recording started, so its release is the only stale event that can arrive.
+          // BUTTON_DOWN, not BUTTON_UP: the press that armed this capture happened before it
+          // started, so its release is the only stale event that can arrive.
           if (event.payload.type === "BUTTON_DOWN") {
             finish({
               x: event.payload.physicalX,
@@ -72,7 +73,7 @@ export function useCapturePoint(): Props {
         },
       );
 
-      BackendApiService.System.inputRecordPointCaptureStart().catch(() =>
+      BackendApiService.System.startInputCapture(InputCaptureEnum.POINT).catch(() =>
         finish(null),
       );
     });
@@ -82,7 +83,7 @@ export function useCapturePoint(): Props {
     teardownRef.current?.();
   }, []);
 
-  // Never leave the backend recording because the dialog was closed mid capture.
+  // Never leave the backend broadcasting every input because the dialog was closed mid capture.
   useEffect(() => () => teardownRef.current?.(), []);
 
   return { capturePoint, cancelCapture, isCapturing };

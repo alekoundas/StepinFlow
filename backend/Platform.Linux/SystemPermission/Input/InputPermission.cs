@@ -49,7 +49,7 @@ namespace Platform.Linux.SystemPermission.Input
         private const int PKEXEC_DISMISSED = 126;
         private const int PKEXEC_NOT_AUTHORIZED = 127;
 
-        private readonly IInputRecordService _inputRecordService;
+        private readonly IInputListenerPlatform _inputListenerPlatform;
         private readonly Action _onChanged;
 
         // Guards the state, its message and the hook's stop.
@@ -62,9 +62,9 @@ namespace Platform.Linux.SystemPermission.Input
         private CancellationTokenSource? _listening;
 
         /// <summary>onChanged is called after every change, on the thread that made it, and must return at once.</summary>
-        public InputPermission(IInputRecordService inputRecordService, Action onChanged)
+        public InputPermission(IInputListenerPlatform inputListenerPlatform, Action onChanged)
         {
-            _inputRecordService = inputRecordService;
+            _inputListenerPlatform = inputListenerPlatform;
             _onChanged = onChanged;
 
             string unsupportedReason = LinuxDesktop.UnsupportedReason();
@@ -236,7 +236,7 @@ namespace Platform.Linux.SystemPermission.Input
             string why = "StepinFlow stopped hearing the keyboard and mouse. Request starts it again.";
             try
             {
-                await _inputRecordService.StartGlobalHookAsync(listening.Token);
+                await _inputListenerPlatform.StartGlobalHookAsync(listening.Token);
             }
             catch (Exception ex)
             {

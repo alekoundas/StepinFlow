@@ -1,5 +1,3 @@
-using Core.Enums;
-using Core.Ports;
 using Platform.Shared.Input;
 
 namespace Platform.Shared.Tests.Input
@@ -9,7 +7,7 @@ namespace Platform.Shared.Tests.Input
     /// headless machine has none, so the trait leaves it out unless -p:Desktop=true asks.
     /// </summary>
     [Trait("Category", "Desktop")]
-    public sealed class InputRecordServiceTests
+    public sealed class InputListenerPlatformLiveTests
     {
         private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan TO_START = TimeSpan.FromMilliseconds(500);
@@ -24,22 +22,14 @@ namespace Platform.Shared.Tests.Input
         public async Task The_hook_ends_when_it_is_cancelled()
         {
             using CancellationTokenSource stopping = new CancellationTokenSource();
-            using InputRecordService service = new InputRecordService(new FakeBroadcastService(), new FakeMousePlatform(), TimeProvider.System);
+            using InputListenerPlatform platform = new InputListenerPlatform(new FakeMousePlatform(), TimeProvider.System);
 
-            Task hook = service.StartGlobalHookAsync(stopping.Token);
+            Task hook = platform.StartGlobalHookAsync(stopping.Token);
             await Task.Delay(TO_START, Ct);
             hook.IsCompleted.ShouldBeFalse();
 
             await stopping.CancelAsync();
             await hook.WaitAsync(LONG_ENOUGH, Ct);
-        }
-
-        private sealed class FakeBroadcastService : IIpcBroadcastService
-        {
-            public ValueTask SendAsync<T>(BroadcastTypeEnum type, T payload)
-            {
-                return ValueTask.CompletedTask;
-            }
         }
     }
 }

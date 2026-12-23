@@ -9,6 +9,7 @@ import { BackendApiService } from "@/shared/services/backend-api-service";
 import { ElectronApiService } from "@/shared/services/electron-api-service";
 import {
   BroadcastTypeEnum,
+  InputCaptureEnum,
   RecordedInputTypeEnum,
   type RecordedInput,
 } from "../../../../../electron/shared/types";
@@ -98,7 +99,7 @@ export default function HotkeysPanelComponent({
       setCapturingKey(null);
       setHeldKeys([]);
       heldRef.current = [];
-      void BackendApiService.System.inputRecordHotkeyStop();
+      void BackendApiService.System.stopInputCapture(InputCaptureEnum.HOTKEY);
 
       // Two commands on one combination means one of them can never fire, so it is refused here
       // rather than silently lost.
@@ -160,7 +161,7 @@ export default function HotkeysPanelComponent({
     // broadcasting every key.
     return () => {
       unsubscribe?.();
-      void BackendApiService.System.inputRecordHotkeyStop();
+      void BackendApiService.System.stopInputCapture(InputCaptureEnum.HOTKEY);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capturingKey]);
@@ -170,7 +171,7 @@ export default function HotkeysPanelComponent({
     setHeldKeys([]);
     setCapturingKey(setting.key);
     try {
-      await BackendApiService.System.inputRecordHotkeyStart();
+      await BackendApiService.System.startInputCapture(InputCaptureEnum.HOTKEY);
     } catch (err) {
       setCapturingKey(null);
       setError(err instanceof Error ? err.message : "StepinFlow cannot hear the keyboard.");
@@ -180,7 +181,7 @@ export default function HotkeysPanelComponent({
   const cancel = async () => {
     setCapturingKey(null);
     setHeldKeys([]);
-    await BackendApiService.System.inputRecordHotkeyStop();
+    await BackendApiService.System.stopInputCapture(InputCaptureEnum.HOTKEY);
   };
 
   const clear = (setting: AppSettingDto) =>

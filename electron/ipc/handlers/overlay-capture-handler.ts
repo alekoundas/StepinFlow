@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain, Rectangle, screen } from "electron";
 import { IPC_CHANNELS } from "../../shared/channels.js";
 import { InvokeBackend } from "./backend-request-handler.js";
 import {
+  InputCaptureEnum,
   OverlayCaptureResult,
   ScreenshotMonitorResponseDto,
   SignalReadyResponse,
@@ -58,10 +59,10 @@ export async function registerOverlayCaptureHandler(
         // 4. Ask .Net to start broadcasting mouse click and drag.
         //    Every event the overlay reacts to arrives this way, Escape included, so failing
         //    here and carrying on leaves a fullscreen window the user cannot get out of.
-        const started = await invokeBackend("System.inputRecordOverlayStart", null);
+        const started = await invokeBackend("System.startInputCapture", InputCaptureEnum.OVERLAY);
         if (!started?.isSuccess) {
           console.error(
-            "[OverlayHandler]: Could not start input recording:",
+            "[OverlayHandler]: Could not start the input capture:",
             started?.errorMessage,
           );
           closeWindows(monitorEntries);
@@ -92,7 +93,7 @@ export async function registerOverlayCaptureHandler(
         // no close handler attached, which is unrecoverable for the user.
         console.error("[OverlayHandler]: Failed to open overlay:", err);
         ipcMain.removeHandler(IPC_CHANNELS.OVERLAY_SIGNAL_READY);
-        await invokeBackend("System.inputRecordOverlayStop", null);
+        await invokeBackend("System.stopInputCapture", InputCaptureEnum.OVERLAY);
         closeWindows(monitorEntries);
         return null;
       } finally {
@@ -222,8 +223,8 @@ function registerSignalCloseHandler(
     // a result already exists - and a window closing only means "cancelled" when nothing was sent.
     let isSettled = false;
 
-    // Resolves only after the recorder has actually stopped, so reopening the overlay cannot
-    // race the stop and find the recorder still busy.
+    // Resolves only after the capture has stopped, so a late stop cannot end the one of an
+    // overlay opened again.
     const cleanup = async () => {
       if (isCleanedUp) return;
       isCleanedUp = true;
@@ -234,9 +235,9 @@ function registerSignalCloseHandler(
       });
 
       try {
-        await invokeBackend("System.inputRecordOverlayStop", null);
+        await invokeBackend("System.stopInputCapture", InputCaptureEnum.OVERLAY);
       } catch (err) {
-        console.error("[OverlayHandler]: Could not stop input recording:", err);
+        console.error("[OverlayHandler]: Could not stop the input capture:", err);
       }
     };
 

@@ -4,19 +4,27 @@ using Core.Ports;
 
 namespace Platform.Shared.Tests.Input
 {
-    /// <summary>The mouse the recorder asks: it counts who follows the cursor. A recorder never presses, so a press fails the test.</summary>
+    /// <summary>The mouse the listener asks: it counts who follows the cursor. A listener never presses, so a press fails the test.</summary>
     public sealed class FakeMousePlatform : IMousePlatform
     {
         public int Followers { get; private set; }
 
+        /// <summary>Null where nothing knows, as on Linux with desktop control off.</summary>
+        public Point? Cursor { get; set; } = Point.Empty;
+
+        public uint LinesPerNotch { get; set; }
+
         public Point CursorPosition()
         {
-            return Point.Empty;
+            if (Cursor == null)
+                throw new InvalidOperationException("Desktop control is off.");
+
+            return Cursor.Value;
         }
 
         public uint ScrollPerNotch(bool isHorizontal)
         {
-            return 0;
+            return LinesPerNotch;
         }
 
         public void StartFollowingCursor()

@@ -20,7 +20,7 @@ namespace Architecture.Tests
     /// 1) Project references are correct between them.
     /// 2) Certain core libraries are used only by a specific project
     /// 3) Other features reach the flow script through FlowScriptService, and its scanner and printer touch no database
-    /// 4) Everything above the platform projects uses the mouse and the keyboard through MouseService and KeyboardService
+    /// 4) Everything above the platform projects uses the mouse, the keyboard and the global hook through Business/Input
     /// </summary>
     public sealed class LayerTests
     {
@@ -173,13 +173,13 @@ namespace Architecture.Tests
         }
 
 
-        // 4) The mouse and the keyboard
+        // 4) The mouse, the keyboard and the global hook
         [Fact]
-        public void Only_MouseService_and_KeyboardService_use_the_system_s_own()
+        public void Only_the_input_services_use_the_system_s_own()
         {
             Types().That().ResideInAssembly(Business, Transport)
-                .And().AreNot(typeof(MouseService), typeof(KeyboardService))
-                .Should().NotDependOnAny(typeof(IMousePlatform), typeof(IKeyboardPlatform))
+                .And().AreNot(typeof(MouseService), typeof(KeyboardService), typeof(InputListenerService))
+                .Should().NotDependOnAny(typeof(IMousePlatform), typeof(IKeyboardPlatform), typeof(IInputListenerPlatform))
                 .Check(Solution);
         }
     }

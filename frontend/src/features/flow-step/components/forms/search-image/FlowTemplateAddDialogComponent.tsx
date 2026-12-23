@@ -5,6 +5,7 @@ import { Dropdown } from "primereact/dropdown";
 
 import {
   BroadcastTypeEnum,
+  InputCaptureEnum,
   type IpcBroadcastMessage,
   KeyCodeEnum,
   type RecordedInput,
@@ -72,7 +73,7 @@ export function FlowTemplateAddDialogComponent({
       isListening = false;
 
       unsubscribe?.();
-      BackendApiService.System.inputRecordHotkeyStop().catch(() => {});
+      BackendApiService.System.stopInputCapture(InputCaptureEnum.HOTKEY).catch(() => {});
     };
 
     unsubscribe = BackendApiService.onBroadcast((event: IpcBroadcastMessage<RecordedInput>) => {
@@ -83,7 +84,7 @@ export function FlowTemplateAddDialogComponent({
       captureByKey();
     });
 
-    BackendApiService.System.inputRecordHotkeyStart().catch(() => {});
+    BackendApiService.System.startInputCapture(InputCaptureEnum.HOTKEY).catch(() => {});
 
     return stop;
   }, [isReusing, isGranted]);

@@ -206,6 +206,14 @@ export const BroadcastTypeEnum = {
 export type BroadcastTypeEnum =
   (typeof BroadcastTypeEnum)[keyof typeof BroadcastTypeEnum];
 
+export const InputCaptureEnum = {
+  OVERLAY: "OVERLAY",
+  POINT: "POINT",
+  HOTKEY: "HOTKEY",
+} as const;
+export type InputCaptureEnum =
+  (typeof InputCaptureEnum)[keyof typeof InputCaptureEnum];
+
 export const RecordedInputTypeEnum = {
   // Cursor
   BUTTON_UP: "BUTTON_UP",

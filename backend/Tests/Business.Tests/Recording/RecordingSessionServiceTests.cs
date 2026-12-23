@@ -31,7 +31,7 @@ namespace Business.Tests.Recording
         private static readonly TopLevelWindow STEPINFLOW = new TopLevelWindow(new WindowHandle(1), OWN, "StepinFlow");
 
         private readonly TestDatabase _database = new TestDatabase();
-        private readonly FakeInputRecordService _hook = new FakeInputRecordService();
+        private readonly FakeInputListenerService _listener = new FakeInputListenerService();
         private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
         private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
@@ -48,7 +48,7 @@ namespace Business.Tests.Recording
             ClickedElementFinder finder = new ClickedElementFinder(new FakeElementLocator(), new FakeOcrService().Reads("Checkout"), _codec);
             ClickedElementGrouper grouper = new ClickedElementGrouper(new FakeOpenCvService(), _codec);
             RecordedScreenReader screens = new RecordedScreenReader(_ocr, _codec);
-            _session = new RecordingSessionService(_hook, _screenshots, _codec, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
+            _session = new RecordingSessionService(_listener, _screenshots, _codec, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
 
             _resolver.AreasByName["Browser"] = AreaResolution.Ok(BOUNDS, BROWSER_WINDOW, dpi: 120);
             _windows.WindowProcessId = BROWSER;
@@ -88,7 +88,7 @@ namespace Business.Tests.Recording
 
         private void Raise(RecordedInputTypeEnum type, int x = 500, int y = 400)
         {
-            _hook.Raise(new RecordedInput
+            _listener.Raise(new RecordedInput
             {
                 Type = type,
                 PhysicalX = x,
@@ -102,7 +102,7 @@ namespace Business.Tests.Recording
         // A key as the hook names it, which is how a hotkey is stored.
         private void RaiseKey(RecordedInputTypeEnum type, KeyCodeEnum key, string name)
         {
-            _hook.Raise(new RecordedInput
+            _listener.Raise(new RecordedInput
             {
                 Type = type,
                 KeyCode = key,
@@ -114,7 +114,7 @@ namespace Business.Tests.Recording
         private void Type(KeyCodeEnum key, string name, string character)
         {
             RaiseKey(RecordedInputTypeEnum.KEY_DOWN, key, name);
-            _hook.Raise(new RecordedInput { Type = RecordedInputTypeEnum.KEY_TYPED, KeyCode = key, TypedCharacter = character, CreatedOn = _clock.GetLocalNow().DateTime });
+            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.KEY_TYPED, KeyCode = key, TypedCharacter = character, CreatedOn = _clock.GetLocalNow().DateTime });
             RaiseKey(RecordedInputTypeEnum.KEY_UP, key, name);
         }
 
@@ -165,7 +165,7 @@ namespace Business.Tests.Recording
             ResultDto<bool> started = await _session.StartAsync(NewFlow(withMainArea: true), 0, Ct);
 
             started.IsSuccess.ShouldBeFalse();
-            _hook.IsRecording.ShouldBeFalse();
+            _listener.IsRecording.ShouldBeFalse();
         }
 
         [Fact]
@@ -175,18 +175,18 @@ namespace Business.Tests.Recording
 
             started.IsSuccess.ShouldBeFalse();
             _session.IsRecording.ShouldBeFalse();
-            _hook.IsRecording.ShouldBeFalse();
+            _listener.IsRecording.ShouldBeFalse();
         }
 
         // As on a Linux desktop that does not say which layout is active: every letter would be a press.
         [Fact]
-        public async Task A_hook_that_cannot_listen_says_why_and_nothing_is_recorded()
+        public async Task A_listener_that_refuses_says_why_and_nothing_is_recorded()
         {
-            _hook.WhyNot = "What you type cannot be recorded: the desktop did not say.";
+            _listener.WhyNot = "What you type cannot be recorded: the desktop did not say.";
 
             ResultDto<bool> started = await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
-            started.ErrorMessage.ShouldBe(_hook.WhyNot);
+            started.ErrorMessage.ShouldBe(_listener.WhyNot);
             _session.IsRecording.ShouldBeFalse();
         }
 
@@ -253,7 +253,7 @@ namespace Business.Tests.Recording
             ResultDto<bool> started = await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
             started.ErrorMessage.ShouldBe("No window matches \"Browser\".");
-            _hook.IsRecording.ShouldBeFalse();
+            _listener.IsRecording.ShouldBeFalse();
         }
 
         // ================================================================
@@ -329,20 +329,20 @@ namespace Business.Tests.Recording
         public async Task The_gestures_are_held_back_while_recording_and_never_while_paused()
         {
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
-            _hook.HeldBack.Select(x => (x.Gesture, x.Button)).ShouldBe(
+            _listener.HeldBack.Select(x => (x.Gesture, x.Button)).ShouldBe(
             [
                 (RecordingGestureEnum.CHECK, CursorButtonTypeEnum.LEFT_BUTTON),
                 (RecordingGestureEnum.SUBSTITUTE, CursorButtonTypeEnum.RIGHT_BUTTON),
             ]);
 
             _session.Pause();
-            _hook.HeldBack.ShouldBeEmpty();
+            _listener.HeldBack.ShouldBeEmpty();
 
             _session.Resume();
-            _hook.HeldBack.Count.ShouldBe(2);
+            _listener.HeldBack.Count.ShouldBe(2);
 
             await _session.StopAsync(Ct);
-            _hook.HeldBack.ShouldBeEmpty();
+            _listener.HeldBack.ShouldBeEmpty();
         }
 
         [Fact]
@@ -352,7 +352,7 @@ namespace Business.Tests.Recording
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
-            _hook.HeldBack.ShouldHaveSingleItem().Gesture.ShouldBe(RecordingGestureEnum.SUBSTITUTE);
+            _listener.HeldBack.ShouldHaveSingleItem().Gesture.ShouldBe(RecordingGestureEnum.SUBSTITUTE);
         }
 
         [Fact]
@@ -361,8 +361,8 @@ namespace Business.Tests.Recording
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
             RaiseKey(RecordedInputTypeEnum.KEY_DOWN, KeyCodeEnum.LeftCtrl, "VcLeftControl");
-            _hook.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_DOWN, PhysicalX = 500, PhysicalY = 400, CursorButtonType = CursorButtonTypeEnum.LEFT_BUTTON, Gesture = RecordingGestureEnum.CHECK, CreatedOn = _clock.GetLocalNow().DateTime });
-            _hook.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_UP, PhysicalX = 500, PhysicalY = 400, CursorButtonType = CursorButtonTypeEnum.LEFT_BUTTON, Gesture = RecordingGestureEnum.CHECK, CreatedOn = _clock.GetLocalNow().DateTime });
+            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_DOWN, PhysicalX = 500, PhysicalY = 400, CursorButtonType = CursorButtonTypeEnum.LEFT_BUTTON, Gesture = RecordingGestureEnum.CHECK, CreatedOn = _clock.GetLocalNow().DateTime });
+            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_UP, PhysicalX = 500, PhysicalY = 400, CursorButtonType = CursorButtonTypeEnum.LEFT_BUTTON, CreatedOn = _clock.GetLocalNow().DateTime });
             RaiseKey(RecordedInputTypeEnum.KEY_UP, KeyCodeEnum.LeftCtrl, "VcLeftControl");
 
             IReadOnlyList<RecordedInput> recorded = await _session.StopAsync(Ct);
@@ -370,7 +370,7 @@ namespace Business.Tests.Recording
             recorded.Select(x => (x.Type, x.Gesture)).ShouldBe(
             [
                 (RecordedInputTypeEnum.BUTTON_DOWN, RecordingGestureEnum.CHECK),
-                (RecordedInputTypeEnum.BUTTON_UP, RecordingGestureEnum.CHECK),
+                (RecordedInputTypeEnum.BUTTON_UP, null),
             ]);
             recorded[0].HasScreenshot.ShouldBeTrue();
             (await WaitUntilReadyAsync()).Actions.ShouldHaveSingleItem().Kind.ShouldBe(RecordedActionKindEnum.CHECK);
@@ -384,8 +384,8 @@ namespace Business.Tests.Recording
         {
             CursorButtonTypeEnum button = gesture == RecordingGestureEnum.CHECK ? CursorButtonTypeEnum.LEFT_BUTTON : CursorButtonTypeEnum.RIGHT_BUTTON;
 
-            _hook.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_DOWN, PhysicalX = x, PhysicalY = y, CursorButtonType = button, Gesture = gesture, CreatedOn = _clock.GetLocalNow().DateTime });
-            _hook.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_UP, PhysicalX = x, PhysicalY = y, CursorButtonType = button, Gesture = gesture, CreatedOn = _clock.GetLocalNow().DateTime });
+            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_DOWN, PhysicalX = x, PhysicalY = y, CursorButtonType = button, Gesture = gesture, CreatedOn = _clock.GetLocalNow().DateTime });
+            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_UP, PhysicalX = x, PhysicalY = y, CursorButtonType = button, CreatedOn = _clock.GetLocalNow().DateTime });
         }
 
         private async Task<RecordingGestureAskDto> AskedAsync(bool isFound = true)
@@ -404,7 +404,7 @@ namespace Business.Tests.Recording
 
             (asking.PressIndex, asking.Gesture).ShouldBe((0, RecordingGestureEnum.CHECK));
             LastProgress().State.ShouldBe(RecordingStateEnum.PAUSED);
-            _hook.HeldBack.ShouldBeEmpty();
+            _listener.HeldBack.ShouldBeEmpty();
 
             RecordingGestureDto gesture = _session.GetGesture().ShouldNotBeNull();
             (gesture.LocationX, gesture.LocationY, gesture.X, gesture.Width, gesture.Dpi).ShouldBe((500, 400, BOUNDS.X, BOUNDS.Width, 120));
@@ -579,7 +579,7 @@ namespace Business.Tests.Recording
             RecordingResultDto recording = await WaitUntilReadyAsync();
 
             _session.IsRecording.ShouldBeFalse();
-            _hook.IsRecording.ShouldBeFalse();
+            _listener.IsRecording.ShouldBeFalse();
             recording.Actions.Select(x => x.Kind).ShouldBe([RecordedActionKindEnum.CLICK]);
         }
 

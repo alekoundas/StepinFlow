@@ -92,7 +92,7 @@ namespace App
             // Platform ports
             builder.Services.AddSingleton<IOpenCvService, OpenCvService>();
             builder.Services.AddSingleton<IImageCodecService, ImageCodecService>();
-            builder.Services.AddSingleton<IInputRecordService, InputRecordService>();
+            builder.Services.AddSingleton<IInputListenerPlatform, InputListenerPlatform>();
             builder.Services.AddSingleton<IOcrService>(x => new PaddleOcrService(PathHelper.GetAiModelsPath(), PathHelper.GetOcrReadersPath())); // The folders are given here, so a test can give folders of its own.
 
 #if WINDOWS
@@ -105,6 +105,7 @@ namespace App
             builder.Services.AddSingleton<BrowserTabFinder>();
             builder.Services.AddSingleton<IMouseService, MouseService>();
             builder.Services.AddSingleton<IKeyboardService, KeyboardService>();
+            builder.Services.AddSingleton<IInputListenerService, InputListenerService>();
             builder.Services.AddSingleton<IAreaPointResolver, AreaPointResolver>();
             builder.Services.AddSingleton<IImageSearcher, ImageSearcher>();
             builder.Services.AddSingleton<IShellCommandExecutor, ShellCommandExecutor>();
@@ -325,14 +326,8 @@ namespace App
             builder.Services.AddTransient<SystemCropScreenshotsHandler>();
             builder.Services.AddTransient<SystemMoveCursorHandler>();
             builder.Services.AddTransient<SystemDownloadOcrLanguageHandler>();
-            builder.Services.AddTransient<SystemInputRecordAllStartHandler>();
-            builder.Services.AddTransient<SystemInputRecordAllStopHandler>();
-            builder.Services.AddTransient<SystemInputRecordOverlayStartHandler>();
-            builder.Services.AddTransient<SystemInputRecordOverlayStopHandler>();
-            builder.Services.AddTransient<SystemInputRecordPointCaptureStartHandler>();
-            builder.Services.AddTransient<SystemInputRecordPointCaptureStopHandler>();
-            builder.Services.AddTransient<SystemInputRecordHotkeyStartHandler>();
-            builder.Services.AddTransient<SystemInputRecordHotkeyStopHandler>();
+            builder.Services.AddTransient<SystemStartInputCaptureHandler>();
+            builder.Services.AddTransient<SystemStopInputCaptureHandler>();
             builder.Services.AddTransient<StartExecutionHandler>();
             builder.Services.AddTransient<StopExecutionHandler>();
             builder.Services.AddTransient<PauseExecutionHandler>();
@@ -448,11 +443,16 @@ namespace App
     // Sharphook global input recording hook.
     internal sealed class HostedSharpHookService : BackgroundService
     {
-        private readonly IInputRecordService _inputRecordService;
-        public HostedSharpHookService(IInputRecordService inputRecordService) => _inputRecordService = inputRecordService;
+        private readonly IInputListenerPlatform _inputListenerPlatform;
+
+        public HostedSharpHookService(IInputListenerPlatform inputListenerPlatform)
+        {
+            _inputListenerPlatform = inputListenerPlatform;
+        }
+
         protected override Task ExecuteAsync(CancellationToken cancellationToken)
         {
-            return _inputRecordService.StartGlobalHookAsync(cancellationToken);
+            return _inputListenerPlatform.StartGlobalHookAsync(cancellationToken);
         }
     }
 
