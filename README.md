@@ -37,6 +37,28 @@ answer that here:
 
 ---
 
+## Install
+
+Download the newest version from
+[Releases](https://github.com/alekoundas/StepinFlow/releases/latest), for a 64-bit Intel or AMD PC.
+After that StepinFlow updates itself.
+
+- **Windows 10 or newer** - the `Setup` exe. It is not signed, so Windows warns about it: pick More
+  info, then Run anyway
+- **Ubuntu or Debian** - the `.deb`, then `sudo apt install ~/Downloads/stepinflow_*_amd64.deb`
+- **Fedora** - the `.rpm`, then `sudo dnf install ~/Downloads/stepinflow-*.x86_64.rpm`
+
+Linux needs GNOME or KDE Plasma on Wayland, and has been tried on Ubuntu 26.04 and on Fedora 45 with
+KDE. A program may not see the screen or press keys there by itself, so at the first start the
+desktop asks you to allow it. It also asks for your password, so that StepinFlow can hear its
+hotkeys: that opens your keyboard and mouse to every program you use, not only to StepinFlow. On
+GNOME the steps that use a window also take one sign-out. What Linux still lacks is under
+[Status](#status).
+
+The AI features need [Ollama](https://ollama.com/) running, and are off without it.
+
+---
+
 ## Features
 
 ### Record
@@ -183,7 +205,7 @@ calls (`IScreenshotService`, `IInputSimulatorService`, `IGitService` …) are de
 bound to their adapters in `App`, the composition root - the Windows or the Linux ones, by the
 framework `App` is built for, or the shared ones that are the same on every system. `Transport` is
 how a request gets in and cannot reach the machine either. That boundary is what keeps the domain
-testable without a screen, and it is where the Linux port slots in: its first step added
+testable without a screen, and it is where the Linux port slotted in: its first step added
 `Platform.Linux`, with a stand-in for every adapter, and changed no line of `Business`.
 
 It is enforced three ways rather than by convention: the target framework, a banned-API list that
@@ -195,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**2307 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**2356 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -230,9 +252,9 @@ npm run coverage:backend
 | Forms | React Hook Form + Zod |
 | Backend | .NET 10, a hand-written IPC dispatcher, AutoMapper |
 | Data | EF Core 10 + SQLite |
-| Input | SharpHook — global hook and event simulation |
+| Input | SharpHook — global hook and event simulation; on Linux the desktop's RemoteDesktop service sends the input |
 | Vision | OpenCvSharp4 template matching, PaddleOCR PP-OCRv5 on ONNX Runtime |
-| Capture | `Windows.Graphics.Capture` over Direct3D11 |
+| Capture | `Windows.Graphics.Capture` over Direct3D11 on Windows, PipeWire on Linux |
 | AI | Microsoft.Extensions.AI with tool calling, OllamaSharp, OpenAI |
 | Docs search | ONNX Runtime embeddings, Microsoft.ML.Tokenizers, USearch vector index |
 | IPC | Named pipes, Unix sockets on Linux, protobuf-net ↔ protobufjs |
@@ -249,9 +271,11 @@ on a 100% one.
 
 ### Requirements
 
-- Windows 10 (build 22621) or newer. Linux is under way, see [Status](#status)
+- Windows 10 or newer, or Linux with GNOME or KDE Plasma on Wayland
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org/) 22.13 or newer
+- On Linux also what StepinFlow's screen library is compiled with, and SharpHook loads. On Ubuntu:
+  `gcc pkg-config libpipewire-0.3-dev libwayland-dev wayland-protocols libinput10 libxt6t64`
 - [Ollama](https://ollama.com/) running, for the AI features. Without it they are off; a model can
   be downloaded from Settings, AI
 
@@ -269,6 +293,11 @@ search and the recorder use. Then start the backend from Visual Studio (`backend
 it builds Electron, starts Vite, opens the app, and stops Vite when you stop. `npm run dev` does the
 same from a terminal, and `npm run dev:spawn` has Electron start the backend itself. The SQLite
 database is created on first run and migrations are applied at startup.
+
+On Linux, where there is no Visual Studio, use `npm run dev:spawn`, and stop it by closing the
+window, since Ctrl+C can leave the terminal waiting. On an Ubuntu desktop Electron first refuses to
+start this way, and [its error](https://github.com/electron/electron/issues/42510) names the file of
+its sandbox that has to belong to root.
 
 ### Build a release
 
@@ -312,14 +341,22 @@ package.
 
 ## Status
 
-In active development, and not yet released. On Windows the builder, recorder, image and text
-search, sub-flows, validation, notifications, the execution engine with its debugger, and the AI
-assistant all work.
+In active development. While the version starts with 0, every release is an early one.
 
-Linux, on Wayland, is under way ([PLAN.md](PLAN.md), phase 16). On GNOME and KDE it takes
-screenshots, moves the mouse, types, listens for its hotkeys, starts and ends programs, finds,
-moves, resizes and closes windows, finds browser tabs, and locks, sleeps and shuts down the PC. It
-installs from a deb or an rpm. Tried on Ubuntu 26.04's GNOME and Fedora 45's KDE. Recording is next.
+On **Windows** the builder, recorder, image and text search, sub-flows, validation, notifications,
+the execution engine with its debugger, and the AI assistant all work.
+
+On **Linux**, since 0.10.0, flows execute on GNOME and KDE Plasma: StepinFlow takes screenshots,
+moves the mouse, types, listens for its hotkeys, starts and ends programs, finds, moves, resizes and
+closes windows, finds browser tabs, and locks, sleeps and shuts down the PC. Still missing there
+([PLAN.md](PLAN.md), phase 16):
+
+- **Recording**, which comes next: it now keeps the text you type, but nobody has tried it on a
+  desktop yet, and StepinFlow's own recording bar shows in the screenshots
+- **GNOME with a display scale above 100%**, where the mouse reaches only part of the screen
+- **Typing a character the active keyboard layout does not have**, such as an emoji
+- **Desktops still on X11**, such as Linux Mint's own, Xfce and MATE, and a download for Arch and
+  SteamOS
 
 The flow script round-trips both ways — export, import, export again, byte identical — from the
 editor's Export and the Import page, which reads a file and says what it would do before saving

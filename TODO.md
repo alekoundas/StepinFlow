@@ -542,12 +542,21 @@ the history.
 - [ ] **Check the typed character on real keyboards.** Since 2026-10-12 typing is built from
       SharpHook's typed-character event, kept as its own `KEY_TYPED` input after its key-down.
       Not yet tried by hand:
-      - Dead keys (´ then e). SharpHook warns the event has "subtle system-wide side effects"; it
-        was on by default until SharpHook 8, and `InputRecordService` has turned it on since, so
-        they are not new, but whether it reports "é" or "´" and "e" is unknown.
-      - AltGr characters ("@" on a German keyboard) record as Hold Ctrl, Hold Alt, Press Q and the
-        releases, and replay as the keys - right on the same layout, not on another. Five steps for
-        a character; a typed "@" would need the hook to tell AltGr from a held Ctrl+Alt.
+      - Dead keys (´ then e) on Windows. Read in the source of SharpHook's own library, libuiohook,
+        on 2026-12-23: it raises nothing for the dead key, so the recording takes that as a key
+        that types no text. "κέ" becomes Typed "κ", Pressed Semicolon and a text of its own for the
+        letter; whether that is "έ" or "ε" is unknown. On Linux `KeyTextService` says the key typed
+        nothing yet, an empty `KEY_TYPED`, which keeps the text whole. SharpHook warns the event has
+        "subtle system-wide side effects"; it was on by default until SharpHook 8, and
+        `InputRecordService` has turned it on since, so they are not new.
+      - AltGr characters ("@" on a German keyboard) record on Windows as Hold Ctrl, Hold Alt,
+        Press Q and the releases, and replay as the keys - right on the same layout, not on another.
+        Five steps for a character; a typed "@" would need the hook to tell AltGr from a held
+        Ctrl+Alt, which are one and the same there. Linux has a key of its own for it, and records
+        "@".
+      - Both go to a cloud model as key presses when Generate flow sends it the outline, where typed
+        text goes by its input's name alone (`RecordingOutline`), though the README says typed
+        values never leave the machine.
       - A modifier already down when the recording started has no key-down to become a hold, so a
         key pressed under it records without it.
       - An input method (Chinese, Japanese, Korean) composes text the hook never sees, so it is

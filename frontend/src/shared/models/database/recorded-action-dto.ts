@@ -46,9 +46,6 @@ export interface RecordedActionDto {
 
   text?: string | null;
 
-  /** How many times the keyboard repeated a held key. Not replayed; recorded so it is not lost. */
-  repeatCount: number;
-
   /** How long the key was down. */
   holdMilliseconds: number;
   pauseMilliseconds: number;

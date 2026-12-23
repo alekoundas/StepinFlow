@@ -574,11 +574,11 @@ Built 2026-10-24 to 2026-10-25 (`PROJECT.md` §11). Left:
 ### 16. Linux, on Wayland
 
 Decided 2026-12-05 and narrowed to Wayland alone on 2026-12-07 (`PROJECT.md` §2, Linux); 16.0
-landed 2026-12-10. The desktops most people have dropped X11: GNOME 50 removed its X11 session in
-March 2026 and Plasma 6.8 is Wayland-only. XWayland stays, so X11 programs keep working inside a
-Wayland session. Firestone has a Linux build on Steam and a browser version, so it needs no Proton,
-and most of its Linux players are expected to play in a browser, which on GNOME and KDE is a native
-Wayland window.
+landed 2026-12-10, and 0.10.0, the first release with a deb and an rpm, went out on 2026-12-23. The
+desktops most people have dropped X11: GNOME 50 removed its X11 session in March 2026 and Plasma 6.8
+is Wayland-only. XWayland stays, so X11 programs keep working inside a Wayland session. Firestone
+has a Linux build on Steam and a browser version, so it needs no Proton, and most of its Linux
+players are expected to play in a browser, which on GNOME and KDE is a native Wayland window.
 
 **One lane for every target window.** On GNOME and KDE the compositor draws every window and gives
 every window its input, XWayland's included: they are on the portal's screenshots, get the portal's
@@ -697,16 +697,6 @@ click through it. The Firestone research screen was not among the screenshots.
       GNOME's `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried
       first. KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476),
       which a Shape and colour check would refuse.
-- [ ] **Packages.** A deb and an rpm in the first release, an AppImage later. No Flatpak or strict
-      Snap: their sandbox hides other applications' processes and the input devices the hook
-      reads. GNOME's extension needs nothing of them: StepinFlow puts it in the person's account
-      itself, from Home.
-- [ ] **The deb and the rpm.** Built 2026-12-23 (`PROJECT.md` §2, Building and releasing). Tried
-      2026-12-23 on Ubuntu 26.04's GNOME and Fedora 45's KDE: each installed with all it depends
-      on, StepinFlow opened from the applications menu with its icon and Electron's sandbox on,
-      registered as `com.AlexPs.Stepinflow` and executed a flow, and removing it left the flows.
-      Fedora kept the empty folder under `/opt`, so the rpm owns its folders since, and removing it
-      takes them along (tried in WSL).
 - [ ] **The AppImage**, left out of the first release (decided 2026-12-23), is for players on
       systems that take neither a deb nor an rpm - Arch and those built on it, Bazzite, SteamOS -
       which are about 55% of Steam's Linux players (November 2026). Not for the Steam Deck itself,
@@ -729,10 +719,6 @@ click through it. The Firestone research screen was not among the screenshots.
         entry would lose it.
       To build, once agreed, and to see on GNOME and KDE: the dialogs and KDE's notice name
       StepinFlow, started from the file and from the menu, and the permission is asked for once.
-- [ ] **The release.** Built 2026-12-23 (`PROJECT.md` §2): a job after the Windows one adds the deb
-      and the rpm to its draft. On Ubuntu 24.04, not the 22.04 planned: GitHub keeps two versions
-      and has 26.04 now, and the glibc the packages need comes from NuGet's libraries, whichever
-      Ubuntu packs them. Still to see: a release that has them.
 
 Done when the Firestone flow executes on GNOME 50 and KDE Plasma 6.8 - the Steam build and the
 browser version - after the desktop's dialog, the password and on GNOME one sign-out, none of which
@@ -743,12 +729,12 @@ fullscreen window sits above the windows kept on top.
 
 ### 16.2. Recording
 
-- [ ] **Keys as the layout types them.** By SharpHook 8's own documentation, Wayland gives no typed
-      characters and libinput no repeated key-downs. So `Platform.Linux` turns key codes into
-      characters with xkbcommon, as typing does (16.1): the keymap from the C library, the active
-      layout from GNOME's settings or KDE's `org.kde.keyboard`, and xkbcommon's compose rules for
-      dead keys. A held key is measured from its key-down to its key-up, where
-      `RecordingReader.GetKeyLongPressInputs` reads it by its repeated key-downs today.
+- [ ] **Keys as the layout types them.** Built 2026-12-23: a recording keeps what was typed,
+      capitals, accents, AltGr and a layout switched midway included, worked out by libxkbcommon
+      (`PROJECT.md` §2, Linux). A key held down is one press, and a held Backspace takes back one
+      character, as libinput tells no repeats. Tried 2026-12-23 in WSL on the layouts Linux brings -
+      English, Greek, German, French and Neo - with no desktop and no real keyboard. Still to see: a
+      recording on GNOME and on KDE, with text in two layouts, Caps Lock, an accent and a shortcut.
 - [ ] **No held-back gesture presses on Wayland**, and the recorder says so. Only the compositor
       could; the GNOME extension, later.
 - [ ] **The recording bar shows in screenshots.** Linux has no content protection, and every
@@ -770,16 +756,16 @@ alike.
       a tab's page does in 16.1.
 - [ ] **Updates for deb and rpm** are already on in an installed copy: electron-builder writes the
       package's kind beside the app, and electron-updater takes its `DebUpdater` or `RpmUpdater`
-      by it. So once a release holds `latest-linux.yml`, StepinFlow downloads the next one and
-      installs it through pkexec, on Restart to update or as it closes, without checking a
+      by it. Releases hold a `latest-linux.yml` since 0.10.0, so StepinFlow downloads the next
+      one and installs it through pkexec, on Restart to update or as it closes, without checking a
       signature. The password as it closes is fine, decided 2026-12-23. Built 2026-12-23: after
       Restart to update StepinFlow opens itself through `electron/linux-relaunch.ts`, not
       electron-updater's `app.relaunch`, whose copy can never become root, so input monitoring and
       the next update failed there. Tried the same day in WSL with the unpacked app and a stand-in
       for the password and the install: two updates in a row, a cancelled password, and closing
-      with an update waiting. Still to see: a real update, from the first Linux release to the
-      second. By electron-updater's code the window stands still while the password is asked and
-      the package installs.
+      with an update waiting. Still to see: a real update. Both virtual machines have 0.10.0 since
+      2026-12-23, so the next release brings the first. By electron-updater's code the window
+      stands still while the password is asked and the package installs.
 - [ ] **Sway, Hyprland and COSMIC.** Sway and Hyprland: their IPC for windows, the virtual-pointer
       and virtual-keyboard protocols for input. COSMIC: its own window protocols (*unchecked*).
 - [ ] **Electron on Wayland, now and then.** Started once without `--ozone-platform=x11` to see what

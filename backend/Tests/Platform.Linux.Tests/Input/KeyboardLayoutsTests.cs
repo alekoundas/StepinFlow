@@ -1,156 +1,19 @@
 using Platform.Linux.Input;
 using Platform.Linux.Models;
-using System.Net.Sockets;
-using System.Runtime.InteropServices;
+using static Platform.Linux.Tests.Input.TestKeymap;
 
 namespace Platform.Linux.Tests.Input
 {
     /// <summary>
-    /// What each layout types, read by libxkbcommon from a keymap as GNOME and KDE send it: English and
-    /// Greek, with a few of their keys as xkeyboard-config has them.
+    /// What each layout types, read by libxkbcommon from the test's keymap.
     /// </summary>
     public sealed class KeyboardLayoutsTests
     {
-        private const int ENGLISH = 0;
-        private const int GREEK = 1;
-
-        private const string LOCALE = "en_US.UTF-8";
-        private const string COMPOSE_FILE = "/usr/share/X11/locale/en_US.UTF-8/Compose";
-
         private const int RETURN = 0xff0d;
         private const int DEAD_ACUTE = 0xfe51;
         private const int GREEK_EPSILON = 0x7e5;
         private const int GREEK_PSI = 0x7f8;
         private const int EURO_SIGN = 0x20ac;
-
-        // The keys' evdev codes, 8 below the keymap's.
-        private const int ONE_KEY = 2;
-        private const int E_KEY = 18;
-        private const int SEMICOLON_KEY = 39;
-        private const int LEFT_SHIFT = 42;
-        private const int RIGHT_ALT = 100;
-
-        // The desktop's keymap is complete, so it compiles with no files of the system's.
-        private const string KEYMAP = """
-            xkb_keymap {
-                xkb_keycodes "test" {
-                    minimum = 8;
-                    maximum = 255;
-                    <ESC> = 9;
-                    <AE01> = 10;
-                    <AE02> = 11;
-                    <BKSP> = 22;
-                    <TAB> = 23;
-                    <AD03> = 26;
-                    <RTRN> = 36;
-                    <AC10> = 47;
-                    <LFSH> = 50;
-                    <AB03> = 54;
-                    <SPCE> = 65;
-                    <RALT> = 108;
-                    <I255> = 255;
-                };
-
-                xkb_types "test" {
-                    virtual_modifiers LevelThree;
-
-                    type "ONE_LEVEL" {
-                        modifiers = none;
-                        level_name[Level1] = "Any";
-                    };
-
-                    type "TWO_LEVEL" {
-                        modifiers = Shift;
-                        map[Shift] = Level2;
-                        level_name[Level1] = "Base";
-                        level_name[Level2] = "Shift";
-                    };
-
-                    type "ALPHABETIC" {
-                        modifiers = Shift + Lock;
-                        map[Shift] = Level2;
-                        map[Lock] = Level2;
-                        level_name[Level1] = "Base";
-                        level_name[Level2] = "Caps";
-                    };
-
-                    type "FOUR_LEVEL" {
-                        modifiers = Shift + LevelThree;
-                        map[Shift] = Level2;
-                        map[LevelThree] = Level3;
-                        map[Shift + LevelThree] = Level4;
-                        level_name[Level1] = "Base";
-                        level_name[Level2] = "Shift";
-                        level_name[Level3] = "Alt Base";
-                        level_name[Level4] = "Shift Alt";
-                    };
-                };
-
-                xkb_compat "test" {
-                    virtual_modifiers LevelThree;
-
-                    interpret Shift_L {
-                        action = SetMods(modifiers = Shift);
-                    };
-
-                    interpret ISO_Level3_Shift {
-                        virtualModifier = LevelThree;
-                        action = SetMods(modifiers = LevelThree);
-                    };
-                };
-
-                xkb_symbols "test" {
-                    name[Group1] = "English (US)";
-                    name[Group2] = "Greek";
-
-                    key <ESC> { [ Escape ] };
-                    key <AE01> {
-                        type[Group1] = "TWO_LEVEL",
-                        type[Group2] = "FOUR_LEVEL",
-                        symbols[Group1] = [ 1, exclam ],
-                        symbols[Group2] = [ 1, exclam, U2022, onesuperior ]
-                    };
-                    key <AE02> {
-                        type[Group1] = "FOUR_LEVEL",
-                        type[Group2] = "FOUR_LEVEL",
-                        symbols[Group1] = [ 2, at, twosuperior, NoSymbol ],
-                        symbols[Group2] = [ 2, at, onehalf, twosuperior ]
-                    };
-                    key <BKSP> { [ BackSpace, BackSpace ] };
-                    key <TAB> { [ Tab, ISO_Left_Tab ] };
-                    key <AD03> {
-                        type[Group1] = "ALPHABETIC",
-                        type[Group2] = "FOUR_LEVEL",
-                        symbols[Group1] = [ e, E ],
-                        symbols[Group2] = [ Greek_epsilon, Greek_EPSILON, EuroSign, NoSymbol ]
-                    };
-                    key <RTRN> { [ Return ] };
-                    key <AC10> {
-                        type[Group1] = "TWO_LEVEL",
-                        type[Group2] = "FOUR_LEVEL",
-                        symbols[Group1] = [ semicolon, colon ],
-                        symbols[Group2] = [ dead_acute, dead_diaeresis, dead_acute, dead_abovecomma ]
-                    };
-                    key <LFSH> { [ Shift_L ] };
-                    key <AB03> {
-                        type[Group1] = "ALPHABETIC",
-                        type[Group2] = "FOUR_LEVEL",
-                        symbols[Group1] = [ c, C ],
-                        symbols[Group2] = [ Greek_psi, Greek_PSI, copyright, NoSymbol ]
-                    };
-                    key <SPCE> { [ space ] };
-                    key <RALT> {
-                        type[Group1] = "TWO_LEVEL",
-                        type[Group2] = "ONE_LEVEL",
-                        symbols[Group1] = [ Alt_R, Meta_R ],
-                        symbols[Group2] = [ ISO_Level3_Shift ]
-                    };
-
-                    modifier_map Shift { <LFSH> };
-                    modifier_map Mod5 { <RALT> };
-                };
-            };
-            """;
 
         [Fact]
         public void Each_layout_is_read_with_its_name()
@@ -176,7 +39,7 @@ namespace Platform.Linux.Tests.Input
         [Fact]
         public void An_accented_letter_no_key_has_is_the_dead_key_and_the_letter()
         {
-            Assert.SkipUnless(File.Exists(COMPOSE_FILE), "Only where the en_US.UTF-8 compose table is installed.");
+            SkipUnlessComposed();
             List<KeyboardLayout> layouts = Read(isGnome: true);
 
             layouts[GREEK].Presses['έ'].ShouldBe([DEAD_ACUTE, GREEK_EPSILON]);
@@ -250,7 +113,7 @@ namespace Platform.Linux.Tests.Input
         [Fact]
         public void KDE_presses_the_dead_key_and_the_letter_by_their_keys()
         {
-            Assert.SkipUnless(File.Exists(COMPOSE_FILE), "Only where the en_US.UTF-8 compose table is installed.");
+            SkipUnlessComposed();
             List<KeyboardLayout> layouts = Read(isGnome: false);
 
             layouts[GREEK].Presses['έ'].ShouldBe([DEAD_ACUTE, GREEK_EPSILON]);
@@ -262,7 +125,7 @@ namespace Platform.Linux.Tests.Input
         [Fact]
         public void A_text_is_typed_a_character_at_a_time_an_accent_and_its_letter_together()
         {
-            Assert.SkipUnless(File.Exists(COMPOSE_FILE), "Only where the en_US.UTF-8 compose table is installed.");
+            SkipUnlessComposed();
             List<KeyboardLayout> layouts = Read(isGnome: true);
 
             List<List<int>> presses = KeyboardLayouts.Presses("ψ έ", layouts[GREEK]);
@@ -299,12 +162,11 @@ namespace Platform.Linux.Tests.Input
             Should.Throw<InvalidOperationException>(() => KeyboardLayouts.Read("no keymap", isGnome: true, LOCALE)).Message.ShouldBe("the desktop's keymap could not be read.");
         }
 
-        // WSLg's compositor in WSL, or the desktop the tests execute on.
         [Fact]
         public void The_compositors_own_keymap_is_read()
         {
             SkipUnlessInstalled();
-            Assert.SkipUnless(IsCompositorThere(), "Only where a Wayland compositor is running.");
+            SkipUnlessOnADesktop();
 
             long began = TimeProvider.System.GetTimestamp();
             List<KeyboardLayout> layouts = KeyboardLayouts.ReadDesktop(isGnome: false);
@@ -323,34 +185,6 @@ namespace Platform.Linux.Tests.Input
         {
             SkipUnlessInstalled();
             return KeyboardLayouts.Read(KEYMAP, isGnome, LOCALE);
-        }
-
-        private static void SkipUnlessInstalled()
-        {
-            Assert.SkipUnless(OperatingSystem.IsLinux() && NativeLibrary.TryLoad("libxkbcommon.so.0", out nint _), "Only where libxkbcommon is installed, as on Linux.");
-        }
-
-        // Its socket where libwayland looks: WAYLAND_DISPLAY itself where it is a path, otherwise in
-        // XDG_RUNTIME_DIR. WSL's link there to WSLg's can be broken, so it is tried.
-        private static bool IsCompositorThere()
-        {
-            string display = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") ?? string.Empty;
-            if (display.Length == 0)
-                return false;
-
-            if (!Path.IsPathRooted(display))
-                display = Path.Combine(Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? string.Empty, display);
-
-            using Socket socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-            try
-            {
-                socket.Connect(new UnixDomainSocketEndPoint(display));
-                return true;
-            }
-            catch (SocketException)
-            {
-                return false;
-            }
         }
     }
 }

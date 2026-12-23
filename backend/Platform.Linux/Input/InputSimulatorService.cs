@@ -303,14 +303,7 @@ namespace Platform.Linux.Input
         private KeyboardLayout ReadActiveLayout()
         {
             List<KeyboardLayout> layouts = KeyboardLayouts.ReadDesktop(_isGnome);
-            if (layouts.Count == 1)
-                return layouts[0];
-
-            int active = _activeLayout.Read();
-            if (active >= layouts.Count)
-                throw new InvalidOperationException("the active keyboard layout is not in the desktop's keymap.");
-
-            return layouts[active];
+            return layouts[KeyboardLayouts.ActiveOf(layouts.Count, _activeLayout)];
         }
 
         // For a keysym KWin only marks Shift and AltGr held in its own state, which an input method can

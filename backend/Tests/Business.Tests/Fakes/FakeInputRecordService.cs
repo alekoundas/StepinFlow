@@ -45,10 +45,13 @@ namespace Business.Tests.Fakes
                 PersonKeyChanged?.Invoke(new RecordedInput { Type = RecordedInputTypeEnum.KEY_UP, KeyChar = key });
         }
 
-        public Task<bool> StartRecordingAllAsync()
+        /// <summary>Why the next start is refused, as on a Linux desktop that does not say which layout is active.</summary>
+        public string? WhyNot { get; set; }
+
+        public Task<string?> StartRecordingAllAsync()
         {
-            IsRecording = true;
-            return Task.FromResult(true);
+            IsRecording = WhyNot == null;
+            return Task.FromResult(WhyNot);
         }
 
         public Task<bool> StopRecordingAllAsync()

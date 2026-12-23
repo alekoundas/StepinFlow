@@ -18,17 +18,53 @@ namespace Platform.Linux.Input
         private const int SHIFT_L = 0xffe1;
         private const int ISO_LEVEL3_SHIFT = 0xfe03;
 
-        // The keymap numbers each key 8 above its evdev code.
-        private const int EVDEV_OFFSET = 8;
+        /// <summary>The keymap numbers each key 8 above its evdev code.</summary>
+        public const int EVDEV_OFFSET = 8;
+
+        public const string NO_LIBRARY = "libxkbcommon, which reads the keyboard layouts, is not installed.";
+        public const string UNREADABLE_KEYMAP = "the desktop's keymap could not be read.";
 
         /// <summary>The desktop's layouts, from the keymap it has now, composed as its applications do. As Read for the rest.</summary>
         public static List<KeyboardLayout> ReadDesktop(bool isGnome)
+        {
+            return Read(ReadKeymap(), isGnome, ComposeLocale());
+        }
+
+        /// <summary>The desktop's keymap as it is now, as XKB text. Throws why the desktop gives none.</summary>
+        public static string ReadKeymap()
         {
             string? keymap = NativeScreen.ReadKeymap(out string error);
             if (keymap == null)
                 throw new InvalidOperationException(error);
 
-            return Read(keymap, isGnome, ComposeLocale());
+            return keymap;
+        }
+
+        /// <summary>The active one of the keymap's layouts, by its place in it. Throws why the desktop does not say.</summary>
+        public static int ActiveOf(int layoutCount, IActiveLayout activeLayout)
+        {
+            // KWin says it only where there is more than one.
+            if (layoutCount == 1)
+                return 0;
+
+            int active = activeLayout.Read();
+            if (active >= layoutCount)
+                throw new InvalidOperationException("the active keyboard layout is not in the desktop's keymap.");
+
+            return active;
+        }
+
+        /// <summary>The locale applications compose dead keys by: LC_ALL over LC_CTYPE over LANG, as setlocale reads them.</summary>
+        public static string ComposeLocale()
+        {
+            foreach (string name in new string[] { "LC_ALL", "LC_CTYPE", "LANG" })
+            {
+                string? value = Environment.GetEnvironmentVariable(name);
+                if (!string.IsNullOrEmpty(value))
+                    return value;
+            }
+
+            return "C";
         }
 
         /// <summary>
@@ -42,13 +78,13 @@ namespace Platform.Linux.Input
         {
             nint context = NativeXkb.NewContext();
             if (context == 0)
-                throw new InvalidOperationException("libxkbcommon, which reads the keyboard layouts, is not installed.");
+                throw new InvalidOperationException(NO_LIBRARY);
 
             try
             {
                 nint keymap = NativeXkb.NewKeymap(context, keymapText);
                 if (keymap == 0)
-                    throw new InvalidOperationException("the desktop's keymap could not be read.");
+                    throw new InvalidOperationException(UNREADABLE_KEYMAP);
 
                 try
                 {
@@ -97,19 +133,6 @@ namespace Platform.Linux.Input
         // ================================================================
         // Private methods
         // ================================================================
-
-        // The locale applications compose dead keys by: LC_ALL over LC_CTYPE over LANG, as setlocale reads them.
-        private static string ComposeLocale()
-        {
-            foreach (string name in new string[] { "LC_ALL", "LC_CTYPE", "LANG" })
-            {
-                string? value = Environment.GetEnvironmentVariable(name);
-                if (!string.IsNullOrEmpty(value))
-                    return value;
-            }
-
-            return "C";
-        }
 
         private static KeyboardLayout ReadLayout(nint keymap, int layout, bool isGnome, List<ComposeSequence> sequences)
         {
@@ -204,7 +227,7 @@ namespace Platform.Linux.Input
             Dictionary<int, KeyStroke> strokes = new Dictionary<int, KeyStroke>();
             foreach (List<int> held in holds)
             {
-                nint state = NativeXkb.NewState(keymap, layout, held);
+                nint state = NativeXkb.NewState(keymap, layout, held, isCapsLockOn: false, isNumLockOn: false);
                 if (state == 0)
                     continue;
 

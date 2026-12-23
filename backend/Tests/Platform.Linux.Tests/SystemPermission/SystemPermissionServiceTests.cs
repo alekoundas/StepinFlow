@@ -135,9 +135,9 @@ namespace Platform.Linux.Tests.SystemPermission
                 return Task.CompletedTask;
             }
 
-            public Task<bool> StartRecordingAllAsync()
+            public Task<string?> StartRecordingAllAsync()
             {
-                return Task.FromResult(false);
+                return Task.FromResult<string?>(null);
             }
 
             public Task<bool> StopRecordingAllAsync()

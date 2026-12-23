@@ -47,6 +47,7 @@ namespace App.DependencyInjection
             services.AddSingleton<IScreenshotService, ScreenshotService>();
             services.AddSingleton<ISystemActionService, SystemActionService>();
             services.AddSingleton<IInputSimulatorService, InputSimulatorService>();
+            services.AddSingleton<IKeyTextService, KeyTextService>();
             services.AddSingleton<ISystemPermissionService, SystemPermissionService>();
             services.AddSingleton<IAccessibleElementService, AccessibleElementService>();
         }

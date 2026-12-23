@@ -4,6 +4,7 @@ using Core.Enums;
 using Core.Models.Business;
 using SharpHook;
 using SharpHook.Data;
+using SharpHook.Providers;
 
 namespace Platform.Shared.Input
 {
@@ -34,7 +35,7 @@ namespace Platform.Shared.Input
         // The buttons whose press was held back, so their release is too. The hook's thread only.
         private readonly HashSet<MouseButton> _heldBack = new HashSet<MouseButton>();
 
-        public GestureGlobalHook()
+        public GestureGlobalHook(IGlobalHookProvider provider) : base(provider)
         {
             _loop = new Thread(Loop) { IsBackground = true, Name = "Input hook handlers" };
         }

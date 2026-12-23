@@ -178,6 +178,18 @@ namespace Business.Tests.Recording
             _hook.IsRecording.ShouldBeFalse();
         }
 
+        // As on a Linux desktop that does not say which layout is active: every letter would be a press.
+        [Fact]
+        public async Task A_hook_that_cannot_listen_says_why_and_nothing_is_recorded()
+        {
+            _hook.WhyNot = "What you type cannot be recorded: the desktop did not say.";
+
+            ResultDto<bool> started = await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
+
+            started.ErrorMessage.ShouldBe(_hook.WhyNot);
+            _session.IsRecording.ShouldBeFalse();
+        }
+
         // The tester may have changed the size while arranging their windows.
         [Fact]
         public async Task A_flow_that_resizes_its_main_window_is_recorded_at_that_size()

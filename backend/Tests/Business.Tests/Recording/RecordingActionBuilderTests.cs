@@ -357,6 +357,70 @@ namespace Business.Tests.Recording
             ]);
         }
 
+        // Linux has one key for it, which says it typed nothing yet, so "€" is a letter like any other.
+        [Fact]
+        public void AltGr_on_Linux_is_part_of_the_text()
+        {
+            Key(0, KeyCodeEnum.Num5).Down(100, KeyCodeEnum.RightAlt, "").Key(150, KeyCodeEnum.E, "€").Up(200, KeyCodeEnum.RightAlt).Key(300, KeyCodeEnum.A);
+
+            Build().ShouldHaveSingleItem().Text.ShouldBe("5€a");
+        }
+
+        [Fact]
+        public void Shift_with_AltGr_on_Linux_is_part_of_the_text()
+        {
+            Down(0, KeyCodeEnum.LeftShift).Down(10, KeyCodeEnum.RightAlt, "").Key(50, KeyCodeEnum.Num1, "¹").Up(100, KeyCodeEnum.RightAlt).Up(110, KeyCodeEnum.LeftShift);
+
+            Build().ShouldHaveSingleItem().Text.ShouldBe("¹");
+        }
+
+        [Fact]
+        public void A_key_that_types_nothing_under_AltGr_on_Linux_ends_the_text()
+        {
+            Down(0, KeyCodeEnum.RightAlt, "").Key(50, KeyCodeEnum.E, "€").Key(150, KeyCodeEnum.Enter).Up(200, KeyCodeEnum.RightAlt).Key(300, KeyCodeEnum.A);
+
+            Build().Select(x => (x.Kind, x.Text)).ShouldBe(
+            [
+                (RecordedActionKindEnum.TYPING, "€"),
+                (RecordedActionKindEnum.KEY_COMBINATION, "Enter"),
+                (RecordedActionKindEnum.TYPING, "a"),
+            ]);
+        }
+
+        [Fact]
+        public void Ctrl_with_AltGr_on_Linux_is_still_a_shortcut()
+        {
+            Down(0, KeyCodeEnum.RightAlt, "").Down(10, KeyCodeEnum.LeftCtrl).Key(50, KeyCodeEnum.E).Up(100, KeyCodeEnum.LeftCtrl).Up(110, KeyCodeEnum.RightAlt);
+
+            Build().Select(x => x.Text).ShouldBe(["Ctrl", "E", "Ctrl"]);
+        }
+
+        // Linux says an accent key typed nothing yet, and the letter after it has the accent.
+        [Fact]
+        public void An_accent_key_on_Linux_is_part_of_its_letter()
+        {
+            Key(0, KeyCodeEnum.K, "κ").Key(100, KeyCodeEnum.Semicolon, "").Key(200, KeyCodeEnum.E, "έ").Key(300, KeyCodeEnum.R, "ρ");
+
+            Build().ShouldHaveSingleItem().Text.ShouldBe("κέρ");
+        }
+
+        [Fact]
+        public void AltGr_or_an_accent_key_with_nothing_after_it_is_no_action()
+        {
+            Key(0, KeyCodeEnum.RightAlt, "").Key(100, KeyCodeEnum.Semicolon, "");
+
+            Build().ShouldBeEmpty();
+        }
+
+        // GNOME offers Caps Lock for the Compose key.
+        [Fact]
+        public void Caps_Lock_as_the_Compose_key_leaves_the_text_whole()
+        {
+            Key(0, KeyCodeEnum.A).Key(100, KeyCodeEnum.CapsLock, "").Key(200, KeyCodeEnum.Quote, "").Key(300, KeyCodeEnum.E, "é");
+
+            Build().ShouldHaveSingleItem().Text.ShouldBe("aé");
+        }
+
         // Alt opens a menu, whatever the layout says the key typed.
         [Fact]
         public void A_letter_under_Alt_is_pressed_even_with_a_character()
@@ -438,14 +502,24 @@ namespace Business.Tests.Recording
 
         // Auto-repeat arrives as more key-downs with no key-up between them.
         [Fact]
-        public void A_held_key_is_one_press_that_counts_its_repeats()
+        public void A_held_key_is_one_press_that_says_how_long()
         {
             Down(0, KeyCodeEnum.Backspace).Down(500, KeyCodeEnum.Backspace).Down(530, KeyCodeEnum.Backspace).Up(1200, KeyCodeEnum.Backspace);
 
             RecordedActionDto held = Build().ShouldHaveSingleItem();
 
-            (held.RepeatCount, held.HoldMilliseconds).ShouldBe((2, 1200));
+            held.HoldMilliseconds.ShouldBe(1200);
             held.Summary.ShouldBe("Pressed Backspace, held 1.2s");
+        }
+
+        [Theory]
+        [InlineData(499, "Pressed Delete")]
+        [InlineData(500, "Pressed Delete, held 0.5s")]
+        public void A_key_is_held_by_its_time_as_Linux_tells_no_repeats(int milliseconds, string summary)
+        {
+            Down(0, KeyCodeEnum.Delete).Up(milliseconds, KeyCodeEnum.Delete);
+
+            Build().ShouldHaveSingleItem().Summary.ShouldBe(summary);
         }
 
         // Win on its own opens the Start menu.

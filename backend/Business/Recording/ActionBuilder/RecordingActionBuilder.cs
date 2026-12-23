@@ -90,7 +90,7 @@ namespace Business.Recording.ActionBuilder
         // Caps Lock and Num Lock are toggles, and what they changed is in the TypedCharacter.
         private static bool ExcludeLockKeys(RecordedInput input)
         {
-            if (input.Type != RecordedInputTypeEnum.KEY_DOWN && input.Type != RecordedInputTypeEnum.KEY_UP)
+            if (input.Type != RecordedInputTypeEnum.KEY_DOWN && input.Type != RecordedInputTypeEnum.KEY_TYPED && input.Type != RecordedInputTypeEnum.KEY_UP)
                 return true;
 
             return input.KeyCode != null && !KeyCatalog.LockKeys.Contains(input.KeyCode.Value);

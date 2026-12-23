@@ -47,6 +47,19 @@ namespace Core.Tests.Catalogs
             key.ShouldBe(expectedKey);
         }
 
+        // Empty is an accent key or AltGr on Linux, whose part comes with the next key.
+        [Theory]
+        [InlineData("a", true)]
+        [InlineData("€", true)]
+        [InlineData("", true)]
+        [InlineData("\r", false)]
+        [InlineData("\b", false)]
+        [InlineData(null, false)]
+        public void A_key_typed_text_unless_it_is_a_control_character_or_nothing(string? typed, bool isText)
+        {
+            KeyCatalog.IsText(typed).ShouldBe(isText);
+        }
+
         [Theory]
         [InlineData("")]
         [InlineData("  ")]

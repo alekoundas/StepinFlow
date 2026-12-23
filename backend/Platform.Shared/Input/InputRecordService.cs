@@ -18,10 +18,14 @@ namespace Platform.Shared.Input
     /// </summary>
     public sealed class InputRecordService : IInputRecordService, IDisposable
     {
-        private readonly GestureGlobalHook _hook = new GestureGlobalHook();
+        private readonly IGlobalHookProvider _provider;
+        private readonly GestureGlobalHook _hook;
 
         // Wayland's hook gives a press no position: only the screen's stream knows where the pointer is.
         private readonly bool _isPositionFromStream = OperatingSystem.IsLinux();
+
+        // What each key typed, on Linux only: Windows' hook raises it, and Wayland's never does.
+        private readonly IKeyTextService? _keyText;
 
         // The key the next typed character came from.
         private KeyCodeEnum? _lastPressedKey;
@@ -70,11 +74,20 @@ namespace Platform.Shared.Input
         private readonly IMouseService _mouse;
         private readonly TimeProvider _timeProvider;
 
-        public InputRecordService(IIpcBroadcastService broadcastService, IMouseService mouse, TimeProvider timeProvider)
+        public InputRecordService(IIpcBroadcastService broadcastService, IMouseService mouse, TimeProvider timeProvider, IKeyTextService? keyText = null)
+            : this(broadcastService, mouse, timeProvider, keyText, UioHookProvider.Instance)
+        {
+        }
+
+        /// <summary>For a test, which raises the keys itself.</summary>
+        public InputRecordService(IIpcBroadcastService broadcastService, IMouseService mouse, TimeProvider timeProvider, IKeyTextService? keyText, IGlobalHookProvider provider)
         {
             _broadcastService = broadcastService;
             _mouse = mouse;
             _timeProvider = timeProvider;
+            _keyText = keyText;
+            _provider = provider;
+            _hook = new GestureGlobalHook(provider);
 
             _hook.MouseReleased += OnMouseReleased;
             _hook.MousePressed += OnMousePressed;
@@ -119,15 +132,15 @@ namespace Platform.Shared.Input
 
             // Wayland gives a program no hook, so on Linux it reads the input devices through
             // libinput. Chosen before SharpHook loads a backend, which then stays for the process.
-            if (OperatingSystem.IsLinux() && UioHookProvider.Instance.GetLoadedLinuxBackend() == LinuxBackend.None)
+            if (OperatingSystem.IsLinux() && _provider is ILinuxBackendProvider backends && backends.GetLoadedLinuxBackend() == LinuxBackend.None)
             {
-                UioHookResult chosen = UioHookProvider.Instance.SetLinuxMode(LinuxMode.Wayland);
+                UioHookResult chosen = backends.SetLinuxMode(LinuxMode.Wayland);
                 if (chosen != UioHookResult.Success)
                     Console.Error.WriteLine($"[Input] SharpHook keeps its own choice of backend: {chosen}");
             }
 
             // Off by default since SharpHook 8, and a recording keeps each typed character.
-            UioHookProvider.Instance.KeyTypedEnabled = true;
+            _provider.KeyTypedEnabled = true;
 
             await using CancellationTokenRegistration stopping = ct.Register(_hook.Stop);
             await _hook.RunAsync();
@@ -137,15 +150,29 @@ namespace Platform.Shared.Input
         // ================================================================
         // Public methods
         // ================================================================
-        public Task<bool> StartRecordingAllAsync()
+        public Task<string?> StartRecordingAllAsync()
         {
-            return Task.FromResult(StartRecording(ModeAll));
+            // Without it every letter would be kept as the key it is, a password's too.
+            string? whyNot = _keyText?.Start();
+            if (whyNot != null)
+                return Task.FromResult<string?>(whyNot);
+
+            if (StartRecording(ModeAll))
+                return Task.FromResult<string?>(null);
+
+            _keyText?.Stop();
+            return Task.FromResult<string?>("Input is being captured for something else. Close it and start again.");
         }
 
         public Task<bool> StopRecordingAllAsync()
         {
             _hook.HoldBack([]);
-            return Task.FromResult(StopRecording(ModeAll));
+
+            bool isStopped = StopRecording(ModeAll);
+            if (isStopped)
+                _keyText?.Stop();
+
+            return Task.FromResult(isStopped);
         }
 
         public void HoldBackPresses(IReadOnlyList<PressGesture> gestures)
@@ -247,6 +274,8 @@ namespace Platform.Shared.Input
         {
             if (!IsRecording)
                 return;
+
+            _keyText?.Click();
 
             CursorButtonTypeEnum? buttonType = GestureGlobalHook.ButtonOf(e.Data.Button);
             if (buttonType == null)
@@ -384,6 +413,17 @@ namespace Platform.Shared.Input
                 KeyCode = key,
                 KeyChar = e.Data.KeyCode.ToString(),   // SharpHook enum name is already readable
             });
+
+            string? typed = _keyText?.Press(e.Data.RawCode);
+            if (typed == null)
+                return;
+
+            Publish(new RecordedInput
+            {
+                Type = RecordedInputTypeEnum.KEY_TYPED,
+                KeyCode = key,
+                TypedCharacter = typed,
+            });
         }
 
         // Raised right after the key-down it came from, and recorded as its own input with that key,
@@ -408,6 +448,8 @@ namespace Platform.Shared.Input
 
             if (!IsRecording)
                 return;
+
+            _keyText?.Release(e.Data.RawCode);
 
             Publish(new RecordedInput
             {

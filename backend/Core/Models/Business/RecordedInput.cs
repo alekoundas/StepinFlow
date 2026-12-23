@@ -37,7 +37,10 @@ namespace Core.Models.Business
         /// <summary> human-readable e.g. "A", "Enter" </summary>
         public string? KeyChar { get; set; }
 
-        /// <summary> On a KEY_TYPED input: what the key-down before it typed, as the layout made it - Shift, Caps Lock and AltGr applied. </summary>
+        /// <summary>
+        /// On a KEY_TYPED input: what the key-down before it typed, as the layout made it - Shift, Caps Lock and AltGr applied.
+        /// Empty on Linux for an accent key or AltGr itself, whose part is in what the next key types.
+        /// </summary>
         public string? TypedCharacter { get; set; }
 
 

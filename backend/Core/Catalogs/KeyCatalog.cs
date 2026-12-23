@@ -82,10 +82,11 @@ namespace Core.Catalogs
 
         /// <summary>
         /// Check whether a key typed text. Text shouldnt contain  Enter, Tab, Backspace, Escape, etc type control characters.
+        /// Empty is text too: an accent key or AltGr on Linux, whose part comes with the next key.
         /// </summary>
         public static bool IsText(string? typedCharacter)
         {
-            return !string.IsNullOrEmpty(typedCharacter) && !typedCharacter.Any(char.IsControl);
+            return typedCharacter != null && !typedCharacter.Any(char.IsControl);
         }
 
         /// <summary>

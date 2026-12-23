@@ -76,9 +76,10 @@ namespace Transport.Tests.Overlay
                 return Task.CompletedTask;
             }
 
-            public Task<bool> StartRecordingAllAsync()
+            public Task<string?> StartRecordingAllAsync()
             {
-                return Started();
+                Starts++;
+                return Task.FromResult<string?>(null);
             }
 
             public Task<bool> StopRecordingAllAsync()

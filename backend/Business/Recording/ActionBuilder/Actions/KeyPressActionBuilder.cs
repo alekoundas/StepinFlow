@@ -13,6 +13,11 @@ namespace Business.Recording.ActionBuilder.Actions
     /// </summary>
     public static class KeyPressActionBuilder
     {
+        // From here a key is said to be held: about where a keyboard starts to repeat it. By time, as
+        // Linux tells no repeats.
+        private const int HELD_FROM_MS = 500;
+
+
         // ================================================================
         // Public methods
         // ================================================================
@@ -37,7 +42,7 @@ namespace Business.Recording.ActionBuilder.Actions
         // Private methods
         // ================================================================
 
-        // One press is what the tester did, and the repeats are part of it: counted, never replayed.
+        // One press is what the tester did, and the repeats are part of it, never replayed.
         private static RecordedActionDto Pressed(IReadOnlyList<RecordedInput> inputs)
         {
             RecordedInput down = inputs[0];
@@ -49,7 +54,6 @@ namespace Business.Recording.ActionBuilder.Actions
                 Kind = RecordedActionKindEnum.KEY_COMBINATION,
                 WindowTitle = down.WindowTitle,
                 Text = key.ToString(),
-                RepeatCount = inputs.Count(x => x.Type == RecordedInputTypeEnum.KEY_DOWN) - 1,
             };
 
             // Log how long was held: until its key-up, or its last repeat when the recording stopped first.
@@ -57,7 +61,7 @@ namespace Business.Recording.ActionBuilder.Actions
             press.HoldMilliseconds = (int)Math.Round(heldFor.TotalMilliseconds);
 
             press.Summary = $"Pressed {press.Text}";
-            if (press.RepeatCount > 0)
+            if (press.HoldMilliseconds >= HELD_FROM_MS)
             {
                 double seconds = Math.Round(press.HoldMilliseconds / 1000d, 1);
                 press.Summary += $", held {seconds.ToString(CultureInfo.InvariantCulture)}s";

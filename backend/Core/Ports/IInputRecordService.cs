@@ -33,7 +33,8 @@ namespace Core.Ports
         /// </summary>
         public Task StartGlobalHookAsync(CancellationToken ct);
 
-        public Task<bool> StartRecordingAllAsync();
+        /// <summary>Null once it listens, otherwise why it cannot.</summary>
+        public Task<string?> StartRecordingAllAsync();
         public Task<bool> StopRecordingAllAsync();
 
         /// <summary>

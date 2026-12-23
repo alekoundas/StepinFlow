@@ -377,8 +377,9 @@ namespace Business.Recording.Session
             if (notOnScreen != null)
                 return ResultDto<bool>.Failure(notOnScreen);
 
-            if (!await _inputRecordService.StartRecordingAllAsync())
-                return ResultDto<bool>.Failure("Input is being captured for something else. Close it and start again.");
+            string? notHeard = await _inputRecordService.StartRecordingAllAsync();
+            if (notHeard != null)
+                return ResultDto<bool>.Failure(notHeard);
 
             _inputRecordService.HoldBackPresses(_gestures);
 

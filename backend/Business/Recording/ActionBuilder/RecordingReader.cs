@@ -156,8 +156,8 @@ namespace Business.Recording.ActionBuilder
                 if (input.KeyCode == null || !KeyCatalog.IsModifier(input) || KeyCatalog.IsModifier(input, KeyCatalog.SHIFT))
                     continue;
 
-                // Add the released modifiers.
-                if (input.Type == RecordedInputTypeEnum.KEY_UP)
+                // Add the released modifiers, and AltGr on Linux, which is part of the text it typed with.
+                if (input.Type == RecordedInputTypeEnum.KEY_UP || input.Type == RecordedInputTypeEnum.KEY_TYPED)
                     releasedModifiers.Add(input.KeyCode.Value);
 
                 // Check if modifier was released.

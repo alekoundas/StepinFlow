@@ -23,14 +23,11 @@ namespace Transport.Ipc.Handlers
             if (_systemPermissionService.GetStatus().Input.State != PermissionStateEnum.GRANTED)
                 return ResultDto<bool>.Failure("Input monitoring is off, so StepinFlow cannot hear the keyboard and mouse. Allow it from Home.");
 
-           bool result =  await _inputRecordService.StartRecordingAllAsync();
+            string? whyNot = await _inputRecordService.StartRecordingAllAsync();
+            if (whyNot != null)
+                return ResultDto<bool>.Failure(whyNot);
 
-            if (result)
-            {
-                return ResultDto<bool>.Success(true);
-            }
-
-            return ResultDto<bool>.Failure("A recording is already running.");
+            return ResultDto<bool>.Success(true);
         }
     }
 }
