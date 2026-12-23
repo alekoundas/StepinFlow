@@ -360,8 +360,8 @@ token works once; a start that fails with one clears it, so the next shows the d
 Plasma 6.8 both start silently with it. Stop on Home closes the session and empties the token
 file, so Request shows the dialog again, where other monitors can be picked. The application id is
 registered with the portal first (`Registry.Register`), which looks the id up in the installed
-desktop files and fails until a package installs one; meanwhile KDE's notice names whatever
-started StepinFlow, Konsole from a terminal.
+desktop files, where the deb and the rpm put `com.AlexPs.Stepinflow.desktop`. Without a package
+that fails, and KDE's notice names whatever started StepinFlow, Konsole from a terminal.
 
 **Screenshots are cut from the screen's streams.** A C library of our own,
 `Platform.Linux/Native/stepinflow-screen.c`, takes the portal's PipeWire descriptor and each
@@ -681,7 +681,9 @@ the one that takes it; under an AppImage the AppImage file is what starts again.
 a shell that waits for the old copy to exit (`electron/linux-relaunch.ts`), not `app.relaunch()`:
 Chromium starts that copy with Linux's no-new-privileges flag, which no process can drop and every
 child keeps, so pkexec - input monitoring's, the updater's - and a flow's `sudo` could never become
-root. Chromium picks the platform before `main.ts` runs, too early for
+root. It is a known Electron bug, open in December 2026
+([electron/electron#55528](https://github.com/electron/electron/issues/55528)); once it is fixed,
+`app.relaunch()` will do. Chromium picks the platform before `main.ts` runs, too early for
 `app.commandLine.appendSwitch`, and writes its pick onto the command line, so `main.ts` reads the
 switch's value. If XWayland ever goes, only those few windows change: layer-shell on KDE, the
 extension on GNOME.
@@ -713,8 +715,9 @@ published by `scripts/build-backend.mjs`: `dotnet publish -c Release --self-cont
 `linux-x64` with `net10.0`, and it stops anywhere else. Development compiles Electron to the same
 place, so every window finds its preload and its page one way (`electron/app-paths.ts`): Vite's
 page while developing, the built one once packaged. `npm run package` then makes the installer in
-`release/`. The backend, `App.exe` on Windows and `App` on Linux, is carried as an electron-builder
-`extraResources` entry, and only `dist/electron` and `dist/frontend` go in the archive.
+`release/`, the Setup exe on Windows, the deb and the rpm on Linux. The backend, `App.exe` on
+Windows and `App` on Linux, is carried as an electron-builder `extraResources` entry, and only
+`dist/electron` and `dist/frontend` go in the archive.
 
 **The Visual C++ runtime ships beside `App.exe`.** `onnxruntime.dll` and `libusearch_c.dll` need it,
 and a bare Windows (Windows Sandbox, a fresh install) lacks it. Without it the app's
@@ -724,8 +727,25 @@ exception* (inside it: API version 31 asked, 17 there). `scripts/copy-vc-runtime
 part of `build:backend` on Windows, copies it from the redist folder of the newest Visual Studio, found with
 `vswhere`, which the Windows runner has too. With no MSVC build tools installed the build stops.
 
-**A release is the Release workflow** (`.github/workflows/release.yml`), a Run button on a Windows
-runner. It is asked for patch, minor or major and works out the next number from the newest
+**The deb and the rpm** are `linux`, `deb` and `rpm` in `package.json`'s `build`. Both put the app
+in `/opt/StepinFlow`, the command `stepinflow` in `/usr/bin`, and its desktop file, Linux's Start
+menu shortcut, where the desktop finds it. `desktopName` is that file's name and the class Electron
+gives its windows, which is how the desktop knows a window or a permission request is StepinFlow's.
+The file starts it with `--ozone-platform=x11`, so only a start from a terminal starts twice. On
+Ubuntu 24.04 and later the deb also installs an AppArmor profile, which electron-builder writes, as
+Ubuntu refuses Chromium's sandbox the user namespaces it needs without one.
+
+What they depend on replaces electron-builder's own list, so it repeats that list and adds ALSA and
+GBM, which Electron links to, what the backend loads, and XWayland. Ubuntu and Debian put ICU's
+version in the package's name, so the deb names each, and a new Ubuntu can need one more. The rpm
+asks for OpenSSL by its library, `libssl.so.3()(64bit)`: Fedora 45 moved to OpenSSL 4, which
+LibGit2Sharp does not look for, and keeps version 3 in a package of its own. It also leaves out
+`rpmbuild`'s build-id links: two apps on one Electron version would bring the same ones, and rpm
+refuses the second. And it says its folders are its own, or removing it would leave them behind,
+empty. Building the rpm needs `rpmbuild`, from Ubuntu's `rpm` package.
+
+**A release is the Release workflow** (`.github/workflows/release.yml`), a Run button on GitHub.
+It is asked for patch, minor or major and works out the next number from the newest
 `vX.Y.Z` tag. There are no betas: while the major is 0, every release is an early one. The tag is
 the one place a version lives: `package.json` in git says `0.0.0-dev`, the workflow stamps it with
 `npm version`,
@@ -736,14 +756,23 @@ working. Two jobs go first, side by side: the backend tests and the type checks 
 Linux the tests `backend.linux.slnf` holds and a publish of the Linux backend, with `ldd` run over
 every `.so` in it, failing on any library not found. Before the tests it installs gcc, pkg-config
 and the development files of PipeWire and Wayland, which the screen library is compiled with
-(Linux, above), and before the `ldd` check libinput and libXt, which SharpHook needs and the Linux
-packages will depend on. The release job waits for both,
-then builds the Windows installer, tags the commit it built, creates the draft release, and has
-electron-builder upload to it, with the `latest.yml` that `electron-updater` reads. The draft comes first because electron-builder starts two uploads at once
-and each creates a draft when it finds none, which splits the files between them. The workflow then
-checks the tag has one release holding that file, the installer it names and the installer's
-blockmap, because electron-builder reports success either way. Publishing the draft is the release.
-It is unsigned, so Windows SmartScreen warns on install.
+(Linux, above), and before the `ldd` check libinput and libXt, which SharpHook needs and the deb and
+the rpm depend on. A short job waits for both, works out the version, tags the commit and creates
+the draft release. The draft comes first because electron-builder starts two uploads at once and
+each creates a draft when it finds none, which splits the files between them.
+
+Then two jobs go side by side, each stamping that version, building, and having electron-builder
+upload to the draft: the Windows installer with the `latest.yml` that `electron-updater` reads, and
+the deb and the rpm with a `latest-linux.yml`. Linux's is on Ubuntu 24.04 rather than the newest,
+since the screen library it compiles could come to need a newer glibc there. NuGet's libraries need
+glibc 2.34, which Ubuntu 22.04, Debian 12 and anything newer have.
+
+Each of the two ends by checking the tag has one release holding its list, every installer the list
+names and, on Windows, the installer's blockmap, because electron-builder reports success either
+way. One that fails can be re-run alone, onto the same draft. If the code needs a fix, the draft and
+its tag are deleted first, or the next Run takes the number after it. Publishing the draft is the
+release, and waits for both: electron-builder adds nothing to a release already published. Nothing
+is signed, so Windows SmartScreen warns on install.
 
 **The auto-updater** is `electron/ipc/services/auto-updater-service.ts`, around `electron-updater`. It
 checks at start and every 4 hours against GitHub's latest published release, so a draft is invisible
@@ -760,7 +789,8 @@ list shows only the version. A failed check nobody asked for says nothing, since
 machine is offline, and all of it goes to `main.log`. Started from source the version reads `dev` and
 there is nothing to check. macOS needs the app signed first, since Squirrel.Mac refuses an unsigned
 update. On Linux electron-updater replaces an AppImage itself and installs a deb or rpm through
-pkexec, which asks for the password (`PLAN.md` phase 16.3).
+pkexec, which asks for the password (`PLAN.md` phase 16.3). After Restart to update, StepinFlow
+opens itself once its backend has left, the way it starts again onto XWayland.
 
 **What's new** is each release's notes, as the description of its GitHub release has them: written
 for whoever uses the app, and pasted into the draft before it is published. `latest.yml` carries no
@@ -793,9 +823,10 @@ spellchecker, and nothing is fetched there.
 
 **The icon** is `win.icon` in `package.json`, naming one of the colour schemes in `assets/logo/`.
 Each has the logo as SVG, a simpler SVG for small sizes, a PNG, and an `.ico` that uses the simpler
-drawing at 24 px and under. macOS and Linux would point `mac.icon` and `linux.icon` at the same
-folder. The startup screen and the favicon use `frontend/public/logo.svg`, the README uses
-`assets/logo/all-indigo/logo.svg`, and the rail draws the small one in the theme's colour.
+drawing at 24 px and under. `linux.icon` is the PNG, which the desktop scales down, and macOS would
+point `mac.icon` at the same folder. The startup screen and the favicon use
+`frontend/public/logo.svg`, the README uses `assets/logo/all-indigo/logo.svg`, and the rail draws
+the small one in the theme's colour.
 
 Per-RID publishing is not avoidable here even in principle — the native dependencies (OpenCV,
 libuiohook) ship different binaries per platform, so there is no single artifact that runs on both.

@@ -13,7 +13,7 @@ namespace Platform.Linux.DBus
         private const string DBUS_REGISTRY = "org.freedesktop.host.portal.Registry"; // Tells the desktop which app is asking, so the permission is StepinFlow's
         private const string DBUS_PROPERTIES = "org.freedesktop.DBus.Properties";    // Reads the interfaces versions and what they can do
 
-        private const string APP_ID = "com.AlexPs.Stepinflow"; // package.json's appId, which names the desktop file.
+        private const string APP_ID = "com.AlexPs.Stepinflow"; // package.json's desktopName, the installed desktop file.
 
 
         // ================================================================

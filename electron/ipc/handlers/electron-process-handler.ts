@@ -20,12 +20,9 @@ export function registerElectronProcessHandler(): void {
   ipcMain.handle(IPC_CHANNELS.BACKEND_STATUS_GET, (): BackendStatus => getBackendStatus());
 
   ipcMain.handle(IPC_CHANNELS.ELECTRON_PROCESS_RELAUNCH, (): void => {
-    if (process.platform === "linux") {
-      relaunchOnLinux(process.argv.slice(1));
-      return;
-    }
+    if (process.platform === "linux") relaunchOnLinux(process.argv.slice(1));
+    else app.relaunch();
 
-    app.relaunch();
     app.exit(0);
   });
 }

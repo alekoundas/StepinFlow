@@ -273,9 +273,11 @@ database is created on first run and migrations are applied at startup.
 ### Build a release
 
 Releases come from the **Release** workflow on GitHub: Actions, Release, Run workflow, and pick
-patch, minor or major. It tests on Windows and on Linux, builds the Windows installer, tags the
-commit and leaves a draft release; publishing the draft is the release. `npm run package` makes the
-same installer locally, in `release/`, without publishing it.
+patch, minor or major. It tests on Windows and on Linux, tags the commit, creates a draft release,
+and puts the Windows installer and Linux's deb and rpm on it. Publishing the draft, once every job
+is done, is the release. `npm run package` makes the same installers locally, for the system it is
+on, in `release/`, without publishing them. On Linux the rpm needs `rpmbuild`, from Ubuntu's `rpm`
+package.
 
 ### Useful scripts
 
@@ -316,8 +318,8 @@ assistant all work.
 
 Linux, on Wayland, is under way ([PLAN.md](PLAN.md), phase 16). On GNOME and KDE it takes
 screenshots, moves the mouse, types, listens for its hotkeys, starts and ends programs, finds,
-moves, resizes and closes windows, and locks, sleeps and shuts down the PC. Tried on Ubuntu 26.04's
-GNOME and Fedora 45's KDE. Browser tabs, recording and the packages are next.
+moves, resizes and closes windows, finds browser tabs, and locks, sleeps and shuts down the PC. It
+installs from a deb or an rpm. Tried on Ubuntu 26.04's GNOME and Fedora 45's KDE. Recording is next.
 
 The flow script round-trips both ways — export, import, export again, byte identical — from the
 editor's Export and the Import page, which reads a file and says what it would do before saving

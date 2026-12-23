@@ -1,15 +1,20 @@
 // electron-builder can finish with success and leave a release the updater cannot use: the files split
-// across two drafts of one tag, with latest.yml naming an installer that is on the other draft.
+// across two drafts of one tag, with latest.yml naming an installer that is on the other draft. Each
+// system's job checks the files it uploaded.
 import { readFileSync } from "node:fs";
 
 const TAG = process.argv[2];
 const RELEASES = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/releases?per_page=100`;
 
-const installer = readFileSync("release/latest.yml", "utf8").match(/^path: (.+)$/m)?.[1];
-if (!installer) throw new Error("release/latest.yml names no installer.");
+const IS_WINDOWS = process.platform === "win32";
+const LIST = IS_WINDOWS ? "latest.yml" : "latest-linux.yml";
 
-// What the updater reads.
-const NEEDED = ["latest.yml", installer, `${installer}.blockmap`];
+const installers = [...readFileSync(`release/${LIST}`, "utf8").matchAll(/^ +- url: (.+)$/gm)].map(([, name]) => name);
+if (installers.length === 0) throw new Error(`release/${LIST} names no installer.`);
+
+// What the updater reads. A deb and an rpm have no blockmap.
+const NEEDED = [LIST, ...installers];
+if (IS_WINDOWS) NEEDED.push(...installers.map((name) => `${name}.blockmap`));
 
 const response = await fetch(RELEASES, {
   headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${process.env.GH_TOKEN}` },

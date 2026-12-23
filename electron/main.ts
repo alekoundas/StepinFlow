@@ -147,6 +147,7 @@ const needsXWayland = process.platform === "linux" && app.commandLine.getSwitchV
 // A second launch leaves before it opens a window or starts a backend, and the open copy comes forward.
 if (needsXWayland) {
   relaunchOnLinux([...process.argv.slice(1), "--ozone-platform=x11"]);
+  app.exit(0);
 } else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

@@ -1,7 +1,8 @@
-import { app, BrowserWindow } from "electron";
+import { app, autoUpdater as nativeAutoUpdater, BrowserWindow } from "electron";
 import log from "electron-log";
 import pkg from "electron-updater";
 import { IS_DEVELOPING } from "../../app-paths.js";
+import { relaunchOnLinux } from "../../linux-relaunch.js";
 import { IPC_CHANNELS } from "../../shared/channels.js";
 import { AutoUpdaterStateEnum, type AutoUpdaterStatus } from "../../shared/types.js";
 
@@ -57,6 +58,10 @@ export function startAutoUpdaterChecks(): void {
   );
   autoUpdater.on("error", onAutoUpdaterError);
 
+  // electron-updater sends it once the new version is installed, just before it quits.
+  if (process.platform === "linux")
+    nativeAutoUpdater.on("before-quit-for-update", () => relaunchOnLinux(process.argv.slice(1)));
+
   check(false);
   setInterval(() => check(false), CHECK_EVERY_MS);
 }
@@ -68,8 +73,9 @@ export function checkForNewVersion(): void {
 export function restartToInstall(): void {
   if (status.state !== AutoUpdaterStateEnum.READY) return;
 
-  // Silent, and the installer opens the app again when it is done.
-  autoUpdater.quitAndInstall(true, true);
+  // Silent, and the installer opens the app again when it is done. On Linux that would be
+  // app.relaunch, so relaunchOnLinux opens it instead.
+  autoUpdater.quitAndInstall(true, process.platform !== "linux");
 }
 
 function check(isAsked: boolean): void {

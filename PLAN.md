@@ -659,9 +659,14 @@ click through it. The Firestone research screen was not among the screenshots.
       layout's own Shift, AltGr or both held around it, as KWin only marks them held for a keysym
       and an input method can lose that (bugs.kde.org 519973): capitals and symbols came out right
       with Plasma Keyboard on (2026-12-22). An accent and its letter each wait for the keys before
-      them. Still to see on GNOME and KDE: Greek words with accents while Greek is active, and the
-      failure that names ψ while English is, and an emoji. Still open: with Caps Lock on, "Hello"
-      came out as "hELLO" on KDE, as on a keyboard, where Windows types it as written.
+      them. Tried 2026-12-22 on GNOME and KDE: Greek words keep their accents while Greek is active,
+      and a text the active layout lacks - ψ while English is, an emoji - fails its step with
+      nothing typed. GNOME's Text Editor loses the accents, `έ` coming out as `ε`, when it opens a
+      file with its Restore Session setting off, until its window loses the focus and gets it back.
+      The setting is on by default, and the bug is the editor's own, unfixed on 2026-12-23:
+      [gnome-text-editor 840](https://gitlab.gnome.org/GNOME/gnome-text-editor/-/issues/840). Still
+      open: with Caps Lock on, "Hello" came out as "hELLO" on both, as on a keyboard, where Windows
+      types it as written.
 - [ ] **The extension on extensions.gnome.org**, to save the sign-out: StepinFlow would ask GNOME
       Shell to install it from there (`InstallRemoteExtension`), and GNOME asks in its own dialog
       and loads it at once (*spike*). Each new version can wait days for GNOME's review, so the one
@@ -692,44 +697,42 @@ click through it. The Firestone research screen was not among the screenshots.
       GNOME's `xwayland-native-scaling` are worth a line in the docs, and 100% and 200% are tried
       first. KDE's night light is reported to reach screenshots (bugs.kde.org 503824 and 512476),
       which a Shape and colour check would refuse.
-- [ ] **Packages.** deb, rpm and an AppImage, all three in the first release. No Flatpak or strict
+- [ ] **Packages.** A deb and an rpm in the first release, an AppImage later. No Flatpak or strict
       Snap: their sandbox hides other applications' processes and the input devices the hook
       reads. GNOME's extension needs nothing of them: StepinFlow puts it in the person's account
-      itself, from Home. One application id throughout, `com.AlexPs.Stepinflow` from
-      `package.json`, for the desktop file's name, D-Bus, AppArmor and the portal, whose
-      `Registry.Register` looks the id up in the installed desktop files: without one it answers
-      "App info not found", and KDE's notice names whatever started StepinFlow - Konsole, from a
-      terminal (2026-12-13). `StartupWMClass` matching Electron's X11 class, PNG icons, and
-      `--ozone-platform=x11` in the `Exec` line
-      (`linux.executableArgs`) and the AppImage's arguments, so only a start from a terminal starts
-      twice. The deb's maintainer is `author`, now
-      `StepinFlow.app@gmail.com`, and electron-builder wants `homepage` on Linux (*unchecked*):
-      the GitHub repository's page.
-- [ ] **What the deb and rpm depend on.** electron-builder lists Electron's own libraries. The
-      backend adds ICU, OpenSSL, PipeWire, `libwayland-client`, libinput, libxkbcommon, libgomp
-      for USearch (`libgomp1`, `libgomp`) and libXt for SharpHook's X11 libraries (`libxt6t64 |
-      libxt6`, as Ubuntu 24.04 renamed it, and `libXt`), and XWayland to be safe (`xwayland`,
-      `xorg-x11-server-Xwayland`), though GNOME and KDE ship with it. Ubuntu names ICU by its
-      version (`libicu74`), so the deb lists several. WSL's minimal Ubuntu 24.04 lacks libgomp,
-      libinput and libXt (2026-12-09); without libgomp, the documentation index is not built. The
-      `ldd` check cannot see that, as GitHub's runner has gcc, which brings libgomp; it installs
-      libinput and libXt first.
-- [ ] **The AppImage** is for systems that cannot install a deb or rpm: SteamOS, whose desktop mode
-      is Plasma on Wayland, and Bazzite and Fedora Atomic, short of rebuilding their image. It
-      registers its application id with the portal itself, as no desktop file starts it - but
-      registering looks the id up in the installed desktop files, so it needs a way round that
-      (*spike*). It has to start on a plain
-      Ubuntu 24.04, which lacks the FUSE 2 library older AppImages need (*unchecked*), and a Steam
-      Deck's `deck` user has no password until one is set, which input monitoring asks for. It
-      carries libgomp, which a minimal Ubuntu lacks. An AppImage sets `LD_LIBRARY_PATH` for itself,
-      which the programs a flow launches would inherit (*unchecked*).
-- [ ] **The sandbox on Ubuntu 24.04 and later.** AppArmor refuses the unprivileged user namespaces
-      Electron's sandbox needs. The deb installs a profile allowing `userns`, as Ubuntu ships for VS
-      Code, Slack and Signal; the AppImage starts with `--no-sandbox`, said in its notes.
-- [ ] **The release.** An `ubuntu-22.04` job, glibc 2.35, that starts after the draft exists and
-      publishes into the same draft - otherwise the two-draft race `check-release.mjs` describes.
-      Building on Linux keeps the executable bit and lets electron-builder's AppImage tools work.
-      `check-release.mjs` checks `latest-linux.yml` and the AppImage too.
+      itself, from Home.
+- [ ] **The deb and the rpm.** Built 2026-12-23 (`PROJECT.md` §2, Building and releasing). Tried
+      2026-12-23 on Ubuntu 26.04's GNOME and Fedora 45's KDE: each installed with all it depends
+      on, StepinFlow opened from the applications menu with its icon and Electron's sandbox on,
+      registered as `com.AlexPs.Stepinflow` and executed a flow, and removing it left the flows.
+      Fedora kept the empty folder under `/opt`, so the rpm owns its folders since, and removing it
+      takes them along (tried in WSL).
+- [ ] **The AppImage**, left out of the first release (decided 2026-12-23), is for players on
+      systems that take neither a deb nor an rpm - Arch and those built on it, Bazzite, SteamOS -
+      which are about 55% of Steam's Linux players (November 2026). Not for the Steam Deck itself,
+      which is untried: its `deck` user has no password until one is set, which input monitoring
+      asks for. Found 2026-12-23, in WSL and without a desktop:
+      - electron-builder's newer AppImage tools (`toolsets.appimage` 1.0.3) start it on Ubuntu
+        24.04 without the FUSE 2 library older AppImages need, and with `--no-sandbox` where the
+        system refuses Electron's sandbox, as Ubuntu does, said in its notes.
+      - It needs no libraries of its own: by Arch's package lists, GNOME and the full KDE Plasma
+        bring all of them. A bare `plasma-desktop` lacks GTK 3, which every Electron app needs.
+      - The way round: StepinFlow can write its own desktop file into
+        `~/.local/share/applications`, which also puts it in the applications menu. GLib, which
+        the portal looks the id up with, finds it at once, and again after the AppImage moved, but
+        not in a folder with `%` in its name. It needs an id of its own: under the installed
+        copy's, a deleted AppImage keeps that copy out of the menu.
+      - Its start script puts its own folders first in `PATH`, `LD_LIBRARY_PATH`,
+        `XDG_DATA_DIRS` and `GSETTINGS_SCHEMA_DIR`, which the programs a flow launches would
+        inherit, so StepinFlow has to take them out as it starts, and `APPIMAGE` for the backend.
+      - Its file name can hold no version, as the updater renames one that does, and the menu's
+        entry would lose it.
+      To build, once agreed, and to see on GNOME and KDE: the dialogs and KDE's notice name
+      StepinFlow, started from the file and from the menu, and the permission is asked for once.
+- [ ] **The release.** Built 2026-12-23 (`PROJECT.md` §2): a job after the Windows one adds the deb
+      and the rpm to its draft. On Ubuntu 24.04, not the 22.04 planned: GitHub keeps two versions
+      and has 26.04 now, and the glibc the packages need comes from NuGet's libraries, whichever
+      Ubuntu packs them. Still to see: a release that has them.
 
 Done when the Firestone flow executes on GNOME 50 and KDE Plasma 6.8 - the Steam build and the
 browser version - after the desktop's dialog, the password and on GNOME one sign-out, none of which
@@ -765,9 +768,18 @@ alike.
       whose switch GTK and Qt read too. Asking at a screen point works for XWayland windows alone;
       for the rest the point goes in window coordinates, from the compositor's window position, as
       a tab's page does in 16.1.
-- [ ] **Updates for deb and rpm.** electron-updater has `DebUpdater` and `RpmUpdater`, which install
-      through pkexec; `allowUnverifiedLinuxPackages` is true by default, so unsigned packages
-      install.
+- [ ] **Updates for deb and rpm** are already on in an installed copy: electron-builder writes the
+      package's kind beside the app, and electron-updater takes its `DebUpdater` or `RpmUpdater`
+      by it. So once a release holds `latest-linux.yml`, StepinFlow downloads the next one and
+      installs it through pkexec, on Restart to update or as it closes, without checking a
+      signature. The password as it closes is fine, decided 2026-12-23. Built 2026-12-23: after
+      Restart to update StepinFlow opens itself through `electron/linux-relaunch.ts`, not
+      electron-updater's `app.relaunch`, whose copy can never become root, so input monitoring and
+      the next update failed there. Tried the same day in WSL with the unpacked app and a stand-in
+      for the password and the install: two updates in a row, a cancelled password, and closing
+      with an update waiting. Still to see: a real update, from the first Linux release to the
+      second. By electron-updater's code the window stands still while the password is asked and
+      the package installs.
 - [ ] **Sway, Hyprland and COSMIC.** Sway and Hyprland: their IPC for windows, the virtual-pointer
       and virtual-keyboard protocols for input. COSMIC: its own window protocols (*unchecked*).
 - [ ] **Electron on Wayland, now and then.** Started once without `--ozone-platform=x11` to see what

@@ -6,6 +6,8 @@
   "type": "module",
   "description": "StepinFlow - Workflow automation app",
   "author": "Alex Psychogyios <StepinFlow.app@gmail.com>",
+  "homepage": "https://github.com/alekoundas/StepinFlow",
+  "desktopName": "com.AlexPs.Stepinflow.desktop",
   "scripts": {
     "setup": "npm install && npm install --prefix frontend && npm run models",
     "models": "node scripts/download-models.mjs",
@@ -49,6 +51,72 @@
       "icon": "assets/logo/all-indigo/icon.ico",
       "target": [
         "nsis"
+      ]
+    },
+    "linux": {
+      "icon": "assets/logo/all-indigo/icon.png",
+      "synopsis": "Workflow automation app",
+      "category": "Utility",
+      "syncDesktopName": true,
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ],
+      "target": [
+        "deb",
+        "rpm"
+      ]
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2",
+        "libgbm1",
+        "libicu78 | libicu76 | libicu74 | libicu72 | libicu70",
+        "libssl3",
+        "libpipewire-0.3-0",
+        "libwayland-client0",
+        "libinput10",
+        "libxkbcommon0",
+        "libgomp1",
+        "libxt6",
+        "xwayland"
+      ]
+    },
+    "rpm": {
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libXScrnSaver",
+        "libXtst",
+        "xdg-utils",
+        "at-spi2-core",
+        "libuuid",
+        "alsa-lib",
+        "mesa-libgbm",
+        "libicu",
+        "libssl.so.3()(64bit)",
+        "pipewire-libs",
+        "libwayland-client",
+        "libinput",
+        "libxkbcommon",
+        "libgomp",
+        "libXt",
+        "xorg-x11-server-Xwayland"
+      ],
+      "fpm": [
+        "--rpm-rpmbuild-define",
+        "_build_id_links none",
+        "--directories",
+        "/opt/StepinFlow"
       ]
     },
     "publish": {
