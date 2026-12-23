@@ -1,4 +1,5 @@
 using Core.Enums;
+using Core.Helpers;
 using Core.Models.Business;
 using Platform.Linux.Models;
 using Platform.Linux.SystemActions;
@@ -82,9 +83,9 @@ namespace Platform.Linux.Tests.Windowing
                 new FakeWindow { ProcessId = processId, WindowClass = windowClass },
                 new FakeWindow { ProcessId = 42, WindowClass = "org.kde.dolphin", Title = "Firestone - Dolphin" });
 
-            WindowMatch match = desktop.Windows.FindWindowMatches(FIRESTONE).ShouldHaveSingleItem();
-            match.Title.ShouldBe("Firestone");
-            match.ProcessName.ShouldBe("Firestone");
+            SystemWindow window = desktop.Windows.ListWindows().Where(x => WindowNameMatchHelper.Matches(x, FIRESTONE)).ShouldHaveSingleItem();
+            window.Title.ShouldBe("Firestone");
+            window.ProcessName.ShouldBe("Firestone");
         }
 
         // As from inside a Flatpak, which counts its processes from 1: here the number is another
@@ -96,8 +97,8 @@ namespace Platform.Linux.Tests.Windowing
 
             await using StartedDesktop desktop = await StartAsync(new FakeWindow());
 
-            desktop.Windows.FindWindow(FIRESTONE).IsValid.ShouldBeTrue();
-            desktop.Windows.FindWindow(new WindowQuery { ProcessName = "dolphin" }).IsValid.ShouldBeFalse();
+            desktop.FindWindow(FIRESTONE).IsValid.ShouldBeTrue();
+            desktop.FindWindow(new WindowQuery { ProcessName = "dolphin" }).IsValid.ShouldBeFalse();
         }
 
         [Fact]
@@ -107,7 +108,7 @@ namespace Platform.Linux.Tests.Windowing
 
             WindowQuery query = new WindowQuery { ProcessName = "Firestone", TitlePattern = "Ψάρι é 🐟", TitleMatchMode = TitleMatchModeEnum.STARTS_WITH };
 
-            desktop.Windows.FindWindowMatches(query).ShouldHaveSingleItem().Title.ShouldBe("Ψάρι é 🐟 - Settings");
+            desktop.Windows.ListWindows().Where(x => WindowNameMatchHelper.Matches(x, query)).ShouldHaveSingleItem().Title.ShouldBe("Ψάρι é 🐟 - Settings");
         }
 
         // A window manager lists from the back, its own windows and the desktop's included.
@@ -125,9 +126,7 @@ namespace Platform.Linux.Tests.Windowing
                 new FakeWindow { Title = "Menu", Kind = "menu" },
                 new FakeWindow { Title = "Outline", Kind = "unmanaged" });
 
-            desktop.Windows.GetApplicationWindows().Select(x => x.Title).ShouldBe(["Front", "Back", "Minimised"]);
-            desktop.Windows.FindWindows(new WindowQuery()).Count.ShouldBe(3);
-            desktop.Windows.FindWindow(new WindowQuery()).ShouldBe(desktop.WindowTitled("Front"));
+            desktop.Windows.ListWindows().Select(x => x.Title).ShouldBe(["Front", "Back", "Minimised"]);
         }
 
         [Fact]
@@ -187,10 +186,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { X = x, Y = y });
 
-            desktop.Windows.GetWindowBounds(desktop.Windows.FindWindow(FIRESTONE), isInside).ShouldBe(new Rectangle(left, top, width, height));
-
-            WindowQuery query = new WindowQuery { ProcessName = "Firestone", IgnoreWindowBorders = isInside };
-            desktop.Windows.FindWindowMatches(query).ShouldHaveSingleItem().Bounds.ShouldBe(new Rectangle(left, top, width, height));
+            desktop.Windows.GetWindowBounds(desktop.FindWindow(FIRESTONE), isInside).ShouldBe(new Rectangle(left, top, width, height));
         }
 
         [Fact]
@@ -198,8 +194,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMinimized = true });
 
-            desktop.Windows.GetWindowBounds(desktop.Windows.FindWindow(FIRESTONE), ignoreWindowBorders: false).ShouldBe(Rectangle.Empty);
-            desktop.Windows.FindWindowMatches(FIRESTONE).ShouldHaveSingleItem().Bounds.ShouldBe(Rectangle.Empty);
+            desktop.Windows.GetWindowBounds(desktop.FindWindow(FIRESTONE), ignoreWindowBorders: false).ShouldBe(Rectangle.Empty);
         }
 
         // The recording asks inside the input hook, which an exception would end.
@@ -209,7 +204,7 @@ namespace Platform.Linux.Tests.Windowing
             AddProcess(41, "Firestone.x86_64");
             await using StartedDesktop desktop = await StartAsync(new FakeDesktop { Windows = [new FakeWindow { IsInFront = true }] }, null);
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             window.IsValid.ShouldBeTrue();
             desktop.Windows.GetProcessId(window).ShouldBe(41);
             desktop.Windows.FocusWindow(window).ShouldBeTrue();
@@ -227,7 +222,7 @@ namespace Platform.Linux.Tests.Windowing
 
             windows.GetWindowAt(new Point(200, 200)).Handle.ShouldBe(WindowHandle.None);
             windows.GetWindowInFront().Handle.ShouldBe(WindowHandle.None);
-            Should.Throw<InvalidOperationException>(() => windows.FindWindow(FIRESTONE));
+            Should.Throw<InvalidOperationException>(() => windows.ListWindows());
         }
 
 
@@ -240,7 +235,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMinimized = true }, new FakeWindow { Title = "Other", ProcessId = 42, WindowClass = "other", IsInFront = true });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.FocusWindow(window).ShouldBeTrue();
 
             desktop.Windows.GetWindowInFront().Handle.ShouldBe(window);
@@ -263,7 +258,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { TakesKeys = false });
 
-            desktop.Windows.FocusWindow(desktop.Windows.FindWindow(FIRESTONE)).ShouldBeFalse();
+            desktop.Windows.FocusWindow(desktop.FindWindow(FIRESTONE)).ShouldBeFalse();
         }
 
         // Each place a window can be in, for an X11 program and for a Wayland one, which takes its
@@ -290,7 +285,7 @@ namespace Platform.Linux.Tests.Windowing
                 IsTiled = state == "in a tile",
             });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.ResizeWindow(window, 1753, 909, ignoreWindowBorders: true).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(102, 110, 1753, 909));
@@ -302,7 +297,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow());
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: false).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(100, 80, 1000, 600));
@@ -313,7 +308,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { X = 2000, Y = 50, Width = 800, Height = 500 });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.ResizeWindow(window, 1600, 900, ignoreWindowBorders: true).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(2084, 160, 1600, 900));
@@ -324,7 +319,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { TitleBarOnceResized = 50 });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: true).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(102, 130, 1000, 600));
@@ -336,7 +331,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsFixedSize = true });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: false).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(100, 80, 1280, 750));
@@ -350,7 +345,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMaximized = isMaximized });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.MoveWindow(window, x, y).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(x, y, width, height));
@@ -361,7 +356,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow());
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.IsWindowOpen(window).ShouldBeTrue();
             desktop.Windows.CloseWindow(window).ShouldBeTrue();
 
@@ -369,7 +364,7 @@ namespace Platform.Linux.Tests.Windowing
                 await Task.Delay(20, TestContext.Current.CancellationToken);
 
             desktop.Windows.IsWindowOpen(window).ShouldBeFalse();
-            desktop.Windows.FindWindow(FIRESTONE).ShouldBe(WindowHandle.None);
+            desktop.FindWindow(FIRESTONE).ShouldBe(WindowHandle.None);
             desktop.Windows.GetProcessId(window).ShouldBe(0);
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(Rectangle.Empty);
             desktop.Windows.FocusWindow(window).ShouldBeFalse();
@@ -383,7 +378,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { AsksBeforeClosing = true });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.CloseWindow(window).ShouldBeTrue();
 
             await Task.Delay(100, TestContext.Current.CancellationToken);
@@ -395,7 +390,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsCloseable = false });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.CloseWindow(window).ShouldBeFalse();
 
             await Task.Delay(100, TestContext.Current.CancellationToken);

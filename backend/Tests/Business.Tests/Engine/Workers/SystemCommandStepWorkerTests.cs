@@ -313,7 +313,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_tab_in_front_is_not_launched_again()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
 
             ExecutionStep result = await ExecuteAsync(LaunchOfTab());
@@ -325,7 +325,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_tab_behind_another_is_brought_to_the_front_rather_than_launched()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "news.example.com", "shop.example.com/cart");
 
             ExecutionStep result = await ExecuteAsync(LaunchOfTab());

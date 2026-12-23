@@ -46,7 +46,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { Kind = type });
 
-            desktop.Windows.FindWindow(FIRESTONE).IsValid.ShouldBe(isListed);
+            desktop.FindWindow(FIRESTONE).IsValid.ShouldBe(isListed);
         }
 
         // GNOME gives nothing at all in place of either.
@@ -55,8 +55,8 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { ProcessId = 0, WindowClass = string.Empty }, new FakeWindow { Title = string.Empty, IsInFront = true });
 
-            desktop.Windows.GetApplicationWindows().ShouldHaveSingleItem().ProcessName.ShouldBe(string.Empty);
-            desktop.Windows.FindWindow(FIRESTONE).IsValid.ShouldBeFalse();
+            desktop.Windows.ListWindows().ShouldHaveSingleItem().ProcessName.ShouldBe(string.Empty);
+            desktop.FindWindow(FIRESTONE).IsValid.ShouldBeFalse();
             desktop.Windows.GetWindowInFront().Title.ShouldBe(string.Empty);
         }
 
@@ -75,7 +75,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { TitleBar = 0, Border = 0, Shadow = 23, DrawsAfterMs = 80 });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(100, 80, 1280, 750));
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(100, 80, 1280, 750));
 
@@ -90,7 +90,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { TakesKeysAfterMs = takesKeysAfterMs });
 
-            desktop.Windows.FocusWindow(desktop.Windows.FindWindow(FIRESTONE)).ShouldBe(isInFront);
+            desktop.Windows.FocusWindow(desktop.FindWindow(FIRESTONE)).ShouldBe(isInFront);
         }
 
         // Mutter has whole pixels of its own, two of the monitor's each at 200%. Asking again would change
@@ -100,7 +100,7 @@ namespace Platform.Linux.Tests.Windowing
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { X = 2000, Y = 50, Width = 800, Height = 500 });
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.ResizeWindow(window, 1601, 901, ignoreWindowBorders: false).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(2080, 100, 1602, 902));
@@ -116,7 +116,7 @@ namespace Platform.Linux.Tests.Windowing
             FakeDesktop gnome = new FakeDesktop { IsOldVersion = true, Windows = [new FakeWindow { IsMaximized = isMaximized, IsTiled = isTiled }] };
             await using StartedDesktop desktop = await StartAsync(gnome, MONITORS);
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: true).ShouldBeTrue();
 
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(102, 110, 1000, 600));

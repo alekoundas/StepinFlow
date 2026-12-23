@@ -3,6 +3,7 @@ using Core.Enums;
 using Core.Helpers;
 using Core.Models.Business;
 using Core.Models.Dtos;
+using System.Drawing;
 
 namespace Transport.Ipc.Handlers
 {
@@ -25,7 +26,6 @@ namespace Transport.Ipc.Handlers
                 ProcessName = dto.ProcessName,
                 TitlePattern = dto.TitlePattern,
                 TitleMatchMode = dto.TitleMatchMode,
-                IgnoreWindowBorders = dto.IgnoreWindowBorders,
             };
 
             if (dto.TitleMatchMode == TitleMatchModeEnum.REGEX && !string.IsNullOrEmpty(dto.TitlePattern))
@@ -35,24 +35,29 @@ namespace Transport.Ipc.Handlers
                     return Task.FromResult(ResultDto<WindowMatchTestResultDto>.Failure($"That title pattern is not a valid regex: {patternError}"));
             }
 
-            if (dto.BringsToFront)
-            {
-                WindowHandle first = _windowService.FindWindow(query);
-                if (first.IsValid)
-                    _windowService.FocusWindow(first);
-            }
-
-            List<WindowMatchDto> matches = _windowService.FindWindowMatches(query)
-                .Select(x => new WindowMatchDto
-                {
-                    Title = x.Title,
-                    ProcessName = x.ProcessName,
-                    X = x.Bounds.X,
-                    Y = x.Bounds.Y,
-                    Width = x.Bounds.Width,
-                    Height = x.Bounds.Height,
-                })
+            List<SystemWindow> windows = _windowService.ListWindows()
+                .Where(x => WindowNameMatchHelper.Matches(x, query))
                 .ToList();
+
+            if (dto.BringsToFront && windows.Count > 0)
+                _windowService.FocusWindow(windows[0].Handle);
+
+            // Measured after it came to the front: a minimised one has no size before.
+            List<WindowMatchDto> matches = new List<WindowMatchDto>();
+            foreach (SystemWindow window in windows)
+            {
+                Rectangle bounds = _windowService.GetWindowBounds(window.Handle, dto.IgnoreWindowBorders);
+
+                matches.Add(new WindowMatchDto
+                {
+                    Title = window.Title,
+                    ProcessName = window.ProcessName,
+                    X = bounds.X,
+                    Y = bounds.Y,
+                    Width = bounds.Width,
+                    Height = bounds.Height,
+                });
+            }
 
             return Task.FromResult(ResultDto<WindowMatchTestResultDto>.Success(new WindowMatchTestResultDto { Matches = matches }));
         }

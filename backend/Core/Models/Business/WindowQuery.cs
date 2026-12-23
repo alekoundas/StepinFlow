@@ -11,8 +11,5 @@ namespace Core.Models.Business
         public string ProcessName { get; set; } = string.Empty;
         public string TitlePattern { get; set; } = string.Empty;
         public TitleMatchModeEnum TitleMatchMode { get; set; }
-
-        /// <summary>Measure inside the title bar and borders rather than the whole screenshot.</summary>
-        public bool IgnoreWindowBorders { get; set; } = true;
     }
 }

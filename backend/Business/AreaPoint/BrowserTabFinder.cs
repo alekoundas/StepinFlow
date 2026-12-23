@@ -119,7 +119,12 @@ namespace Business.AreaPoint
             if (string.IsNullOrWhiteSpace(area.ProcessName))
                 return [];
 
-            return _windowService.FindWindows(new WindowQuery { ProcessName = area.ProcessName });
+            WindowQuery query = new WindowQuery { ProcessName = area.ProcessName };
+
+            return _windowService.ListWindows()
+                .Where(x => WindowNameMatchHelper.Matches(x, query))
+                .Select(x => x.Handle)
+                .ToList();
         }
 
         private static bool IsInFront(BrowserWindow browser, FlowArea area)

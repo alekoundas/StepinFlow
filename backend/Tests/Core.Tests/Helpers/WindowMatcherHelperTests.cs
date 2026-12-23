@@ -6,6 +6,11 @@ namespace Core.Tests.Helpers
 {
     public sealed class WindowMatcherHelperTests
     {
+        private static SystemWindow Window(string title, string processName, string windowClass = "")
+        {
+            return new SystemWindow { Title = title, ProcessName = processName, WindowClass = windowClass };
+        }
+
         [Theory]
         [InlineData("Swag Labs - Chrome", "swag labs", TitleMatchModeEnum.CONTAINS, true)]
         [InlineData("Swag Labs - Chrome", "SWAG LABS - CHROME", TitleMatchModeEnum.EQUALS, true)]
@@ -23,8 +28,9 @@ namespace Core.Tests.Helpers
         {
             WindowQuery query = new WindowQuery { ProcessName = "chrome", TitlePattern = "Swag", TitleMatchMode = TitleMatchModeEnum.CONTAINS };
 
-            WindowNameMatchHelper.Matches("Swag Labs", "CHROME", query).ShouldBeTrue();
-            WindowNameMatchHelper.Matches("Swag Labs", "firefox", query).ShouldBeFalse();
+            WindowNameMatchHelper.Matches(Window("Swag Labs", "CHROME"), query).ShouldBeTrue();
+            WindowNameMatchHelper.Matches(Window("Swag Labs", "firefox"), query).ShouldBeFalse();
+            WindowNameMatchHelper.Matches(Window("News", "chrome"), query).ShouldBeFalse();
         }
 
         // A flow made on Windows, executed on Linux, and the other way round.
@@ -35,19 +41,23 @@ namespace Core.Tests.Helpers
         [InlineData("Firestone.x86_64", "Firestone.exe")]
         public void A_process_matches_with_or_without_its_programs_ending(string processName, string wanted)
         {
-            WindowNameMatchHelper.Matches("Firestone", processName, new WindowQuery { ProcessName = wanted }).ShouldBeTrue();
+            WindowNameMatchHelper.Matches(Window("Firestone", processName), new WindowQuery { ProcessName = wanted }).ShouldBeTrue();
+        }
+
+        // On Linux a process can be out of sight. A folder's window has the game's name in its title.
+        [Theory]
+        [InlineData("Firestone", "", "Firestone.x86_64", true)]
+        [InlineData("Firestone", "dbus-broker", "Firestone.x86_64", true)]
+        [InlineData("Firestone - Dolphin", "dolphin", "org.kde.dolphin", false)]
+        public void A_window_is_matched_by_its_class_too_and_never_by_its_title_for_its_program(string title, string processName, string windowClass, bool matches)
+        {
+            WindowNameMatchHelper.Matches(Window(title, processName, windowClass), new WindowQuery { ProcessName = "Firestone" }).ShouldBe(matches);
         }
 
         [Fact]
-        public void An_empty_query_matches_any_window_with_a_title()
+        public void An_empty_query_matches_any_window()
         {
-            WindowNameMatchHelper.Matches("Anything", "any", new WindowQuery()).ShouldBeTrue();
-        }
-
-        [Fact]
-        public void A_window_with_no_title_never_matches()
-        {
-            WindowNameMatchHelper.Matches("  ", "chrome", new WindowQuery { ProcessName = "chrome" }).ShouldBeFalse();
+            WindowNameMatchHelper.Matches(Window("Anything", "any"), new WindowQuery()).ShouldBeTrue();
         }
     }
 }

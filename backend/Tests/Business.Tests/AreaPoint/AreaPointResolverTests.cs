@@ -256,13 +256,12 @@ namespace Business.Tests.AreaPoint
         [Fact]
         public void An_application_area_is_its_window()
         {
-            _windows.Window = new WindowHandle(42);
+            _windows.With(new WindowHandle(41), "explorer").With(new WindowHandle(42), "chrome").With(new WindowHandle(43), "chrome");
             _windows.Bounds = new Rectangle(100, 100, 800, 600);
 
             AreaResolution area = Resolver().ResolveArea(new FlowArea { Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION, ProcessName = "chrome" });
 
-            area.Bounds.ShouldBe(new Rectangle(100, 100, 800, 600));
-            _windows.Queries.Single().ProcessName.ShouldBe("chrome");
+            (area.Bounds, area.Window).ShouldBe((new Rectangle(100, 100, 800, 600), new WindowHandle(42)));
         }
 
         [Fact]
@@ -274,7 +273,7 @@ namespace Business.Tests.AreaPoint
         [Fact]
         public void A_minimised_window_has_no_area()
         {
-            _windows.Window = new WindowHandle(42);
+            _windows.With(new WindowHandle(42), "chrome");
             _windows.Bounds = Rectangle.Empty;
 
             Resolver().ResolveArea(new FlowArea { Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION }).IsResolved.ShouldBeFalse();
@@ -289,13 +288,15 @@ namespace Business.Tests.AreaPoint
             return new FlowArea { Name = "Cart", Type = FlowAreaTypeEnum.BROWSER_TAB, ProcessName = "chrome", TabAddress = address };
         }
 
-        // The address bar leaves out https:// and www., and a page under the address is still it.
+        // The address bar leaves out https:// and www., and a page under the address is still it. The
+        // front window is another browser's, with the same page open.
         [Fact]
         public void A_browser_tab_in_front_of_any_window_of_its_browser_is_its_page()
         {
-            _windows.Windows.AddRange([new WindowHandle(1), new WindowHandle(2)]);
+            _windows.With(new WindowHandle(3), "firefox").With(new WindowHandle(1), "chrome").With(new WindowHandle(2), "chrome");
             _tabs.With(new WindowHandle(1), 0, "news.example.com")
-                .With(new WindowHandle(2), 1, "mail.example.com", "shop.example.com/cart?item=4");
+                .With(new WindowHandle(2), 1, "mail.example.com", "shop.example.com/cart?item=4")
+                .With(new WindowHandle(3), 0, "shop.example.com/cart");
 
             AreaResolution resolved = Resolver().ResolveArea(Tab("https://www.shop.example.com/cart"));
 
@@ -306,7 +307,7 @@ namespace Business.Tests.AreaPoint
         [Fact]
         public void A_search_reads_each_browser_window_once_until_it_finds_the_tab()
         {
-            _windows.Windows.AddRange([new WindowHandle(1), new WindowHandle(2), new WindowHandle(3)]);
+            _windows.With(new WindowHandle(1), "chrome").With(new WindowHandle(2), "chrome").With(new WindowHandle(3), "chrome");
             _tabs.With(new WindowHandle(1), 0, "news.example.com")
                 .With(new WindowHandle(2), 0, "shop.example.com/cart")
                 .With(new WindowHandle(3), 0, "mail.example.com");
@@ -320,7 +321,7 @@ namespace Business.Tests.AreaPoint
         [Fact]
         public void A_browser_whose_first_read_has_no_page_yet_is_read_once_more()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
             _tabs.ReadsWithoutPage = 1;
 
@@ -334,7 +335,7 @@ namespace Business.Tests.AreaPoint
         [Fact]
         public void A_browser_tab_behind_another_is_not_on_screen()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "news.example.com", "shop.example.com/cart");
 
             AreaResolution resolved = Resolver().ResolveArea(Tab("shop.example.com/cart"));
@@ -347,7 +348,7 @@ namespace Business.Tests.AreaPoint
         [Fact]
         public void A_browser_tab_whose_page_cannot_be_measured_has_no_area()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
             _tabs.Page = Rectangle.Empty;
 

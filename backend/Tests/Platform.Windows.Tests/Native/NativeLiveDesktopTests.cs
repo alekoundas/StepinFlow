@@ -80,12 +80,12 @@ namespace Platform.Windows.Tests.Native
         }
 
         [Fact]
-        public void The_application_windows_are_listed_with_their_processes()
+        public void The_open_windows_are_listed_with_their_titles_and_processes()
         {
-            IReadOnlyList<SystemWindow> windows = _windows.GetApplicationWindows();
+            IReadOnlyList<SystemWindow> windows = _windows.ListWindows();
 
             windows.ShouldNotBeEmpty();
-            windows.ShouldAllBe(x => x.ProcessId > 0);
+            windows.ShouldAllBe(x => x.Handle.IsValid && x.Title.Trim().Length > 0 && x.ProcessId > 0);
         }
 
         [Fact]

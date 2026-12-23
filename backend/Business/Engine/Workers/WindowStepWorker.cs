@@ -103,10 +103,13 @@ namespace Business.Engine.Workers
                 ProcessName = area.ProcessName,
                 TitlePattern = area.TitlePattern,
                 TitleMatchMode = area.TitleMatchMode,
-                IgnoreWindowBorders = false,
             };
 
-            return _windowService.FindWindow(query);
+            SystemWindow? window = _windowService.ListWindows().FirstOrDefault(x => WindowNameMatchHelper.Matches(x, query));
+            if (window == null)
+                return WindowHandle.None;
+
+            return window.Handle;
         }
 
         private ExecutionStep Focus(FlowArea area, WindowHandle window)

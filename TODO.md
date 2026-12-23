@@ -23,10 +23,10 @@ the history.
       One of each kept per size and used again would leave most of it out. A recording holds on to
       its screenshots, so it would still need its own.
 - [ ] **Every search finds its window from scratch.** `AreaPointResolver.ResolveApplication` asks
-      `WindowService.FindWindows`, which walks every top-level window and opens a `Process` for each
-      to read its name (`GetProcessName`), on every step. Remember the window for the execution, and
-      check it is still there and still the same process before walking them all again. About 0.6% of
-      the backend's CPU in the profile, and most of its `Process` allocations.
+      `WindowService.ListWindows`, which walks every top-level window and opens a `Process` for each
+      with a title to read its name (`GetProcessName`), on every step. Remember the window for the
+      execution, and check it is still there and still the same process before walking them all
+      again. About 0.6% of the backend's CPU in the profile, and most of its `Process` allocations.
 - [ ] **One screenshot for the searches of a pass.** Firestone's pass is 13 Find Image steps on one
       window with nothing pressed between them, and each takes its own screenshot. Searches with no
       input, wait or window change between them could share the last screenshot of the area while it
@@ -843,8 +843,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **One list of open windows.** Four methods of `IWindowService` look windows up. One that lists
-      them all is enough, matched above the platform projects by `WindowNameMatchHelper`.
 - [ ] **Windows' native calls all in `Native/`.** Twenty imports and UI Automation's declarations
       sit in the services, and `RECT` and `POINT` are declared twice.
 - [ ] **Shared helpers for D-Bus.** Several Linux classes read an answer's values with the same

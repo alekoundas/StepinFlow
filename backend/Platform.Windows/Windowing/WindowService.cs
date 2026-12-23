@@ -1,7 +1,5 @@
-using Core.Helpers;
 using Core.Models.Business;
 using Core.Ports;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -142,33 +140,35 @@ namespace Platform.Windows.Windowing
         // Public methods
         //==================================================
 
-        /// <summary>
-        /// Windows matching the query, in z-order. Empty when nothing matches.
-        /// </summary>
-        public IReadOnlyList<WindowHandle> FindWindows(WindowQuery query)
+        public IReadOnlyList<SystemWindow> ListWindows()
         {
-            List<WindowHandle> matches = new List<WindowHandle>();
+            List<SystemWindow> windows = new List<SystemWindow>();
 
             EnumWindows((hWnd, lParam) =>
             {
                 if (!IsWindowVisible(hWnd))
                     return true;
 
-                if (WindowNameMatchHelper.Matches(GetAppWindowText(hWnd), GetProcessName(hWnd), query))
-                    matches.Add(new WindowHandle(hWnd));
+                string title = GetAppWindowText(hWnd);
+                if (string.IsNullOrWhiteSpace(title))
+                    return true;
+
+                WindowHandle window = new WindowHandle(hWnd);
+                int processId = GetProcessId(window);
+
+                windows.Add(new SystemWindow
+                {
+                    Handle = window,
+                    Title = title,
+                    ProcessId = processId,
+                    ProcessName = GetProcessName(processId),
+                });
 
                 return true;
 
             }, IntPtr.Zero);
 
-            return matches;
-        }
-
-        public WindowHandle FindWindow(WindowQuery query)
-        {
-            IReadOnlyList<WindowHandle> matches = FindWindows(query);
-
-            return matches.Count == 0 ? WindowHandle.None : matches[0];
+            return windows;
         }
 
         /// <summary>
@@ -303,48 +303,6 @@ namespace Platform.Windows.Windowing
             return (int)processId;
         }
 
-        public IReadOnlyList<WindowMatch> FindWindowMatches(WindowQuery query)
-        {
-            return FindWindows(query)
-                .Select(window => new WindowMatch
-                {
-                    Title = GetAppWindowText(window.Value),
-                    ProcessName = GetProcessName(window.Value),
-                    Bounds = GetWindowBounds(window, query.IgnoreWindowBorders),
-                })
-                .ToList();
-        }
-
-        public IReadOnlyList<SystemWindow> GetApplicationWindows()
-        {
-            Collection<SystemWindow> windows = new Collection<SystemWindow>();
-
-            EnumWindows((hWnd, lParam) =>
-            {
-                if (!IsWindowVisible(hWnd))
-                    return true;
-
-                string title = GetAppWindowText(hWnd);
-                if (string.IsNullOrWhiteSpace(title))
-                    return true;
-
-                _ = GetWindowThreadProcessId(hWnd, out uint processId);
-
-                windows.Add(new SystemWindow
-                {
-                    Title = title,
-                    ProcessName = GetProcessName(hWnd),
-                    ProcessId = (int)processId,
-                });
-
-                return true;
-
-            }, IntPtr.Zero);
-
-            return windows;
-        }
-
-
 
         // ================================================================
         // Private methods
@@ -377,13 +335,11 @@ namespace Platform.Windows.Windowing
             return new TopLevelWindow(new WindowHandle(hWnd), (int)processId, GetAppWindowText(hWnd));
         }
 
-        private static string GetProcessName(IntPtr hWnd)
+        private static string GetProcessName(int processId)
         {
-            _ = GetWindowThreadProcessId(hWnd, out uint processId);
-
             try
             {
-                using Process process = Process.GetProcessById((int)processId);
+                using Process process = Process.GetProcessById(processId);
                 return process.ProcessName;
             }
             catch

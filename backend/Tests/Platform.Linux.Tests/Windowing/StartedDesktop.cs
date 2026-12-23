@@ -1,4 +1,5 @@
 using Core.Enums;
+using Core.Helpers;
 using Core.Models.Business;
 using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
@@ -22,9 +23,19 @@ namespace Platform.Linux.Tests.Windowing
         public LinuxWindowService Windows { get; }
         public CountedScript Script { get; }
 
+        /// <summary>The front one of those that match, as an area finds its window, or none.</summary>
+        public WindowHandle FindWindow(WindowQuery query)
+        {
+            SystemWindow? window = Windows.ListWindows().FirstOrDefault(x => WindowNameMatchHelper.Matches(x, query));
+            if (window == null)
+                return WindowHandle.None;
+
+            return window.Handle;
+        }
+
         public WindowHandle WindowTitled(string title)
         {
-            return Windows.FindWindow(new WindowQuery { TitlePattern = title, TitleMatchMode = TitleMatchModeEnum.EQUALS });
+            return FindWindow(new WindowQuery { TitlePattern = title, TitleMatchMode = TitleMatchModeEnum.EQUALS });
         }
 
         public async ValueTask DisposeAsync()

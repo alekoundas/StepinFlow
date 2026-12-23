@@ -1,5 +1,6 @@
 using Core.Ports;
 using Core.Enums;
+using Core.Helpers;
 using Core.Models.Business;
 using Core.Models.Database;
 using DataAccess;
@@ -190,18 +191,17 @@ namespace Business.AreaPoint
                 ProcessName = area.ProcessName,
                 TitlePattern = area.TitlePattern,
                 TitleMatchMode = area.TitleMatchMode,
-                IgnoreWindowBorders = area.IgnoreWindowBorders,
             };
 
-            WindowHandle hwnd = _windowService.FindWindow(query);
-            if (!hwnd.IsValid)
+            SystemWindow? window = _windowService.ListWindows().FirstOrDefault(x => WindowNameMatchHelper.Matches(x, query));
+            if (window == null)
                 return AreaResolution.Fail($"No window matches \"{area.Name}\".", AreaUnresolvedEnum.NOT_ON_SCREEN);
 
-            Rectangle bounds = _windowService.GetWindowBounds(hwnd, area.IgnoreWindowBorders);
+            Rectangle bounds = _windowService.GetWindowBounds(window.Handle, area.IgnoreWindowBorders);
             if (bounds.Width <= 0 || bounds.Height <= 0)
                 return AreaResolution.Fail($"\"{area.Name}\" was found but has no visible area.", AreaUnresolvedEnum.NO_SIZE);
 
-            return AreaResolution.Ok(bounds, hwnd);
+            return AreaResolution.Ok(bounds, window.Handle);
         }
 
         // The page of the tab, while it is in front. A search never switches tabs behind the user's

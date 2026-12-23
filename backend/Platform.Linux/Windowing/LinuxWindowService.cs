@@ -58,40 +58,19 @@ namespace Platform.Linux.Windowing
         // Public methods
         // ================================================================
 
-        public IReadOnlyList<WindowHandle> FindWindows(WindowQuery query)
+        // The minimised ones last, as Windows has them.
+        public IReadOnlyList<SystemWindow> ListWindows()
         {
-            return Matching(query).Select(x => HandleOf(x)).ToList();
-        }
-
-        public WindowHandle FindWindow(WindowQuery query)
-        {
-            LinuxWindow? first = Matching(query).FirstOrDefault();
-            if (first == null)
-                return WindowHandle.None;
-
-            return HandleOf(first);
-        }
-
-        public IReadOnlyList<WindowMatch> FindWindowMatches(WindowQuery query)
-        {
-            return Matching(query)
-                .Select(x => new WindowMatch
-                {
-                    Title = x.Title,
-                    ProcessName = ProgramOf(x),
-                    Bounds = BoundsOf(x, query.IgnoreWindowBorders),
-                })
-                .ToList();
-        }
-
-        public IReadOnlyList<SystemWindow> GetApplicationWindows()
-        {
-            return Matching(new WindowQuery())
+            return _script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.LIST })
+                .Where(x => !string.IsNullOrWhiteSpace(x.Title))
+                .OrderBy(x => x.IsMinimized)
                 .Select(x => new SystemWindow
                 {
+                    Handle = HandleOf(x),
                     Title = x.Title,
-                    ProcessName = ProgramOf(x),
                     ProcessId = x.ProcessId,
+                    ProcessName = ProgramOf(x),
+                    WindowClass = x.WindowClass,
                 })
                 .ToList();
         }
@@ -208,15 +187,6 @@ namespace Platform.Linux.Windowing
         // ================================================================
         // Private methods
         // ================================================================
-
-        // Front first, and the minimised ones last, as Windows has them.
-        private List<LinuxWindow> Matching(WindowQuery query)
-        {
-            return _script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.LIST })
-                .Where(x => WindowNameMatchHelper.Matches(x.Title, ProgramOf(x), query) || WindowNameMatchHelper.Matches(x.Title, x.WindowClass, query))
-                .OrderBy(x => x.IsMinimized)
-                .ToList();
-        }
 
         // The window's class where its process is not known: one of another account, say.
         private string ProgramOf(LinuxWindow window)

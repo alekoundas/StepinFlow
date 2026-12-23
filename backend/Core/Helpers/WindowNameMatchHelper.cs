@@ -15,16 +15,16 @@ namespace Core.Helpers
         /// <summary>
         /// A blank process name or title pattern matches anything, so a query that fills in neither matches every window rather than none.
         /// A process matches with or without its program's ending: see <see cref="ProcessNameHelper"/>.
+        /// So does the window's class, for a window whose process cannot be told.
         /// </summary>
-        public static bool Matches(string title, string processName, WindowQuery query)
+        public static bool Matches(SystemWindow window, WindowQuery query)
         {
-            if (string.IsNullOrWhiteSpace(title))
+            if (!string.IsNullOrWhiteSpace(query.ProcessName)
+                && !IsProcessMatch(window.ProcessName, query.ProcessName)
+                && !IsProcessMatch(window.WindowClass, query.ProcessName))
                 return false;
 
-            if (!string.IsNullOrWhiteSpace(query.ProcessName) && !IsProcessMatch(processName, query.ProcessName))
-                return false;
-
-            if (!string.IsNullOrWhiteSpace(query.TitlePattern) && !IsTitleMatch(title, query.TitlePattern, query.TitleMatchMode))
+            if (!string.IsNullOrWhiteSpace(query.TitlePattern) && !IsTitleMatch(window.Title, query.TitlePattern, query.TitleMatchMode))
                 return false;
 
             return true;

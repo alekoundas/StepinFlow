@@ -14,17 +14,8 @@ namespace Core.Ports
     /// </summary>
     public interface IWindowService
     {
-        /// <summary>Windows matching the query, in z-order. Empty when nothing matches.</summary>
-        IReadOnlyList<WindowHandle> FindWindows(WindowQuery query);
-
-        /// <summary>The first match, or <see cref="WindowHandle.None"/>.</summary>
-        WindowHandle FindWindow(WindowQuery query);
-
-        /// <summary>Every match with the detail a person needs to tell them apart.</summary>
-        IReadOnlyList<WindowMatch> FindWindowMatches(WindowQuery query);
-
-        /// <summary>Every visible window with a title, for a picker.</summary>
-        IReadOnlyList<SystemWindow> GetApplicationWindows();
+        /// <summary>Every open window with a title, front first.</summary>
+        IReadOnlyList<SystemWindow> ListWindows();
 
         /// <summary>The top-level window under a screen point, or <see cref="TopLevelWindow.None"/>.</summary>
         TopLevelWindow GetWindowAt(Point point);

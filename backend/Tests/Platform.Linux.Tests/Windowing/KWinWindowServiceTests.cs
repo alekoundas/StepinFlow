@@ -27,8 +27,8 @@ namespace Platform.Linux.Tests.Windowing
             FakeDesktop plasma = new FakeDesktop { IsOldVersion = true, Windows = [new FakeWindow { IsMaximized = isMaximized, IsTiled = isTiled }] };
             await using StartedDesktop desktop = await StartAsync(plasma, MONITORS);
 
-            WindowHandle window = desktop.Windows.FindWindow(FIRESTONE);
-            desktop.Windows.FindWindowMatches(FIRESTONE).ShouldHaveSingleItem().Title.ShouldBe("Firestone <2>");
+            WindowHandle window = desktop.FindWindow(FIRESTONE);
+            desktop.Windows.ListWindows().ShouldHaveSingleItem().Title.ShouldBe("Firestone <2>");
 
             desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: true).ShouldBeTrue();
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(102, 110, 1000, 600));

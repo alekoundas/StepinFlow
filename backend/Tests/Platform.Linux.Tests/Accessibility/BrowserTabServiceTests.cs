@@ -24,8 +24,6 @@ namespace Platform.Linux.Tests.Accessibility
         // A folder that is not there, so no process has a name and the windows go by their class.
         private static readonly string NO_PROCESSES = Path.Combine(Path.GetTempPath(), "sflw-no-proc-" + Guid.NewGuid().ToString("N"));
 
-        private static readonly WindowQuery FIREFOX = new WindowQuery { ProcessName = "firefox" };
-
 
         // ================================================================
         // Reading
@@ -40,10 +38,10 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            IReadOnlyList<WindowHandle> found = windows.FindWindows(FIREFOX);
+            IReadOnlyList<SystemWindow> open = windows.ListWindows();
 
-            tabs.Read(found[0]).Address.ShouldBe("example.org");
-            tabs.Read(found[1]).Address.ShouldBe("www.wikipedia.org");
+            tabs.Read(open[0].Handle).Address.ShouldBe("example.org");
+            tabs.Read(open[1].Handle).Address.ShouldBe("www.wikipedia.org");
         }
 
         [Fact]
@@ -54,7 +52,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            BrowserWindow read = tabs.Read(windows.FindWindow(FIREFOX));
+            BrowserWindow read = tabs.Read(windows.ListWindows()[0].Handle);
 
             read.TabCount.ShouldBe(3);
             read.FrontTab.ShouldBe(1);
@@ -69,7 +67,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            tabs.Read(windows.FindWindow(FIREFOX)).Address.ShouldBe("example.org");
+            tabs.Read(windows.ListWindows()[0].Handle).Address.ShouldBe("example.org");
         }
 
 
@@ -85,7 +83,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            WindowHandle window = windows.FindWindow(FIREFOX);
+            WindowHandle window = windows.ListWindows()[0].Handle;
             tabs.SelectTab(window, 2).ShouldBeTrue();
 
             accessibility.Asked.ShouldBe(["SelectChild w0/tabs 3"]);
@@ -101,7 +99,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            WindowHandle window = windows.FindWindow(FIREFOX);
+            WindowHandle window = windows.ListWindows()[0].Handle;
             tabs.SelectTab(window, 1).ShouldBeTrue();
 
             accessibility.Asked.ShouldBe(["DoAction w0/tab/1"]);
@@ -123,7 +121,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            tabs.Read(windows.FindWindow(FIREFOX)).Page.ShouldBe(new Rectangle(100, 105, 1280, 915));
+            tabs.Read(windows.ListWindows()[0].Handle).Page.ShouldBe(new Rectangle(100, 105, 1280, 915));
         }
 
         [Fact]
@@ -134,7 +132,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            tabs.Read(windows.FindWindow(FIREFOX)).Page.ShouldBe(new Rectangle(2080, 370, 2000, 1030));
+            tabs.Read(windows.ListWindows()[0].Handle).Page.ShouldBe(new Rectangle(2080, 370, 2000, 1030));
         }
 
 
@@ -154,7 +152,7 @@ namespace Platform.Linux.Tests.Accessibility
             LinuxWindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
-            WindowHandle window = windows.FindWindow(FIREFOX);
+            WindowHandle window = windows.ListWindows()[0].Handle;
 
             BrowserWindow read = tabs.Read(window);
             (read.Address, read.Page, read.TabCount, read.FrontTab).ShouldBe((null, Rectangle.Empty, 0, -1));

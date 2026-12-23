@@ -13,13 +13,17 @@ namespace Business.Tests.Engine.Workers
 {
     /// <summary>
     /// Focusing, resizing, moving and closing a window. One worker for all four, and the window is the
-    /// step's area, so the query is built from the area: the message names the area, because "no
-    /// window matched" without saying which is a failure nobody can act on.
+    /// step's area, so it is found by the area's program and title: the message names the area,
+    /// because "no window matched" without saying which is a failure nobody can act on.
     /// </summary>
     public sealed class WindowStepWorkerTests
     {
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
-        private readonly FakeWindowService _windows = new FakeWindowService { Window = new WindowHandle(42) };
+        private readonly FakeWindowService _windows = new FakeWindowService()
+            .With(new WindowHandle(40), "chrome", "News")
+            .With(new WindowHandle(41), "firefox", "Swag Labs")
+            .With(new WindowHandle(42), "chrome", "Swag Labs")
+            .With(new WindowHandle(43), "notepad", "Notes");
         private readonly FakeBrowserTabService _tabs = new FakeBrowserTabService();
         private readonly FakeProcessService _processes = new FakeProcessService();
         private readonly FakeKeyboardService _keyboard = new FakeKeyboardService();
@@ -51,12 +55,8 @@ namespace Business.Tests.Engine.Workers
         {
             ExecutionStep result = await Window(Step(FlowStepTypeEnum.WINDOW_FOCUS, Browser));
 
-            _windows.Queries.Single().ShouldSatisfyAllConditions(
-                x => x.ProcessName.ShouldBe("chrome"),
-                x => x.TitlePattern.ShouldBe("Swag"),
-                x => x.TitleMatchMode.ShouldBe(TitleMatchModeEnum.STARTS_WITH),
-                x => x.IgnoreWindowBorders.ShouldBeFalse());
             _windows.Actions.ShouldBe(["focus"]);
+            _windows.Focused.ShouldBe(new WindowHandle(42));
             result.Message.ShouldBe("Browser - focused");
         }
 
@@ -91,7 +91,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_tab_s_browser_window_is_resized_whole()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
             FlowStep resize = Step(FlowStepTypeEnum.WINDOW_RESIZE, Cart);
             (resize.WindowWidth, resize.WindowHeight) = (1600, 900);
@@ -116,12 +116,12 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task No_window_is_a_failure_that_names_the_area()
         {
-            _windows.Window = WindowHandle.None;
+            FlowArea closed = new FlowArea { Id = 8, Name = "Calculator", Type = FlowAreaTypeEnum.APPLICATION, ProcessName = "calc" };
 
-            ExecutionStep result = await Window(Step(FlowStepTypeEnum.WINDOW_FOCUS, Browser));
+            ExecutionStep result = await Window(Step(FlowStepTypeEnum.WINDOW_FOCUS, closed));
 
             result.Outcome.ShouldBe(StepOutcomeEnum.FAILURE);
-            result.Message.ShouldBe("Browser - no window matched");
+            result.Message.ShouldBe("Calculator - no window matched");
         }
 
         [Fact]
@@ -146,7 +146,7 @@ namespace Business.Tests.Engine.Workers
 
             (none.Outcome, none.Message).ShouldBe((StepOutcomeEnum.FAILURE, "There is no window to act on."));
             (notWindow.Outcome, notWindow.Message).ShouldBe((StepOutcomeEnum.FAILURE, "Screen - not a window"));
-            _windows.Queries.ShouldBeEmpty();
+            _windows.TimesListed.ShouldBe(0);
         }
 
         // ================================================================
@@ -212,7 +212,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_tab_is_closed_with_ctrl_w_once_its_browser_is_in_front()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 1, "news.example.com", "shop.example.com/cart");
             _keyboard.OnCombination = () => _tabs.CloseFront(new WindowHandle(1));
 
@@ -229,7 +229,7 @@ namespace Business.Tests.Engine.Workers
         public async Task A_tab_whose_browser_will_not_come_to_the_front_is_left_open_and_no_key_is_pressed()
         {
             _windows.Obeys = false;
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
 
             ExecutionStep result = await Window(Close(Cart));
@@ -241,7 +241,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_tab_that_stays_open_is_a_failure_and_never_forced()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
             _windows.WindowProcessId = 7140;
 
@@ -268,25 +268,24 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_tab_behind_another_is_brought_to_the_front_of_its_window_and_the_window_focused()
         {
-            _windows.Windows.AddRange([new WindowHandle(1), new WindowHandle(2)]);
+            _windows.With(new WindowHandle(1), "chrome").With(new WindowHandle(3), "firefox").With(new WindowHandle(2), "chrome");
             _tabs.With(new WindowHandle(1), 0, "news.example.com", "mail.example.com")
-                .With(new WindowHandle(2), 0, "docs.example.com", "shop.example.com/cart");
+                .With(new WindowHandle(2), 0, "docs.example.com", "shop.example.com/cart")
+                .With(new WindowHandle(3), 0, "news.example.com", "shop.example.com/cart");
 
             ExecutionStep result = await Window(Step(FlowStepTypeEnum.WINDOW_FOCUS, Cart));
 
             result.Outcome.ShouldBe(StepOutcomeEnum.SUCCESS);
-            _windows.Queries.Single().ShouldSatisfyAllConditions(
-                x => x.ProcessName.ShouldBe("chrome"),
-                x => x.TitlePattern.ShouldBe(""));
             _tabs.Selected.ShouldBe(["1:1", "1:0", "2:1"]);
             _tabs.Read(new WindowHandle(1)).Address.ShouldBe("news.example.com");
             _windows.Actions.ShouldBe(["focus"]);
+            _windows.Focused.ShouldBe(new WindowHandle(2));
         }
 
         [Fact]
         public async Task A_tab_already_in_front_is_left_where_it_is()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 1, "news.example.com", "shop.example.com/cart?item=4");
 
             await Window(Step(FlowStepTypeEnum.WINDOW_FOCUS, Cart));
@@ -298,7 +297,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task No_tab_at_the_address_is_a_failure_that_says_so()
         {
-            _windows.Windows.Add(new WindowHandle(1));
+            _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "news.example.com");
 
             ExecutionStep result = await Window(Step(FlowStepTypeEnum.WINDOW_FOCUS, Cart));

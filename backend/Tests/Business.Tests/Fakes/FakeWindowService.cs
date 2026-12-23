@@ -5,13 +5,15 @@ using Core.Ports;
 
 namespace Business.Tests.Fakes
 {
-    /// <summary>One window, or none: what an application area needs to resolve.</summary>
+    /// <summary>The open windows a test gives it, front first and all of one size, and what was done to them.</summary>
     public sealed class FakeWindowService : IWindowService
     {
-        public WindowHandle Window { get; set; } = WindowHandle.None;
+        private readonly List<SystemWindow> _windows = new List<SystemWindow>();
+
         public Rectangle Bounds { get; set; }
-        public List<WindowQuery> Queries { get; } = new List<WindowQuery>();
         public List<string> Actions { get; } = new List<string>();
+        public WindowHandle Focused { get; private set; } = WindowHandle.None;
+        public int TimesListed { get; private set; }
 
         // What focus, resize and move report: false is a window that refused.
         public bool Obeys { get; set; } = true;
@@ -19,34 +21,21 @@ namespace Business.Tests.Fakes
         // A maximised or fixed-size window: it says it resized and keeps its size.
         public bool KeepsItsSize { get; set; }
 
-        public WindowHandle FindWindow(WindowQuery query)
+        public FakeWindowService With(WindowHandle window, string processName, string title = "A window")
         {
-            Queries.Add(query);
-            return Window;
+            _windows.Add(new SystemWindow { Handle = window, ProcessName = processName, Title = title });
+            return this;
+        }
+
+        public IReadOnlyList<SystemWindow> ListWindows()
+        {
+            TimesListed++;
+            return _windows;
         }
 
         public Rectangle GetWindowBounds(WindowHandle handle, bool ignoreWindowBorders)
         {
             return Bounds;
-        }
-
-        // Every window of a browser, front first.
-        public List<WindowHandle> Windows { get; } = new List<WindowHandle>();
-
-        public IReadOnlyList<WindowHandle> FindWindows(WindowQuery query)
-        {
-            Queries.Add(query);
-            return Windows;
-        }
-
-        public IReadOnlyList<WindowMatch> FindWindowMatches(WindowQuery query)
-        {
-            throw new NotImplementedException();
-        }
-
-        public IReadOnlyList<SystemWindow> GetApplicationWindows()
-        {
-            throw new NotImplementedException();
         }
 
         // What a press lands on and what keys go to.
@@ -72,6 +61,7 @@ namespace Business.Tests.Fakes
         public bool FocusWindow(WindowHandle handle)
         {
             Actions.Add("focus");
+            Focused = handle;
             return Obeys;
         }
 
