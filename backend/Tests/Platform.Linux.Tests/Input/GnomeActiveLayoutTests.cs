@@ -6,6 +6,7 @@ namespace Platform.Linux.Tests.Input
     /// GNOME's active layout read from its settings, said by a stand-in for gsettings with the lines the
     /// real one prints.
     /// </summary>
+    [Collection(NonParallelCollection.NAME)]
     public sealed class GnomeActiveLayoutTests : IDisposable
     {
         private const string LINUX_ONLY = "Executes a stand-in for gsettings, as on Linux.";

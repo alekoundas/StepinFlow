@@ -7,6 +7,7 @@ namespace Platform.Linux.Tests.SystemActions
     /// With programs of the test's own: the shell, copied under a name nothing else on the PC has,
     /// since a program is ended by its name.
     /// </summary>
+    [Collection(NonParallelCollection.NAME)]
     public sealed class ProcessServiceTests : IDisposable
     {
         private const string LINUX_ONLY = "Only Linux finds, starts and ends programs this way.";
