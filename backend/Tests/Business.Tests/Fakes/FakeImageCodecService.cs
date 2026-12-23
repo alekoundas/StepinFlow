@@ -26,5 +26,24 @@ namespace Business.Tests.Fakes
         {
             return new RawImage { Width = DecodedSize.Width, Height = DecodedSize.Height, Stride = DecodedSize.Width * 4, Pixels = new byte[DecodedSize.Width * DecodedSize.Height * 4] };
         }
+
+        /// <summary>The longest edge each picture was asked down to. The picture comes back as it was.</summary>
+        public List<int> DownscaledTo { get; } = new List<int>();
+
+        public byte[] Downscale(byte[] jpeg, int maxEdge, int quality)
+        {
+            DownscaledTo.Add(maxEdge);
+            return jpeg;
+        }
+
+        public byte[]? FlattenErasedPixels(byte[] png)
+        {
+            throw new NotImplementedException();
+        }
+
+        public byte[]? Thumbnail(byte[] png, int maxEdge)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

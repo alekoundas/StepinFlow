@@ -1,9 +1,6 @@
 using System.Drawing;
 
-using Core.Models.Business;
-using Core.Models.Business.OpenCV;
-
-namespace Business.Searching
+namespace Core.Models.Business.ImageMatch
 {
     public sealed record ImageSearchResult
     {

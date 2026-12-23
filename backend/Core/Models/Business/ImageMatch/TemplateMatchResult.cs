@@ -1,6 +1,6 @@
 using Core.Enums;
 
-namespace Core.Models.Business.OpenCV
+namespace Core.Models.Business.ImageMatch
 {
     /// <summary>One hit, in coordinates relative to the searched area.</summary>
     public sealed class TemplateMatchResult

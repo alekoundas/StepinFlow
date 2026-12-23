@@ -141,7 +141,7 @@ Core/Ports/IOcrService               →  Platform.Shared/Ocr/PaddleOcrService
 Core/Ports/ISystemActionService      →  Platform.Windows/SystemActions/SystemActionService
 Core/Ports/IProcessService           →  Platform.Windows/SystemActions/ProcessService
 Core/Ports/IShellService             →  Platform.Windows/Shell/ShellService
-Core/Ports/IOpenCvService            →  Platform.Shared/Vision/OpenCvService
+Core/Ports/IImageMatchService        →  Platform.Shared/Vision/ImageMatchService
 Core/Ports/IGitService               →  Platform.Shared/Git/GitService
 Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
@@ -248,7 +248,9 @@ shows or keeps a picture encodes it: the overlay and the template cut from it, a
 the recorder and the execution history. A decode is BGRA whatever the PNG holds - grey, colour,
 alpha, a palette, 16 bits - and a JPEG drops the alpha. PNG keeps OpenCV's fast default, about twice
 GDI+'s size in two thirds of its time; a JPEG's quality means what it did with GDI+, within 2% in
-size.
+size. The same service makes a picture smaller, a template's thumbnail or a screenshot for a model,
+and turns a template's erased pixels white for a model to see. Comparing pictures is another
+service's job, behind `IImageMatchService`.
 
 ### Why this boundary exists
 
@@ -1370,8 +1372,8 @@ Reading text) reads the text on it, and again at twice the size when faint text 
 has nothing to say - no model file, nothing under the click, or an element that runs past what it
 looked at - a box around the click stands in, 64 pixels at 96 dpi, and its note says why. A box with
 nothing to see in it, as on an empty page, is told apart (`ElementFoundByEnum.NOTHING`): no words,
-and too flat to be found again (`IOpenCvService.HasDetail`, which the grouping below asks too). A
-search for it would find the wrong place, so Review starts that click at its exact spot.
+and too flat to be found again (`IImageMatchService.HasDetail`, which the grouping below asks too).
+A search for it would find the wrong place, so Review starts that click at its exact spot.
 
 About three quarters of a second per click on the CPU, and a second and a half to load the model,
 which is let go after: it is hundreds of megabytes the app has no use for between recordings.
@@ -1393,11 +1395,11 @@ what lets the draft find them all with one template. It compares the clicked ele
 crops around the clicks: the middle of a crop around a small icon is mostly what surrounds it, so
 the same icon on two rows did not match and two toolbar buttons side by side did. Each element is
 looked for inside the other's rectangle widened by six pixels at 96 dpi, from that press's
-screenshot, both ways (`IOpenCvService.GroupSameElements`), since the model's boxes shift a little
-between screenshots. It is shy on purpose, because an invented group becomes a loop that clicks the
-wrong thing and a missed one only a longer draft: only elements the model found, never a box around
-the click; never a flat one; never two whose read text differs. A group in different places is
-marked moving, the same place clicked again is not.
+screenshot, both ways (`IImageMatchService.GroupSameElements`), since the model's boxes shift a
+little between screenshots. It is shy on purpose, because an invented group becomes a loop that
+clicks the wrong thing and a missed one only a longer draft: only elements the model found, never a
+box around the click; never a flat one; never two whose read text differs. A group in different
+places is marked moving, the same place clicked again is not.
 
 **What changed on the screen** (`Business/Recording/Screens/RecordedScreenReader`) is read last:
 every press's screenshot of the main area whole, by OCR at the press's DPI, every word with its
@@ -2464,7 +2466,7 @@ again** replaces the result under it. It resizes with the mouse (PrimeReact's `r
 
 **Two match modes, one accuracy.** Both find candidates with masked `CCoeffNormed` on grayscale,
 so the accuracy is the shape score in both and a template starts on 0.80 in either. Shape and
-colour then checks each candidate over the bar, and only those (`OpenCvService.IsSameColour`):
+colour then checks each candidate over the bar, and only those (`ImageMatchService.IsSameColour`):
 
 | | `SHAPE` | `SHAPE_AND_COLOUR` |
 | --- | --- | --- |
@@ -2474,9 +2476,9 @@ colour then checks each candidate over the bar, and only those (`OpenCvService.I
 | enabled button, disabled one on screen | **1.000**, found | 1.000, refused: colour 25 apart, 16 allowed |
 | the same, template cut 10 pixels wide | **1.000**, found | 1.000, refused: colour 18 apart, 12 allowed |
 
-`OpenCvServiceMatchModeTests` measures every cell on screenshots headless Edge rendered - a letter
-in Segoe UI on white, a PrimeReact button enabled and disabled - with each template cut from its
-screenshot 4 pixels wide of it, so the table is checked on every test pass rather than claimed.
+`ImageMatchServiceMatchModeTests` measures every cell on screenshots headless Edge rendered - a
+letter in Segoe UI on white, a PrimeReact button enabled and disabled - with each template cut from
+its screenshot 4 pixels wide of it, so the table is checked on every test pass rather than claimed.
 Shape alone clicks a disabled button: PrimeReact disables one by drawing it at 60% opacity, and a
 fade is exactly the change shape is built to forgive. The other four OpenCV methods are gone: the
 unnormalised ones return scores in the millions that no 0..1 threshold can judge, and
@@ -3976,7 +3978,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2474 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2479 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
 tell what starts one, 170 start a D-Bus bus of their own, 42 need libxkbcommon, seven of those the
@@ -3994,7 +3996,7 @@ listener's, about a press with no known place, which only Linux has.
 | `Transport.Tests` | 109 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; a screenshot of each monitor for the overlay, and a template cut from them; a capture of the keys and the mouse, and why not while a permission is off; an area's preview, or why it has none; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 32 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; a process started again by its program; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
 | `Platform.Linux.Tests` | 407 | the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, and a browser from before showing nothing until it is started again, with the switch left as it was; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
-| `Platform.Shared.Tests` | 123 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture's press held back with its release; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the thumbnail of a template, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for |
+| `Platform.Shared.Tests` | 128 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture's press held back with its release; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
 ```bash
@@ -4135,7 +4137,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 2474 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 2479 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute on GNOME and KDE Plasma.
 Recording is not finished there and comes next (`PLAN.md` phase 16.2).

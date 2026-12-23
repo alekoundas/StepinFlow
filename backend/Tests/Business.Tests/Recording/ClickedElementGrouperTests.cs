@@ -15,7 +15,7 @@ namespace Business.Tests.Recording
     /// </summary>
     public sealed class ClickedElementGrouperTests
     {
-        private readonly FakeOpenCvService _openCv = new FakeOpenCvService();
+        private readonly FakeImageMatchService _matcher = new FakeImageMatchService();
         private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly ClickedElementGrouper _grouper;
         private readonly List<RecordedActionDto> _actions = new List<RecordedActionDto>();
@@ -23,7 +23,7 @@ namespace Business.Tests.Recording
 
         public ClickedElementGrouperTests()
         {
-            _grouper = new ClickedElementGrouper(_openCv, _codec);
+            _grouper = new ClickedElementGrouper(_matcher, _codec);
         }
 
         private ClickedElementDto Element(int index, int x, int y, string text = "", ElementFoundByEnum foundBy = ElementFoundByEnum.MODEL, int dpi = 96, RecordedActionKindEnum kind = RecordedActionKindEnum.CLICK)
@@ -63,7 +63,7 @@ namespace Business.Tests.Recording
         {
             IReadOnlyList<ClickGroupDto> groups = Group(Element(0, 100, 100), Element(1, 100, 140, foundBy: ElementFoundByEnum.FALLBACK), Element(2, 100, 180));
 
-            _openCv.Grouped.ShouldHaveSingleItem().Count.ShouldBe(2);
+            _matcher.Grouped.ShouldHaveSingleItem().Count.ShouldBe(2);
             groups.ShouldHaveSingleItem().ActionIndexes.ShouldBe([0, 2]);
         }
 
@@ -86,7 +86,7 @@ namespace Business.Tests.Recording
             IReadOnlyList<ClickGroupDto> groups = Group(Element(0, 100, 100, "Save"), Element(1, 160, 100, "Send"));
 
             groups.ShouldBeEmpty();
-            _openCv.Grouped.Select(x => x.Count).ShouldBe([1, 1]);
+            _matcher.Grouped.Select(x => x.Count).ShouldBe([1, 1]);
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace Business.Tests.Recording
             _presses.Remove(1);
 
             Group(first, second).ShouldBeEmpty();
-            _openCv.Grouped.ShouldHaveSingleItem().Count.ShouldBe(1);
+            _matcher.Grouped.ShouldHaveSingleItem().Count.ShouldBe(1);
         }
     }
 }

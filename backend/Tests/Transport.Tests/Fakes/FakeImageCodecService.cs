@@ -21,5 +21,20 @@ namespace Transport.Tests.Fakes
         {
             return Decoded[encoded];
         }
+
+        public byte[]? FlattenErasedPixels(byte[] png)
+        {
+            throw new NotImplementedException();
+        }
+
+        public byte[] Downscale(byte[] jpeg, int maxEdge, int quality)
+        {
+            throw new NotImplementedException();
+        }
+
+        public byte[]? Thumbnail(byte[] png, int maxEdge)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

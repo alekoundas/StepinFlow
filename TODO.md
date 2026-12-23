@@ -33,7 +33,7 @@ the history.
       is a fraction of a second old. Capture is about 2% of the backend's CPU and most of its large
       allocations; matching is two thirds (`Cv2.MatchTemplate`), so the bigger lever there is a
       smaller search area or a first match on a downscaled screenshot.
-- [ ] **OpenCV on macOS.** `OpenCvService` is shared, but OpenCV itself comes from each platform
+- [ ] **OpenCV on macOS.** What uses it is shared, but OpenCV itself comes from each platform
       project: `OpenCvSharp4.runtime.win` in `Platform.Windows`, the slim Linux runtime in
       `Platform.Linux`. OpenCvSharp publishes the same version as `OpenCvSharp4.runtime.osx.arm64`
       and `.osx.x64`, which go in a macOS platform project. `Platform.Shared.Tests` takes the
@@ -843,9 +843,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **The image code named by its job.** `OpenCvService` matches templates, and also shrinks and
-      flattens pictures. The pictures go to `ImageCodecService`, and the rest is an
-      `ImageMatchService`.
 - [ ] **One list of open windows.** Four methods of `IWindowService` look windows up. One that lists
       them all is enough, matched above the platform projects by `WindowNameMatchHelper`.
 - [ ] **Windows' native calls all in `Native/`.** Twenty imports and UI Automation's declarations

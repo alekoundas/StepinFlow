@@ -5,7 +5,7 @@ using Business.AreaPoint;
 using Core.Ports;
 using Core.Enums;
 using Core.Models.Dtos;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using Core.Models.Business.AreaPointResolution;
 
 namespace Transport.Ipc.Handlers

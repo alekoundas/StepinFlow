@@ -3,7 +3,7 @@ using System.Drawing;
 using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Business.AreaPointResolution;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using Core.Ports;
 
 namespace Business.Searching
@@ -14,12 +14,12 @@ namespace Business.Searching
     public sealed class ImageSearcher : IImageSearcher
     {
         private readonly IScreenshotService _screenshotService;
-        private readonly IOpenCvService _templateMatcher;
+        private readonly IImageMatchService _imageMatchService;
 
-        public ImageSearcher(IScreenshotService screenshotService, IOpenCvService templateMatcher)
+        public ImageSearcher(IScreenshotService screenshotService, IImageMatchService imageMatchService)
         {
             _screenshotService = screenshotService;
-            _templateMatcher = templateMatcher;
+            _imageMatchService = imageMatchService;
         }
 
         public ImageSearchResult Search(AreaResolution area, SearchSettings settings, IReadOnlyList<SearchTemplate> templates, bool stopAtFirstHit)
@@ -127,7 +127,7 @@ namespace Business.Searching
                 MaxMatches = settings.SearchMode == SearchModeEnum.FIND_ALL ? settings.MaxMatches : 1,
             };
 
-            TemplateMatchOutcome result = _templateMatcher.Match(request);
+            TemplateMatchOutcome result = _imageMatchService.Match(request);
 
             return result;
         }

@@ -4,7 +4,7 @@ using Business.Searching;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 
 namespace Business.Tests.Searching
 {
@@ -14,7 +14,7 @@ namespace Business.Tests.Searching
 
         // Fakes
         private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
-        private readonly FakeOpenCvService _matcher = new FakeOpenCvService();
+        private readonly FakeImageMatchService _matcher = new FakeImageMatchService();
 
 
         // ================================================================

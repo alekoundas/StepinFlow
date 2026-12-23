@@ -1,4 +1,4 @@
-namespace Core.Models.Business.OpenCV
+namespace Core.Models.Business.ImageMatch
 {
     /// <summary>
     /// How far Shape and colour lets a candidate whose shape passed differ from its template. Fixed

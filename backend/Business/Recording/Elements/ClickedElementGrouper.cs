@@ -3,7 +3,7 @@ using Business.Recording.Models.Session;
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Business;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using Core.Models.Dtos;
 using Core.Ports;
 
@@ -31,12 +31,12 @@ namespace Business.Recording.Elements
         // Enough for a box the model drew a few pixels off the other, at 96 dpi.
         private const int AROUND_PIXELS = 6;
 
-        private readonly IOpenCvService _openCvService;
+        private readonly IImageMatchService _imageMatchService;
         private readonly IImageCodecService _imageCodecService;
 
-        public ClickedElementGrouper(IOpenCvService openCvService, IImageCodecService imageCodecService)
+        public ClickedElementGrouper(IImageMatchService imageMatchService, IImageCodecService imageCodecService)
         {
-            _openCvService = openCvService;
+            _imageMatchService = imageMatchService;
             _imageCodecService = imageCodecService;
         }
 
@@ -82,7 +82,7 @@ namespace Business.Recording.Elements
                 List<Candidate> members = sameText.ToList();
                 List<ElementPicture> pictures = members.Select(x => x.Picture).ToList();
 
-                foreach (IReadOnlyList<int> group in _openCvService.GroupSameElements(pictures))
+                foreach (IReadOnlyList<int> group in _imageMatchService.GroupSameElements(pictures))
                 {
                     List<ClickedElementDto> grouped = group.Select(x => members[x].Element).ToList();
 

@@ -1,6 +1,6 @@
 using Core.Enums;
 
-namespace Core.Models.Business.OpenCV
+namespace Core.Models.Business.ImageMatch
 {
     public sealed class TemplateMatchRequest
     {

@@ -47,7 +47,6 @@ namespace Business.Recording.Screens
         private readonly IAiProviderService _providerService;
         private readonly IOllamaService _ollamaService;
         private readonly IImageCodecService _imageCodecService;
-        private readonly IOpenCvService _openCvService;
         private readonly ILogger<RecordingScreenDescriber> _logger;
 
         public RecordingScreenDescriber(
@@ -55,14 +54,12 @@ namespace Business.Recording.Screens
             IAiProviderService providerService,
             IOllamaService ollamaService,
             IImageCodecService imageCodecService,
-            IOpenCvService openCvService,
             ILogger<RecordingScreenDescriber> logger)
         {
             _clientFactory = clientFactory;
             _providerService = providerService;
             _ollamaService = ollamaService;
             _imageCodecService = imageCodecService;
-            _openCvService = openCvService;
             _logger = logger;
         }
 
@@ -202,7 +199,7 @@ namespace Business.Recording.Screens
                 {
                     prompt = AiPromptHelper.DescribePage;
                     tokens = PAGE_TOKENS;
-                    picture = new DataContent(_openCvService.Downscale(look.Image, SCREENSHOT_EDGE, SCREENSHOT_QUALITY), "image/jpeg");
+                    picture = new DataContent(_imageCodecService.Downscale(look.Image, SCREENSHOT_EDGE, SCREENSHOT_QUALITY), "image/jpeg");
                 }
                 else
                 {

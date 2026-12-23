@@ -16,11 +16,11 @@ namespace DataAccess.Interceptors
         // Sharp at twice the size a tree row draws it.
         private const int THUMBNAIL_EDGE = 96;
 
-        private readonly IOpenCvService _openCvService;
+        private readonly IImageCodecService _imageCodecService;
 
-        public TemplateThumbnailInterceptor(IOpenCvService openCvService)
+        public TemplateThumbnailInterceptor(IImageCodecService imageCodecService)
         {
-            _openCvService = openCvService;
+            _imageCodecService = imageCodecService;
         }
 
 
@@ -66,7 +66,7 @@ namespace DataAccess.Interceptors
                 byte[]? picture = entry.Entity.TemplateImage;
                 byte[]? thumbnail = null;
                 if (picture != null)
-                    thumbnail = _openCvService.Thumbnail(picture, THUMBNAIL_EDGE);
+                    thumbnail = _imageCodecService.Thumbnail(picture, THUMBNAIL_EDGE);
 
                 entry.Property(x => x.Thumbnail).CurrentValue = thumbnail;
             }

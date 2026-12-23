@@ -6,7 +6,7 @@ using Business.Searching;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using Core.Models.Database;
 
 using Microsoft.Extensions.Time.Testing;
@@ -26,7 +26,7 @@ namespace Business.Tests.Engine.Workers
 
         private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
         private readonly FakeImageCodecService _codec = new FakeImageCodecService();
-        private readonly FakeOpenCvService _matcher = new FakeOpenCvService();
+        private readonly FakeImageMatchService _matcher = new FakeImageMatchService();
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
 
         // Every read of the clock moves it a second, so a wait with a timeout gives up after a few
@@ -169,7 +169,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_wait_encodes_only_the_screenshot_it_found_on()
         {
-            _matcher.AnswerInTurn(1, FakeOpenCvService.Unseen(), FakeOpenCvService.Unseen(), FakeOpenCvService.Seen(5, 5));
+            _matcher.AnswerInTurn(1, FakeImageMatchService.Unseen(), FakeImageMatchService.Unseen(), FakeImageMatchService.Seen(5, 5));
             FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_FOUND, Template(1, "play", 0.8f));
             SearchImageStepWorker worker = new SearchImageStepWorker(new ImageSearcher(_screenshots, _matcher), _resolver, _clock);
 
@@ -340,7 +340,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task A_moving_template_counts_where_it_stops()
         {
-            _matcher.AnswerInTurn(1, FakeOpenCvService.Seen(0, 0), FakeOpenCvService.Seen(40, 0), FakeOpenCvService.Seen(80, 0), FakeOpenCvService.Seen(80, 0));
+            _matcher.AnswerInTurn(1, FakeImageMatchService.Seen(0, 0), FakeImageMatchService.Seen(40, 0), FakeImageMatchService.Seen(80, 0), FakeImageMatchService.Seen(80, 0));
             FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_STILL, Template(1, "play", 0.8f));
             step.TimeoutMilliseconds = 0;
 
@@ -358,7 +358,7 @@ namespace Business.Tests.Engine.Workers
         [InlineData(5, 2f, false)]
         public async Task A_pixel_or_two_of_jitter_is_still_and_grows_with_the_scale(int moved, float scale, bool isStill)
         {
-            _matcher.AnswerInTurn(1, FakeOpenCvService.Seen(10, 10, scale), FakeOpenCvService.Seen(10 + moved, 10, scale), FakeOpenCvService.Seen(10 + moved, 10, scale));
+            _matcher.AnswerInTurn(1, FakeImageMatchService.Seen(10, 10, scale), FakeImageMatchService.Seen(10 + moved, 10, scale), FakeImageMatchService.Seen(10 + moved, 10, scale));
             FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_STILL, Template(1, "play", 0.8f));
             step.TimeoutMilliseconds = 0;
 
@@ -371,7 +371,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task One_that_never_stops_fails_saying_it_was_still_moving()
         {
-            _matcher.AnswerInTurn(1, [.. Enumerable.Range(0, 10).Select(x => FakeOpenCvService.Seen(x * 40, 0))]);
+            _matcher.AnswerInTurn(1, [.. Enumerable.Range(0, 10).Select(x => FakeImageMatchService.Seen(x * 40, 0))]);
             FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_STILL, Template(1, "play", 0.8f));
             step.TimeoutMilliseconds = 3000;
 
@@ -385,8 +385,8 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task Another_template_in_the_same_place_is_not_the_same_one_standing_still()
         {
-            _matcher.AnswerInTurn(1, FakeOpenCvService.Seen(5, 5), FakeOpenCvService.Unseen());
-            _matcher.AnswerInTurn(2, FakeOpenCvService.Seen(5, 5));
+            _matcher.AnswerInTurn(1, FakeImageMatchService.Seen(5, 5), FakeImageMatchService.Unseen());
+            _matcher.AnswerInTurn(2, FakeImageMatchService.Seen(5, 5));
             FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_STILL, Template(1, "play", 0.8f), Template(2, "play hover", 0.8f));
             step.TimeoutMilliseconds = 0;
 
@@ -399,7 +399,7 @@ namespace Business.Tests.Engine.Workers
         [Fact]
         public async Task Gone_between_two_looks_starts_again()
         {
-            _matcher.AnswerInTurn(1, FakeOpenCvService.Seen(5, 5), FakeOpenCvService.Unseen(), FakeOpenCvService.Seen(5, 5), FakeOpenCvService.Seen(5, 5));
+            _matcher.AnswerInTurn(1, FakeImageMatchService.Seen(5, 5), FakeImageMatchService.Unseen(), FakeImageMatchService.Seen(5, 5), FakeImageMatchService.Seen(5, 5));
             FlowStep step = ImageSearch(SearchModeEnum.WAIT_UNTIL_STILL, Template(1, "play", 0.8f));
             step.TimeoutMilliseconds = 0;
 

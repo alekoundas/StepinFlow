@@ -22,7 +22,6 @@ namespace Business.Tests.Recording
         private readonly FakeAiClientFactory _models = new FakeAiClientFactory();
         private readonly FakeOllamaService _ollama = new FakeOllamaService();
         private readonly FakeImageCodecService _codec = new FakeImageCodecService();
-        private readonly FakeOpenCvService _openCv = new FakeOpenCvService();
         private readonly RecordingScreenDescriber _describer;
         private readonly RecordingResultDto _recording = new RecordingResultDto();
         private readonly ReviewedRecordingDto _reviewed = new ReviewedRecordingDto();
@@ -31,7 +30,7 @@ namespace Business.Tests.Recording
 
         public RecordingScreenDescriberTests()
         {
-            _describer = new RecordingScreenDescriber(_models, new FakeAiProviderService(), _ollama, _codec, _openCv, NullLogger<RecordingScreenDescriber>.Instance);
+            _describer = new RecordingScreenDescriber(_models, new FakeAiProviderService(), _ollama, _codec, NullLogger<RecordingScreenDescriber>.Instance);
             _ollama.Capabilities.Add("vision");
 
             // A small model adds the verb and the full stop it was told not to.
@@ -86,7 +85,7 @@ namespace Business.Tests.Recording
             IReadOnlyList<ScreenDescriptionDto> seen = await DescribeAsync();
 
             seen.Select(x => (x.ActionIndex, x.Page, x.Element)).ShouldBe([(0, PAGE, null), (1, PAGE, null)]);
-            _openCv.DownscaledTo.ShouldBe([1200, 1200]);
+            _codec.DownscaledTo.ShouldBe([1200, 1200]);
             _local.Requests.ShouldAllBe(x => x.Single().Contents.OfType<DataContent>().Single().MediaType == "image/jpeg");
             _progress.ShouldBe([(0, 2), (1, 2), (2, 2)]);
         }

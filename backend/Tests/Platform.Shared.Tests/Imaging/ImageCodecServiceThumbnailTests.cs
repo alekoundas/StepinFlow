@@ -1,7 +1,7 @@
 using OpenCvSharp;
-using Platform.Shared.Vision;
+using Platform.Shared.Imaging;
 
-namespace Platform.Shared.Tests.Vision
+namespace Platform.Shared.Tests.Imaging
 {
     /// <summary>
     /// The small copy of a template a tree row shows.
@@ -10,11 +10,11 @@ namespace Platform.Shared.Tests.Vision
     /// 2) A template already that small comes back as it was
     /// 3) Bytes that are not an image give no thumbnail
     /// </summary>
-    public sealed class OpenCvServiceThumbnailTests
+    public sealed class ImageCodecServiceThumbnailTests
     {
         private const int EDGE = 96;
 
-        private readonly OpenCvService _openCv = new OpenCvService();
+        private readonly ImageCodecService _codec = new ImageCodecService();
 
         // Opaque grey with the top left quarter erased, as the editor's eraser leaves it.
         private static byte[] Template(int width, int height)
@@ -30,7 +30,7 @@ namespace Platform.Shared.Tests.Vision
         {
             byte[] template = Template(400, 200);
 
-            byte[]? thumbnail = _openCv.Thumbnail(template, EDGE);
+            byte[]? thumbnail = _codec.Thumbnail(template, EDGE);
 
             thumbnail.ShouldNotBeNull();
             using Mat decoded = Cv2.ImDecode(thumbnail, ImreadModes.Unchanged);
@@ -46,7 +46,7 @@ namespace Platform.Shared.Tests.Vision
         {
             byte[] template = Template(60, 30);
 
-            byte[]? thumbnail = _openCv.Thumbnail(template, EDGE);
+            byte[]? thumbnail = _codec.Thumbnail(template, EDGE);
 
             thumbnail.ShouldBeSameAs(template);
         }
@@ -54,7 +54,7 @@ namespace Platform.Shared.Tests.Vision
         [Fact]
         public void Bytes_that_are_not_an_image_give_no_thumbnail()
         {
-            byte[]? thumbnail = _openCv.Thumbnail([1, 2, 3], EDGE);
+            byte[]? thumbnail = _codec.Thumbnail([1, 2, 3], EDGE);
 
             thumbnail.ShouldBeNull();
         }

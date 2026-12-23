@@ -35,20 +35,20 @@ namespace Business.Ai
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IAiProviderService _providerService;
         private readonly IAiModelService _modelService;
-        private readonly IOpenCvService _openCvService;
+        private readonly IImageCodecService _imageCodecService;
         private readonly ILogger<ExecutionScreenshotReader> _logger;
 
         public ExecutionScreenshotReader(
             IDbContextFactory<AppDbContext> dbContextFactory,
             IAiProviderService providerService,
             IAiModelService modelService,
-            IOpenCvService openCvService,
+            IImageCodecService imageCodecService,
             ILogger<ExecutionScreenshotReader> logger)
         {
             _dbContextFactory = dbContextFactory;
             _providerService = providerService;
             _modelService = modelService;
-            _openCvService = openCvService;
+            _imageCodecService = imageCodecService;
             _logger = logger;
         }
 
@@ -142,7 +142,7 @@ namespace Business.Ai
 
             foreach (StepTemplateImage templateImage in templateImages)
             {
-                byte[]? flattened = _openCvService.FlattenErasedPixels(templateImage.TemplateImage);
+                byte[]? flattened = _imageCodecService.FlattenErasedPixels(templateImage.TemplateImage);
                 if (flattened == null)
                     continue;
 
@@ -192,7 +192,7 @@ namespace Business.Ai
                 if (path == null || !File.Exists(path))
                     return null;
 
-                return _openCvService.Downscale(File.ReadAllBytes(path), _maxEdge, _quality);
+                return _imageCodecService.Downscale(File.ReadAllBytes(path), _maxEdge, _quality);
             }
             catch (Exception ex)
             {

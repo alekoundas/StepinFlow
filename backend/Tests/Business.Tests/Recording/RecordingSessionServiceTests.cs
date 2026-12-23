@@ -45,8 +45,8 @@ namespace Business.Tests.Recording
 
         public RecordingSessionServiceTests()
         {
-            ClickedElementFinder finder = new ClickedElementFinder(new FakeElementLocator(), new FakeOcrService().Reads("Checkout"), _codec, new FakeOpenCvService());
-            ClickedElementGrouper grouper = new ClickedElementGrouper(new FakeOpenCvService(), _codec);
+            ClickedElementFinder finder = new ClickedElementFinder(new FakeElementLocator(), new FakeOcrService().Reads("Checkout"), _codec, new FakeImageMatchService());
+            ClickedElementGrouper grouper = new ClickedElementGrouper(new FakeImageMatchService(), _codec);
             RecordedScreenReader screens = new RecordedScreenReader(_ocr, _codec);
             _session = new RecordingSessionService(_listener, _screenshots, _codec, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
 

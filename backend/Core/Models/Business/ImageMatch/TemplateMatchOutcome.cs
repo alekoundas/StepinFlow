@@ -1,4 +1,4 @@
-namespace Core.Models.Business.OpenCV
+namespace Core.Models.Business.ImageMatch
 {
     /// <summary>
     /// What a search found, and how close it came when it found nothing.

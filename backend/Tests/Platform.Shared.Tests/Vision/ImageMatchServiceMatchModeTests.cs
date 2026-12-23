@@ -1,6 +1,6 @@
 using Core.Enums;
 using Core.Models.Business;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using OpenCvSharp;
 using Platform.Shared.Vision;
 
@@ -11,7 +11,7 @@ namespace Platform.Shared.Tests.Vision
     /// in Segoe UI on white, and a PrimeReact Lara button enabled and disabled. Each template is cut
     /// from its screenshot with 4 pixels around it, the loose one with 10.
     /// </summary>
-    public sealed class OpenCvServiceMatchModeTests
+    public sealed class ImageMatchServiceMatchModeTests
     {
         private const float ACCURACY = 0.8f;
 
@@ -20,7 +20,7 @@ namespace Platform.Shared.Tests.Vision
         private const double COLOUR_PRECISION = 0.1;
         private const double CONTRAST_PRECISION = 0.01;
 
-        private readonly OpenCvService _openCv = new OpenCvService();
+        private readonly ImageMatchService _matcher = new ImageMatchService();
 
 
         // ================================================================
@@ -184,7 +184,7 @@ namespace Platform.Shared.Tests.Vision
         [Fact]
         public void Only_the_kept_pixels_are_compared()
         {
-            TemplateMatchOutcome outcome = _openCv.Match(new TemplateMatchRequest
+            TemplateMatchOutcome outcome = _matcher.Match(new TemplateMatchRequest
             {
                 Haystack = Screenshot("button-enabled"),
                 TemplateImage = WithRedErasedEdge("button"),
@@ -221,7 +221,7 @@ namespace Platform.Shared.Tests.Vision
 
         private TemplateMatchOutcome Match(string template, RawImage screenshot, TemplateMatchModeEnum mode, float accuracy = ACCURACY, float scale = 1f)
         {
-            return _openCv.Match(new TemplateMatchRequest
+            return _matcher.Match(new TemplateMatchRequest
             {
                 Haystack = screenshot,
                 TemplateImage = Asset("Templates", template),

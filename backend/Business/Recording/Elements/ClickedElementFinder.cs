@@ -28,15 +28,15 @@ namespace Business.Recording.Elements
         private readonly IElementLocator _elementLocator;
         private readonly IOcrService _ocrService;
         private readonly IImageCodecService _imageCodecService;
-        private readonly IOpenCvService _openCvService;
+        private readonly IImageMatchService _imageMatchService;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
 
-        public ClickedElementFinder(IElementLocator elementLocator, IOcrService ocrService, IImageCodecService imageCodecService, IOpenCvService openCvService)
+        public ClickedElementFinder(IElementLocator elementLocator, IOcrService ocrService, IImageCodecService imageCodecService, IImageMatchService imageMatchService)
         {
             _elementLocator = elementLocator;
             _ocrService = ocrService;
             _imageCodecService = imageCodecService;
-            _openCvService = openCvService;
+            _imageMatchService = imageMatchService;
         }
 
 
@@ -161,7 +161,7 @@ namespace Business.Recording.Elements
 
             ElementFoundByEnum foundBy = element.FoundBy;
             string? note = element.Note;
-            if (foundBy == ElementFoundByEnum.FALLBACK && text.Length == 0 && !_openCvService.HasDetail(picture))
+            if (foundBy == ElementFoundByEnum.FALLBACK && text.Length == 0 && !_imageMatchService.HasDetail(picture))
             {
                 foundBy = ElementFoundByEnum.NOTHING;
                 note = NOTHING_THERE;

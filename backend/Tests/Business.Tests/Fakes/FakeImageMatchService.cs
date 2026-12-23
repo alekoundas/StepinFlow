@@ -1,4 +1,4 @@
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using Core.Ports;
 
 namespace Business.Tests.Fakes
@@ -7,21 +7,21 @@ namespace Business.Tests.Fakes
     /// Answers a match by the template's first byte, so a test says which templates are "on screen"
     /// with a one-byte image. Every request is kept, so a test can read the scale it was asked for.
     /// </summary>
-    public sealed class FakeOpenCvService : IOpenCvService
+    public sealed class FakeImageMatchService : IImageMatchService
     {
         private readonly Dictionary<byte, TemplateMatchOutcome> _answers = new Dictionary<byte, TemplateMatchOutcome>();
         private readonly Dictionary<byte, Queue<TemplateMatchOutcome>> _answersInTurn = new Dictionary<byte, Queue<TemplateMatchOutcome>>();
 
         public List<TemplateMatchRequest> Requests { get; } = new List<TemplateMatchRequest>();
 
-        public FakeOpenCvService Answer(byte template, TemplateMatchOutcome outcome)
+        public FakeImageMatchService Answer(byte template, TemplateMatchOutcome outcome)
         {
             _answers[template] = outcome;
             return this;
         }
 
         /// <summary>One answer for each match in turn, the last one again once they run out.</summary>
-        public FakeOpenCvService AnswerInTurn(byte template, params TemplateMatchOutcome[] outcomes)
+        public FakeImageMatchService AnswerInTurn(byte template, params TemplateMatchOutcome[] outcomes)
         {
             _answersInTurn[template] = new Queue<TemplateMatchOutcome>(outcomes);
             return this;
@@ -43,7 +43,7 @@ namespace Business.Tests.Fakes
             };
         }
 
-        public FakeOpenCvService Found(byte template, float score, int x = 0, int y = 0, float scale = 1f)
+        public FakeImageMatchService Found(byte template, float score, int x = 0, int y = 0, float scale = 1f)
         {
             return Answer(template, new TemplateMatchOutcome
             {
@@ -51,7 +51,7 @@ namespace Business.Tests.Fakes
             });
         }
 
-        public FakeOpenCvService NotFound(byte template, float bestScore)
+        public FakeImageMatchService NotFound(byte template, float bestScore)
         {
             return Answer(template, new TemplateMatchOutcome
             {
@@ -103,25 +103,6 @@ namespace Business.Tests.Fakes
         public bool HasDetail(byte[] image)
         {
             return ShowsDetail;
-        }
-
-        public byte[]? FlattenErasedPixels(byte[] png)
-        {
-            throw new NotImplementedException();
-        }
-
-        /// <summary>The longest edge each picture was asked down to. The picture comes back as it was.</summary>
-        public List<int> DownscaledTo { get; } = new List<int>();
-
-        public byte[] Downscale(byte[] jpeg, int maxEdge, int quality)
-        {
-            DownscaledTo.Add(maxEdge);
-            return jpeg;
-        }
-
-        public byte[]? Thumbnail(byte[] png, int maxEdge)
-        {
-            throw new NotImplementedException();
         }
     }
 }

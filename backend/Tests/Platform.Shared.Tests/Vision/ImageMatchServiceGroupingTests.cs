@@ -1,4 +1,4 @@
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using OpenCvSharp;
 using Platform.Shared.Vision;
 
@@ -8,12 +8,12 @@ namespace Platform.Shared.Tests.Vision
     /// Clicked elements that are the same picture, on drawn screenshots: a 24 pixel icon on a row of
     /// a table, with that row's own text beside it.
     /// </summary>
-    public sealed class OpenCvServiceGroupingTests
+    public sealed class ImageMatchServiceGroupingTests
     {
         private const int ICON = 24;
         private const int AROUND = 6;
 
-        private readonly OpenCvService _openCv = new OpenCvService();
+        private readonly ImageMatchService _matcher = new ImageMatchService();
 
         private static void Arrow(Mat icon)
         {
@@ -54,7 +54,7 @@ namespace Platform.Shared.Tests.Vision
         [Fact]
         public void The_same_icon_on_two_rows_is_one_group_even_with_its_box_a_few_pixels_off()
         {
-            IReadOnlyList<IReadOnlyList<int>> groups = _openCv.GroupSameElements(
+            IReadOnlyList<IReadOnlyList<int>> groups = _matcher.GroupSameElements(
             [
                 Clicked(Arrow, "INV-2041  1,240.00"),
                 Clicked(Arrow, "INV-2042  860.50", offset: 3),
@@ -66,7 +66,7 @@ namespace Platform.Shared.Tests.Vision
         [Fact]
         public void Two_different_icons_side_by_side_are_not_grouped()
         {
-            IReadOnlyList<IReadOnlyList<int>> groups = _openCv.GroupSameElements(
+            IReadOnlyList<IReadOnlyList<int>> groups = _matcher.GroupSameElements(
             [
                 Clicked(Arrow, "Toolbar"),
                 Clicked(Cross, "Toolbar"),
@@ -78,7 +78,7 @@ namespace Platform.Shared.Tests.Vision
         [Fact]
         public void Only_the_ones_that_match_are_grouped()
         {
-            IReadOnlyList<IReadOnlyList<int>> groups = _openCv.GroupSameElements(
+            IReadOnlyList<IReadOnlyList<int>> groups = _matcher.GroupSameElements(
             [
                 Clicked(Arrow, "INV-2041"),
                 Clicked(Cross, "INV-2042"),
@@ -92,7 +92,7 @@ namespace Platform.Shared.Tests.Vision
         [Fact]
         public void A_flat_element_is_in_no_group()
         {
-            IReadOnlyList<IReadOnlyList<int>> groups = _openCv.GroupSameElements(
+            IReadOnlyList<IReadOnlyList<int>> groups = _matcher.GroupSameElements(
             [
                 Clicked(Nothing, "INV-2041"),
                 Clicked(Nothing, "INV-2042"),
@@ -106,17 +106,17 @@ namespace Platform.Shared.Tests.Vision
         public void An_empty_page_shows_no_detail_nor_does_the_edge_of_a_faintly_lit_line()
         {
             using Mat page = new Mat(64, 64, MatType.CV_8UC3, new Scalar(41, 38, 35));
-            _openCv.HasDetail(page.ImEncode(".png")).ShouldBeFalse();
+            _matcher.HasDetail(page.ImEncode(".png")).ShouldBeFalse();
 
             using Mat line = page[new Rect(0, 40, 64, 24)];
             line.SetTo(new Scalar(50, 46, 42));
-            _openCv.HasDetail(page.ImEncode(".png")).ShouldBeFalse();
+            _matcher.HasDetail(page.ImEncode(".png")).ShouldBeFalse();
         }
 
         [Fact]
         public void An_icon_shows_detail()
         {
-            _openCv.HasDetail(Clicked(Arrow, "Toolbar").Element).ShouldBeTrue();
+            _matcher.HasDetail(Clicked(Arrow, "Toolbar").Element).ShouldBeTrue();
         }
     }
 }

@@ -59,7 +59,7 @@ namespace Business.Tests.Recording
             ScriptRevisionService revision = new ScriptRevisionService(_models, flowScriptService, NullLogger<ScriptRevisionService>.Instance);
             RecordingWordsService words = new RecordingWordsService(_models, NullLogger<RecordingWordsService>.Instance);
             FlowExampleIndex examples = new FlowExampleIndex(new FakeEmbeddingService());
-            RecordingScreenDescriber describer = new RecordingScreenDescriber(_models, _provider, _ollama, new FakeImageCodecService(), new FakeOpenCvService(), NullLogger<RecordingScreenDescriber>.Instance);
+            RecordingScreenDescriber describer = new RecordingScreenDescriber(_models, _provider, _ollama, new FakeImageCodecService(), NullLogger<RecordingScreenDescriber>.Instance);
             _generation = new FlowGenerationService(flowScriptService, draftBuilder, _dataService, revision, words, examples, _provider, describer);
 
             _resolver.AreasByName["chrome"] = AreaResolution.Ok(new Rectangle(0, 0, 800, 600), new WindowHandle(7));

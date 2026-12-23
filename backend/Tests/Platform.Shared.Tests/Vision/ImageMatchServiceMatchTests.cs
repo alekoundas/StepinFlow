@@ -1,6 +1,6 @@
 using Core.Enums;
 using Core.Models.Business;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 using OpenCvSharp;
 using Platform.Shared.Vision;
 
@@ -10,7 +10,7 @@ namespace Platform.Shared.Tests.Vision
     /// A template with erased pixels, on a drawn screenshot: seeded noise with a flat black patch,
     /// where the masked correlation divides by zero. And one with nothing in it.
     /// </summary>
-    public sealed class OpenCvServiceMatchTests
+    public sealed class ImageMatchServiceMatchTests
     {
         private const int WIDTH = 600;
         private const int HEIGHT = 400;
@@ -20,7 +20,7 @@ namespace Platform.Shared.Tests.Vision
         private static readonly Rect FlatPatch = new Rect(300, 100, 240, 220);
         private static readonly Rect TemplateSpot = new Rect(40, 40, TEMPLATE, TEMPLATE);
 
-        private readonly OpenCvService _openCv = new OpenCvService();
+        private readonly ImageMatchService _matcher = new ImageMatchService();
 
         private static Mat Noise(int seed)
         {
@@ -65,7 +65,7 @@ namespace Platform.Shared.Tests.Vision
 
         private TemplateMatchOutcome Match(Mat screen, byte[] template)
         {
-            return _openCv.Match(new TemplateMatchRequest
+            return _matcher.Match(new TemplateMatchRequest
             {
                 Haystack = ToRawImage(screen),
                 TemplateImage = template,

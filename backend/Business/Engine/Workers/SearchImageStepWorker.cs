@@ -8,7 +8,7 @@ using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Business.AreaPointResolution;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 
 namespace Business.Engine.Workers
 {

@@ -12,6 +12,8 @@ namespace Platform.Shared.Tests.Imaging
     /// 2) Every PNG a flow may hold decodes to BGRA: grey, colour, a palette with a transparent entry, 16 bits
     /// 3) A JPEG keeps the colour, drops the alpha and is encoded at the quality asked for
     /// 4) Nothing in is nothing out, and bytes that are not an image are refused
+    /// 5) A template's erased pixels turn white, its half transparent ones keep their colour
+    /// 6) A screenshot shrinks to the longest edge asked for, one already that small comes back as it was
     /// </summary>
     public sealed class ImageCodecServiceTests
     {
@@ -143,6 +145,43 @@ namespace Platform.Shared.Tests.Imaging
         public void Bytes_that_are_not_an_image_are_refused()
         {
             Should.Throw<ArgumentException>(() => _codec.Decode([1, 2, 3]));
+        }
+
+        [Fact]
+        public void Erased_pixels_turn_white_and_half_transparent_ones_keep_their_colour()
+        {
+            using Mat template = Mat.FromPixelData(1, 3, MatType.CV_8UC4, new byte[] { 10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 0 });
+
+            byte[]? flattened = _codec.FlattenErasedPixels(template.ImEncode(".png"));
+
+            flattened.ShouldNotBeNull();
+            _codec.Decode(flattened).Pixels.ShouldBe(new byte[] { 10, 20, 30, 255, 40, 50, 60, 255, 255, 255, 255, 255 });
+        }
+
+        [Fact]
+        public void Bytes_that_are_not_an_image_flatten_to_nothing()
+        {
+            _codec.FlattenErasedPixels([1, 2, 3]).ShouldBeNull();
+        }
+
+        [Theory]
+        [InlineData(400, 200, 100, 50)]
+        [InlineData(200, 400, 50, 100)]
+        public void A_large_screenshot_shrinks_to_the_longest_edge_asked_for(int width, int height, int shrunkWidth, int shrunkHeight)
+        {
+            byte[] jpeg = _codec.Encode(Picture(width, height, width * 4), ScreenshotFormatEnum.JPEG, 80);
+
+            RawImage shrunk = _codec.Decode(_codec.Downscale(jpeg, 100, 80));
+
+            (shrunk.Width, shrunk.Height).ShouldBe((shrunkWidth, shrunkHeight));
+        }
+
+        [Fact]
+        public void A_screenshot_already_that_small_comes_back_as_it_was()
+        {
+            byte[] jpeg = _codec.Encode(Picture(100, 50, 100 * 4), ScreenshotFormatEnum.JPEG, 80);
+
+            _codec.Downscale(jpeg, 100, 80).ShouldBeSameAs(jpeg);
         }
     }
 }

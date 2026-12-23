@@ -90,7 +90,7 @@ namespace App
             builder.Services.AddSingleton(TimeProvider.System);
 
             // Platform ports
-            builder.Services.AddSingleton<IOpenCvService, OpenCvService>();
+            builder.Services.AddSingleton<IImageMatchService, ImageMatchService>();
             builder.Services.AddSingleton<IImageCodecService, ImageCodecService>();
             builder.Services.AddSingleton<IInputListenerPlatform, InputListenerPlatform>();
             builder.Services.AddSingleton<IOcrService>(x => new PaddleOcrService(PathHelper.GetAiModelsPath(), PathHelper.GetOcrReadersPath())); // The folders are given here, so a test can give folders of its own.

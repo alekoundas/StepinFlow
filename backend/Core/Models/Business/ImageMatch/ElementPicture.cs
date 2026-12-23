@@ -1,4 +1,4 @@
-namespace Core.Models.Business.OpenCV
+namespace Core.Models.Business.ImageMatch
 {
     /// <summary>A clicked element as a picture, and the screen just around it, both encoded.</summary>
     public sealed class ElementPicture

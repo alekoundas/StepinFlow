@@ -1,4 +1,5 @@
-using Core.Models.Business.OpenCV;
+using Core.Enums;
+using Core.Models.Business;
 using Core.Models.Database;
 using Core.Ports;
 
@@ -140,7 +141,7 @@ namespace DataAccess.Tests
         // ================================================================
 
         // A thumbnail is the picture with a 9 on the end, so a test can tell which picture it came from.
-        private sealed class FakeThumbnails : IOpenCvService
+        private sealed class FakeThumbnails : IImageCodecService
         {
             public int Calls { get; set; }
 
@@ -155,17 +156,12 @@ namespace DataAccess.Tests
                 return Of(png);
             }
 
-            public TemplateMatchOutcome Match(TemplateMatchRequest request)
+            public byte[] Encode(RawImage image, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
             {
                 throw new NotImplementedException();
             }
 
-            public IReadOnlyList<IReadOnlyList<int>> GroupSameElements(IReadOnlyList<ElementPicture> elements)
-            {
-                throw new NotImplementedException();
-            }
-
-            public bool HasDetail(byte[] image)
+            public RawImage Decode(byte[] encoded)
             {
                 throw new NotImplementedException();
             }

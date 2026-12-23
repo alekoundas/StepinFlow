@@ -1,5 +1,5 @@
 using Core.Enums;
-using Core.Models.Business.OpenCV;
+using Core.Models.Business.ImageMatch;
 
 namespace Core.Models.Dtos
 {

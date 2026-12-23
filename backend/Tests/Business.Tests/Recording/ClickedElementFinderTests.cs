@@ -18,14 +18,14 @@ namespace Business.Tests.Recording
 
         private readonly FakeElementLocator _locator = new FakeElementLocator();
         private readonly FakeOcrService _ocr = new FakeOcrService();
-        private readonly FakeOpenCvService _openCv = new FakeOpenCvService();
+        private readonly FakeImageMatchService _matcher = new FakeImageMatchService();
         private readonly ClickedElementFinder _finder;
         private readonly Dictionary<int, RecordedPress> _presses = new Dictionary<int, RecordedPress>();
         private readonly Dictionary<int, ClickedElementDto> _foundWhileAsking = new Dictionary<int, ClickedElementDto>();
 
         public ClickedElementFinderTests()
         {
-            _finder = new ClickedElementFinder(_locator, _ocr, new FakeImageCodecService(), _openCv);
+            _finder = new ClickedElementFinder(_locator, _ocr, new FakeImageCodecService(), _matcher);
         }
 
         public void Dispose()
@@ -76,7 +76,7 @@ namespace Business.Tests.Recording
         public async Task A_box_around_the_click_with_nothing_to_see_in_it_is_told_apart()
         {
             _locator.FoundBy = ElementFoundByEnum.FALLBACK;
-            _openCv.ShowsDetail = false;
+            _matcher.ShowsDetail = false;
 
             IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350));
 
@@ -94,7 +94,7 @@ namespace Business.Tests.Recording
             _locator.FoundBy = foundBy;
             _locator.Note = "The locator's own.";
             _ocr.Reads(text);
-            _openCv.ShowsDetail = showsDetail;
+            _matcher.ShowsDetail = showsDetail;
 
             IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350));
 

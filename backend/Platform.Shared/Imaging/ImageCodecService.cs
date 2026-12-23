@@ -53,5 +53,79 @@ namespace Platform.Shared.Imaging
                 Stride = decoded.Width * BYTES_PER_PIXEL,
             };
         }
+
+        public byte[]? FlattenErasedPixels(byte[] png)
+        {
+            try
+            {
+                using Mat decoded = Cv2.ImDecode(png, ImreadModes.Unchanged);
+                if (decoded.Empty())
+                    return null;
+
+                if (decoded.Channels() != 4)
+                    return decoded.ImEncode(".png");
+
+                using Mat colour = new Mat();
+                Cv2.CvtColor(decoded, colour, ColorConversionCodes.BGRA2BGR);
+
+                // Only the fully erased pixels. A threshold rather than an inverted alpha, because
+                // inverting turns a half transparent pixel fully white, and those were part of the
+                // search - at less weight, but they were there.
+                using Mat alpha = decoded.ExtractChannel(3);
+                using Mat erased = new Mat();
+                Cv2.Threshold(alpha, erased, 0, 255, ThresholdTypes.BinaryInv);
+
+                colour.SetTo(Scalar.All(255), erased);
+
+                return colour.ImEncode(".png");
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public byte[] Downscale(byte[] jpeg, int maxEdge, int quality)
+        {
+            using Mat decoded = Cv2.ImDecode(jpeg, ImreadModes.Color);
+            if (decoded.Empty())
+                return jpeg;
+
+            int longest = Math.Max(decoded.Width, decoded.Height);
+            if (longest <= maxEdge)
+                return jpeg;
+
+            double scale = (double)maxEdge / longest;
+
+            using Mat resized = new Mat();
+            Cv2.Resize(decoded, resized, new Size(0, 0), scale, scale, InterpolationFlags.Area);
+
+            return resized.ImEncode(".jpg", [(int)ImwriteFlags.JpegQuality, quality]);
+        }
+
+        public byte[]? Thumbnail(byte[] png, int maxEdge)
+        {
+            try
+            {
+                using Mat decoded = Cv2.ImDecode(png, ImreadModes.Unchanged);
+                if (decoded.Empty())
+                    return null;
+
+                int longest = Math.Max(decoded.Width, decoded.Height);
+                if (longest <= maxEdge)
+                    return png;
+
+                double scale = (double)maxEdge / longest;
+
+                using Mat resized = new Mat();
+                Cv2.Resize(decoded, resized, new Size(0, 0), scale, scale, InterpolationFlags.Area);
+
+                return resized.ImEncode(".png");
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
     }
 }
