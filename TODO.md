@@ -109,8 +109,8 @@ the history.
       blanked out. The second execution found it. In the first one typing took three to four times
       longer, which may be part of it. The screenshots in that execution's history, on the virtual
       machine, would tell.
-- [ ] **A refused move does not stop the click.** `RemoteDesktopSession.MovePointer` queues a move
-      and `SendPressesAsync` only logs the desktop's refusal, so the Move step reports success with
+- [ ] **A refused move does not stop the click.** `PressQueue.MovePointer` queues a move and
+      `PressQueue.SendAsync` only logs the desktop's refusal, so the Move step reports success with
       the pointer where it was, and the Click after it presses there: on 2026-12-20 that opened an
       app from Ubuntu's dock. A move should wait for the answer and fail its step with the
       desktop's reason, and no press should follow a refused move. Windows already fails a Move
@@ -843,9 +843,6 @@ From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
 order to do them: one at a time, each with its docs. The folders come last, in a commit of their
 own.
 
-- [ ] **Two long Linux files split, and no "Linux" in class names.** `RemoteDesktopSession`'s queue
-      of presses becomes a class of its own, and `stepinflow-screen.c` becomes PipeWire's file and
-      Wayland's. `LinuxWindowService` becomes `WindowService`, as on Windows, and so on.
 - [ ] **Five API methods nobody calls** in `backend-api-service.ts`: `DiscordBot.get`,
       `FlowStep.getDataTable`, `FlowArea.get`, `FlowArea.getLazy` and `FlowPoint.get`, with their
       routes where nothing else uses them.

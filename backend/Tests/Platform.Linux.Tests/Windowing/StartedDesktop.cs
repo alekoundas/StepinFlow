@@ -12,7 +12,7 @@ namespace Platform.Linux.Tests.Windowing
         private readonly TestBus _bus;
         private readonly IDisposable _windowManager;
 
-        public StartedDesktop(TestBus bus, IDisposable windowManager, CountedScript script, LinuxWindowService windows)
+        public StartedDesktop(TestBus bus, IDisposable windowManager, CountedScript script, WindowService windows)
         {
             _bus = bus;
             _windowManager = windowManager;
@@ -20,7 +20,7 @@ namespace Platform.Linux.Tests.Windowing
             Windows = windows;
         }
 
-        public LinuxWindowService Windows { get; }
+        public WindowService Windows { get; }
         public CountedScript Script { get; }
 
         /// <summary>The front one of those that match, as an area finds its window, or none.</summary>

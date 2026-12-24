@@ -4,7 +4,7 @@ namespace Platform.Linux.RemoteDesktop
     /// Which Linux desktop this is, from what the session sets at sign-in. 
     /// StepinFlow drives GNOME and KDE on Wayland, which share the screen and take input with the person's permission.
     /// </summary>
-    public static class LinuxDesktop
+    public static class DesktopEnvironment
     {
         /// <summary>Why this session cannot be driven, in a sentence for the person; empty when it can.</summary>
         public static string UnsupportedReason(string? sessionType, string? currentDesktop)

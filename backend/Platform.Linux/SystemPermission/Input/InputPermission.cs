@@ -53,7 +53,7 @@ namespace Platform.Linux.SystemPermission.Input
         {
             _inputListenerPlatform = inputListenerPlatform;
 
-            string unsupportedReason = LinuxDesktop.UnsupportedReason();
+            string unsupportedReason = DesktopEnvironment.UnsupportedReason();
             bool isGranted = unsupportedReason.Length == 0 && InputDevices.KeyboardOpens();
             _state = new PermissionState(unsupportedReason, isGranted, onChanged);
         }

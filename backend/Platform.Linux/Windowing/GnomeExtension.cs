@@ -20,7 +20,7 @@ namespace Platform.Linux.Windowing
         // Connects with the first request, and anew after a break. Null in a session without a bus.
         private readonly DBusConnection? _connection;
 
-        public GnomeExtension() : this(DBusAddress.Session, LinuxDesktop.UnsupportedReason())
+        public GnomeExtension() : this(DBusAddress.Session, DesktopEnvironment.UnsupportedReason())
         {
         }
 
@@ -37,7 +37,7 @@ namespace Platform.Linux.Windowing
         // Public methods
         // ================================================================
 
-        public List<LinuxWindow> Ask(WindowRequest request)
+        public List<DesktopWindow> Ask(WindowRequest request)
         {
             if (_unsupportedReason.Length > 0)
                 throw new InvalidOperationException(_unsupportedReason);

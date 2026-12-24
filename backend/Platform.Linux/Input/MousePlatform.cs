@@ -23,7 +23,7 @@ namespace Platform.Linux.Input
 
         // GNOME reads an absolute move in the stream's pixels, KDE in its logical units as the spec
         // has it (checked at 200%: the two only differ at a scale other than 100%).
-        private readonly bool _isMoveInPixels = LinuxDesktop.IsGnome();
+        private readonly bool _isMoveInPixels = DesktopEnvironment.IsGnome();
 
         private readonly Lock _lock = new Lock();
         private Point? _movedTo;
@@ -75,7 +75,7 @@ namespace Platform.Linux.Input
             if (_isMoveInPixels)
                 onStream = MonitorLayout.ToStreamPixels(monitor, physical);
 
-            _session.MovePointer(monitor, onStream);
+            _session.Presses().MovePointer(monitor, onStream);
 
             lock (_lock)
             {
@@ -88,12 +88,12 @@ namespace Platform.Linux.Input
 
         public void ButtonDown(CursorButtonTypeEnum button)
         {
-            _session.PressButton(LinuxInputMap.Button(button), true);
+            _session.Presses().PressButton(EvdevMap.Button(button), true);
         }
 
         public void ButtonUp(CursorButtonTypeEnum button)
         {
-            _session.PressButton(LinuxInputMap.Button(button), false);
+            _session.Presses().PressButton(EvdevMap.Button(button), false);
         }
 
         // One discrete step; the session's sign is positive down or right.
@@ -105,7 +105,7 @@ namespace Platform.Linux.Input
             if (direction == CursorScrollDirectionTypeEnum.UP || direction == CursorScrollDirectionTypeEnum.LEFT)
                 step = -1;
 
-            _session.Scroll(isHorizontal, step);
+            _session.Presses().Scroll(isHorizontal, step);
         }
 
         // Both ways alike: KDE has the one setting, and GNOME none.

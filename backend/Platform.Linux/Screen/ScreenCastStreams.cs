@@ -322,7 +322,7 @@ namespace Platform.Linux.Screen
             if (sizes.SequenceEqual(_layoutSizes))
                 return;
 
-            List<WaylandOutput>? outputs = NativeScreen.ReadOutputs(out string error);
+            List<WaylandOutput>? outputs = NativeWayland.ReadOutputs(out string error);
             if (outputs == null)
                 Console.Error.WriteLine("[ScreenCast] The monitors are named by stream: " + error);
 

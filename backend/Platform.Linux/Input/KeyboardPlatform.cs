@@ -21,7 +21,7 @@ namespace Platform.Linux.Input
         private readonly RemoteDesktopSession _session;
         private readonly IActiveLayout _activeLayout;
         private readonly TimeProvider _timeProvider;
-        private readonly bool _isGnome = LinuxDesktop.IsGnome();
+        private readonly bool _isGnome = DesktopEnvironment.IsGnome();
 
         public KeyboardPlatform(RemoteDesktopSession session, IActiveLayout activeLayout, TimeProvider timeProvider)
         {
@@ -37,31 +37,30 @@ namespace Platform.Linux.Input
 
         public void KeyDown(KeyCodeEnum key)
         {
-            int code = LinuxInputMap.Key(key);
-            if (code != LinuxInputMap.UNMAPPED)
-                _session.PressKey(code, true);
+            int code = EvdevMap.Key(key);
+            if (code != EvdevMap.UNMAPPED)
+                _session.Presses().PressKey(code, true);
         }
 
         public void KeyUp(KeyCodeEnum key)
         {
-            int code = LinuxInputMap.Key(key);
-            if (code != LinuxInputMap.UNMAPPED)
-                _session.PressKey(code, false);
+            int code = EvdevMap.Key(key);
+            if (code != EvdevMap.UNMAPPED)
+                _session.Presses().PressKey(code, false);
         }
 
         // A control character other than a line break, a tab or a backspace types nothing.
         public string? TypeText(string text, CancellationToken ct)
         {
-            // As any press does, on a desktop StepinFlow does not drive.
-            if (_session.UnsupportedReason().Length > 0)
-                throw new InvalidOperationException(_session.UnsupportedReason());
+            // Before the layouts are read, as a desktop StepinFlow does not drive may have none.
+            PressQueue presses = _session.Presses();
 
             KeyboardLayout layout;
             try
             {
                 // GNOME may still be switching it after a shortcut.
                 if (_isGnome)
-                    layout = KeyboardLayouts.ReadActiveFor(text, ReadActiveLayout, _session.WaitForPresses, _timeProvider, ct);
+                    layout = KeyboardLayouts.ReadActiveFor(text, ReadActiveLayout, presses.WaitForAnswers, _timeProvider, ct);
                 else
                     layout = ReadActiveLayout();
             }
@@ -84,19 +83,19 @@ namespace Platform.Linux.Input
                 {
                     if (keysyms.Count > 1)
                     {
-                        _session.WaitForPresses();
+                        presses.WaitForAnswers();
                         Thread.Sleep(ACCENT_PAUSE_MS);
                     }
 
                     if (_isGnome)
                     {
                         // GNOME holds the layout's Shift or AltGr for it.
-                        _session.PressKeysym(keysym, true);
-                        _session.PressKeysym(keysym, false);
+                        presses.PressKeysym(keysym, true);
+                        presses.PressKeysym(keysym, false);
                     }
                     else
                     {
-                        PressStroke(layout.Strokes[keysym]);
+                        PressStroke(presses, layout.Strokes[keysym]);
                     }
                 }
             }
@@ -118,16 +117,16 @@ namespace Platform.Linux.Input
 
         // For a keysym KWin only marks Shift and AltGr held in its own state, which an input method can
         // lose, so KDE is sent the keys as a hand presses them.
-        private void PressStroke(KeyStroke stroke)
+        private static void PressStroke(PressQueue presses, KeyStroke stroke)
         {
             foreach (int held in stroke.Held)
-                _session.PressKey(held, true);
+                presses.PressKey(held, true);
 
-            _session.PressKey(stroke.Key, true);
-            _session.PressKey(stroke.Key, false);
+            presses.PressKey(stroke.Key, true);
+            presses.PressKey(stroke.Key, false);
 
             for (int i = stroke.Held.Count - 1; i >= 0; i--)
-                _session.PressKey(stroke.Held[i], false);
+                presses.PressKey(stroke.Held[i], false);
         }
     }
 }

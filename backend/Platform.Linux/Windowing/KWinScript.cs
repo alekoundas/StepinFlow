@@ -37,7 +37,7 @@ namespace Platform.Linux.Windowing
         private LoadedScript? _loaded;
         private bool _isDisposed;
 
-        public KWinScript(TimeProvider timeProvider) : this(timeProvider, DBusAddress.Session, LinuxDesktop.UnsupportedReason())
+        public KWinScript(TimeProvider timeProvider) : this(timeProvider, DBusAddress.Session, DesktopEnvironment.UnsupportedReason())
         {
         }
 
@@ -55,7 +55,7 @@ namespace Platform.Linux.Windowing
         // ================================================================
 
         /// <summary>When KWin did not answer, the request after that has the script loaded anew.</summary>
-        public List<LinuxWindow> Ask(WindowRequest request)
+        public List<DesktopWindow> Ask(WindowRequest request)
         {
             lock (_lock)
             {

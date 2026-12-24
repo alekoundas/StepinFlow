@@ -3,7 +3,7 @@ using System.Drawing;
 namespace Platform.Linux.Models
 {
     /// <summary>A window as the desktop's window manager has it, placed in its logical space.</summary>
-    public class LinuxWindow
+    public class DesktopWindow
     {
         public string Id { get; set; } = string.Empty;
         public int ProcessId { get; set; }

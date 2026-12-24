@@ -46,7 +46,7 @@ namespace Platform.Linux.SystemPermission.Window
         private bool _isNewerInPlace;
 
         public WindowPermission(TimeProvider timeProvider, Action onChanged)
-            : this(DBusAddress.Session, LinuxDesktop.UnsupportedReason(), new GnomeExtensionFiles(), timeProvider, onChanged)
+            : this(DBusAddress.Session, DesktopEnvironment.UnsupportedReason(), new GnomeExtensionFiles(), timeProvider, onChanged)
         {
         }
 

@@ -33,7 +33,7 @@ namespace Platform.Linux.Input
         /// <summary>The desktop's keymap as it is now, as XKB text. Throws why the desktop gives none.</summary>
         public static string ReadKeymap()
         {
-            string? keymap = NativeScreen.ReadKeymap(out string error);
+            string? keymap = NativeWayland.ReadKeymap(out string error);
             if (keymap == null)
                 throw new InvalidOperationException(error);
 

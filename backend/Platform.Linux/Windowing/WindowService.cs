@@ -15,7 +15,7 @@ namespace Platform.Linux.Windowing
     /// script in the window manager. Their places are in physical pixels only once desktop control has
     /// shared the monitors, so finding a window works without it and measuring one does not.
     /// </summary>
-    public sealed class LinuxWindowService : IWindowService
+    public sealed class WindowService : IWindowService
     {
         // A Wayland window changes size once its program has drawn itself anew.
         private const int POLL_MS = 20;
@@ -39,13 +39,13 @@ namespace Platform.Linux.Windowing
         // Why the last question of a recording had no answer.
         private string _whyNotRead = string.Empty;
 
-        public LinuxWindowService(IWindowScript script, ProcessTable processes, RemoteDesktopSession session, TimeProvider timeProvider)
+        public WindowService(IWindowScript script, ProcessTable processes, RemoteDesktopSession session, TimeProvider timeProvider)
             : this(script, processes, () => session.Streams().Monitors(), timeProvider)
         {
         }
 
         /// <summary>For a test, which brings monitors of its own.</summary>
-        public LinuxWindowService(IWindowScript script, ProcessTable processes, Func<IReadOnlyList<SharedMonitor>> monitors, TimeProvider timeProvider)
+        public WindowService(IWindowScript script, ProcessTable processes, Func<IReadOnlyList<SharedMonitor>> monitors, TimeProvider timeProvider)
         {
             _script = script;
             _processes = processes;
@@ -107,7 +107,7 @@ namespace Platform.Linux.Windowing
 
         public Rectangle GetWindowBounds(WindowHandle handle, bool ignoreWindowBorders)
         {
-            LinuxWindow? window = Ask(WindowRequestTypeEnum.FIND, handle);
+            DesktopWindow? window = Ask(WindowRequestTypeEnum.FIND, handle);
             if (window == null)
                 return Rectangle.Empty;
 
@@ -116,7 +116,7 @@ namespace Platform.Linux.Windowing
 
         public bool FocusWindow(WindowHandle handle)
         {
-            LinuxWindow? window = Ask(WindowRequestTypeEnum.FOCUS, handle);
+            DesktopWindow? window = Ask(WindowRequestTypeEnum.FOCUS, handle);
 
             long began = _timeProvider.GetTimestamp();
             while (window != null && !window.IsInFront && _timeProvider.GetElapsedTime(began).TotalMilliseconds < TAKES_KEYS_WITHIN_MS)
@@ -133,7 +133,7 @@ namespace Platform.Linux.Windowing
         {
             IReadOnlyList<SharedMonitor> monitors = _monitors();
 
-            LinuxWindow? window = Restored(handle);
+            DesktopWindow? window = Restored(handle);
             if (window == null)
                 return false;
 
@@ -156,7 +156,7 @@ namespace Platform.Linux.Windowing
         {
             PointF corner = MonitorLayout.ToLogical(_monitors(), new Point(x, y));
 
-            LinuxWindow? window = Restored(handle);
+            DesktopWindow? window = Restored(handle);
             if (window == null)
                 return false;
 
@@ -165,7 +165,7 @@ namespace Platform.Linux.Windowing
 
         public bool CloseWindow(WindowHandle handle)
         {
-            LinuxWindow? window = Ask(WindowRequestTypeEnum.CLOSE, handle);
+            DesktopWindow? window = Ask(WindowRequestTypeEnum.CLOSE, handle);
             return window != null && window.IsCloseable;
         }
 
@@ -178,7 +178,7 @@ namespace Platform.Linux.Windowing
         /// The window as the window manager has it, for the tab service, which finds it among its
         /// program's by its title. Null when it is not open.
         /// </summary>
-        public LinuxWindow? WindowOf(WindowHandle handle)
+        public DesktopWindow? WindowOf(WindowHandle handle)
         {
             return Ask(WindowRequestTypeEnum.FIND, handle);
         }
@@ -189,7 +189,7 @@ namespace Platform.Linux.Windowing
         // ================================================================
 
         // The window's class where its process is not known: one of another account, say.
-        private string ProgramOf(LinuxWindow window)
+        private string ProgramOf(DesktopWindow window)
         {
             string program = _processes.NameOf(window.ProcessId);
             if (program.Length > 0)
@@ -199,7 +199,7 @@ namespace Platform.Linux.Windowing
         }
 
         // Empty when minimised, as there is nothing of it to see.
-        private Rectangle BoundsOf(LinuxWindow window, bool ignoreWindowBorders)
+        private Rectangle BoundsOf(DesktopWindow window, bool ignoreWindowBorders)
         {
             if (window.IsMinimized)
                 return Rectangle.Empty;
@@ -212,9 +212,9 @@ namespace Platform.Linux.Windowing
 
         // Out of the taskbar, full screen, maximised or a tile: there its size is not its own, and the
         // window manager puts it back where it was as it leaves.
-        private LinuxWindow? Restored(WindowHandle handle)
+        private DesktopWindow? Restored(WindowHandle handle)
         {
-            LinuxWindow? window = Ask(WindowRequestTypeEnum.FIND, handle);
+            DesktopWindow? window = Ask(WindowRequestTypeEnum.FIND, handle);
             if (window == null || (!window.IsMinimized && !window.IsFilling))
                 return window;
 
@@ -226,7 +226,7 @@ namespace Platform.Linux.Windowing
             {
                 Thread.Sleep(POLL_MS);
 
-                LinuxWindow? now = Ask(WindowRequestTypeEnum.FIND, handle);
+                DesktopWindow? now = Ask(WindowRequestTypeEnum.FIND, handle);
                 if (now != null && (now.Outside != window.Outside || now.Inside != window.Inside))
                     changedAt = _timeProvider.GetTimestamp();
 
@@ -237,13 +237,13 @@ namespace Platform.Linux.Windowing
         }
 
         // Whether it took the size. One between two pixels of its own is as near as it gets.
-        private bool Resize(LinuxWindow window, SizeF wanted, bool ignoreWindowBorders)
+        private bool Resize(DesktopWindow window, SizeF wanted, bool ignoreWindowBorders)
         {
             SizeF size = wanted;
             if (ignoreWindowBorders)
                 size += window.Outside.Size - window.Inside.Size;
 
-            LinuxWindow? now = Place(window, new RectangleF(window.Outside.Location, size));
+            DesktopWindow? now = Place(window, new RectangleF(window.Outside.Location, size));
 
             long began = _timeProvider.GetTimestamp();
             while (now != null)
@@ -265,7 +265,7 @@ namespace Platform.Linux.Windowing
             return false;
         }
 
-        private LinuxWindow? Place(LinuxWindow window, RectangleF outside)
+        private DesktopWindow? Place(DesktopWindow window, RectangleF outside)
         {
             return _script.Ask(new WindowRequest
             {
@@ -279,7 +279,7 @@ namespace Platform.Linux.Windowing
         }
 
         // Null when the window is not there.
-        private LinuxWindow? Ask(WindowRequestTypeEnum type, WindowHandle handle)
+        private DesktopWindow? Ask(WindowRequestTypeEnum type, WindowHandle handle)
         {
             string? windowId = IdOf(handle);
             if (windowId == null)
@@ -288,7 +288,7 @@ namespace Platform.Linux.Windowing
             return _script.Ask(new WindowRequest { Type = type, WindowId = windowId }).FirstOrDefault();
         }
 
-        private TopLevelWindow Describe(List<LinuxWindow> windows)
+        private TopLevelWindow Describe(List<DesktopWindow> windows)
         {
             if (windows.Count == 0)
                 return TopLevelWindow.None;
@@ -307,7 +307,7 @@ namespace Platform.Linux.Windowing
             return TopLevelWindow.None;
         }
 
-        private WindowHandle HandleOf(LinuxWindow window)
+        private WindowHandle HandleOf(DesktopWindow window)
         {
             lock (_lock)
             {

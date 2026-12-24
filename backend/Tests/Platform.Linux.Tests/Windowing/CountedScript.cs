@@ -20,7 +20,7 @@ namespace Platform.Linux.Tests.Windowing
             return _asked.Count(x => x == type);
         }
 
-        public List<LinuxWindow> Ask(WindowRequest request)
+        public List<DesktopWindow> Ask(WindowRequest request)
         {
             _asked.Add(request.Type);
             return _script.Ask(request);

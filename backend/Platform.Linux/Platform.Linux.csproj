@@ -32,7 +32,7 @@
     <EmbeddedResource Include="Windowing\gnome-extension\metadata.json" LogicalName="gnome-extension/metadata.json" />
   </ItemGroup>
 
-  <!-- The C library for the screen, Native/stepinflow-screen.c, built on Linux before the C# and
+  <!-- The C library for the screen, from the C files in Native, built on Linux before the C# and
        copied beside whatever references this project. It needs gcc, pkg-config and the development
        files of PipeWire, wayland-client and wayland-protocols. %24 is a $ that MSBuild leaves to
        the shell. -->
@@ -45,10 +45,10 @@
     <None Include="$(ScreenLibrary)" Link="libstepinflow-screen.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
-  <Target Name="BuildScreenLibrary" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Inputs="Native/stepinflow-screen.c" Outputs="$(ScreenLibrary)">
+  <Target Name="BuildScreenLibrary" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Inputs="Native/stepinflow-screen.c;Native/stepinflow-wayland.c;Native/stepinflow-common.h" Outputs="$(ScreenLibrary)">
     <MakeDir Directories="$(ScreenLibraryFolder)" />
     <Exec WorkingDirectory="$(ScreenLibraryFolder)" Command="xml=%24(pkg-config --variable=pkgdatadir wayland-protocols)/unstable/xdg-output/xdg-output-unstable-v1.xml &amp;&amp; wayland-scanner client-header %24xml xdg-output-unstable-v1-client-protocol.h &amp;&amp; wayland-scanner private-code %24xml xdg-output-unstable-v1-protocol.c" />
-    <Exec Command="gcc -shared -fPIC -O2 -Wall -Wextra -fvisibility=hidden -Wl,--no-undefined -I$(ScreenLibraryFolder) -o $(ScreenLibrary) Native/stepinflow-screen.c $(ScreenLibraryFolder)xdg-output-unstable-v1-protocol.c %24(pkg-config --cflags --libs libpipewire-0.3 wayland-client)" />
+    <Exec Command="gcc -shared -fPIC -O2 -Wall -Wextra -fvisibility=hidden -Wl,--no-undefined -I$(ScreenLibraryFolder) -o $(ScreenLibrary) Native/stepinflow-screen.c Native/stepinflow-wayland.c $(ScreenLibraryFolder)xdg-output-unstable-v1-protocol.c %24(pkg-config --cflags --libs libpipewire-0.3 wayland-client)" />
   </Target>
 
 </Project>

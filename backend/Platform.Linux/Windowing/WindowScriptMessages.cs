@@ -14,7 +14,7 @@ namespace Platform.Linux.Windowing
         }
 
         /// <summary>The windows of an answer. Throws when it says why there are none.</summary>
-        public static List<LinuxWindow> ReadWindows(string text)
+        public static List<DesktopWindow> ReadWindows(string text)
         {
             WindowAnswer answer = JsonSerializer.Deserialize<WindowAnswer>(text, JSON) ?? new WindowAnswer();
             if (answer.Error.Length > 0)

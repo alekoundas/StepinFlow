@@ -34,7 +34,7 @@ namespace Platform.Linux.Accessibility
         // Past this it is not a browser's own controls.
         private const int MAXIMUM_ELEMENTS = 3000;
 
-        private readonly LinuxWindowService _windows;
+        private readonly WindowService _windows;
 
         // Null in a session without a bus.
         private readonly DBusConnection? _session;
@@ -43,12 +43,12 @@ namespace Platform.Linux.Accessibility
         private readonly SemaphoreSlim _connecting = new SemaphoreSlim(1, 1);
         private DBusConnection? _accessibility;
 
-        public BrowserTabService(LinuxWindowService windows) : this(windows, DBusAddress.Session)
+        public BrowserTabService(WindowService windows) : this(windows, DBusAddress.Session)
         {
         }
 
         /// <summary>For a test, which brings a bus of its own with the desktop's accessibility on it.</summary>
-        public BrowserTabService(LinuxWindowService windows, string? sessionBus)
+        public BrowserTabService(WindowService windows, string? sessionBus)
         {
             _windows = windows;
             if (!string.IsNullOrEmpty(sessionBus))
@@ -93,7 +93,7 @@ namespace Platform.Linux.Accessibility
         // browser does not answer.
         private BrowserParts? Walk(WindowHandle window)
         {
-            LinuxWindow? found = _windows.WindowOf(window);
+            DesktopWindow? found = _windows.WindowOf(window);
             if (found == null || _session == null)
                 return null;
 
@@ -102,7 +102,7 @@ namespace Platform.Linux.Accessibility
 
         // In the order they are drawn, so a tab's place in the strip is its place in the list: a tab
         // in a group sits deeper than one outside it, and still between its neighbours.
-        private async Task<BrowserParts?> WalkAsync(DBusConnection session, LinuxWindow window)
+        private async Task<BrowserParts?> WalkAsync(DBusConnection session, DesktopWindow window)
         {
             DBusConnection connection = await AccessibilityAsync(session);
 
@@ -166,7 +166,7 @@ namespace Platform.Linux.Accessibility
         // A program has a node for each of its windows, named as the window is titled. A Flatpak's
         // program reaches the bus through a go-between of another process, so where no program has
         // the window's process, every program's windows are looked at.
-        private static async Task<AccessibleNode?> FrameAsync(DBusConnection connection, LinuxWindow window)
+        private static async Task<AccessibleNode?> FrameAsync(DBusConnection connection, DesktopWindow window)
         {
             List<AccessibleNode> programs = await DBusAccessibility.ProgramsAsync(connection);
 

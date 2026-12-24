@@ -5,7 +5,7 @@ using System.Drawing;
 namespace Platform.Linux.Tests.Windowing
 {
     /// <summary>KDE's windows, with <see cref="FakeKWin"/> for KWin.</summary>
-    public sealed class KWinWindowServiceTests : BaseLinuxWindowServiceTests
+    public sealed class KWinWindowServiceTests : BaseWindowServiceTests
     {
         protected override async Task<IDisposable> StartWindowManagerAsync(string busAddress, FakeDesktop desktop)
         {

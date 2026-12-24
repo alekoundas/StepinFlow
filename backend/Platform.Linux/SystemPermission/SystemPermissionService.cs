@@ -32,7 +32,7 @@ namespace Platform.Linux.SystemPermission
             _desktop = new DesktopPermission(session, new PersonPresence(timeProvider), Broadcast);
             _input = new InputPermission(inputListenerPlatform, Broadcast);
 
-            if (LinuxDesktop.IsGnome())
+            if (DesktopEnvironment.IsGnome())
                 _window = new WindowPermission(timeProvider, Broadcast);
 
             _browserTabs = new BrowserTabPermission(Broadcast);

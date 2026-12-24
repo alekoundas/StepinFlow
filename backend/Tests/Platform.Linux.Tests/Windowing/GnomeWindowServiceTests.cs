@@ -7,7 +7,7 @@ using System.Drawing;
 namespace Platform.Linux.Tests.Windowing
 {
     /// <summary>GNOME's windows, with <see cref="FakeGnomeShell"/> for GNOME Shell and the extension turned on.</summary>
-    public sealed class GnomeWindowServiceTests : BaseLinuxWindowServiceTests
+    public sealed class GnomeWindowServiceTests : BaseWindowServiceTests
     {
         private readonly FakeGnomeAccount _account = new FakeGnomeAccount();
 

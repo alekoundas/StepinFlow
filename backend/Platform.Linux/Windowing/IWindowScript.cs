@@ -13,6 +13,6 @@ namespace Platform.Linux.Windowing
         /// Has the script do one thing, and waits for the windows it was about, as they are after it.
         /// Throws when the window manager does not answer.
         /// </summary>
-        List<LinuxWindow> Ask(WindowRequest request);
+        List<DesktopWindow> Ask(WindowRequest request);
     }
 }

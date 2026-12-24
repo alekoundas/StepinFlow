@@ -14,7 +14,7 @@ namespace Platform.Linux.Tests.Windowing
     /// 100% with one at 200% on its right, but where a test says otherwise. Each desktop executes all of
     /// these, and has a few of its own.
     /// </summary>
-    public abstract class BaseLinuxWindowServiceTests : IDisposable
+    public abstract class BaseWindowServiceTests : IDisposable
     {
         protected static readonly WindowQuery FIRESTONE = new WindowQuery { ProcessName = "Firestone" };
 
@@ -59,9 +59,9 @@ namespace Platform.Linux.Tests.Windowing
             return new StartedDesktop(bus, windowManager, script, ServiceOver(script, monitors));
         }
 
-        protected LinuxWindowService ServiceOver(IWindowScript script, List<SharedMonitor>? monitors)
+        protected WindowService ServiceOver(IWindowScript script, List<SharedMonitor>? monitors)
         {
-            return new LinuxWindowService(script, new ProcessTable(_processes), () => monitors ?? throw new InvalidOperationException("Desktop control is off."), TimeProvider.System);
+            return new WindowService(script, new ProcessTable(_processes), () => monitors ?? throw new InvalidOperationException("Desktop control is off."), TimeProvider.System);
         }
 
 
@@ -218,7 +218,7 @@ namespace Platform.Linux.Tests.Windowing
         public async Task Without_the_window_manager_only_the_input_hooks_questions_stay_quiet()
         {
             await using TestBus bus = await TestBus.StartAsync();
-            LinuxWindowService windows = ServiceOver(ScriptOn(bus.Address), MONITORS);
+            WindowService windows = ServiceOver(ScriptOn(bus.Address), MONITORS);
 
             windows.GetWindowAt(new Point(200, 200)).Handle.ShouldBe(WindowHandle.None);
             windows.GetWindowInFront().Handle.ShouldBe(WindowHandle.None);

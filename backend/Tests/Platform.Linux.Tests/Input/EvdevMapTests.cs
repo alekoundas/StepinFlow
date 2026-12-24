@@ -4,17 +4,17 @@ using Platform.Linux.Input;
 
 namespace Platform.Linux.Tests.Input
 {
-    public sealed class LinuxInputMapTests
+    public sealed class EvdevMapTests
     {
         [Fact]
         public void Every_key_but_Unknown_has_its_own_code()
         {
             List<KeyCodeEnum> keys = Enum.GetValues<KeyCodeEnum>().Where(x => x != KeyCodeEnum.Unknown).ToList();
-            List<int> codes = keys.Select(LinuxInputMap.Key).ToList();
+            List<int> codes = keys.Select(EvdevMap.Key).ToList();
 
-            codes.ShouldNotContain(LinuxInputMap.UNMAPPED);
+            codes.ShouldNotContain(EvdevMap.UNMAPPED);
             codes.Distinct().Count().ShouldBe(keys.Count);
-            LinuxInputMap.Key(KeyCodeEnum.Unknown).ShouldBe(LinuxInputMap.UNMAPPED);
+            EvdevMap.Key(KeyCodeEnum.Unknown).ShouldBe(EvdevMap.UNMAPPED);
         }
 
         // Spot checks against linux/input-event-codes.h.
@@ -40,7 +40,7 @@ namespace Platform.Linux.Tests.Input
         [InlineData(KeyCodeEnum.F24, 194)]
         public void A_key_is_its_evdev_code(KeyCodeEnum key, int code)
         {
-            LinuxInputMap.Key(key).ShouldBe(code);
+            EvdevMap.Key(key).ShouldBe(code);
         }
 
         [Theory]
@@ -49,7 +49,7 @@ namespace Platform.Linux.Tests.Input
         [InlineData(CursorButtonTypeEnum.MIDDLE_BUTTON, 0x112)]
         public void A_button_is_its_evdev_code(CursorButtonTypeEnum button, int code)
         {
-            LinuxInputMap.Button(button).ShouldBe(code);
+            EvdevMap.Button(button).ShouldBe(code);
         }
     }
 }

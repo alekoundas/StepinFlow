@@ -1,8 +1,7 @@
+using Core.Enums;
 using Platform.Linux.Input;
-using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.Screen;
-using System.Drawing;
 
 namespace Platform.Linux.Tests.RemoteDesktop
 {
@@ -55,12 +54,13 @@ namespace Platform.Linux.Tests.RemoteDesktop
         }
 
         [Fact]
-        public async Task Once_disposed_it_neither_opens_nor_hands_out_streams()
+        public async Task Once_disposed_it_neither_opens_nor_hands_out_streams_or_presses()
         {
             _session.Dispose();
 
             await Should.ThrowAsync<ObjectDisposedException>(() => _session.OpenAsync((string reason) => { }, CancellationToken.None));
             Should.Throw<ObjectDisposedException>(() => _session.Streams());
+            Should.Throw<ObjectDisposedException>(() => _session.Presses());
         }
 
         public void Dispose()
@@ -76,21 +76,17 @@ namespace Platform.Linux.Tests.RemoteDesktop
         // The session's own calls, and the adapters' that go through it.
         private List<Action> Uses()
         {
-            SharedMonitor monitor = new SharedMonitor { DeviceId = "DP-1", NodeId = 41, Bounds = new Rectangle(0, 0, 1920, 1080) };
             MousePlatform mouse = new MousePlatform(_session, TimeProvider.System);
             ScreenService screen = new ScreenService(_session);
 
             return
             [
                 () => _session.Streams(),
-                () => _session.MovePointer(monitor, new PointF(10, 10)),
-                () => _session.PressButton(0x110, true),
-                () => _session.Scroll(false, 1),
-                () => _session.PressKey(30, true),
-                () => _session.PressKeysym(0x61, true),
-                () => _session.WaitForPresses(),
+                () => _session.Presses(),
                 () => mouse.CursorPosition(),
                 () => mouse.MoveCursor(10, 10),
+                () => mouse.ButtonDown(CursorButtonTypeEnum.LEFT_BUTTON),
+                () => mouse.ScrollNotch(CursorScrollDirectionTypeEnum.DOWN),
                 () => screen.GetAllMonitors(),
             ];
         }

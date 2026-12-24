@@ -25,7 +25,7 @@ namespace Platform.Linux.SystemPermission.BrowserTab
         // One turn or look at a time, so the last one to end saw where it is.
         private readonly SemaphoreSlim _turn = new SemaphoreSlim(1, 1);
 
-        public BrowserTabPermission(Action onChanged) : this(DBusAddress.Session, LinuxDesktop.UnsupportedReason(), onChanged)
+        public BrowserTabPermission(Action onChanged) : this(DBusAddress.Session, DesktopEnvironment.UnsupportedReason(), onChanged)
         {
         }
 

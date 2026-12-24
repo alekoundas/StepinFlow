@@ -35,7 +35,7 @@ namespace Platform.Linux.Tests.Accessibility
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"] },
                 new FakeBrowserWindow { Titles = ["Wikipedia"], Addresses = ["www.wikipedia.org"] });
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             IReadOnlyList<SystemWindow> open = windows.ListWindows();
@@ -49,7 +49,7 @@ namespace Platform.Linux.Tests.Accessibility
         {
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["One", "Two", "Three"], Addresses = ["one.org", "two.org", "three.org"], Front = 1 });
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             BrowserWindow read = tabs.Read(windows.ListWindows()[0].Handle);
@@ -64,7 +64,7 @@ namespace Platform.Linux.Tests.Accessibility
         {
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"], ProcessId = Environment.ProcessId + 1 });
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             tabs.Read(windows.ListWindows()[0].Handle).Address.ShouldBe("example.org");
@@ -80,7 +80,7 @@ namespace Platform.Linux.Tests.Accessibility
         {
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["One", "Two", "Three"], Addresses = ["one.org", "two.org", "three.org"] });
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             WindowHandle window = windows.ListWindows()[0].Handle;
@@ -96,7 +96,7 @@ namespace Platform.Linux.Tests.Accessibility
         {
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["One", "Two"], Addresses = ["one.org", "two.org"], CanSelect = false });
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             WindowHandle window = windows.ListWindows()[0].Handle;
@@ -118,7 +118,7 @@ namespace Platform.Linux.Tests.Accessibility
         {
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"], Place = new RectangleF(100, 20, 1280, 1000) });
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             tabs.Read(windows.ListWindows()[0].Handle).Page.ShouldBe(new Rectangle(100, 105, 1280, 915));
@@ -129,7 +129,7 @@ namespace Platform.Linux.Tests.Accessibility
         {
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"], Place = new RectangleF(2000, 100, 1000, 600) });
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             tabs.Read(windows.ListWindows()[0].Handle).Page.ShouldBe(new Rectangle(2080, 370, 2000, 1030));
@@ -149,7 +149,7 @@ namespace Platform.Linux.Tests.Accessibility
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"] });
             accessibility.IsOn = false;
             accessibility.IsBrowserOnBus = false;
-            LinuxWindowService windows = WindowsOf(accessibility);
+            WindowService windows = WindowsOf(accessibility);
             using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
 
             WindowHandle window = windows.ListWindows()[0].Handle;
@@ -170,9 +170,9 @@ namespace Platform.Linux.Tests.Accessibility
         // Private methods
         // ================================================================
 
-        private static LinuxWindowService WindowsOf(FakeAccessibility accessibility)
+        private static WindowService WindowsOf(FakeAccessibility accessibility)
         {
-            return new LinuxWindowService(new BrowserWindowScript(accessibility.Windows), new ProcessTable(NO_PROCESSES), () => MONITORS, TimeProvider.System);
+            return new WindowService(new BrowserWindowScript(accessibility.Windows), new ProcessTable(NO_PROCESSES), () => MONITORS, TimeProvider.System);
         }
 
 
@@ -190,16 +190,16 @@ namespace Platform.Linux.Tests.Accessibility
                 _windows = windows;
             }
 
-            public List<LinuxWindow> Ask(WindowRequest request)
+            public List<DesktopWindow> Ask(WindowRequest request)
             {
-                List<LinuxWindow> found = new List<LinuxWindow>();
+                List<DesktopWindow> found = new List<DesktopWindow>();
                 for (int i = 0; i < _windows.Count; i++)
                 {
                     string id = "w" + i;
                     if (request.Type != WindowRequestTypeEnum.LIST && request.WindowId != id)
                         continue;
 
-                    found.Add(new LinuxWindow
+                    found.Add(new DesktopWindow
                     {
                         Id = id,
                         ProcessId = _windows[i].ProcessId,

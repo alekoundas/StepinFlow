@@ -25,24 +25,24 @@ namespace Platform.Linux.Tests.SystemPermission
         [Fact]
         public void Where_they_are_unsupported_the_card_says_why()
         {
-            Assert.SkipUnless(LinuxDesktop.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
+            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
 
             SystemPermissionStatusDto status = _permissions.GetStatus();
 
             status.IsAsked.ShouldBeTrue();
             status.Desktop.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            status.Desktop.Message.ShouldBe(LinuxDesktop.UnsupportedReason());
+            status.Desktop.Message.ShouldBe(DesktopEnvironment.UnsupportedReason());
             status.Input.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            status.Input.Message.ShouldBe(LinuxDesktop.UnsupportedReason());
+            status.Input.Message.ShouldBe(DesktopEnvironment.UnsupportedReason());
             status.BrowserTabs.ShouldNotBeNull().State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            status.BrowserTabs.Message.ShouldBe(LinuxDesktop.UnsupportedReason());
+            status.BrowserTabs.Message.ShouldBe(DesktopEnvironment.UnsupportedReason());
         }
 
         // KDE's window manager takes a script from any program.
         [Fact]
         public void Window_control_is_a_permission_on_GNOME_alone()
         {
-            (_permissions.GetStatus().Window != null).ShouldBe(LinuxDesktop.IsGnome());
+            (_permissions.GetStatus().Window != null).ShouldBe(DesktopEnvironment.IsGnome());
         }
 
         // The desktop's accessibility, which GNOME and KDE both have.
@@ -55,7 +55,7 @@ namespace Platform.Linux.Tests.SystemPermission
         [Fact]
         public void Where_they_are_unsupported_nothing_is_asked_and_the_card_is_told_nothing()
         {
-            Assert.SkipUnless(LinuxDesktop.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
+            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
 
             _permissions.RequestDesktop().ShouldBeFalse();
             _permissions.StopDesktop().ShouldBeFalse();
@@ -75,7 +75,7 @@ namespace Platform.Linux.Tests.SystemPermission
         [Fact]
         public void Where_it_is_supported_desktop_control_is_off_until_requested_and_nothing_is_said_yet()
         {
-            Assert.SkipUnless(LinuxDesktop.UnsupportedReason().Length == 0, SUPPORTED_HERE);
+            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length == 0, SUPPORTED_HERE);
 
             PermissionStatusDto desktop = _permissions.GetStatus().Desktop;
 
@@ -86,7 +86,7 @@ namespace Platform.Linux.Tests.SystemPermission
         [Fact]
         public void Where_it_is_supported_a_stop_before_desktop_control_is_on_does_nothing()
         {
-            Assert.SkipUnless(LinuxDesktop.UnsupportedReason().Length == 0, SUPPORTED_HERE);
+            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length == 0, SUPPORTED_HERE);
 
             _permissions.StopDesktop().ShouldBeFalse();
 

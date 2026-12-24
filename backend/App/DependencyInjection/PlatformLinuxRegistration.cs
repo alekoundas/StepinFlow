@@ -25,20 +25,20 @@ namespace App.DependencyInjection
             services.AddSingleton<ProcessTable>();
 
             // On Wayland only the window manager sees every program's windows, and each desktop's has a way of its own to ask it.
-            if (LinuxDesktop.IsGnome())
+            if (DesktopEnvironment.IsGnome())
                 services.AddSingleton<IWindowScript, GnomeExtension>();
             else
                 services.AddSingleton<IWindowScript, KWinScript>();
 
             // Text is typed on the active layout, which KWin tells any program and GNOME only its settings.
-            if (LinuxDesktop.IsGnome())
+            if (DesktopEnvironment.IsGnome())
                 services.AddSingleton<IActiveLayout, GnomeActiveLayout>();
             else
                 services.AddSingleton<IActiveLayout, KdeActiveLayout>();
 
             // One for both, as a handle is a place in its list. The tab service asks it for a window's title, which the port does not give.
-            services.AddSingleton<LinuxWindowService>();
-            services.AddSingleton<IWindowService>(x => x.GetRequiredService<LinuxWindowService>());
+            services.AddSingleton<WindowService>();
+            services.AddSingleton<IWindowService>(x => x.GetRequiredService<WindowService>());
             services.AddSingleton<IShellService, ShellService>();
             services.AddSingleton<IMousePlatform, MousePlatform>();
             services.AddSingleton<IScreenService, ScreenService>();
