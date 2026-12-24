@@ -114,7 +114,7 @@ namespace Business.Tests.Recording
 
             List<string> notes = ScreenNoteWriter.NotesFor(3, new RecordingResultDto { PressedElements = [pressed] });
 
-            notes.ShouldBe(["screen: what was pressed, as Windows names it: check box \"Remember me\", not enabled, ticked, in group \"Sign in\", in document \"Swag Labs\""]);
+            notes.ShouldBe(["screen: what was pressed, as its application names it: check box \"Remember me\", not enabled, ticked, in group \"Sign in\", in document \"Swag Labs\""]);
         }
 
         // Withheld, the name and what it sits in are gone; what kind of thing it was is not screen text.
@@ -125,7 +125,7 @@ namespace Business.Tests.Recording
 
             List<string> notes = ScreenNoteWriter.NotesFor(3, new RecordingResultDto { PressedElements = [pressed] });
 
-            notes.ShouldBe(["screen: what was pressed, as Windows names it: text field, a password field"]);
+            notes.ShouldBe(["screen: what was pressed, as its application names it: text field, a password field"]);
         }
 
         [Fact]

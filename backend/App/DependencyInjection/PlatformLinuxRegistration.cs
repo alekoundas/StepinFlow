@@ -2,6 +2,7 @@ using Core.Ports;
 using Microsoft.Extensions.DependencyInjection;
 
 using Platform.Linux.Browser;
+using Platform.Linux.DBus;
 using Platform.Linux.Elements;
 using Platform.Linux.Input;
 using Platform.Linux.Processes;
@@ -38,7 +39,10 @@ namespace App.DependencyInjection
             else
                 services.AddSingleton<IActiveLayout, KdeActiveLayout>();
 
-            // One for both, as a handle is a place in its list. The tab service asks it for a window's title, which the port does not give.
+            // A browser's tabs and what a press landed on are read over the one connection.
+            services.AddSingleton<AccessibilityBus>();
+
+            // One for all, as a handle is a place in its list. Those two ask it for what the port does not give, such as a window's title.
             services.AddSingleton<WindowService>();
             services.AddSingleton<IWindowService>(x => x.GetRequiredService<WindowService>());
             services.AddSingleton<IShellService, ShellService>();

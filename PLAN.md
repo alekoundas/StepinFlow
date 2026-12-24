@@ -117,9 +117,9 @@ Left:
       Login, the model's comments and what it left out; a QA test's stages and checks; the download
       icon on several rows becoming one Find All Images; Firestone recorded, where Windows names
       nothing and the line under a click is the game's own lettering.
-- [ ] **macOS and Linux.** Pages and the line under a click come from OCR and work anywhere; names
-      from Windows need each system's accessibility reader: macOS's in `TODO.md`, Recording, and
-      Linux's AT-SPI in phase 16.3, below.
+- [ ] **macOS.** Pages and the line under a click come from OCR and work anywhere; the names that
+      applications give need an adapter of its own there (`TODO.md`, Recording), as Windows and
+      Linux have (`PROJECT.md` §6).
 
 ---
 
@@ -177,20 +177,13 @@ breakers, how Electron reaches the backend, the scripts, F5, versions, the Relea
 Decided 2026-11-01, built 2026-11-06 (`PROJECT.md` §2 Building and releasing): the auto-updater writing
 to `main.log`, the block in the rail and its icon on the narrow rail, Restart off while a flow is
 executing, the silent install, a check every 4 hours, the version and Check for updates at the bottom
-of Settings' list, and no portable target. Tested with the real `electron-updater`, preload and
-handlers against a fake update server, and each state rendered on its own, but never in an installed
-app. Left:
+of Settings' list, and no portable target. Used between two real releases on Windows: the update to
+0.11.0 took less than 10 seconds by eye (2026-12-24). Left:
 
-- [ ] **Try it across two real releases.** The release that ships this is still installed by the old
-      code, through the native "Restart now?" box. The block first appears on the update after that.
-      Check that the download shows, Restart closes, installs and reopens the app on the new version,
-      and that closing instead installs it too.
-- [ ] **Time the silent restart.** It was meant to take seconds, but it unpacks a 470 MB installer with
-      nothing on screen, and that has never been measured. If it is too long, show NSIS's window
-      again (`quitAndInstall(false, true)`) or take Velopack, below.
-- [ ] **On macOS and Linux.** The block works the same on macOS once the app is signed, since
-      Squirrel.Mac refuses an unsigned update. On Linux StepinFlow installs a deb or rpm itself:
-      phase 16.3, below.
+- [ ] **Closing with an update waiting, on Windows**, should install it too, as Restart does. Not
+      seen yet.
+- [ ] **On macOS.** The block works the same there once the app is signed, since Squirrel.Mac
+      refuses an unsigned update.
 - [ ] Optional: for the session after an update, "Updated to 0.1.2 · What's new", linking to the
       release's notes.
 - [ ] Later, if the update's size or the first install's grey window starts to matter: Velopack.
@@ -662,8 +655,8 @@ click through it. The Firestone research screen was not among the screenshots.
       not, in one window and in several; launch turning the switch on, and Home's Browser tabs
       Request and Stop, with every screen button greyed out while it is off; and a Firefox started
       before the switch was on showing its tabs once started again. Still to see on both: a Flatpak
-      browser; Chrome, not tried at all; and a monitor at 200%. Browsers are a little slower while
-      the switch is on (*unchecked*).
+      browser; Chrome, which would have shown no tabs before 2026-12-24, as nothing woke it; and a
+      monitor at 200%. Browsers are a little slower while the switch is on (*unchecked*).
 - [ ] **Started by for packaged apps, on the VMs.** Built 2026-12-19 (PROJECT.md, Linux): picking an
       open app gives its Steam game, then its package's launcher - `/snap/bin/<app>`, a Flatpak's
       exported launcher, an AppImage's file - then its program. Still to see on GNOME and KDE: the
@@ -731,21 +724,6 @@ alike.
 
 ### 16.3. Linux, the rest
 
-- [ ] **What a press landed on, by AT-SPI**, over the connection 16.1 opens for a browser's tabs,
-      whose switch GTK and Qt read too. Asking at a screen point works for XWayland windows alone;
-      for the rest the point goes in window coordinates, from the compositor's window position, as
-      a tab's page does in 16.1.
-- [ ] **Updates for deb and rpm, on a real desktop.** The first one, 0.10.0 to 0.10.1 on both
-      virtual machines (2026-12-24), hung after the password, and after a forced close StepinFlow no
-      longer started on Ubuntu. Since then StepinFlow installs the package itself (`PROJECT.md` §2,
-      Building and releasing). Tried the same day in WSL: the app with a stand-in for the password
-      and the package manager, and the real `apt-get` with StepinFlow's package in a folder of
-      their own. `dnf` was not tried there. Still to see, on GNOME and on KDE: an update, the
-      password dialog closed, StepinFlow closed halfway, and an update that installs as it closes,
-      where the password is fine (decided 2026-12-23). A test installer with a lower version finds
-      the published release, so this needs no release of its own. 0.10.1 still installs the old way:
-      its update to the next release hangs for as long as the install takes, so that release's notes
-      should say to wait rather than close it by force.
 - [ ] **Sway, Hyprland and COSMIC.** Sway and Hyprland: their IPC for windows, the virtual-pointer
       and virtual-keyboard protocols for input. COSMIC: its own window protocols (*unchecked*).
 - [ ] **Electron on Wayland, now and then.** Started once without `--ozone-platform=x11` to see what

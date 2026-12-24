@@ -6,10 +6,10 @@ namespace Business.Recording.Draft
     /// What the screen said at a search, as lines under it in the outline a model is sent
     /// (RecordingOutline): whether a new page began there - by its words, or by the window's title
     /// - what was on it and what the local model sees it as, what was pressed as its application
-    /// named it to Windows or as the local model sees it, and what appeared and went after the
-    /// click - for the last, by the screen the recording stopped on. For the model to name the
-    /// steps and propose checks by, never for the flow: they are screen text, and the flow is
-    /// written into a repository.
+    /// names it or as the local model sees it, and what appeared and went after the click - for the
+    /// last, by the screen the recording stopped on. For the model to name the steps and propose
+    /// checks by, never for the flow: they are screen text, and the flow is written into a
+    /// repository.
     ///
     /// Only lines of four letters or more, and a handful of those: a game's counters and a misread
     /// icon are not words. A long line is cut short with an ellipsis.
@@ -111,7 +111,7 @@ namespace Business.Recording.Draft
             return $"{PREFIX} the window's title changed to {Quoted(title)}";
         }
 
-        // As Windows has it from the application: button "Add to cart", not enabled, in group "Shipping".
+        // As its application has it: button "Add to cart", not enabled, in group "Shipping".
         private static string PressedNote(PressedElementDto pressed)
         {
             List<string> parts = [pressed.Role];
@@ -132,7 +132,7 @@ namespace Business.Recording.Draft
 
             parts.AddRange(pressed.Inside.Select(x => $"in {x}"));
 
-            return $"{PREFIX} what was pressed, as Windows names it: {string.Join(", ", parts)}";
+            return $"{PREFIX} what was pressed, as its application names it: {string.Join(", ", parts)}";
         }
 
         private static string Listed(IReadOnlyList<string> lines)

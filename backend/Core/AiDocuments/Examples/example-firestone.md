@@ -5,7 +5,7 @@ real one handles thirteen kinds of notification; four are kept here, one for eac
 built, and the other nine repeat these with other templates.
 
 Read it for a flow in a game, or in any application that draws its own pixels: nothing to read with
-OCR and no names from Windows, only pictures.
+OCR and no names from the application, only pictures.
 
 ## What it shows
 

@@ -444,8 +444,8 @@ namespace Business.Recording.Generation
         }
 
         // The same recording with nothing read off the screen: no text under a click, no lines, no
-        // window title, no name Windows had. How much changed, that a title changed, which page a
-        // press was on, and what kind of element was pressed in what state are not screen text, and stay.
+        // window title, no name an application gave. How much changed, that a title changed, which page
+        // a press was on, and what kind of element was pressed in what state are not screen text, and stay.
         private static RecordingResultDto WithoutReadText(RecordingResultDto recording)
         {
             List<ClickedElementDto> elements = recording.ClickedElements

@@ -1,3 +1,4 @@
+using Platform.Linux.Enums;
 using Platform.Linux.Models;
 using System.Drawing;
 using Tmds.DBus.Protocol;
@@ -16,7 +17,8 @@ namespace Platform.Linux.DBus
         private const string DBUS_STATUS = "org.a11y.Status";                    // The switch, IsEnabled
         private const string DBUS_REGISTRY = "org.a11y.atspi.Registry";          // On the accessibility bus: the list of its programs
         private const string DBUS_ROOT_PATH = "/org/a11y/atspi/accessible/root"; // The registry's own node, and each program's
-        private const string DBUS_NULL_PATH = "/org/a11y/atspi/null";            // Where a child that is gone is
+        private const string DBUS_NULL_PATH = "/org/a11y/atspi/null";            // Where one that is not there is
+        private const string DBUS_APPLICATION = "org.a11y.atspi.Application";    // The program, on its own node
         private const string DBUS_ACCESSIBLE = "org.a11y.atspi.Accessible";
         private const string DBUS_COMPONENT = "org.a11y.atspi.Component";        // Where it is
         private const string DBUS_TEXT = "org.a11y.atspi.Text";
@@ -76,11 +78,55 @@ namespace Platform.Linux.DBus
             return (int)processId;
         }
 
+        /// <summary>What a program on the bus is made with.</summary>
+        public static async Task<ToolkitEnum> ToolkitAsync(DBusConnection connection, string busName)
+        {
+            VariantValue toolkit = await DBusProperties.GetAsync(connection, busName, DBUS_ROOT_PATH, DBUS_APPLICATION, "ToolkitName");
+            switch (toolkit.GetString())
+            {
+                case "Chromium":
+                    return ToolkitEnum.CHROMIUM;
+                case "Gecko":
+                    return ToolkitEnum.GECKO;
+
+                // GTK 3 has it in small letters.
+                case "GTK":
+                    return ToolkitEnum.GTK_4;
+                default:
+                    return ToolkitEnum.OTHER;
+            }
+        }
+
+        /// <summary>Has a Chromium window describe what is in it, which it does once a program asks for a node's relations.</summary>
+        public static async Task WakeAsync(DBusConnection connection, AccessibleNode window)
+        {
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, window.BusName, window.Path, DBUS_ACCESSIBLE, "GetRelationSet");
+            await connection.CallMethodAsync(messageBuffer);
+        }
+
         /// <summary>In the order they are drawn.</summary>
         public static async Task<List<AccessibleNode>> ChildrenAsync(DBusConnection connection, AccessibleNode node)
         {
             MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetChildren");
             return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadNodes(message));
+        }
+
+        /// <summary>What it sits in: the program for a window. Null for one that sits in nothing any more.</summary>
+        public static async Task<AccessibleNode?> ParentAsync(DBusConnection connection, AccessibleNode node)
+        {
+            VariantValue parent = await DBusProperties.GetAsync(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "Parent");
+            string path = parent.GetItem(1).GetObjectPathAsString();
+            if (path == DBUS_NULL_PATH)
+                return null;
+
+            return new AccessibleNode { BusName = parent.GetItem(0).GetString(), Path = path };
+        }
+
+        /// <summary>What is in it at a point of its window: the deepest there, or the next one down, as its program has it. Null when nothing is.</summary>
+        public static async Task<AccessibleNode?> PartAtAsync(DBusConnection connection, AccessibleNode node, Point point)
+        {
+            MessageBuffer messageBuffer = PartAtMessage(connection, node, point);
+            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadNode(message));
         }
 
         /// <summary>What it is, such as a window, a tab or a page: one of AT-SPI's role numbers.</summary>
@@ -97,11 +143,11 @@ namespace Platform.Linux.DBus
             return name.GetString();
         }
 
-        /// <summary>A bit for each state it is in, numbered as AT-SPI numbers them, 32 to a word.</summary>
-        public static async Task<List<uint>> StatesAsync(DBusConnection connection, AccessibleNode node)
+        /// <summary>The states it is in, by AT-SPI's numbers.</summary>
+        public static async Task<HashSet<int>> StatesAsync(DBusConnection connection, AccessibleNode node)
         {
             MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetState");
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadWords(message));
+            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadStates(message));
         }
 
         /// <summary>Where it is in its window, in its program's own pixels.</summary>
@@ -147,6 +193,16 @@ namespace Platform.Linux.DBus
             using MessageWriter writer = connection.GetMessageWriter();
             writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_SERVICE, "GetConnectionUnixProcessID", "s");
             writer.WriteString(busName);
+            return writer.CreateMessage();
+        }
+
+        private static MessageBuffer PartAtMessage(DBusConnection connection, AccessibleNode node, Point point)
+        {
+            using MessageWriter writer = connection.GetMessageWriter();
+            writer.WriteMethodCallHeader(node.BusName, node.Path, DBUS_COMPONENT, "GetAccessibleAtPoint", "iiu");
+            writer.WriteInt32(point.X);
+            writer.WriteInt32(point.Y);
+            writer.WriteUInt32(WINDOW_COORDINATES);
             return writer.CreateMessage();
         }
 
@@ -196,16 +252,37 @@ namespace Platform.Linux.DBus
             return nodes;
         }
 
-        private static List<uint> ReadWords(Message message)
+        // (so): its program and path.
+        private static AccessibleNode? ReadNode(Message message)
         {
-            List<uint> words = new List<uint>();
+            Reader reader = message.GetBodyReader();
+            reader.AlignStruct();
+            string busName = reader.ReadString();
+            string path = reader.ReadObjectPathAsString();
+            if (path == DBUS_NULL_PATH)
+                return null;
+
+            return new AccessibleNode { BusName = busName, Path = path };
+        }
+
+        // au: a bit for each state, 32 to a word.
+        private static HashSet<int> ReadStates(Message message)
+        {
+            HashSet<int> states = new HashSet<int>();
 
             Reader reader = message.GetBodyReader();
             ArrayEnd end = reader.ReadArrayStart(DBusType.UInt32);
-            while (reader.HasNext(end))
-                words.Add(reader.ReadUInt32());
+            for (int first = 0; reader.HasNext(end); first += 32)
+            {
+                uint word = reader.ReadUInt32();
+                for (int bit = 0; bit < 32; bit++)
+                {
+                    if ((word & (1u << bit)) != 0)
+                        states.Add(first + bit);
+                }
+            }
 
-            return words;
+            return states;
         }
 
         // (iiii): its corner, then its size.

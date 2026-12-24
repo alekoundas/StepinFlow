@@ -190,6 +190,16 @@ namespace Platform.Linux.Tests.Windowing
         }
 
         [Fact]
+        public async Task A_shadow_the_program_draws_is_known_and_is_no_part_of_the_window()
+        {
+            await using StartedDesktop desktop = await StartAsync(new FakeWindow { TitleBar = 0, Border = 0, Shadow = 23 });
+
+            DesktopWindow window = desktop.Windows.WindowAt(new Point(200, 200)).ShouldNotBeNull();
+            window.Inside.ShouldBe(new RectangleF(100, 80, 1280, 750));
+            window.Surface.ShouldBe(new RectangleF(77, 57, 1326, 796));
+        }
+
+        [Fact]
         public async Task A_minimised_window_has_nothing_to_measure()
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMinimized = true });

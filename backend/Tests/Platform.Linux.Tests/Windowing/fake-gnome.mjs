@@ -137,6 +137,12 @@ class Window {
         return rectangle(this.#place.x, this.#place.y, this.#place.width, this.#place.height);
     }
 
+    get_buffer_rect() {
+        const { x, y, width, height } = this.#place;
+        const shadow = this.#given.shadow;
+        return rectangle(x - shadow, y - shadow, width + 2 * shadow, height + 2 * shadow);
+    }
+
     // Inside the frame Mutter drew, or with the shadow where the program draws its own.
     frame_rect_to_client_rect({ x, y, width, height }) {
         const shadow = this.#given.shadow;

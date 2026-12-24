@@ -20,7 +20,7 @@ namespace Core.Models.Dtos
         /// <summary>Every line OCR read on the main area, each once, in the order first read. Screen text.</summary>
         public List<string> ScreenLines { get; set; } = [];
 
-        /// <summary>What each press landed on, as its application told Windows. Only presses an application answered for.</summary>
+        /// <summary>What each press landed on, as its application described it. Only presses an application answered for.</summary>
         public List<PressedElementDto> PressedElements { get; set; } = [];
 
         /// <summary>What the local model saw at the presses worth a look. Filled only as the recording goes to a model.</summary>

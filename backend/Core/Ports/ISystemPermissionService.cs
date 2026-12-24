@@ -10,11 +10,12 @@ namespace Core.Ports
     /// password.
     ///
     /// Window control, finding and changing other programs' windows, is a third on GNOME alone, where
-    /// it takes an extension of StepinFlow's own. Only the steps that use a window need it.
+    /// it takes an extension of StepinFlow's own. Only the steps that use a window need it, and a
+    /// recording to say what was clicked.
     ///
-    /// Browser tabs, the desktop's switch for accessibility on Linux, which a browser's tabs are read
-    /// through, is a fourth, needed as the first two are. StepinFlow turns it on itself as it starts,
-    /// and the person may turn it off.
+    /// Browser tabs, the desktop's switch for accessibility on Linux, which a browser's tabs and what
+    /// was clicked are read through, is a fourth, needed as the first two are. StepinFlow turns it on
+    /// itself as it starts, and the person may turn it off.
     ///
     /// Every change is broadcast as SYSTEM_PERMISSION_CHANGED, with all of them.
     /// </summary>

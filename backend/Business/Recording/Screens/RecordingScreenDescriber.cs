@@ -13,9 +13,9 @@ namespace Business.Recording.Screens
     /// <summary>
     /// The local model looking at the screen, as a reviewed recording goes to a model: one sentence
     /// for the first screen and every one where a new page began - by its words or by the window's
-    /// title - and a few words for every kept click that neither OCR nor Windows named, an icon in a
-    /// game mostly. From the picture, never from the OCR text: given only the text, the model made up
-    /// what a screen was for.
+    /// title - and a few words for every kept click that neither OCR nor its application named, an
+    /// icon in a game mostly. From the picture, never from the OCR text: given only the text, the
+    /// model made up what a screen was for.
     ///
     /// Always the local model, even when a cloud one answers the draft: the screenshots and cutouts
     /// never leave the machine, and only what it says goes on, through the screen data gate. About two
@@ -158,7 +158,7 @@ namespace Business.Recording.Screens
             return arrived != null && (arrived.IsNewScreen || arrived.IsNewTitle);
         }
 
-        // A click OCR read nothing on and Windows had no name for.
+        // A click OCR read nothing on and its application had no name for.
         private static byte[]? WordlessCutoutOf(RecordingResultDto recording, RecordedActionDto action)
         {
             if (!POINTED.Contains(action.Kind))

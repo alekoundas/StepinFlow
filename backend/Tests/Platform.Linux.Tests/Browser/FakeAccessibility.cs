@@ -1,4 +1,5 @@
 using Platform.Linux.DBus;
+using Platform.Linux.Models;
 using Platform.Linux.Tests.DBus;
 using System.Drawing;
 using System.Globalization;
@@ -8,15 +9,16 @@ namespace Platform.Linux.Tests.Browser
 {
     /// <summary>
     /// Stands where the desktop's accessibility stands, on a bus of the test's own: the switch, the
-    /// list of programs, and a browser describing its windows as Firefox does. The bus is its own
-    /// accessibility bus too. Each window's pages come before its toolbar, each with a field of its
-    /// own, so a read that went into a page would find that field before the address bar.
+    /// list of programs, and a browser describing its windows as Firefox does, or as Chromium does. The
+    /// bus is its own accessibility bus too. Each window's pages come before its toolbar, each with a
+    /// field of its own, so a read that went into a page would find that field before the address bar.
     /// </summary>
     public sealed class FakeAccessibility : IAsyncDisposable
     {
         private const string SWITCH_PATH = "/org/a11y/bus";
         private const string ROOT_PATH = "/org/a11y/atspi/accessible/root";
         private const string NODE_PATH = "/org/a11y/atspi/accessible/";
+        private const string NULL_PATH = "/org/a11y/atspi/null";
         private const string UNKNOWN_OBJECT = "org.freedesktop.DBus.Error.UnknownObject";
         private const string SERVICE_UNKNOWN = "org.freedesktop.DBus.Error.ServiceUnknown";
         private const string ACCESS_DENIED = "org.freedesktop.DBus.Error.AccessDenied";
@@ -34,14 +36,13 @@ namespace Platform.Linux.Tests.Browser
         private const int STATE_SELECTED = 23;
         private const int STATE_SHOWING = 25;
 
-        // Where Firefox draws its window inside its surface, past the shadow, and where its page starts in it.
-        private const int FRAME_X = 26;
-        private const int FRAME_Y = 23;
+        // Where a browser's page starts, below the shadow and its toolbar.
         private const int PAGE_Y = 108;
 
         private readonly TestBus _bus;
         private readonly DBusConnection _desktop;
         private readonly DBusConnection _browser;
+        private bool _isAwake;
 
         private FakeAccessibility(TestBus bus, FakeBrowserWindow[] windows)
         {
@@ -72,6 +73,12 @@ namespace Platform.Linux.Tests.Browser
 
         /// <summary>A browser started while the switch was off is not.</summary>
         public bool IsBrowserOnBus { get; set; } = true;
+
+        /// <summary>What the browser is made with: Firefox's, or "Chromium".</summary>
+        public string Toolkit { get; set; } = "Gecko";
+
+        /// <summary>The bus's other programs.</summary>
+        public List<AccessibleNode> Programs { get; } = new List<AccessibleNode>();
 
         /// <summary>How each tab was brought to the front, as the method and the node it was asked of.</summary>
         public List<string> Asked { get; } = new List<string>();
@@ -129,14 +136,10 @@ namespace Platform.Linux.Tests.Browser
             switch (context.Request.MemberAsString)
             {
                 case "GetAddress":
-                    ReplyString(context, _bus.Address);
+                    AccessibilityReplies.Text(context, _bus.Address);
                     break;
                 case "Get":
-                    using (MessageWriter writer = context.CreateReplyWriter("v"))
-                    {
-                        writer.WriteVariantBool(IsOn);
-                        context.Reply(writer.CreateMessage());
-                    }
+                    AccessibilityReplies.Property(context, IsOn);
                     break;
                 case "Set":
                     arguments.ReadString();
@@ -168,11 +171,11 @@ namespace Platform.Linux.Tests.Browser
                 return;
             }
 
-            List<string> programs = new List<string>();
+            List<AccessibleNode> programs = Programs.ToList();
             if (IsBrowserOnBus)
-                programs.Add("root");
+                programs.Add(NodeAt("root"));
 
-            ReplyNodes(context, programs);
+            AccessibilityReplies.Nodes(context, programs);
         }
 
         private void HandleBrowser(MethodContext context)
@@ -189,39 +192,40 @@ namespace Platform.Linux.Tests.Browser
             switch (context.Request.MemberAsString)
             {
                 case "GetRole":
-                    using (MessageWriter writer = context.CreateReplyWriter("u"))
-                    {
-                        writer.WriteUInt32(node.Role);
-                        context.Reply(writer.CreateMessage());
-                    }
+                    AccessibilityReplies.Number(context, node.Role);
+                    break;
+                case "GetChildren" when node.Role == ROLE_FRAME && Toolkit == "Chromium" && !_isAwake:
+                    AccessibilityReplies.Nodes(context, [new AccessibleNode { Path = NULL_PATH }]);
                     break;
                 case "GetChildren":
-                    ReplyNodes(context, node.Children);
+                    AccessibilityReplies.Nodes(context, node.Children.Select(NodeAt).ToList());
+                    break;
+                case "GetRelationSet":
+                    _isAwake = true;
+                    AccessibilityReplies.Relations(context);
                     break;
                 case "GetState":
-                    ReplyStates(context, node.States);
+                    AccessibilityReplies.States(context, node.States);
                     break;
                 case "Get":
-                    using (MessageWriter writer = context.CreateReplyWriter("v"))
-                    {
-                        writer.WriteVariantString(node.Name);
-                        context.Reply(writer.CreateMessage());
-                    }
+                    arguments.ReadString();
+                    bool isToolkit = arguments.ReadString() == "ToolkitName";
+                    AccessibilityReplies.Property(context, isToolkit ? Toolkit : node.Name);
                     break;
                 case "GetExtents":
-                    ReplyRectangle(context, node.Extents);
+                    AccessibilityReplies.Extents(context, node.Extents);
                     break;
                 case "GetText" when node.Text != null:
-                    ReplyString(context, node.Text);
+                    AccessibilityReplies.Text(context, node.Text);
                     break;
                 case "SelectChild" when parts.Length == 2 && parts[1] == "tabs" && Windows[WindowOf(parts)].CanSelect:
                     int child = arguments.ReadInt32();
                     Asked.Add($"SelectChild {parts[0]}/tabs {child}");
-                    ReplyBool(context, Choose(Windows[WindowOf(parts)], child - 1));
+                    AccessibilityReplies.Whether(context, Choose(Windows[WindowOf(parts)], child - 1));
                     break;
                 case "DoAction" when node.Role == ROLE_PAGE_TAB:
                     Asked.Add($"DoAction {string.Join('/', parts)}");
-                    ReplyBool(context, Choose(Windows[WindowOf(parts)], int.Parse(parts[2], CultureInfo.InvariantCulture)));
+                    AccessibilityReplies.Whether(context, Choose(Windows[WindowOf(parts)], int.Parse(parts[2], CultureInfo.InvariantCulture)));
                     break;
                 default:
                     context.ReplyUnknownMethodError();
@@ -248,9 +252,16 @@ namespace Platform.Linux.Tests.Browser
                 return null;
 
             FakeBrowserWindow window = Windows[number];
-            Rectangle frame = new Rectangle(FRAME_X, FRAME_Y, (int)window.Place.Width, (int)window.Place.Height);
-            Rectangle page = new Rectangle(FRAME_X, PAGE_Y, frame.Width, frame.Bottom - PAGE_Y);
+            Rectangle frame = new Rectangle(FakeBrowserWindow.SHADOW_X, FakeBrowserWindow.SHADOW_Y, (int)window.Place.Width, (int)window.Place.Height);
+            Rectangle page = new Rectangle(frame.X, PAGE_Y, frame.Width, frame.Bottom - PAGE_Y);
             string id = parts[0];
+
+            // Chromium counts the shadow to its window, and has its page in the screen's pixels.
+            if (Toolkit == "Chromium")
+            {
+                frame = new Rectangle(0, 0, (int)window.Surface.Width, (int)window.Surface.Height);
+                page = new Rectangle(page.X * window.Scale, page.Y * window.Scale, page.Width * window.Scale, page.Height * window.Scale);
+            }
 
             switch (parts.Length > 1 ? parts[1] : string.Empty)
             {
@@ -259,7 +270,7 @@ namespace Platform.Linux.Tests.Browser
                     for (int tab = 0; tab < window.Titles.Count; tab++)
                         children.Add($"{id}/page/{tab}");
                     children.Add($"{id}/bar");
-                    return new FakeNode(ROLE_FRAME, window.Title, [], frame, null, children);
+                    return new FakeNode(ROLE_FRAME, window.Title + window.AddedToTitle, [], frame, null, children);
                 case "page" when parts.Length == 3:
                     return new FakeNode(ROLE_DOCUMENT_WEB, window.Titles[int.Parse(parts[2], CultureInfo.InvariantCulture)], StatesOf(window, parts[2], STATE_SHOWING), page, null, [$"{id}/page/{parts[2]}/field"]);
                 case "page":
@@ -321,55 +332,9 @@ namespace Platform.Linux.Tests.Browser
             _desktop.TrySendMessage(writer.CreateMessage());
         }
 
-        private void ReplyNodes(MethodContext context, List<string> nodes)
+        private AccessibleNode NodeAt(string path)
         {
-            using MessageWriter writer = context.CreateReplyWriter("a(so)");
-            ArrayStart list = writer.WriteArrayStart(DBusType.Struct);
-            foreach (string node in nodes)
-            {
-                writer.WriteStructureStart();
-                writer.WriteString(_browser.UniqueName ?? string.Empty);
-                writer.WriteObjectPath(NODE_PATH + node);
-            }
-            writer.WriteArrayEnd(list);
-            context.Reply(writer.CreateMessage());
-        }
-
-        // Two words of 32 bits, a bit for each state.
-        private static void ReplyStates(MethodContext context, int[] states)
-        {
-            uint[] words = new uint[2];
-            foreach (int state in states)
-                words[state / 32] |= 1u << (state % 32);
-
-            using MessageWriter writer = context.CreateReplyWriter("au");
-            writer.WriteArray(words);
-            context.Reply(writer.CreateMessage());
-        }
-
-        private static void ReplyRectangle(MethodContext context, Rectangle bounds)
-        {
-            using MessageWriter writer = context.CreateReplyWriter("(iiii)");
-            writer.WriteStructureStart();
-            writer.WriteInt32(bounds.X);
-            writer.WriteInt32(bounds.Y);
-            writer.WriteInt32(bounds.Width);
-            writer.WriteInt32(bounds.Height);
-            context.Reply(writer.CreateMessage());
-        }
-
-        private static void ReplyString(MethodContext context, string value)
-        {
-            using MessageWriter writer = context.CreateReplyWriter("s");
-            writer.WriteString(value);
-            context.Reply(writer.CreateMessage());
-        }
-
-        private static void ReplyBool(MethodContext context, bool value)
-        {
-            using MessageWriter writer = context.CreateReplyWriter("b");
-            writer.WriteBool(value);
-            context.Reply(writer.CreateMessage());
+            return new AccessibleNode { BusName = _browser.UniqueName ?? string.Empty, Path = NODE_PATH + path };
         }
 
         private static void ReplyDone(MethodContext context)
@@ -385,28 +350,5 @@ namespace Platform.Linux.Tests.Browser
 
         // What one node says of itself. Its children are named by their paths below NODE_PATH.
         private sealed record FakeNode(uint Role, string Name, int[] States, Rectangle Extents, string? Text, List<string> Children);
-
-        // One path's calls, and those of the paths below it, handed to the fake.
-        private sealed class PathHandler : IPathMethodHandler
-        {
-            private readonly Action<MethodContext> _handle;
-
-            public PathHandler(string path, bool handlesChildPaths, Action<MethodContext> handle)
-            {
-                Path = path;
-                HandlesChildPaths = handlesChildPaths;
-                _handle = handle;
-            }
-
-            public string Path { get; }
-
-            public bool HandlesChildPaths { get; }
-
-            public ValueTask HandleMethodAsync(MethodContext context)
-            {
-                _handle(context);
-                return ValueTask.CompletedTask;
-            }
-        }
     }
 }

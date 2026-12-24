@@ -57,7 +57,7 @@ export default function SystemPermissionCardComponent() {
       {status.window && (
         <PermissionRowComponent
           name="Window control"
-          description="Lets flows find the windows of other programs, and focus, move, resize and close them."
+          description="Lets flows find the windows of other programs, and focus, move, resize and close them. Lets recordings name what you click."
           status={status.window}
           waitingText="Waiting for GNOME"
           error={stopWindow.error?.message}
@@ -68,7 +68,7 @@ export default function SystemPermissionCardComponent() {
       {status.browserTabs && (
         <PermissionRowComponent
           name="Browser tabs"
-          description="Lets flows read a browser's tabs and bring one to the front, through the desktop's accessibility. StepinFlow turns it on as it starts; Stop turns it off for every program."
+          description="Lets flows read a browser's tabs and bring one to the front, and recordings name what you click, through the desktop's accessibility. StepinFlow turns it on as it starts; Stop turns it off for every program."
           status={status.browserTabs}
           waitingText="Waiting for the desktop"
           error={requestBrowserTabs.error?.message ?? stopBrowserTabs.error?.message}

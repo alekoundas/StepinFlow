@@ -535,7 +535,7 @@ namespace Business.Tests.Recording
             request.ShouldNotContain("ops@example.com");
             request.ShouldNotContain("Email address");
             request.ShouldNotContain("Account details");
-            request.ShouldContain("screen: what was pressed, as Windows names it: text field");
+            request.ShouldContain("screen: what was pressed, as its application names it: text field");
             request.ShouldContain("screen: after the click, a new page");
         }
 

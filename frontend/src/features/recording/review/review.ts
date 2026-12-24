@@ -74,12 +74,12 @@ function elementOf(result: RecordingResultDto, action: RecordedActionDto): Click
   return result.clickedElements.find((x) => x.actionIndex === action.index);
 }
 
-/** What the press landed on, as its application told Windows. None for a game. */
+/** What the press landed on, as its application described it. None for a game. */
 function pressedOf(result: RecordingResultDto, action: RecordedActionDto): PressedElementDto | undefined {
   return result.pressedElements.find((x) => x.actionIndex === action.index);
 }
 
-/** As Windows has it: button “Add to cart”, not enabled. */
+/** As its application has it: button “Add to cart”, not enabled. */
 function describePressed(pressed: PressedElementDto): string {
   const parts = [pressed.name.length > 0 ? `${pressed.role} “${pressed.name}”` : pressed.role];
   if (pressed.isPassword) parts.push("a password field");
@@ -209,8 +209,8 @@ function initialReviews(result: RecordingResultDto): Record<number, ActionReview
 
 /**
  * The label of the field typed text went into, the last click before it: its name as its
- * application told Windows, which is the field's label, else the text read on it, which may be
- * its placeholder or what it already held.
+ * application has it, which is the field's label, else the text read on it, which may be its
+ * placeholder or what it already held.
  */
 function fieldLabelBefore(result: RecordingResultDto, action: RecordedActionDto): string | null {
   const last = fieldBefore(result, action);
@@ -220,7 +220,7 @@ function fieldLabelBefore(result: RecordingResultDto, action: RecordedActionDto)
   return text.length > 0 ? text : null;
 }
 
-// A password field as Windows has it, or a field whose label says so.
+// A password field as its application has it, or a field whose label says so.
 function isSecretFieldBefore(result: RecordingResultDto, action: RecordedActionDto, label: string | null): boolean {
   const last = fieldBefore(result, action);
   if (last && pressedOf(result, last)?.isPassword) return true;

@@ -14,7 +14,7 @@ namespace Core.Models.Dtos
         /// <summary>Window control: finding and changing other programs' windows. Null where it takes no permission, which is everywhere but on GNOME.</summary>
         public PermissionStatusDto? Window { get; set; }
 
-        /// <summary>Browser tabs: the desktop's switch for accessibility, which a browser's tabs are read through. Null where there is none, which is Windows.</summary>
+        /// <summary>Browser tabs: the desktop's switch for accessibility, which a browser's tabs and what was clicked are read through. Null where there is none, which is Windows.</summary>
         public PermissionStatusDto? BrowserTabs { get; set; }
     }
 }

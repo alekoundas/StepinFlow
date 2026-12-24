@@ -17,7 +17,7 @@ namespace Platform.Linux.Tests.Windowing
         public double TitleBar { get; set; } = 30;
         public double Border { get; set; } = 2;
 
-        /// <summary>How far the program paints around a window whose title bar it draws itself. GNOME alone counts it.</summary>
+        /// <summary>How far the program paints around a window whose title bar it draws itself. GNOME alone counts it to the inside.</summary>
         public double Shadow { get; set; }
 
         /// <summary>What its title bar becomes with its first new size.</summary>

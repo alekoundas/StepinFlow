@@ -60,7 +60,7 @@ namespace Business.Tests.Recording
         }
 
         // A press as the recorder found it: a box around the click with what OCR read in it, the
-        // whole line under it, and what Windows said it was.
+        // whole line under it, and what its application said it was.
         private int Press(RecordedActionKindEnum kind, string read, string line, string role, string name, string[] inside, int page, bool isDouble = false)
         {
             int index = _recording.Actions.Count;

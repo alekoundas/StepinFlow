@@ -9,6 +9,6 @@ export interface ScreenDescriptionDto {
   /** Which page, screen or dialog it is, in a sentence. */
   page?: string | null;
 
-  /** What was pressed, in a few words, when neither OCR nor Windows named it. */
+  /** What was pressed, in a few words, when neither OCR nor its application named it. */
   element?: string | null;
 }

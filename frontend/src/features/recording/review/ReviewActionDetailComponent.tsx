@@ -329,7 +329,7 @@ function factsOf(result: RecordingResultDto, action: RecordedActionDto, review: 
     facts.push({ name: "Read under the cursor", value: read });
 
     const pressed = Review.pressedOf(result, action);
-    if (pressed) facts.push({ name: "Windows says", value: Review.describePressed(pressed) });
+    if (pressed) facts.push({ name: "The application says", value: Review.describePressed(pressed) });
 
     let waited = Review.toSeconds(action.waitedMilliseconds);
     if (Review.isTemplateChoice(review.choice)) waited += `, so it waits up to ${Review.toSeconds(Review.waitFor(action.waitedMilliseconds))}`;

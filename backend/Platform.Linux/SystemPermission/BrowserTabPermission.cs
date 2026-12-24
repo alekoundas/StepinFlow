@@ -7,10 +7,11 @@ using Tmds.DBus.Protocol;
 namespace Platform.Linux.SystemPermission
 {
     /// <summary>
-    /// Browser tabs: the desktop's switch for accessibility, which a browser's tabs are read through.
-    /// Programs describe themselves only while it is on, and look at it as they start. Windows needs
-    /// nothing like it. Launch turns it on where it is off, Request turns it on and Stop off, for every
-    /// program, and the desktop keeps it as it was left. The card follows it as anyone turns it.
+    /// Browser tabs: the desktop's switch for accessibility, which a browser's tabs are read through,
+    /// and what a recording's clicks landed on. Programs describe themselves only while it is on, and
+    /// look at it as they start. Windows needs nothing like it. Launch turns it on where it is off,
+    /// Request turns it on and Stop off, for every program, and the desktop keeps it as it was left.
+    /// The card follows it as anyone turns it.
     /// </summary>
     public sealed class BrowserTabPermission : IDisposable
     {

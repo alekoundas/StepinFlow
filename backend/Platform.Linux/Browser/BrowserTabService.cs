@@ -1,6 +1,7 @@
 using Core.Models.Business;
 using Core.Ports;
 using Platform.Linux.DBus;
+using Platform.Linux.Enums;
 using Platform.Linux.Models;
 using Platform.Linux.Windowing;
 using System.Drawing;
@@ -20,7 +21,7 @@ namespace Platform.Linux.Browser
     /// open from before shows nothing until it is started again. Each read walks the browser's own
     /// controls again, a few hundred at most.
     /// </summary>
-    public sealed class BrowserTabService : IBrowserTabService, IDisposable
+    public sealed class BrowserTabService : IBrowserTabService
     {
         // AT-SPI's numbers for them.
         private const uint ROLE_COMBO_BOX = 11;
@@ -35,24 +36,12 @@ namespace Platform.Linux.Browser
         private const int MAXIMUM_ELEMENTS = 3000;
 
         private readonly WindowService _windows;
+        private readonly AccessibilityBus _accessibility;
 
-        // Null in a session without a bus.
-        private readonly DBusConnection? _session;
-
-        // The accessibility bus, connected at the first read.
-        private readonly SemaphoreSlim _connecting = new SemaphoreSlim(1, 1);
-        private DBusConnection? _accessibility;
-
-        public BrowserTabService(WindowService windows) : this(windows, DBusAddress.Session)
-        {
-        }
-
-        /// <summary>For a test, which brings a bus of its own with the desktop's accessibility on it.</summary>
-        public BrowserTabService(WindowService windows, string? sessionBus)
+        public BrowserTabService(WindowService windows, AccessibilityBus accessibility)
         {
             _windows = windows;
-            if (!string.IsNullOrEmpty(sessionBus))
-                _session = new DBusConnection(new DBusConnectionOptions(sessionBus) { AutoConnect = true });
+            _accessibility = accessibility;
         }
 
 
@@ -94,23 +83,24 @@ namespace Platform.Linux.Browser
         private BrowserParts? Walk(WindowHandle window)
         {
             DesktopWindow? found = _windows.WindowOf(window);
-            if (found == null || _session == null)
+            if (found == null)
                 return null;
 
-            return Answer(WalkAsync(_session, found), null);
+            return Answer(WalkAsync(found), null);
         }
 
         // In the order they are drawn, so a tab's place in the strip is its place in the list: a tab
         // in a group sits deeper than one outside it, and still between its neighbours.
-        private async Task<BrowserParts?> WalkAsync(DBusConnection session, DesktopWindow window)
+        private async Task<BrowserParts?> WalkAsync(DesktopWindow window)
         {
-            DBusConnection connection = await AccessibilityAsync(session);
+            DBusConnection connection = await _accessibility.ConnectAsync();
 
-            AccessibleNode? frame = await FrameAsync(connection, window);
-            if (frame == null)
+            List<AccessibleWindow> windows = await _accessibility.WindowsAsync(window);
+            if (windows.Count == 0)
                 return null;
 
-            BrowserParts parts = new BrowserParts(connection) { Frame = await DBusAccessibility.ExtentsAsync(connection, frame) };
+            BrowserParts parts = new BrowserParts(connection, window, windows[0]);
+            AccessibleNode frame = windows[0].Node;
 
             Stack<PlacedNode> waiting = new Stack<PlacedNode>();
             PushInOrder(waiting, frame, await DBusAccessibility.ChildrenAsync(connection, frame));
@@ -124,7 +114,8 @@ namespace Platform.Linux.Browser
                 if (role == ROLE_DOCUMENT_WEB || role == ROLE_DOCUMENT_FRAME)
                 {
                     Rectangle bounds = await DBusAccessibility.ExtentsAsync(connection, placed.Node);
-                    if (HasState(await DBusAccessibility.StatesAsync(connection, placed.Node), STATE_SHOWING))
+                    HashSet<int> states = await DBusAccessibility.StatesAsync(connection, placed.Node);
+                    if (states.Contains(STATE_SHOWING))
                         parts.VisiblePage = Larger(parts.VisiblePage, bounds);
 
                     parts.Page = Larger(parts.Page, bounds);
@@ -142,55 +133,6 @@ namespace Platform.Linux.Browser
             }
 
             return parts;
-        }
-
-        // Connected at the first read. The switch is the permission's to turn, so a read leaves it be.
-        private async Task<DBusConnection> AccessibilityAsync(DBusConnection session)
-        {
-            await _connecting.WaitAsync();
-            try
-            {
-                if (_accessibility != null)
-                    return _accessibility;
-
-                string address = await DBusAccessibility.AddressAsync(session);
-                _accessibility = new DBusConnection(new DBusConnectionOptions(address) { AutoConnect = true });
-                return _accessibility;
-            }
-            finally
-            {
-                _connecting.Release();
-            }
-        }
-
-        // A program has a node for each of its windows, named as the window is titled. A Flatpak's
-        // program reaches the bus through a go-between of another process, so where no program has
-        // the window's process, every program's windows are looked at.
-        private static async Task<AccessibleNode?> FrameAsync(DBusConnection connection, DesktopWindow window)
-        {
-            List<AccessibleNode> programs = await DBusAccessibility.ProgramsAsync(connection);
-
-            List<AccessibleNode> own = new List<AccessibleNode>();
-            foreach (AccessibleNode program in programs)
-            {
-                if (await DBusAccessibility.ProcessIdAsync(connection, program.BusName) == window.ProcessId)
-                    own.Add(program);
-            }
-
-            if (own.Count > 0)
-                programs = own;
-
-            foreach (AccessibleNode program in programs)
-            {
-                List<AccessibleNode> frames = await DBusAccessibility.ChildrenAsync(connection, program);
-                foreach (AccessibleNode frame in frames)
-                {
-                    if (await DBusAccessibility.NameAsync(connection, frame) == window.Title)
-                        return frame;
-                }
-            }
-
-            return null;
         }
 
         // Last first, so the first is taken next.
@@ -224,7 +166,7 @@ namespace Platform.Linux.Browser
             if (AreaOf(page) == 0)
                 page = parts.Page;
 
-            if (AreaOf(page) == 0 || parts.Frame.Width <= 0)
+            if (AreaOf(page) == 0 || AreaOf(parts.Window.Bounds) == 0)
                 return Rectangle.Empty;
 
             // Empty when minimised, as there is nothing of it to see.
@@ -232,21 +174,39 @@ namespace Platform.Linux.Browser
             if (inside.IsEmpty)
                 return Rectangle.Empty;
 
+            if (parts.Window.Toolkit == ToolkitEnum.CHROMIUM)
+                return ChromiumPageOf(page, parts, inside);
+
             // Placed from the window's corner in the browser's own pixels, the desktop's or the
             // screen's: the window's width in both says which.
-            double scale = (double)inside.Width / parts.Frame.Width;
+            double scale = (double)inside.Width / parts.Window.Bounds.Width;
             return new Rectangle(
-                inside.X + (int)Math.Round((page.X - parts.Frame.X) * scale),
-                inside.Y + (int)Math.Round((page.Y - parts.Frame.Y) * scale),
+                inside.X + (int)Math.Round((page.X - parts.Window.Bounds.X) * scale),
+                inside.Y + (int)Math.Round((page.Y - parts.Window.Bounds.Y) * scale),
                 (int)Math.Round(page.Width * scale),
                 (int)Math.Round(page.Height * scale));
+        }
+
+        // Its page is in the screen's pixels, and its window in the desktop's.
+        private static Rectangle ChromiumPageOf(Rectangle page, BrowserParts parts, Rectangle inside)
+        {
+            if (parts.Window.Corner is not PointF corner)
+                return Rectangle.Empty;
+
+            double scale = (double)inside.Width / parts.Found.Inside.Width;
+            return new Rectangle(
+                inside.X + page.X - (int)Math.Round(corner.X * scale),
+                inside.Y + page.Y - (int)Math.Round(corner.Y * scale),
+                page.Width,
+                page.Height);
         }
 
         private static async Task<int> FrontTabAsync(BrowserParts parts)
         {
             for (int i = 0; i < parts.Tabs.Count; i++)
             {
-                if (HasState(await DBusAccessibility.StatesAsync(parts.Connection, parts.Tabs[i].Node), STATE_SELECTED))
+                HashSet<int> states = await DBusAccessibility.StatesAsync(parts.Connection, parts.Tabs[i].Node);
+                if (states.Contains(STATE_SELECTED))
                     return i;
             }
 
@@ -282,12 +242,6 @@ namespace Platform.Linux.Browser
             }
         }
 
-        private static bool HasState(List<uint> words, int state)
-        {
-            int word = state / 32;
-            return word < words.Count && (words[word] & (1u << (state % 32))) != 0;
-        }
-
         private static Rectangle Larger(Rectangle current, Rectangle candidate)
         {
             if (AreaOf(candidate) > AreaOf(current))
@@ -306,26 +260,13 @@ namespace Platform.Linux.Browser
 
 
         // ================================================================
-        // Dispose
-        // ================================================================
-
-        public void Dispose()
-        {
-            _accessibility?.Dispose();
-            _session?.Dispose();
-            _connecting.Dispose();
-        }
-
-
-        // ================================================================
         // Private types
         // ================================================================
 
-        // What a walk found of the window, and the bus it was read over.
-        private sealed record BrowserParts(DBusConnection Connection)
+        // What a walk found of the window, which the desktop and the browser each have, and the bus it was read over.
+        private sealed record BrowserParts(DBusConnection Connection, DesktopWindow Found, AccessibleWindow Window)
         {
             public string? Address { get; set; }
-            public Rectangle Frame { get; set; } = Rectangle.Empty;
             public Rectangle VisiblePage { get; set; } = Rectangle.Empty;
             public Rectangle Page { get; set; } = Rectangle.Empty;
             public List<PlacedNode> Tabs { get; } = new List<PlacedNode>();

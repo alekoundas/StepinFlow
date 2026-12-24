@@ -217,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**2513 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**2557 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -351,8 +351,8 @@ moves the mouse, types, listens for its hotkeys, starts and ends programs, finds
 closes windows, finds browser tabs, and locks, sleeps and shuts down the PC. Still missing there
 ([PLAN.md](PLAN.md), phase 16):
 
-- **A clean recording**, which comes next: flows record on both, the text you type included, but
-  StepinFlow's own recording bar shows in the screenshots
+- **A clean recording**, which comes next: flows record on both, the text you type and the names of
+  what you click included, but StepinFlow's own recording bar shows in the screenshots
 - **GNOME with a display scale above 100%**, where the mouse reaches only part of the screen
 - **Typing a character the active keyboard layout does not have**, such as an emoji
 - **Switching the keyboard layout from a flow, on KDE**, which does not always work

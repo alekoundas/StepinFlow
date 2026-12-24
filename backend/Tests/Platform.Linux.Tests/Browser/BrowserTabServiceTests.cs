@@ -1,5 +1,6 @@
 using Core.Models.Business;
 using Platform.Linux.Browser;
+using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.Processes;
 using Platform.Linux.Windowing;
@@ -37,7 +38,8 @@ namespace Platform.Linux.Tests.Browser
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"] },
                 new FakeBrowserWindow { Titles = ["Wikipedia"], Addresses = ["www.wikipedia.org"] });
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             IReadOnlyList<SystemWindow> open = windows.ListWindows();
 
@@ -51,7 +53,8 @@ namespace Platform.Linux.Tests.Browser
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["One", "Two", "Three"], Addresses = ["one.org", "two.org", "three.org"], Front = 1 });
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             BrowserWindow read = tabs.Read(windows.ListWindows()[0].Handle);
 
@@ -66,7 +69,20 @@ namespace Platform.Linux.Tests.Browser
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"], ProcessId = Environment.ProcessId + 1 });
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
+
+            tabs.Read(windows.ListWindows()[0].Handle).Address.ShouldBe("example.org");
+        }
+
+        [Fact]
+        public async Task A_browser_that_adds_its_profile_to_the_title_is_found()
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
+                new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"], AddedToTitle = " - Work" });
+            WindowService windows = WindowsOf(accessibility);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             tabs.Read(windows.ListWindows()[0].Handle).Address.ShouldBe("example.org");
         }
@@ -82,7 +98,8 @@ namespace Platform.Linux.Tests.Browser
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["One", "Two", "Three"], Addresses = ["one.org", "two.org", "three.org"] });
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             WindowHandle window = windows.ListWindows()[0].Handle;
             tabs.SelectTab(window, 2).ShouldBeTrue();
@@ -98,7 +115,8 @@ namespace Platform.Linux.Tests.Browser
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["One", "Two"], Addresses = ["one.org", "two.org"], CanSelect = false });
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             WindowHandle window = windows.ListWindows()[0].Handle;
             tabs.SelectTab(window, 1).ShouldBeTrue();
@@ -120,7 +138,8 @@ namespace Platform.Linux.Tests.Browser
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"], Place = new RectangleF(100, 20, 1280, 1000) });
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             tabs.Read(windows.ListWindows()[0].Handle).Page.ShouldBe(new Rectangle(100, 105, 1280, 915));
         }
@@ -131,9 +150,46 @@ namespace Platform.Linux.Tests.Browser
             await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
                 new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"], Place = new RectangleF(2000, 100, 1000, 600) });
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             tabs.Read(windows.ListWindows()[0].Handle).Page.ShouldBe(new Rectangle(2080, 370, 2000, 1030));
+        }
+
+        // Its window describes nothing until it is asked for relations.
+        [Theory]
+        [InlineData(100, 20, 1, 100, 105, 1000, 515)]
+        [InlineData(2000, 100, 2, 2080, 370, 2000, 1030)]
+        public async Task Chromium_is_woken_and_its_page_placed_too(int x, int y, int scale, int left, int top, int width, int height)
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
+                new FakeBrowserWindow { Titles = ["One", "Two"], Addresses = ["one.org", "two.org"], Place = new RectangleF(x, y, 1000, 600), Scale = scale });
+            accessibility.Toolkit = "Chromium";
+            WindowService windows = WindowsOf(accessibility);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
+
+            BrowserWindow read = tabs.Read(windows.ListWindows()[0].Handle);
+
+            read.TabCount.ShouldBe(2);
+            read.Page.ShouldBe(new Rectangle(left, top, width, height));
+        }
+
+        // GNOME executes a newer extension from the next sign-in, and an older one does not say.
+        [Fact]
+        public async Task Where_the_desktop_does_not_say_what_Chromium_paints_its_page_is_not_known()
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync(
+                new FakeBrowserWindow { Titles = ["Example Domain"], Addresses = ["example.org"] });
+            accessibility.Toolkit = "Chromium";
+            WindowService windows = WindowsOf(accessibility, saysSurface: false);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
+
+            BrowserWindow read = tabs.Read(windows.ListWindows()[0].Handle);
+
+            read.Address.ShouldBe("example.org");
+            read.Page.ShouldBe(Rectangle.Empty);
         }
 
 
@@ -151,7 +207,8 @@ namespace Platform.Linux.Tests.Browser
             accessibility.IsOn = false;
             accessibility.IsBrowserOnBus = false;
             WindowService windows = WindowsOf(accessibility);
-            using BrowserTabService tabs = new BrowserTabService(windows, accessibility.BusAddress);
+            using AccessibilityBus bus = new AccessibilityBus(accessibility.BusAddress);
+            BrowserTabService tabs = new BrowserTabService(windows, bus);
 
             WindowHandle window = windows.ListWindows()[0].Handle;
 
@@ -171,9 +228,9 @@ namespace Platform.Linux.Tests.Browser
         // Private methods
         // ================================================================
 
-        private static WindowService WindowsOf(FakeAccessibility accessibility)
+        private static WindowService WindowsOf(FakeAccessibility accessibility, bool saysSurface = true)
         {
-            return new WindowService(new BrowserWindowScript(accessibility.Windows), new ProcessTable(NO_PROCESSES), () => MONITORS, TimeProvider.System);
+            return new WindowService(new BrowserWindowScript(accessibility.Windows, saysSurface), new ProcessTable(NO_PROCESSES), () => MONITORS, TimeProvider.System);
         }
 
 
@@ -185,10 +242,12 @@ namespace Platform.Linux.Tests.Browser
         private sealed class BrowserWindowScript : IWindowScript
         {
             private readonly List<FakeBrowserWindow> _windows;
+            private readonly bool _saysSurface;
 
-            public BrowserWindowScript(List<FakeBrowserWindow> windows)
+            public BrowserWindowScript(List<FakeBrowserWindow> windows, bool saysSurface)
             {
                 _windows = windows;
+                _saysSurface = saysSurface;
             }
 
             public List<DesktopWindow> Ask(WindowRequest request)
@@ -208,6 +267,7 @@ namespace Platform.Linux.Tests.Browser
                         WindowClass = "firefox",
                         Outside = _windows[i].Place,
                         Inside = _windows[i].Place,
+                        Surface = _saysSurface ? _windows[i].Surface : RectangleF.Empty,
                     });
                 }
 

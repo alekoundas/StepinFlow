@@ -1,9 +1,9 @@
 namespace Core.Models.Dtos
 {
     /// <summary>
-    /// What a press landed on, as its application described it to Windows at that moment: a button,
-    /// a link, a text field, with its name and state. None for an application that draws its own
-    /// pixels, a game. The name and what it sits in are screen text.
+    /// What a press landed on, as its application described it at that moment: a button, a link, a
+    /// text field, with its name and state. None for an application that draws its own pixels, a
+    /// game. The name and what it sits in are screen text.
     /// </summary>
     public class PressedElementDto
     {

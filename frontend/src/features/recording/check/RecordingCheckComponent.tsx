@@ -306,8 +306,8 @@ function WhatWasDoneComponent({ result }: { result: FlowGenerationResultDto }) {
           style={MUTED}
         >
           Written by rules, without a model: each click waits for what it clicked, then clicks it, and each search is
-          named as Windows named what was pressed, or from the words under it. What was done on a page sits under the
-          click that opened it. Ask for changes below to have a model shape it.
+          named as the application named what was pressed, or from the words under it. What was done on a page sits
+          under the click that opened it. Ask for changes below to have a model shape it.
         </p>
       </section>
     );

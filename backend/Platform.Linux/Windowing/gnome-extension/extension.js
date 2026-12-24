@@ -152,6 +152,7 @@ function describe(window) {
         windowClass: window.get_wm_class() ?? "",
         outside: rectangle(outside),
         inside: rectangle(insideOf(window, outside)),
+        surface: rectangle(window.get_buffer_rect()),
         isInFront: isInFront(window),
         isMinimized: window.minimized,
         isFilling: window.is_fullscreen() || isMaximized(window),

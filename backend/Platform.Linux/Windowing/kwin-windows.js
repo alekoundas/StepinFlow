@@ -111,6 +111,7 @@ function describe(window) {
         windowClass: String(window.resourceClass),
         outside: rectangle(window.frameGeometry),
         inside: rectangle(window.clientGeometry),
+        surface: rectangle(window.bufferGeometry),
         isInFront: isInFront(window),
         isMinimized: window.minimized,
         // Plasma 6.0 to 6.2 do not say whether it is maximised. Restoring one that is not changes nothing.

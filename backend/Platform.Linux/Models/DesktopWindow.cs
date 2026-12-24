@@ -18,6 +18,9 @@ namespace Platform.Linux.Models
         /// <summary>The same as its outside where the program draws its own title bar.</summary>
         public RectangleF Inside { get; set; }
 
+        /// <summary>All its program paints: with the shadow, where the program draws that too. Empty while GNOME still has an older extension.</summary>
+        public RectangleF Surface { get; set; }
+
         /// <summary>It has the keys, or a dialog of it has.</summary>
         public bool IsInFront { get; set; }
 

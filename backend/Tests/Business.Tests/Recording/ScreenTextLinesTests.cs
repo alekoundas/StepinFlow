@@ -57,9 +57,9 @@ namespace Business.Tests.Recording
             marked.ShouldBe([1, 2]);
         }
 
-        // An icon's name, as its application told Windows, names the step when OCR read nothing.
+        // It names the step when OCR read nothing, on an icon say.
         [Fact]
-        public void The_name_Windows_had_is_marked()
+        public void The_name_its_application_gave_is_marked()
         {
             _recording.PressedElements.Add(new PressedElementDto { ActionIndex = 0, Role = "button", Name = "Sign in" });
 

@@ -91,10 +91,14 @@ several rows, and reads all the text on every screenshot to see what changed fro
 next - and from the last click to the screen as you left it when you pressed Stop, so let the last
 screen finish loading first. The recording page shows how far each of those has got.
 
-At each click, while recording, StepinFlow also asks Windows what the click landed on, as the
-application describes it to screen readers: a button, a link, a text field, its name, and whether
-it is enabled, ticked or a password field. A browser and most desktop applications answer; a game
-draws its own pixels and does not. Windows only.
+At each click, while recording, StepinFlow also asks the application what the click landed on, as
+it describes itself to screen readers: a button, a link, a text field, its name, and whether it is
+enabled, ticked or a password field. A browser and most desktop applications answer; a game draws
+its own pixels and does not.
+
+On Linux some more do not: a menu, a drop-down list, and GNOME's own newer applications, such as
+Files and Settings. On GNOME none does while Window control is off, on Home's Permissions card. An
+application open since before StepinFlow first started answers once it is started again.
 
 A box around the click stands in for the element when the model had nothing to say: no element was
 under the click, the element was bigger than the area it looked at, or the model file is not
@@ -111,9 +115,9 @@ to change it. Each action says what it becomes:
   anything (the default where there is nothing to see); or leave it out. A click outside the window
   you picked starts left out.
 - **Typed text**: an input, named from the field you clicked before typing, with what you typed as
-  its default; or the text as written. A field Windows says is a password field, or that reads as
-  one, makes the input secret, which is never written to a file: its value is typed once on the
-  Inputs tab, and the flow does not start until it has one.
+  its default; or the text as written. A field its application says is a password field, or that
+  reads as one, makes the input secret, which is never written to a file: its value is typed once
+  on the Inputs tab, and the flow does not start until it has one.
 - **A key, a scroll**: kept, or left out.
 - **A check you marked**: until it is there or until it has gone, by its picture or by its words and
   their rule, and what it tells Discord.
@@ -122,8 +126,8 @@ to change it. Each action says what it becomes:
 - **A stage you marked**: its name. With none it is no stage. Where the screen showed a new page,
   Review offers to begin a stage there as well, and the list marks it "new page".
 
-Beside it: the text read under the cursor, what Windows says it was, how long you waited before it,
-and which other clicks hit the same picture. "What it should do" can be edited here too.
+Beside it: the text read under the cursor, what the application says it was, how long you waited
+before it, and which other clicks hit the same picture. "What it should do" can be edited here too.
 
 ## The plain draft
 
@@ -138,9 +142,9 @@ and which other clicks hit the same picture. "What it should do" can be edited h
   branch of the search whose click opened it, after that click, and a page come back to - a dialog
   closed, a menu left - goes back beside the searches of that page. A stage you named starts at the
   top of the flow again.
-- A search is named after what was pressed: as the application named it to Windows, such as "Find
-  Username" for the Username field or "Find Open Menu" for a button, unless Windows only named
-  what it sits in, a group or a page. Then by the words read on it, and when what was found is
+- A search is named after what was pressed: as the application named it, such as "Find Username"
+  for the Username field or "Find Open Menu" for a button, unless it only named what that sits in,
+  a group or a page. Then by the words read on it, and when what was found is
   only a box around the click, by the whole line of words under the click, so a box that cuts
   through "Logout" still names it "Find Logout". "Find icon" when there are none.
 - Clicks on the same picture in several places, one after another with nothing else between them,
@@ -178,15 +182,15 @@ searches its guide with.
 
 First, the local model looks at the screens, when it can take pictures: it says in a sentence which
 page each screen is where a new page began, and names in a few words each click that had no words
-on it and no name from Windows, such as an icon in a game. It is always the model in Ollama, even
-when a cloud model writes the words, so the screenshots never leave this machine; only what it said
-goes on. About two seconds a look on a graphics card, and much slower without one.
+on it and no name from its application, such as an icon in a game. It is always the model in Ollama,
+even when a cloud model writes the words, so the screenshots never leave this machine; only what it
+said goes on. About two seconds a look on a graphics card, and much slower without one.
 
 The notes under each search, starting "screen:", say what the screen said: where a new page began,
 by its words or by the window's title, what was on it and what the local model said it is; what was
-pressed, as the application named it to Windows or the local model saw it; and what appeared and
-went after the click, read by OCR from the screenshots taken while recording. They are for the
-model only, and never in the flow.
+pressed, as its application named it or the local model saw it; and what appeared and went after
+the click, read by OCR from the screenshots taken while recording. They are for the model only, and
+never in the flow.
 
 The model may also ask you something only you can answer, which Check shows.
 

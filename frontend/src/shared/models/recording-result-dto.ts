@@ -26,7 +26,7 @@ export interface RecordingResultDto {
   /** Every line OCR read on the main area, each once, in the order first read. */
   screenLines: string[];
 
-  /** What each press landed on, as its application told Windows. Only presses an application answered for. */
+  /** What each press landed on, as its application described it. Only presses an application answered for. */
   pressedElements: PressedElementDto[];
 
   /** What the local model saw at the presses worth a look. Filled only as the recording goes to a model. */

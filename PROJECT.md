@@ -70,7 +70,7 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 | `DataAccess` | `net10.0` | `AppDbContext`, configurations, migrations | Core |
 | `Platform.Shared` | `net10.0` | What touches the machine the same way on every system: git, OpenCV for matching and encoding, the global hook | Core |
 | `Platform.Windows` | `net10.0-windows` | What touches the machine the Windows way: Win32, GDI+, and simulated input through SharpHook | Core |
-| `Platform.Linux` | `net10.0` | What touches the machine the Linux way: screenshots and input through the desktop's portals, programs through `/proc`, windows through KWin or a GNOME Shell extension, browser tabs through AT-SPI, and a C library for PipeWire and Wayland. It cannot tell a recording what a press landed on until phase 16.3 | Core |
+| `Platform.Linux` | `net10.0` | What touches the machine the Linux way: screenshots and input through the desktop's portals, programs through `/proc`, windows through KWin or a GNOME Shell extension, browser tabs and what a press landed on through AT-SPI, and a C library for PipeWire and Wayland | Core |
 | `Business` | `net10.0` | The features: execution, search, the flow script, validation, AI | Core, DataAccess |
 | `Transport` | `net10.0` | The IPC pipes, the dispatcher and one handler per action | Business |
 | `App` | `net10.0-windows` and `net10.0` | Host, DI, composition root | all, each platform project in its own framework |
@@ -150,10 +150,11 @@ Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 
 On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`. Its screenshots, monitors,
 cursor and input are real, through one session with the desktop, and so are locking, sleeping and
-shutting down, programs, windows and browser tabs (Linux, below). `App` picks once, by
-`XDG_CURRENT_DESKTOP`, what the one window adapter asks: `KWinScript`, or on GNOME `GnomeExtension`.
-The global hook runs while input monitoring is on (Linux, below). A Custom command goes to bash
-(`ShellService`). PNG and JPEG work there too, since encoding is `Platform.Shared`'s (below).
+shutting down, programs, windows, browser tabs and what a press landed on (Linux, below). `App`
+picks once, by `XDG_CURRENT_DESKTOP`, what the one window adapter asks: `KWinScript`, or on GNOME
+`GnomeExtension`. The global hook runs while input monitoring is on (Linux, below). A Custom command
+goes to bash (`ShellService`). PNG and JPEG work there too, since encoding is `Platform.Shared`'s
+(below).
 Windows' permission adapter always answers granted, as there is nothing to ask for, and
 `IKeyTextService` has no adapter there, as Windows' hook says itself what a key typed.
 
@@ -183,11 +184,11 @@ Platform.Windows/
 ```
 
 **A folder is one job, with the same name in every platform project that has it**, so a port's
-adapter is in the same place on each system. `Platform.Linux` has these ten and three of its own:
+adapter is in the same place on each system. `Platform.Linux` has these ten and four of its own:
 `DBus/` asks the desktop's services, `RemoteDesktop/` holds the one session its screen and its input
-share, and `Models/` has the models more than one of its folders uses. A model or an enum only one
-folder uses sits inside that folder, as in `Windowing/Models/`. `Platform.Shared` has four:
-`Git/`, `Images/`, `Input/` and `Ocr/`.
+share, and `Models/` and `Enums/` have the models and enums more than one of its folders uses. A
+model or an enum only one folder uses sits inside that folder, as in `Windowing/Models/`.
+`Platform.Shared` has four: `Git/`, `Images/`, `Input/` and `Ocr/`.
 
 There is no `Windows/` wrapper folder: the project name already carries the OS. Code that would
 move unchanged into `Platform.Linux` is not here but in `Platform.Shared`, below. OpenCvSharp was
@@ -386,10 +387,11 @@ And the corollary — **most of Platform needs no interface at all.** `NativeWhe
 
 Linux is for Wayland alone, on GNOME and KDE Plasma, and in the releases since 0.10.0 (2026-12-23).
 Flows execute there, with bash for a command's shell, tried on GNOME 50 (Ubuntu 26.04) and KDE
-Plasma 6.8 (Fedora 45). Recording is not finished: a recording has the keys without their text, and
-not what a press landed on. What is left is `PLAN.md` phase 16. The desktops most people have
-dropped X11: GNOME 50 removed its X11 session in March 2026, and Plasma 6.8 is Wayland-only.
-XWayland stays, so X11 programs keep working inside a Wayland session.
+Plasma 6.8 (Fedora 45). They are recorded there too, with the text typed and what each press landed
+on, but the recorder still reads the words on StepinFlow's own recording bar. What is left is
+`PLAN.md` phase 16. The desktops most people have dropped X11: GNOME 50 removed its X11 session in
+March 2026, and Plasma 6.8 is Wayland-only. XWayland stays, so X11 programs keep working inside a
+Wayland session.
 
 Under **Wayland** a client cannot list or control another client's windows; that is the security
 model, not a missing feature. Each need has its own way, or none:
@@ -601,10 +603,11 @@ Shell.
 
 **Browser tabs are the desktop's accessibility**, the fourth permission, on GNOME and KDE alike,
 since 2026-12-20. A browser describes its tabs only while the desktop's switch for accessibility is
-on (below), and looks at it only as it starts. Launch turns it on where it is off, with no dialog,
-and the row's Request turns it on and Stop off, for every program. The desktop keeps it as it was
-left, so it stays on once StepinFlow closes, and one the person stopped is on again from the next
-launch. Nothing works without it, as without desktop control and input monitoring (below).
+on (below), and looks at it only as it starts. What a press landed on is read through it as well.
+Launch turns it on where it is off, with no dialog, and the row's Request turns it on and Stop off,
+for every program. The desktop keeps it as it was left, so it stays on once StepinFlow closes, and
+one the person stopped is on again from the next launch. Nothing works without it, as without
+desktop control and input monitoring (below).
 `BrowserTabPermission` follows each turn the desktop announces (`PropertiesChanged` on
 `/org/a11y/bus`), and when it turns on while StepinFlow is open the row says that a browser open
 from before shows its tabs once it is started again.
@@ -613,8 +616,9 @@ from before shows its tabs once it is started again.
 or Off, and Request or Stop - window control's on GNOME alone, and browser tabs' on Linux alone.
 Launch asks for desktop control and input monitoring, the desktop's dialog first, then the
 explanation and the password, and turns browser tabs on. It does not ask for window control, which
-only a step that uses a window needs: without it such a step ends the execution and points to Home,
-and the Application field says so in place of its list. One port, `ISystemPermissionService`, has
+only a step that uses a window needs, and a recording to say what was pressed: without it such a
+step ends the execution and points to Home, the Application field says so in place of its list, and
+a press goes by the words read under it. One port, `ISystemPermissionService`, has
 them all. Its requests are `SystemPermission.getStatus`, which answers with all of them, and a
 request and a stop for each - `requestDesktop`, `stopDesktop` - which return at once; every change
 of one is broadcast as `SYSTEM_PERMISSION_CHANGED`, with all of them. Until
@@ -743,19 +747,52 @@ Snap's and Flatpak's scope names on the VMs are *unchecked*, and so is Flatpak's
 **A browser's tabs come from AT-SPI**, since 2026-12-19: the desktop's accessibility, which is what
 UI Automation is on Windows, over D-Bus (`DBusAccessibility`). `BrowserTabService` reads the parts
 Windows' reads, walked the same way: the address bar, the tabs in the order they are drawn and the
-page in front, never walking into a page. A window is the node of the same title in the program
-with the window's process. A Flatpak reaches the bus through a go-between of another process, so
-where no program has the window's, every program's windows are looked at. A tab is chosen by its
+page in front, never walking into a page. `AccessibilityBus` has the one connection and finds the
+window on it: the node of the same title in the program with the window's process. A Flatpak reaches
+the bus through a go-between of another process, so where no program has the window's, every
+program's windows are looked at. Chrome adds its profile to that title and Qt leaves the program's
+name out, so in the window's own program a title that starts alike will do. A tab is chosen by its
 strip, at its place among the strip's children, and pressed where the strip cannot choose. A
 Wayland window does not know where it is on screen, so the page's place in its window, less the
 window's own, is added to where the window manager has the window, scaled by the window's width in
-both, which says whether the browser counts the desktop's pixels or the screen's. The window's
-title comes from `WindowService.WindowOf`, which the port does not have, so `App` registers
-one window service for both. Programs describe themselves only while the desktop's switch for it is
-on (`org.a11y.Status.IsEnabled`), and look at it as they start. Windows needs nothing like it. The
+both, which says whether the browser counts the desktop's pixels or the screen's. Chromium has its
+window in the desktop's, the shadow it draws included, and its page in the screen's, so its page
+goes by the corner the window has in the screen's. The window's title comes from
+`WindowService.WindowOf`, which the port does not have, so `App` registers one window service for
+all of these. Programs describe themselves only while the desktop's switch for it is on
+(`org.a11y.Status.IsEnabled`), and look at it as they start. Windows needs nothing like it. The
 switch is browser tabs' permission, which launch turns on (above), so a browser open from before
-shows no tabs until it is started again, and a read leaves it as it is. Firefox's tree is the
-probe's of 2026-12-18; Chrome and a monitor at 200% are *unchecked*.
+shows no tabs until it is started again, and a read leaves it as it is. Chromium says nothing even
+then until a program asks for a part's relations, so a read asks for them first (since 2026-12-24).
+Firefox's tree is the probe's of 2026-12-18 and Chromium's is Electron's, whose page was placed
+right at 100% and 200%; Chrome itself, and Firefox at 200%, are *unchecked*.
+
+**What a press landed on comes from AT-SPI too**, since 2026-12-24, in the words Windows' adapter
+has, so Review, the draft and a model read the same on both (§6). `AccessibleElementService` asks
+the window manager which window is at the point, finds it on the accessibility bus as above, and
+asks its program what is there, counted from the window's corner. The window's size in both says
+where that corner is, as some programs have the window alone and some all they paint, the shadow
+included, which the window script gives since the same day (`DesktopWindow.Surface`). Then each kind
+of program answers in its own way (`ToolkitEnum`):
+
+- GTK 3 answers with the next part down, so it is asked level by level. It keeps a notebook's page
+  inside the tab, and only the tab finds what is on it.
+- Qt and the browsers answer with the deepest part at once, the browsers for a point in the
+  screen's pixels.
+- Chromium's window answers with an empty panel that lies over its page, so the page is looked for
+  and asked itself. It answers with what it last knew and only then asks the page, so the first
+  answer is not taken: it is asked every 10 ms, ten times at most.
+
+A press on a button's words or picture is one on the button. Where nothing is said, a press goes by
+the words read under it, as in a game: on a menu or a drop-down list, which are windows without a
+title; in two windows of one title and one size; and in a program whose size is neither, such as
+an X11 one that scales itself, or a Qt one that draws its own title bar, as on GNOME. A GTK 4
+program is left out, as it has its parts further up and left than they are drawn (`TODO.md`,
+Recording). GNOME needs window control for it. A program that counts its shadow in, as Chrome does,
+is placed there from the next sign-in on, when GNOME uses the newer extension; Firefox does not, on
+GNOME or on KDE (the probe of 2026-12-18). Asked in WSL, a GTK 3 program answers in about 10 ms and
+an Electron one in 40 to 50, at 100% and at 200% (2026-12-24). What Firefox and Qt answer goes by
+their sources, and all of it on a real desktop is *unchecked*.
 
 **The UI's words follow the system**, since 2026-12-18: the preload gives the platform, and
 `PlatformWords` (`frontend/src/shared/utils/platform-words.ts`) the shell a Shell step's command
@@ -1491,26 +1528,28 @@ smallest line the click is on, else the nearest one the element's rectangle touc
 clicked beside its placeholder; the text read on the element is cut by its rectangle, and this is
 not.
 
-**What a press landed on, as its application tells Windows** (`Core/Ports/IAccessibleElementService`,
-`Platform.Windows/Elements/AccessibleElementService`). Every press is asked of Windows' UI
-Automation - what a screen reader is told - at once and off the drain, which every input after it
-waits on, and the stop waits up to three seconds for the last answer. The answer is the element's
-kind in English whatever the system's language (button, link, text field, check box), its name - its
-label, a web page's `aria-label` - whether it is enabled, ticked or a password field, and up to four
-named things it sits in, nearest first: `button "Add to cart", in group "Shipping", in window
-"Checkout"`. Chromium answers natively since Chrome 138; an application that draws its own pixels, a
-game, answers with its window, which says nothing its title does not, so that answer is dropped.
-UI Automation's three COM interfaces are declared by hand, slot for slot as far as the ones called,
-as the screen capture's are, and every property comes through `GetCurrentPropertyValue` - after
-asking whether the element has the pattern at all, since one without the toggle pattern answers
-"unticked". Asking turns on an application's accessibility tree if nothing had, which a browser
-builds for the whole page, so the first press of a recording can cost it a moment. Review shows it
-as "Windows says"; a typed field takes its input's name from it before the text read on the field,
-which may be a placeholder or what the field held, and a password field is made secret. The
-draft names a press by it before the text read on it, unless it names only what the press sits in
-(below). For names and structure only: execution
-stays image-based. Windows only: macOS wants an adapter of its own (`TODO.md`, Recording), and
-Linux's, by AT-SPI, is `PLAN.md` phase 16.3.
+**What a press landed on, as its application describes it** (`IAccessibleElementService`). Every
+press is asked of the system's accessibility - what a screen reader is told - at once and off
+the drain, which every input after it waits on, and the stop waits up to three seconds for the last
+answer. The answer is the element's kind in English whatever the system's language (button, link,
+text field, check box), its name - its label, a web page's `aria-label` - whether it is enabled,
+ticked or a password field, and up to four named things it sits in, nearest first: `button "Add to
+cart", in group "Shipping", in window "Checkout"`. An application that draws its own pixels, a game,
+answers with its window at most, which says nothing its title does not, so that answer is dropped.
+Asking turns on an application's accessibility tree if nothing had, which a browser builds for the
+whole page, so the first press of a recording can cost it a moment.
+
+Windows is asked through UI Automation (`Platform.Windows/Elements/AccessibleElementService`), which
+Chromium answers natively since Chrome 138. Its three COM interfaces are declared by hand, slot for
+slot as far as the ones called, as the screen capture's are, and every property comes through
+`GetCurrentPropertyValue` - after asking whether the element has the pattern at all, since one
+without the toggle pattern answers "unticked". Linux is asked through AT-SPI, since 2026-12-24 (§2,
+Linux), and macOS wants an adapter of its own (`TODO.md`, Recording).
+
+Review shows it as "The application says"; a typed field takes its input's name from it before the
+text read on the field, which may be a placeholder or what the field held, and a password field is
+made secret. The draft names a press by it before the text read on it, unless it names only what the
+press sits in (below). For names and structure only: execution stays image-based.
 
 **Review** comes before anything becomes a step (`features/recording/review/`). Every action is listed
 with a checkbox to keep it, the main area at that moment (`Recording.getScreen`: the action's own
@@ -1622,8 +1661,8 @@ comes after the steps the flow already has - the setup's Launch step first.
   rectangle, which is why for a click it sits on what was clicked. Words left empty go by the
   picture. Read by PaddleOCR, the same on every system (§8, Reading text).
 - **A search is named after what was pressed** (`RecordingDraft.TextOf`): as its application named
-  it to Windows - `Find Username`, `Find Open Menu` - unless that names what it sits in, a group, a
-  page or a pane, rather than the thing; then the words read on it, and when the element is only a
+  it - `Find Username`, `Find Open Menu` - unless that names what it sits in, a group, a page or a
+  pane, rather than the thing; then the words read on it, and when the element is only a
   box around the click, the whole line under the click read on the screenshot, which a box cuts
   through: at 3840 by 2100 a box is 80 pixels and read "andard cked_ou" for `standard_user`; then
   what the local model called it; `Find icon` when there is nothing. Through
@@ -3073,8 +3112,8 @@ around.
 gigabytes and finds almost nothing on a game (measured 2026-10-30), so it stays on the 640 pixels
 around a click. A screen is read by three things instead, cheapest first: OCR over every
 press screenshot, each line with its rectangle, compared with the screenshot before - what appeared,
-what went, and the window's title; UI Automation's element under each press - role, name, state, and
-the dialog or page it sits in - where the application has an accessibility tree, a browser or an
+what went, and the window's title; what each press landed on as its application describes it - role,
+name, state, and the dialog or page it sits in - where it has an accessibility tree, a browser or an
 ordinary desktop application and never a game; and the local model, for a click on something with
 no words, from its cutout, and for one sentence where the page changed, from the screenshot. All
 three built (§6).
@@ -4041,24 +4080,24 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2513 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2557 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
-tell what starts one, 176 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
+tell what starts one, 220 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
 en_US compose table and two a Wayland compositor, nine need gsettings or a stand-in for it on Linux,
 three need a GNOME or KDE session on Wayland, and others a machine without one, so Windows skips
-259. Those of windows also need Node, and KDE's `dbus-send` as well. Windows also skips one of the
+303. Those of windows also need Node, and KDE's `dbus-send` as well. Windows also skips one of the
 listener's, about a press with no known place, which only Linux has.
 
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 301 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default |
-| `Business.Tests` | 1391 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Business.Tests` | 1391 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 16 | the layering in §2 as failing tests |
 | `Transport.Tests` | 114 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; the windows an area's Test finds, with their sizes, the first brought to the front when asked; a screenshot of each monitor for the overlay, and a template cut from them; a capture of the keys and the mouse, and why not while a permission is off; an area's preview, or why it has none; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 32 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; a process started again by its program; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 418 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, and a browser from before showing nothing until it is started again, with the switch left as it was; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
+| `Platform.Linux.Tests` | 462 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, Chromium woken and its page placed as well, and a browser from before showing nothing until it is started again, with the switch left as it was; what a press landed on, asked of made-up programs that answer as GTK 3, Qt, Firefox and Chromium do - a button and what it sits in, on a monitor at its own size and at twice that, how each kind of control stands, what is on a notebook's page, a page still on its way asked again, the window found by its process, title and size with its shadow left out, and nothing said of a title bar, a menu, a GTK 4 program or what is gone as it is asked about; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
 | `Platform.Shared.Tests` | 134 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture made with a button or a key, one input where the cursor is, held back with its release and its repeats; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
@@ -4201,10 +4240,11 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 2513 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 2557 backend tests.
 
-On Linux, in the releases since 0.10.0 (2026-12-23), flows execute on GNOME and KDE Plasma.
-Recording is not finished there and comes next (`PLAN.md` phase 16.2).
+On Linux, in the releases since 0.10.0 (2026-12-23), flows execute and are recorded on GNOME and KDE
+Plasma. The recorder still reads the words on its own bar there, which comes next (`PLAN.md` phase
+16.2).
 
 `PLAN.md` holds the open build order. `TODO.md` holds everything deferred.
 

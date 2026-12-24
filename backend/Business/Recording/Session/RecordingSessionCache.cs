@@ -11,7 +11,7 @@ namespace Business.Recording.Session
     ///
     /// 1) the inputs kept, in order, each numbered by its place in the session.
     /// 2) per press, the whole main area, which Review shows and the draft cuts its templates from,
-    ///    and what it landed on as its application told Windows.
+    ///    and what it landed on as its application described it.
     /// 3) the last few screenshots of the main area. A press takes the newest one from before it, so
     ///    a template shows the screen the tester decided on rather than what the press changed - the
     ///    pressed button, or the menu it opened.

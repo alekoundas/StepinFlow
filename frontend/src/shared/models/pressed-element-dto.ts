@@ -1,7 +1,6 @@
 /**
- * What a press landed on, as its application described it to Windows at that moment: a button, a
- * link, a text field, with its name and state. None for an application that draws its own pixels,
- * a game.
+ * What a press landed on, as its application described it at that moment: a button, a link, a text
+ * field, with its name and state. None for an application that draws its own pixels, a game.
  */
 export interface PressedElementDto {
   /** The click, drag or check it belongs to, by its index among the recording's actions. */

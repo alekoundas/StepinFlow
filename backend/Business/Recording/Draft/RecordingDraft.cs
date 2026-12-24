@@ -97,10 +97,10 @@ namespace Business.Recording.Draft
         }
 
         /// <summary>
-        /// What a press is named for, the first of these there is: its name as its application told
-        /// Windows, when that names the thing itself rather than what it sits in; the words read on
-        /// it - the whole line under the click first, where its rectangle is only a box around the
-        /// click and cuts the words; what the local model called it; and last what it sits in.
+        /// What a press is named for, the first of these there is: its name as its application has
+        /// it, when that names the thing itself rather than what it sits in; the words read on it -
+        /// the whole line under the click first, where its rectangle is only a box around the click
+        /// and cuts the words; what the local model called it; and last what it sits in.
         /// </summary>
         public string TextOf(RecordedActionDto action)
         {

@@ -85,6 +85,13 @@ class Window {
         return { x: x + border, y: y + titleBar, width: width - 2 * border, height: height - titleBar - border };
     }
 
+    get bufferGeometry() {
+        const { x, y, width, height } = this.clientGeometry;
+        const shadow = this.#given.shadow;
+
+        return { x: x - shadow, y: y - shadow, width: width + 2 * shadow, height: height + 2 * shadow };
+    }
+
     get fullScreen() {
         return this.#isFullScreen;
     }

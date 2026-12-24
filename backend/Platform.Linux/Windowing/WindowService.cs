@@ -78,26 +78,19 @@ namespace Platform.Linux.Windowing
 
         public TopLevelWindow GetWindowAt(Point point)
         {
-            try
-            {
-                PointF logical = MonitorLayout.ToLogical(_monitors(), point);
-                return Describe(_script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.AT, X = logical.X, Y = logical.Y }));
-            }
-            catch (Exception ex)
-            {
-                return NotRead(ex);
-            }
+            return Describe(WindowAt(point));
         }
 
         public TopLevelWindow GetWindowInFront()
         {
             try
             {
-                return Describe(_script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.FRONT }));
+                return Describe(_script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.FRONT }).FirstOrDefault());
             }
             catch (Exception ex)
             {
-                return NotRead(ex);
+                LogNotRead(ex);
+                return TopLevelWindow.None;
             }
         }
 
@@ -184,6 +177,36 @@ namespace Platform.Linux.Windowing
             return Ask(WindowRequestTypeEnum.FIND, handle);
         }
 
+        /// <summary>
+        /// The window at a point in physical pixels as the window manager has it, for what a press there
+        /// landed on. Null when there is none, or when the window manager does not answer.
+        /// </summary>
+        public DesktopWindow? WindowAt(Point point)
+        {
+            try
+            {
+                PointF logical = MonitorLayout.ToLogical(_monitors(), point);
+                return _script.Ask(new WindowRequest { Type = WindowRequestTypeEnum.AT, X = logical.X, Y = logical.Y }).FirstOrDefault();
+            }
+            catch (Exception ex)
+            {
+                LogNotRead(ex);
+                return null;
+            }
+        }
+
+        /// <summary>Where it is in physical pixels. Empty when minimised, as there is nothing of it to see.</summary>
+        public Rectangle BoundsOf(DesktopWindow window, bool ignoreWindowBorders)
+        {
+            if (window.IsMinimized)
+                return Rectangle.Empty;
+
+            if (ignoreWindowBorders)
+                return MonitorLayout.ToPhysical(_monitors(), window.Inside);
+
+            return MonitorLayout.ToPhysical(_monitors(), window.Outside);
+        }
+
 
         // ================================================================
         // Private methods
@@ -197,18 +220,6 @@ namespace Platform.Linux.Windowing
                 return program;
 
             return ProcessNameHelper.WithoutEnding(window.WindowClass);
-        }
-
-        // Empty when minimised, as there is nothing of it to see.
-        private Rectangle BoundsOf(DesktopWindow window, bool ignoreWindowBorders)
-        {
-            if (window.IsMinimized)
-                return Rectangle.Empty;
-
-            if (ignoreWindowBorders)
-                return MonitorLayout.ToPhysical(_monitors(), window.Inside);
-
-            return MonitorLayout.ToPhysical(_monitors(), window.Outside);
         }
 
         // Out of the taskbar, full screen, maximised or a tile: there its size is not its own, and the
@@ -289,23 +300,22 @@ namespace Platform.Linux.Windowing
             return _script.Ask(new WindowRequest { Type = type, WindowId = windowId }).FirstOrDefault();
         }
 
-        private TopLevelWindow Describe(List<DesktopWindow> windows)
+        private TopLevelWindow Describe(DesktopWindow? window)
         {
-            if (windows.Count == 0)
+            if (window == null)
                 return TopLevelWindow.None;
 
-            return new TopLevelWindow(HandleOf(windows[0]), windows[0].ProcessId, windows[0].Title);
+            return new TopLevelWindow(HandleOf(window), window.ProcessId, window.Title);
         }
 
         // A recording asks inside the input hook, which an exception would end. It asks at every press,
         // so the same reason is logged once.
-        private TopLevelWindow NotRead(Exception ex)
+        private void LogNotRead(Exception ex)
         {
             if (ex.Message != _whyNotRead)
                 Console.Error.WriteLine("[Windows] The window under the pointer or in front could not be read: " + ex.Message);
 
             _whyNotRead = ex.Message;
-            return TopLevelWindow.None;
         }
 
         private WindowHandle HandleOf(DesktopWindow window)

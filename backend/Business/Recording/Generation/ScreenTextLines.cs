@@ -6,9 +6,9 @@ namespace Business.Recording.Generation
     /// <summary>
     /// The lines of a request that hold text read off the screen, for the tester to read before a
     /// cloud model is sent it: every note, and every line with a name or words the draft took from
-    /// what was read on an element - OCR's text, the name Windows had, the words Review searched
-    /// by. Found by the words themselves, so a line the tester wrote with the same words is marked
-    /// as well: marking too much is the side to err on.
+    /// what was read on an element - OCR's text, the name its application gave, the words Review
+    /// searched by. Found by the words themselves, so a line the tester wrote with the same words is
+    /// marked as well: marking too much is the side to err on.
     /// </summary>
     public static class ScreenTextLines
     {

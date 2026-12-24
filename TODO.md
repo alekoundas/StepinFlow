@@ -606,13 +606,35 @@ the history.
 - [ ] **What a press landed on, on macOS. An adapter of its own.** Since 2026-10-30
       `IAccessibleElementService` asks Windows' UI Automation at every press. macOS has its
       accessibility API (`AXUIElementCopyElementAtPosition`), which needs the same accessibility
-      permission the hook already does. Without one a recording still works, with no "Windows says"
-      in Review and no such note for the model. Linux's, by AT-SPI, is `PLAN.md` phase 16.3.
+      permission the hook already does. Without one a recording still works, with no "The
+      application says" in Review and no such note for the model.
+- [ ] **What a press landed on, on Linux: the programs it says nothing of.** Linux asks through
+      AT-SPI since 2026-12-24 (`PROJECT.md` §2, Linux). A press on these goes by the words read
+      under it:
+      - **GTK 4 programs**, such as GNOME's Files, Settings and Text Editor. GTK 4 has each part
+        further up and left than it is drawn, by the padding of all it sits in, and answers at a
+        point by the same sums, parts of hidden pages included (read in its code, not measured). A
+        wrong name is worse than none, so look again once
+        [gtk 8242](https://gitlab.gnome.org/GNOME/gtk/-/issues/8242) is fixed.
+      - **X11 programs that scale themselves** on a monitor above 100%, as on KDE: their size is in
+        the screen's pixels and not the desktop's, so their window is not recognised.
+      - **Qt programs that draw their own title bar**, as on GNOME: they have the window without
+        it, and the desktop with it (read in Qt's code).
+      - **Menus and drop-down lists**, windows without a title. Qt does not list its own at all.
+- [ ] **A press in Chrome on Windows may be named by the press before it. Check.** Asked what is at
+      a point of a page, Chromium answers with the element it gave last where that one is around the
+      point, and only then asks the page, whose answer is there about 2 ms later. Seen in Electron
+      on Linux on 2026-12-24, where the first answer is not taken. Windows' adapter asks once, and
+      Chromium's code is the same there, so a press on a button after one on the empty page may
+      come out as the page, and its step be named by the words read. Asking again 10 ms later would
+      settle it.
 - [ ] **Asking an application what was pressed has a price for it. Measure it.** A browser builds its
       accessibility tree for the whole page the first time anything asks, so the first press of a
-      recording can cost it a moment, and keeping the tree up costs it a little after. Not measured.
-      Try a long page in Chrome with a recording against it; if it shows, a setting to turn the
-      question off, or asking only at presses inside the main area.
+      recording can cost it a moment, and keeping the tree up costs it a little after. In Electron
+      on Linux a small page's was there within 10 ms, and that of a page of 6,000 rows after 6.9
+      seconds (2026-12-24). What keeping it up costs is not measured, nor is Windows. Try a long
+      page in Chrome with a recording against it; if it shows, a setting to turn the question off,
+      or asking only at presses inside the main area.
 - [ ] **The local model looking at the screen the recording stopped on.** Its words reach the model
       since 2026-10-31, but not a sentence of what page it is, which the other new pages get:
       `RecordingScreenDescriber` finds its screenshots by press, and that one has none.
@@ -863,15 +885,20 @@ the history.
       a 27 as `latest`. A maintainer means to take it out of alpha "in the very near future", and
       will not bring the change below to 6.8 (2026-11-21,
       [electron-userland/electron-builder#10645](https://github.com/electron-userland/electron-builder/issues/10645)).
-      - Why: electron-updater 7 installs a deb or an rpm without holding the app still, so
-        `electron/linux-install.ts` may go. The Installing… page stays.
-      - To check first, as its alpha did both on 2026-12-24: it opens the app again through
-        `app.relaunch()`, whose copy can never become root (`PROJECT.md` §2, Linux), and as the app
-        quits it still installs the old way, which a forced close cuts off.
+      - Why: electron-updater 7 installs a deb or an rpm without holding the app still, and a forced
+        close no longer cuts the install off, so `electron/linux-install.ts` may go. The Installing…
+        page stays.
+      - To check first on Linux, as read in its alpha's code on 2026-12-24: it opens the app again
+        through `app.relaunch()`, whose copy can never become root (`PROJECT.md` §2, Linux), and as
+        the app quits it installs once the window has closed, so no Installing… page would show.
+      - To check first on Windows, read there too: it refuses every update of an app that is not
+        signed, and ours is not. `win` needs `verifyUpdateCodeSignature: false`, which only
+        electron-builder 27 writes into `app-update.yml`, so the two move together. With
+        electron-updater 7 alone, Windows would take that release and no update after it.
       - The move is a job of its own. `electron-builder migrate-schema` rewrites the config, it
         needs Node.js 22.12, and on Linux a launcher script starts the app, which the AppArmor
-        profile and the menu entry's `--ozone-platform=x11` have to survive. Try an update across it
-        on Windows and on both Linux systems before the release.
+        profile and the menu entry's `--ozone-platform=x11` have to survive. Before the release, try
+        an update to it and one from it, on Windows and on both Linux systems.
 - [ ] **Held back on 2026-10-31, when everything else went to its newest version.**
       - **PrimeReact 11.** Not an upgrade but a rewrite into unstyled primitives, under the PrimeUI
         License rather than MIT, which this GPL repository would have to clear first. On 10.9.9.

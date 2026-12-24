@@ -83,7 +83,7 @@ export default function RecordingGeneratingComponent({
 
   let lede = "Nothing is saved until the script reads cleanly. A refused attempt leaves the flow exactly as it was.";
   if (isWaiting)
-    lede = `${model} runs in the cloud, and the marked lines hold text read off your screen: by OCR, as Windows named it, and as the local model saw it. Nothing has left this machine yet.`;
+    lede = `${model} runs in the cloud, and the marked lines hold text read off your screen: by OCR, as its application named it, and as the local model saw it. Nothing has left this machine yet.`;
 
   const send = async () => {
     setIsSending(true);

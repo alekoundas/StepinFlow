@@ -13,7 +13,7 @@ namespace Core.Models.Dtos
         /// <summary>Which page, screen or dialog it is, in a sentence. Null where no page began.</summary>
         public string? Page { get; set; }
 
-        /// <summary>What was pressed, in a few words, when neither OCR nor Windows named it.</summary>
+        /// <summary>What was pressed, in a few words, when neither OCR nor its application named it.</summary>
         public string? Element { get; set; }
     }
 }
