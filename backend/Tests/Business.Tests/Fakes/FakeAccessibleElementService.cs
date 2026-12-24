@@ -9,6 +9,9 @@ namespace Business.Tests.Fakes
     {
         public AccessibleElement? Element { get; set; }
 
+        /// <summary>How long a busy application takes to answer.</summary>
+        public int AnswerMilliseconds { get; set; }
+
         public List<Point> Asked { get; } = new List<Point>();
 
         public AccessibleElement? ElementAt(Point point)
@@ -16,6 +19,7 @@ namespace Business.Tests.Fakes
             lock (Asked)
                 Asked.Add(point);
 
+            Thread.Sleep(AnswerMilliseconds);
             return Element;
         }
     }

@@ -19,8 +19,8 @@ namespace Business.Recording.Elements
     /// and two toolbar buttons side by side do.
     ///
     /// It is deliberately shy. A group invented here becomes a loop that quietly clicks the wrong
-    /// thing, where a group missed only means a draft with more steps than it needed. So only the
-    /// elements the model found are compared - a box around the click carries background, as a crop
+    /// thing, where a group missed only means a draft with more steps than it needed. So only elements
+    /// with a rectangle of their own are compared - a box around the click carries background, as a crop
     /// does - and two whose read text differs never group, however alike they look: "Save" and "Send".
     /// </summary>
     public sealed class ClickedElementGrouper : IClickedElementGrouper
@@ -58,7 +58,10 @@ namespace Business.Recording.Elements
                 .Where(x => x.Kind == RecordedActionKindEnum.CHECK || x.Kind == RecordedActionKindEnum.SUBSTITUTE)
                 .Select(x => x.Index)
                 .ToHashSet();
-            List<ClickedElementDto> found = elements.Where(x => x.FoundBy == ElementFoundByEnum.MODEL && !gestures.Contains(x.ActionIndex)).ToList();
+            List<ClickedElementDto> found = elements
+                .Where(x => x.FoundBy == ElementFoundByEnum.MODEL || x.FoundBy == ElementFoundByEnum.APPLICATION)
+                .Where(x => !gestures.Contains(x.ActionIndex))
+                .ToList();
             List<Candidate> candidates = new List<Candidate>();
 
             onProgress(0, found.Count);

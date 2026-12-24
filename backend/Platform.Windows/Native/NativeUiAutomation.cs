@@ -21,6 +21,7 @@ namespace Platform.Windows.Native
         private const int UIA_IS_OFFSCREEN_PROPERTY_ID = 30022;
         public const int UIA_IS_SELECTION_ITEM_PATTERN_AVAILABLE_PROPERTY_ID = 30036;
         public const int UIA_IS_TOGGLE_PATTERN_AVAILABLE_PROPERTY_ID = 30041;
+        public const int UIA_IS_VALUE_PATTERN_AVAILABLE_PROPERTY_ID = 30043;
         public const int UIA_VALUE_VALUE_PROPERTY_ID = 30045;
         public const int UIA_SELECTION_ITEM_IS_SELECTED_PROPERTY_ID = 30079;
         public const int UIA_TOGGLE_STATE_PROPERTY_ID = 30086;

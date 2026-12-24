@@ -3,6 +3,7 @@ using Business.Recording.Elements;
 using Business.Recording.Models.Session;
 using Business.Tests.Fakes;
 using Core.Enums;
+using Core.Models.Business;
 using Core.Models.Dtos;
 using static Business.Tests.TestToken;
 
@@ -21,6 +22,7 @@ namespace Business.Tests.Recording
         private readonly FakeImageMatchService _matcher = new FakeImageMatchService();
         private readonly ClickedElementFinder _finder;
         private readonly Dictionary<int, RecordedPress> _presses = new Dictionary<int, RecordedPress>();
+        private readonly Dictionary<int, AccessibleElement> _pressed = new Dictionary<int, AccessibleElement>();
         private readonly Dictionary<int, ClickedElementDto> _foundWhileAsking = new Dictionary<int, ClickedElementDto>();
 
         public ClickedElementFinderTests()
@@ -33,15 +35,15 @@ namespace Business.Tests.Recording
             _finder.Dispose();
         }
 
-        private RecordedActionDto Click(int index, int screenX, int screenY, RecordedActionKindEnum kind = RecordedActionKindEnum.CLICK)
+        private RecordedActionDto Click(int index, int screenX, int screenY, RecordedActionKindEnum kind = RecordedActionKindEnum.CLICK, int dpi = 96)
         {
-            _presses[index] = new RecordedPress { Index = index, MainAreaBounds = MAIN_AREA, Dpi = 96, Screenshot = [1] };
+            _presses[index] = new RecordedPress { Index = index, MainAreaBounds = MAIN_AREA, Dpi = dpi, Screenshot = [1] };
             return new RecordedActionDto { Index = index, Kind = kind, LocationX = screenX, LocationY = screenY, ScreenshotIndex = index, PressIndex = index };
         }
 
         private Task<IReadOnlyList<ClickedElementDto>> FindAsync(params RecordedActionDto[] actions)
         {
-            return _finder.FindAsync(actions, x => _presses.GetValueOrDefault(x), _foundWhileAsking, (done, total) => { }, Ct);
+            return _finder.FindAsync(actions, x => _presses.GetValueOrDefault(x), x => _pressed.GetValueOrDefault(x), _foundWhileAsking, (done, total) => { }, Ct);
         }
 
         [Fact]
@@ -141,6 +143,90 @@ namespace Business.Tests.Recording
         }
 
         // ================================================================
+        // By the edges its application gives
+        // ================================================================
+
+        // As in a text field clicked beside its words.
+        [Fact]
+        public async Task What_the_model_did_not_find_is_cut_by_its_applications_edges()
+        {
+            _locator.FoundBy = ElementFoundByEnum.FALLBACK;
+            _locator.Note = "The model found nothing.";
+            _ocr.Reads("Username", "me");
+            _pressed[0] = new AccessibleElement { Role = "text field", Bounds = new Rectangle(260, 330, 292, 39) };
+
+            IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350));
+
+            ClickedElementDto found = elements.ShouldHaveSingleItem();
+            (found.X, found.Y, found.Width, found.Height).ShouldBe((160, 280, 292, 39));
+            (found.Text, found.FoundBy, found.Note).ShouldBe(("Username", ElementFoundByEnum.APPLICATION, null));
+            _ocr.ReadCount.ShouldBe(1);
+        }
+
+        [Fact]
+        public async Task What_the_model_found_stays_as_the_model_found_it()
+        {
+            _ocr.Reads("Username");
+            _pressed[0] = new AccessibleElement { Role = "text field", Bounds = new Rectangle(260, 330, 292, 39) };
+
+            IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350));
+
+            ClickedElementDto found = elements.ShouldHaveSingleItem();
+            (found.X, found.Width, found.FoundBy).ShouldBe((280, 40, ElementFoundByEnum.MODEL));
+        }
+
+        // What it sits in, edges the click is not in, a field with something typed in it, an empty one,
+        // and one with only an icon in it.
+        [Theory]
+        [InlineData("group", 330, false, "Username")]
+        [InlineData("text field", 300, false, "Username")]
+        [InlineData("text field", 330, true, "John Smith")]
+        [InlineData("text field", 330, false, "")]
+        [InlineData("text field", 330, false, "Q")]
+        public async Task The_box_stays_where_its_applications_edges_would_not_do(string role, int top, bool isFilled, string read)
+        {
+            _locator.FoundBy = ElementFoundByEnum.FALLBACK;
+            _ocr.Reads(read);
+            _pressed[0] = new AccessibleElement { Role = role, Bounds = new Rectangle(260, top, 292, 39), IsFilled = isFilled };
+
+            IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350));
+
+            ClickedElementDto found = elements.ShouldHaveSingleItem();
+            (found.X, found.Y, found.Width, found.FoundBy).ShouldBe((280, 290, 40, ElementFoundByEnum.FALLBACK));
+        }
+
+        // Bigger is a card or a page of text. At 200% a field has twice the pixels.
+        [Theory]
+        [InlineData(96, 640, 160, ElementFoundByEnum.APPLICATION)]
+        [InlineData(96, 641, 160, ElementFoundByEnum.FALLBACK)]
+        [InlineData(96, 640, 161, ElementFoundByEnum.FALLBACK)]
+        [InlineData(192, 700, 320, ElementFoundByEnum.APPLICATION)]
+        [InlineData(192, 700, 321, ElementFoundByEnum.FALLBACK)]
+        public async Task How_big_its_edges_may_be_goes_by_the_monitors_scale(int dpi, int width, int height, ElementFoundByEnum foundBy)
+        {
+            _locator.FoundBy = ElementFoundByEnum.FALLBACK;
+            _ocr.Reads("Username");
+            _pressed[0] = new AccessibleElement { Role = "text field", Bounds = new Rectangle(110, 200, width, height) };
+
+            IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 400, 350, dpi: dpi));
+
+            elements.ShouldHaveSingleItem().FoundBy.ShouldBe(foundBy);
+        }
+
+        [Fact]
+        public async Task Edges_that_go_on_past_the_main_area_end_at_it()
+        {
+            _locator.FoundBy = ElementFoundByEnum.FALLBACK;
+            _ocr.Reads("Order 1024");
+            _pressed[0] = new AccessibleElement { Role = "list item", Bounds = new Rectangle(40, 330, 300, 39) };
+
+            IReadOnlyList<ClickedElementDto> elements = await FindAsync(Click(0, 200, 350));
+
+            ClickedElementDto found = elements.ShouldHaveSingleItem();
+            (found.X, found.Y, found.Width, found.Height).ShouldBe((0, 280, 240, 39));
+        }
+
+        // ================================================================
         // A check asked about while the recording is paused
         // ================================================================
 
@@ -150,7 +236,7 @@ namespace Business.Tests.Recording
             _ocr.Reads("Remove");
             RecordedActionDto check = Click(0, 400, 350, RecordedActionKindEnum.CHECK);
 
-            ClickedElementDto? found = await _finder.FindAtAsync(_presses[0], check.LocationX, check.LocationY, Ct);
+            ClickedElementDto? found = await _finder.FindAtAsync(_presses[0], check.LocationX, check.LocationY, null, Ct);
 
             found.ShouldNotBeNull().Text.ShouldBe("Remove");
             (found.X, found.Y).ShouldBe((280, 290));
@@ -164,7 +250,7 @@ namespace Business.Tests.Recording
         {
             _ocr.Reads("Remove", "Checkout");
             RecordedActionDto check = Click(0, 400, 350, RecordedActionKindEnum.CHECK);
-            _foundWhileAsking[0] = (await _finder.FindAtAsync(_presses[0], check.LocationX, check.LocationY, Ct))!;
+            _foundWhileAsking[0] = (await _finder.FindAtAsync(_presses[0], check.LocationX, check.LocationY, null, Ct))!;
             check.Index = 4;
 
             IReadOnlyList<ClickedElementDto> elements = await FindAsync(check, Click(5, 500, 400));
@@ -178,7 +264,7 @@ namespace Business.Tests.Recording
         public async Task A_recording_discarded_with_the_model_loaded_lets_it_go()
         {
             RecordedActionDto check = Click(0, 400, 350, RecordedActionKindEnum.CHECK);
-            await _finder.FindAtAsync(_presses[0], check.LocationX, check.LocationY, Ct);
+            await _finder.FindAtAsync(_presses[0], check.LocationX, check.LocationY, null, Ct);
 
             _finder.Unload();
 

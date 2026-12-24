@@ -126,6 +126,9 @@ namespace Platform.Linux.Tests.Elements
                     TimesAsked++;
                     AccessibilityReplies.Node(context, NodeOf(PartAt(part, new Point(arguments.ReadInt32(), arguments.ReadInt32()))));
                     break;
+                case "GetText" when part.Text != null:
+                    AccessibilityReplies.Text(context, part.Text);
+                    break;
                 case "Get":
                     arguments.ReadString();
                     AccessibilityReplies.Property(context, PropertyOf(part, arguments.ReadString()));

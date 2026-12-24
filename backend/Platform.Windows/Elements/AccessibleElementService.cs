@@ -56,9 +56,11 @@ namespace Platform.Windows.Elements
                 {
                     Role = RoleOf(element),
                     Name = NameOf(element),
+                    Bounds = Bounds(element),
                     IsEnabled = Property(element, UIA_IS_ENABLED_PROPERTY_ID) is not false,
                     IsChecked = CheckedOf(element),
                     IsPassword = Property(element, UIA_IS_PASSWORD_PROPERTY_ID) is true,
+                    IsFilled = IsFilled(element),
                     Inside = ContainersOf(automation, element),
                 };
             }
@@ -133,6 +135,20 @@ namespace Platform.Windows.Elements
                 return isSelected;
 
             return null;
+        }
+
+        // A link has a value too, its address. A field that does not say counts as filled.
+        private static bool IsFilled(IUIAutomationElement element)
+        {
+            string role = RoleOf(element);
+            if (role != "text field" && role != "combo box")
+                return false;
+
+            bool hasValue = Property(element, UIA_IS_VALUE_PATTERN_AVAILABLE_PROPERTY_ID) is true;
+            if (!hasValue || Property(element, UIA_VALUE_VALUE_PROPERTY_ID) is not string value)
+                return true;
+
+            return !string.IsNullOrWhiteSpace(value);
         }
     }
 }

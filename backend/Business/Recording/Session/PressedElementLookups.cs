@@ -11,7 +11,8 @@ namespace Business.Recording.Session
     /// Every press asked of its application, through the system's accessibility interface, what it
     /// landed on - a button, a link, a text field, with its name. Asked at once, before the screen
     /// changes, and off the drain, which every input after it waits on: an application asked about
-    /// its elements can take its time. The stop waits a moment for the last answer.
+    /// its elements can take its time. The stop waits a moment for the last answer, and so does a
+    /// gesture that asks.
     /// </summary>
     public sealed class PressedElementLookups
     {

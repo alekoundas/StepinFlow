@@ -28,7 +28,7 @@ namespace Core.Models.Dtos
 
         public ElementFoundByEnum FoundBy { get; set; }
 
-        /// <summary>Why it is a box around the click rather than what the model found. Null when the model found it.</summary>
+        /// <summary>Why it is a box around the click. Null when it is the element's own rectangle.</summary>
         public string? Note { get; set; }
 
         /// <summary>The element as a PNG: what a template cut from it would be.</summary>

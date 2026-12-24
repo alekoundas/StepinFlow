@@ -16,6 +16,9 @@ namespace Platform.Linux.Tests.Elements
         /// <summary>AT-SPI's numbers for them: enabled and showing, but for what a test sets.</summary>
         public List<int> States { get; set; } = [8, 25];
 
+        /// <summary>What is typed in it. Null for one that has no text of its own.</summary>
+        public string? Text { get; set; }
+
         /// <summary>Its program drops it as it is asked about.</summary>
         public bool IsGone { get; set; }
 

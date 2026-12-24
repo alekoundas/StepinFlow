@@ -22,7 +22,7 @@ export interface ClickedElementDto {
 
   foundBy: ElementFoundByEnum;
 
-  /** Why it is a box around the click rather than what the model found. */
+  /** Why it is a box around the click. Null when it is the element's own rectangle. */
   note?: string | null;
 
   /** The element as a PNG, base64: what a template cut from it would be. */

@@ -602,30 +602,14 @@ the history.
 - [ ] **Where the element detector comes from.** `element-detector.onnx` (232 MB) is copied beside
       the backend like the docs model, so it ships inside the installer and nearly doubles it.
       Downloading it on first use instead would keep the installer small, at the price of a first
-      recording that waits, or works with the box around the click until it has. To decide.
-- [ ] **A template image as big as the field, by the edges its program gives.** Agreed 2026-12-24,
-      to do after the recording bar's words (`PLAN.md` phase 16.2). Where the element model finds
-      nothing under a click, the template image is a box around it, 64 by 64 pixels at 96 dpi
-      (`ElementLocator`). On www.saucedemo.com's sign-in page that box had "me" out of Username, and
-      in the empty part of Password nothing at all, so Review started that click at its exact spot.
-      The program knows where its field begins and ends, so the template image could be the whole
-      field, and the click on Password a search too. Execution stays image-based: the edges only say
-      what to cut. What it takes:
-      - The edges in the screen's pixels on `AccessibleElement`. UI Automation has them
-        (`UIA_BOUNDING_RECTANGLE_PROPERTY_ID`, declared and not used), and Linux's
-        `AccessibleElementService` already asks for each part's, to see that the click is inside.
-      - `ClickedElementFinder` takes them only where the model found nothing, and only when they
-        hold the click, are inside the main area and are not too big. How big is to be decided, and
-        so is a field with no words in it, which looks like any other empty one. Review says where
-        the edges came from, as it does for the model's and the box (`ElementFoundByEnum`).
-      - A gesture asked about while recording may have no answer yet, and keeps the box.
-      - A wrong edge gives a wrong template image, so it takes a recording on Windows, on GNOME and
-        on KDE before it ships. Flows that exist keep their template images.
+      recording that waits, or goes by the application's edges and the box around the click until
+      it has. To decide.
 - [ ] **What a press landed on, on macOS. An adapter of its own.** Since 2026-10-30
       `IAccessibleElementService` asks Windows' UI Automation at every press. macOS has its
       accessibility API (`AXUIElementCopyElementAtPosition`), which needs the same accessibility
       permission the hook already does. Without one a recording still works, with no "The
-      application says" in Review and no such note for the model.
+      application says" in Review, no such note for the model, and a box around the click wherever
+      the element model finds nothing.
 - [ ] **What a press landed on, on Linux: the programs it says nothing of.** Linux asks through
       AT-SPI since 2026-12-24 (`PROJECT.md` §2, Linux). A press on these goes by the words read
       under it:

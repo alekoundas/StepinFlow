@@ -15,6 +15,10 @@ namespace Business.Recording.Elements
     /// from just before it, and the text on it, read by OCR. The rectangle is what the draft cuts
     /// a template from; the text is what names the step.
     ///
+    /// Where the detector finds nothing, it is cut by the edges its application gives, when there are
+    /// words in them. A field without any looks like the next one, and what was typed in one changes,
+    /// so both are left at the box around the click.
+    ///
     /// A press outside the main area is not looked at: there is no screenshot of where it landed.
     /// Read text is screen data, so it reaches a cloud model only through the screen data gate.
     ///
@@ -24,6 +28,16 @@ namespace Business.Recording.Elements
     public sealed class ClickedElementFinder : IClickedElementFinder, IDisposable
     {
         private const string NOTHING_THERE = "There is nothing to see there, so a search for it would find the wrong place.";
+
+        // At 96 dpi, scaled with the screen's. Anything bigger is a card or a page of text.
+        private const int MAXIMUM_WIDTH = 640;
+        private const int MAXIMUM_HEIGHT = 160;
+
+        // OCR reads a magnifier as a Q.
+        private const int MINIMUM_LETTERS = 2;
+
+        // Pressed as a whole. The edges of a group or a page are those of what a press sits in.
+        private static readonly HashSet<string> WHOLE_ROLES = ["button", "split button", "link", "check box", "radio button", "menu item", "tab item", "list item", "tree item", "data item", "header item", "combo box", "text field", "text"];
 
         private readonly IElementLocator _elementLocator;
         private readonly IOcrService _ocrService;
@@ -47,6 +61,7 @@ namespace Business.Recording.Elements
         public async Task<IReadOnlyList<ClickedElementDto>> FindAsync(
             IReadOnlyList<RecordedActionDto> actions,
             Func<int, RecordedPress?> pressOf,
+            Func<int, AccessibleElement?> pressedOf,
             IReadOnlyDictionary<int, ClickedElementDto> foundByPress,
             Action<int, int> onProgress,
             CancellationToken ct = default)
@@ -72,7 +87,7 @@ namespace Business.Recording.Elements
                     else
                     {
                         _elementLocator.Load();
-                        found = await FindOneAsync(click, pressOf, ct);
+                        found = await FindOneAsync(click, pressOf, pressedOf, ct);
                     }
 
                     if (found != null)
@@ -91,13 +106,13 @@ namespace Business.Recording.Elements
             return elements;
         }
 
-        public async Task<ClickedElementDto?> FindAtAsync(RecordedPress press, int screenX, int screenY, CancellationToken ct = default)
+        public async Task<ClickedElementDto?> FindAtAsync(RecordedPress press, int screenX, int screenY, AccessibleElement? pressed, CancellationToken ct = default)
         {
             await _gate.WaitAsync(ct);
             try
             {
                 _elementLocator.Load();
-                return await FindAtPressAsync(press, screenX, screenY, -1, ct);
+                return await FindAtPressAsync(press, screenX, screenY, pressed, -1, ct);
             }
             finally
             {
@@ -139,13 +154,13 @@ namespace Business.Recording.Elements
         }
 
         // One screenshot decoded at a time: a recording's worth of them would be hundreds of megabytes.
-        private Task<ClickedElementDto?> FindOneAsync(RecordedActionDto action, Func<int, RecordedPress?> pressOf, CancellationToken ct)
+        private Task<ClickedElementDto?> FindOneAsync(RecordedActionDto action, Func<int, RecordedPress?> pressOf, Func<int, AccessibleElement?> pressedOf, CancellationToken ct)
         {
-            RecordedPress press = pressOf(action.ScreenshotIndex!.Value)!;
-            return FindAtPressAsync(press, action.LocationX, action.LocationY, action.Index, ct);
+            int index = action.ScreenshotIndex!.Value;
+            return FindAtPressAsync(pressOf(index)!, action.LocationX, action.LocationY, pressedOf(index), action.Index, ct);
         }
 
-        private async Task<ClickedElementDto?> FindAtPressAsync(RecordedPress press, int screenX, int screenY, int actionIndex, CancellationToken ct)
+        private async Task<ClickedElementDto?> FindAtPressAsync(RecordedPress press, int screenX, int screenY, AccessibleElement? pressed, int actionIndex, CancellationToken ct)
         {
             RawImage image = _imageCodecService.Decode(press.Screenshot);
             Rectangle whole = new Rectangle(0, 0, image.Width, image.Height);
@@ -155,13 +170,18 @@ namespace Business.Recording.Elements
                 return null;
 
             LocatedElement element = _elementLocator.Locate(image, point, press.Dpi);
-            RawImage crop = RawImageHelper.Crop(image, whole, element.Bounds);
-            string text = await ReadTextAsync(crop, press.Dpi, ct);
-            byte[] picture = _imageCodecService.Encode(crop, ScreenshotFormatEnum.PNG, 100);
 
-            ElementFoundByEnum foundBy = element.FoundBy;
-            string? note = element.Note;
-            if (foundBy == ElementFoundByEnum.FALLBACK && text.Length == 0 && !_imageMatchService.HasDetail(picture))
+            Cut? cut = null;
+            if (element.FoundBy == ElementFoundByEnum.FALLBACK && pressed != null)
+                cut = await CutByItsApplicationAsync(image, press, point, pressed, ct);
+
+            cut ??= await CutAsync(image, element, press.Dpi, ct);
+            byte[] picture = _imageCodecService.Encode(cut.Image, ScreenshotFormatEnum.PNG, 100);
+
+            Rectangle bounds = cut.Element.Bounds;
+            ElementFoundByEnum foundBy = cut.Element.FoundBy;
+            string? note = cut.Element.Note;
+            if (foundBy == ElementFoundByEnum.FALLBACK && cut.Text.Length == 0 && !_imageMatchService.HasDetail(picture))
             {
                 foundBy = ElementFoundByEnum.NOTHING;
                 note = NOTHING_THERE;
@@ -170,15 +190,45 @@ namespace Business.Recording.Elements
             return new ClickedElementDto
             {
                 ActionIndex = actionIndex,
-                X = element.Bounds.X,
-                Y = element.Bounds.Y,
-                Width = element.Bounds.Width,
-                Height = element.Bounds.Height,
-                Text = text,
+                X = bounds.X,
+                Y = bounds.Y,
+                Width = bounds.Width,
+                Height = bounds.Height,
+                Text = cut.Text,
                 FoundBy = foundBy,
                 Note = note,
                 Image = picture,
             };
+        }
+
+        // Null where its edges are not its own, are too big, or have no words in them that stay.
+        private async Task<Cut?> CutByItsApplicationAsync(RawImage image, RecordedPress press, Point point, AccessibleElement pressed, CancellationToken ct)
+        {
+            if (!WHOLE_ROLES.Contains(pressed.Role) || pressed.IsFilled)
+                return null;
+
+            Rectangle edges = pressed.Bounds;
+            edges.Offset(-press.MainAreaBounds.X, -press.MainAreaBounds.Y);
+            edges.Intersect(new Rectangle(0, 0, image.Width, image.Height));
+
+            bool isTooBig = edges.Width > MAXIMUM_WIDTH * press.Dpi / 96 || edges.Height > MAXIMUM_HEIGHT * press.Dpi / 96;
+            if (isTooBig || !edges.Contains(point))
+                return null;
+
+            LocatedElement element = new LocatedElement { Bounds = edges, FoundBy = ElementFoundByEnum.APPLICATION };
+            Cut cut = await CutAsync(image, element, press.Dpi, ct);
+            if (cut.Text.Count(char.IsLetterOrDigit) < MINIMUM_LETTERS)
+                return null;
+
+            return cut;
+        }
+
+        private async Task<Cut> CutAsync(RawImage image, LocatedElement element, int dpi, CancellationToken ct)
+        {
+            RawImage crop = RawImageHelper.Crop(image, new Rectangle(0, 0, image.Width, image.Height), element.Bounds);
+            string text = await ReadTextAsync(crop, dpi, ct);
+
+            return new Cut(element, crop, text);
         }
 
         // Found before its action had a number.
@@ -220,5 +270,13 @@ namespace Business.Recording.Elements
                 return string.Empty;
             }
         }
+
+
+        // ================================================================
+        // Private types
+        // ================================================================
+
+        // An element cut out of the screenshot, and the text on it.
+        private sealed record Cut(LocatedElement Element, RawImage Image, string Text);
     }
 }

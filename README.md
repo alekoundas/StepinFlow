@@ -194,9 +194,9 @@ the most intricate code in the repository is also the cheapest to test.
 
 ```
 App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
- ├────→ Platform.Shared ──────────────────────→ Core
- ├────→ Platform.Windows ─────────────────────→ Core
- └────→ Platform.Linux ───────────────────────→ Core
+ ├────→ Platform.Shared ────────────────────────→ Core
+ ├────→ Platform.Windows ───────────────────────→ Core
+ └────→ Platform.Linux ─────────────────────────→ Core
 ```
 
 `Business` holds the domain — validation, the flow script, the execution walker, the searcher — and
@@ -217,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**2565 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**2591 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.

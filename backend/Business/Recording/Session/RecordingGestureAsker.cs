@@ -19,6 +19,7 @@ namespace Business.Recording.Session
     {
         private readonly RecordingSessionCache _cache;
         private readonly RecordingInputFilter _filter;
+        private readonly PressedElementLookups _pressedElements;
         private readonly IWindowService _windowService;
         private readonly IClickedElementFinder _clickedElementFinder;
         private readonly Action _pause;
@@ -31,6 +32,7 @@ namespace Business.Recording.Session
         public RecordingGestureAsker(
             RecordingSessionCache cache,
             RecordingInputFilter filter,
+            PressedElementLookups pressedElements,
             IWindowService windowService,
             IClickedElementFinder clickedElementFinder,
             Action pause,
@@ -39,6 +41,7 @@ namespace Business.Recording.Session
         {
             _cache = cache;
             _filter = filter;
+            _pressedElements = pressedElements;
             _windowService = windowService;
             _clickedElementFinder = clickedElementFinder;
             _pause = pause;
@@ -168,7 +171,12 @@ namespace Business.Recording.Session
                 {
                     RecordedPress? kept = _cache.GetPress(pressIndex);
                     if (kept != null)
-                        found = await _clickedElementFinder.FindAtAsync(kept, press.PhysicalX, press.PhysicalY, CancellationToken.None);
+                    {
+                        // Its application was asked a moment ago, and may still be answering.
+                        await _pressedElements.AwaitAsync(CancellationToken.None);
+                        AccessibleElement? pressed = _cache.GetPressedElement(pressIndex);
+                        found = await _clickedElementFinder.FindAtAsync(kept, press.PhysicalX, press.PhysicalY, pressed, CancellationToken.None);
+                    }
                 }
                 catch (Exception ex)
                 {

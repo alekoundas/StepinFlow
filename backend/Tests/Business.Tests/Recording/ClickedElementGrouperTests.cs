@@ -59,9 +59,12 @@ namespace Business.Tests.Recording
 
         // A box around the click carries background into the comparison, as a crop does.
         [Fact]
-        public void Only_the_elements_the_model_found_are_compared()
+        public void Only_elements_with_a_rectangle_of_their_own_are_compared()
         {
-            IReadOnlyList<ClickGroupDto> groups = Group(Element(0, 100, 100), Element(1, 100, 140, foundBy: ElementFoundByEnum.FALLBACK), Element(2, 100, 180));
+            IReadOnlyList<ClickGroupDto> groups = Group(
+                Element(0, 100, 100),
+                Element(1, 100, 140, foundBy: ElementFoundByEnum.FALLBACK),
+                Element(2, 100, 180, foundBy: ElementFoundByEnum.APPLICATION));
 
             _matcher.Grouped.ShouldHaveSingleItem().Count.ShouldBe(2);
             groups.ShouldHaveSingleItem().ActionIndexes.ShouldBe([0, 2]);

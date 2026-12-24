@@ -8,6 +8,7 @@ import { RecordedActionKindEnum } from "@/shared/enums/backend/recorded-action-k
 import { ElementFoundByEnum } from "@/shared/enums/backend/element-found-by-enum";
 import { ReviewChoiceEnum } from "@/shared/enums/backend/review-choice-enum";
 import { SearchByEnum } from "@/shared/enums/backend/search-by-enum";
+import type { ClickedElementDto } from "@/shared/models/clicked-element-dto";
 import type { RecordedActionDto } from "@/shared/models/database/recorded-action-dto";
 import type { RecordingResultDto } from "@/shared/models/recording-result-dto";
 import { BackendApiService } from "@/shared/services/backend-api-service";
@@ -273,7 +274,7 @@ export default function ReviewActionDetailComponent({ result, action, review, on
           className="m-0 text-sm"
           style={MUTED}
         >
-          {noteOf(action, review, element?.note)}
+          {noteOf(action, review, element)}
         </p>
       </div>
     </section>
@@ -372,7 +373,7 @@ function describeGroup(result: RecordingResultDto, actionIndexes: number[], isMo
   return isMoving ? `${named}, each in a different place` : `${named}, in the same place`;
 }
 
-function noteOf(action: RecordedActionDto, review: ActionReview, fallbackNote: string | null | undefined): string {
+function noteOf(action: RecordedActionDto, review: ActionReview, element: ClickedElementDto | undefined): string {
   const waitsUpTo = Review.toSeconds(Review.waitFor(action.waitedMilliseconds));
   const words = review.searchText.trim();
   const rule = Gesture.describeRule(review.conditionType, review.searchText, review.conditionTextEnd);
@@ -394,7 +395,9 @@ function noteOf(action: RecordedActionDto, review: ActionReview, fallbackNote: s
 
   switch (review.choice) {
     case ReviewChoiceEnum.WAIT_AND_CLICK:
-      if (fallbackNote) return `A box around where you clicked: ${fallbackNote}`;
+      if (element?.note) return `A box around where you clicked: ${element.note}`;
+      if (element?.foundBy === ElementFoundByEnum.APPLICATION)
+        return "Becomes three steps: a wait for it, a move onto wherever it was found, and a click. The application gave its edges.";
       return "Becomes three steps: a wait for it, a move onto wherever it was found, and a click.";
     case ReviewChoiceEnum.CLICK_AT_SPOT:
       return "Clicks where you clicked, without looking for anything first. It misses when the window moves or the page lays out differently.";

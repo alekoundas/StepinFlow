@@ -41,11 +41,12 @@ namespace Business.Tests.Recording
         private readonly FakeAppSettingService _settings = new FakeAppSettingService();
         private readonly FakeOcrService _ocr = new FakeOcrService();
         private readonly FakeAccessibleElementService _accessibility = new FakeAccessibleElementService();
+        private readonly FakeElementLocator _locator = new FakeElementLocator();
         private readonly RecordingSessionService _session;
 
         public RecordingSessionServiceTests()
         {
-            ClickedElementFinder finder = new ClickedElementFinder(new FakeElementLocator(), new FakeOcrService().Reads("Checkout"), _codec, new FakeImageMatchService());
+            ClickedElementFinder finder = new ClickedElementFinder(_locator, new FakeOcrService().Reads("Checkout"), _codec, new FakeImageMatchService());
             ClickedElementGrouper grouper = new ClickedElementGrouper(new FakeImageMatchService(), _codec);
             RecordedScreenReader screens = new RecordedScreenReader(_ocr, _codec);
             _session = new RecordingSessionService(_listener, _screenshots, _codec, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
@@ -407,6 +408,22 @@ namespace Business.Tests.Recording
             gesture.Element.ShouldNotBeNull().Text.ShouldBe("Checkout");
         }
 
+        // Asked of its application at the same moment, and cut by the edges it gives once it answers.
+        [Fact]
+        public async Task A_gesture_waits_for_what_its_application_says_it_pressed()
+        {
+            _locator.FoundBy = ElementFoundByEnum.FALLBACK;
+            _accessibility.Element = new AccessibleElement { Role = "text field", Bounds = new Rectangle(400, 380, 200, 40) };
+            _accessibility.AnswerMilliseconds = 100;
+            await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
+
+            Gesture(RecordingGestureEnum.CHECK);
+            await AskedAsync();
+
+            ClickedElementDto element = _session.GetGesture().ShouldNotBeNull().Element.ShouldNotBeNull();
+            (element.X, element.Y, element.Width, element.FoundBy).ShouldBe((300, 280, 200, ElementFoundByEnum.APPLICATION));
+        }
+
         // A notification marked instead of a click may read the words where it was marked.
         [Fact]
         public async Task A_step_that_is_not_a_click_asks_with_what_it_pressed_found_meanwhile()
@@ -713,6 +730,21 @@ namespace Business.Tests.Recording
             pressed.ActionIndex.ShouldBe(recording.Actions.Single(x => x.Kind == RecordedActionKindEnum.CLICK).Index);
             (pressed.Role, pressed.Name, pressed.IsEnabled).ShouldBe(("button", "Add to cart", false));
             pressed.Inside.ShouldBe(["document \"Swag Labs\""]);
+        }
+
+        [Fact]
+        public async Task A_click_the_model_did_not_find_is_cut_by_the_edges_its_application_gives()
+        {
+            _locator.FoundBy = ElementFoundByEnum.FALLBACK;
+            _accessibility.Element = new AccessibleElement { Role = "text field", Bounds = new Rectangle(400, 380, 200, 40) };
+
+            await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
+            Raise(RecordedInputTypeEnum.BUTTON_DOWN);
+            Raise(RecordedInputTypeEnum.BUTTON_UP);
+            await _session.StopAsync(Ct);
+
+            ClickedElementDto element = (await WaitUntilReadyAsync()).ClickedElements.ShouldHaveSingleItem();
+            (element.X, element.Y, element.Width, element.FoundBy).ShouldBe((300, 280, 200, ElementFoundByEnum.APPLICATION));
         }
 
         // An application that draws its own pixels, a game, answers with its window.

@@ -100,10 +100,14 @@ On Linux some more do not: a menu, a drop-down list, and GNOME's own newer appli
 Files and Settings. On GNOME none does while Window control is off, on Home's Permissions card. An
 application open since before StepinFlow first started answers once it is started again.
 
-A box around the click stands in for the element when the model had nothing to say: no element was
-under the click, the element was bigger than the area it looked at, or the model file is not
-installed. When there is nothing to see in that box either, as on an empty page, a search for it
-would find the wrong place, so Review starts the click at its exact spot.
+When the model had nothing to say - no element was under the click, the element was bigger than the
+area it looked at, or the model file is not installed - the element is cut by the edges its
+application gives, so a click beside a field's words still takes the whole field.
+
+Otherwise a box around the click stands in for it: when the application gives no edges, when there
+are no words inside them, and when something is already typed in the field, as that is likely to be
+different the next time. When there is nothing to see in that box either, as on an empty page, a
+search for it would find the wrong place, so Review starts the click at its exact spot.
 
 ## Review
 

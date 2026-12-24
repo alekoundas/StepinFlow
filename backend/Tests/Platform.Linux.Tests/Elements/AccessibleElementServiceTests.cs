@@ -18,6 +18,7 @@ namespace Platform.Linux.Tests.Elements
     {
         // AT-SPI's numbers for them.
         private const uint ROLE_CHECK_BOX = 7;
+        private const uint ROLE_COMBO_BOX = 11;
         private const uint ROLE_FILLER = 20;
         private const uint ROLE_FRAME = 23;
         private const uint ROLE_LABEL = 29;
@@ -87,6 +88,23 @@ namespace Platform.Linux.Tests.Elements
             program.Press(30, 30).ShouldBe("button \"Reload\", in window \"Shop\"");
         }
 
+        // Whichever pixels its program counts in.
+        [Theory]
+        [InlineData("gtk", 1)]
+        [InlineData("gtk", 2)]
+        [InlineData("Qt", 2)]
+        [InlineData("Chromium", 1)]
+        [InlineData("Chromium", 2)]
+        [InlineData("Gecko", 2)]
+        public async Task Its_edges_are_where_it_is_on_the_screen(string toolkit, int scale)
+        {
+            await using PressedProgram program = await PressedProgram.StartAsync(toolkit, scale, Browser(
+                Part(ROLE_PUSH_BUTTON, "Add to cart", 40, 100, 120, 30, Part(ROLE_STATIC, "cart", 90, 105, 40, 20))));
+
+            program.EdgesAt(100, 115).ShouldBe(new Rectangle(40 * scale, 100 * scale, 120 * scale, 30 * scale));
+            program.EdgesAt(30, 30).ShouldBe(new Rectangle(10 * scale, 10 * scale, 40 * scale, 40 * scale));
+        }
+
         [Theory]
         [InlineData("gtk", ROLE_PUSH_BUTTON, new int[0], "button \"It\", not enabled")]
         [InlineData("gtk", ROLE_PASSWORD_TEXT, new[] { STATE_ENABLED }, "text field \"It\", a password")]
@@ -107,6 +125,23 @@ namespace Platform.Linux.Tests.Elements
             await using PressedProgram program = await PressedProgram.StartAsync(toolkit, 1, Window(part));
 
             program.Press(100, 55).ShouldBe(said + ", in window \"Checkout\"");
+        }
+
+        // An empty field gives no text whatever placeholder it shows, or a line break, and a combo box that
+        // only lists refuses.
+        [Theory]
+        [InlineData(ROLE_ENTRY, "", false)]
+        [InlineData(ROLE_ENTRY, "\n", false)]
+        [InlineData(ROLE_ENTRY, "John Smith", true)]
+        [InlineData(ROLE_COMBO_BOX, null, true)]
+        [InlineData(ROLE_PUSH_BUTTON, null, false)]
+        public async Task Only_a_field_with_something_in_it_is_filled(uint role, string? text, bool isFilled)
+        {
+            FakePart part = Part(role, "It", 40, 40, 120, 30);
+            part.Text = text;
+            await using PressedProgram program = await PressedProgram.StartAsync("gtk", 1, Window(part));
+
+            program.ElementAt(60, 60).ShouldNotBeNull().IsFilled.ShouldBe(isFilled);
         }
 
         // GTK 3 has the page in the tab, and a hidden one's far off the screen. In a browser a tab's words are.
@@ -187,6 +222,8 @@ namespace Platform.Linux.Tests.Elements
             await using PressedProgram program = await PressedProgram.StartAsync("gtk", 1, [window], [desktop]);
 
             program.Press(60, 60).Split(", ")[0].ShouldBe(said);
+            if (said != "nothing")
+                program.EdgesAt(60, 60).ShouldBe(new Rectangle(40, 40, 120, 30));
         }
 
         [Fact]
@@ -349,9 +386,23 @@ namespace Platform.Linux.Tests.Elements
             }
 
             /// <summary>What a press there landed on, in the desktop's pixels from the inside of its first window.</summary>
+            public AccessibleElement? ElementAt(int x, int y)
+            {
+                return _elements.ElementAt(new Point(_corner.X + x * _scale, _corner.Y + y * _scale));
+            }
+
+            /// <summary>The same in words.</summary>
             public string Press(int x, int y)
             {
-                return Said(_elements.ElementAt(new Point(_corner.X + x * _scale, _corner.Y + y * _scale)));
+                return Said(ElementAt(x, y));
+            }
+
+            /// <summary>The edges of what a press there landed on, in the screen's pixels from the same corner.</summary>
+            public Rectangle EdgesAt(int x, int y)
+            {
+                Rectangle edges = ElementAt(x, y).ShouldNotBeNull().Bounds;
+                edges.Offset(-_corner.X, -_corner.Y);
+                return edges;
             }
 
             public async ValueTask DisposeAsync()

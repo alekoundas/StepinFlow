@@ -132,19 +132,28 @@ namespace Platform.Linux.Elements
             AccessibleWindow found = placed[0];
             PointF corner = found.Corner!.Value;
 
-            // From where its program counts, in the desktop's pixels and in the screen's.
+            // The screen's pixels to one of the desktop's, and where on the screen its program counts from.
             float scale = inside.Width / window.Inside.Width;
-            Point logical = new Point((int)(corner.X + (point.X - inside.X) / scale), (int)(corner.Y + (point.Y - inside.Y) / scale));
-            Point physical = new Point((int)(corner.X * scale) + point.X - inside.X, (int)(corner.Y * scale) + point.Y - inside.Y);
+            PointF start = new PointF(inside.X - corner.X * scale, inside.Y - corner.Y * scale);
 
             if (found.Toolkit == ToolkitEnum.CHROMIUM || found.Toolkit == ToolkitEnum.GECKO)
-                return await BrowserElementAsync(connection, found, logical, physical);
+                return await BrowserElementAsync(connection, found, point, start, scale);
 
-            AccessibleNode? deepest = await DeepestAsync(connection, found.Node, logical);
+            AccessibleNode? deepest = await DeepestAsync(connection, found.Node, FromScreen(point, start, scale));
             if (deepest == null)
                 return null;
 
-            return await DescribeAsync(connection, deepest, found.Toolkit);
+            return await DescribeAsync(connection, deepest, found.Toolkit, start, scale);
+        }
+
+        private static Point FromScreen(Point point, PointF start, float scale)
+        {
+            return new Point((int)((point.X - start.X) / scale), (int)((point.Y - start.Y) / scale));
+        }
+
+        private static Rectangle ToScreen(Rectangle bounds, PointF start, float scale)
+        {
+            return Rectangle.Round(new RectangleF(start.X + bounds.X * scale, start.Y + bounds.Y * scale, bounds.Width * scale, bounds.Height * scale));
         }
 
         // One level at a time, as GTK 3 answers.
@@ -200,9 +209,12 @@ namespace Platform.Linux.Elements
 
         // A browser answers with the deepest part at once, and takes the point in the screen's pixels. For
         // a page it answers with what it last knew and only then asks the page, so the first answer is
-        // not taken.
-        private static async Task<AccessibleElement?> BrowserElementAsync(DBusConnection connection, AccessibleWindow window, Point logical, Point physical)
+        // not taken. Chromium has what is in its page in the screen's pixels too, and everything else is
+        // in the desktop's.
+        private static async Task<AccessibleElement?> BrowserElementAsync(DBusConnection connection, AccessibleWindow window, Point point, PointF start, float scale)
         {
+            Point logical = FromScreen(point, start, scale);
+            Point physical = FromScreen(point, start, 1);
             AccessibleNode? page = null;
             bool isAnswered = false;
 
@@ -214,7 +226,7 @@ namespace Platform.Linux.Elements
                 AccessibleNode? part = await DBusAccessibility.PartAtAsync(connection, page ?? window.Node, physical);
                 if (part != null)
                 {
-                    AccessibleElement element = await DescribeAsync(connection, part, window.Toolkit);
+                    AccessibleElement element = await DescribeAsync(connection, part, window.Toolkit, start, page == null ? scale : 1);
 
                     // Where a page is still on its way there is an empty panel, or a page without a name.
                     bool isAnswer = element.Name.Length > 0 || (element.Role != "pane" && element.Role != "document");
@@ -265,21 +277,25 @@ namespace Platform.Linux.Elements
             return null;
         }
 
-        private static async Task<AccessibleElement> DescribeAsync(DBusConnection connection, AccessibleNode node, ToolkitEnum toolkit)
+        private static async Task<AccessibleElement> DescribeAsync(DBusConnection connection, AccessibleNode node, ToolkitEnum toolkit, PointF start, float scale)
         {
             List<Part> parts = await PartsAsync(connection, node);
             int pressed = IndexOfPressed(parts, toolkit);
             HashSet<int> states = await DBusAccessibility.StatesAsync(connection, parts[pressed].Node);
+            Rectangle bounds = await DBusAccessibility.ExtentsAsync(connection, parts[pressed].Node);
+            bool isFilled = await IsFilledAsync(connection, parts[pressed]);
 
             return new AccessibleElement
             {
                 Role = parts[pressed].Word,
                 Name = parts[pressed].Name,
+                Bounds = ToScreen(bounds, start, scale),
 
                 // Chromium has a field that is only read as one or the other.
                 IsEnabled = states.Contains(STATE_ENABLED) || states.Contains(STATE_READ_ONLY),
                 IsChecked = CheckedOf(parts[pressed], states, toolkit),
                 IsPassword = parts[pressed].Role == ROLE_PASSWORD_TEXT,
+                IsFilled = isFilled,
                 Inside = ContainersOf(parts, pressed),
             };
         }
@@ -347,6 +363,23 @@ namespace Platform.Linux.Elements
                 return true;
 
             return states.Contains(STATE_CHECKED);
+        }
+
+        // One that does not say, such as a combo box that only lists, counts as filled.
+        private static async Task<bool> IsFilledAsync(DBusConnection connection, Part part)
+        {
+            if (part.Word != "text field" && part.Word != "combo box")
+                return false;
+
+            try
+            {
+                string text = await DBusAccessibility.TextAsync(connection, part.Node);
+                return !string.IsNullOrWhiteSpace(text);
+            }
+            catch (DBusErrorReplyException)
+            {
+                return true;
+            }
         }
 
         // What it sits in that has a name, nearest first.

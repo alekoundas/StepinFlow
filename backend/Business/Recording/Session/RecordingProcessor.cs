@@ -117,7 +117,7 @@ namespace Business.Recording.Session
         {
             try
             {
-                _cache.ClickedElements = await _clickedElementFinder.FindAsync(actions, _cache.GetPress, _cache.GetGestureElements(), (done, total) =>
+                _cache.ClickedElements = await _clickedElementFinder.FindAsync(actions, _cache.GetPress, _cache.GetPressedElement, _cache.GetGestureElements(), (done, total) =>
                 {
                     ReportStage(RecordingStageEnum.FINDING_ELEMENTS, done, total);
                 }, ct);

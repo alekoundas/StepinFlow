@@ -120,7 +120,7 @@ namespace Business.Recording.Session
             _filter = new RecordingInputFilter(windowService);
             _screens = new RecordingScreenCapture(areaPointResolver, windowService, screenshotService, _cache, _filter, timeProvider);
             _pressedElements = new PressedElementLookups(accessibleElementService, _cache, timeProvider);
-            _gestureAsker = new RecordingGestureAsker(_cache, _filter, windowService, clickedElementFinder, Pause, Resume, SendProgressAsync);
+            _gestureAsker = new RecordingGestureAsker(_cache, _filter, _pressedElements, windowService, clickedElementFinder, Pause, Resume, SendProgressAsync);
             _processor = new RecordingProcessor(_cache, _pressedElements, clickedElementFinder, clickedElementGrouper, recordedScreenReader, SendProgressAsync);
         }
 
