@@ -2,6 +2,7 @@ using Business.AppSettings;
 using Business.AreaPoint;
 using Business.Input;
 using Business.Recording.ActionBuilder;
+using Business.Recording.Draft;
 using Business.Recording.Elements;
 using Business.Recording.Models.Session;
 using Business.Recording.Screens;
@@ -241,7 +242,7 @@ namespace Business.Recording.Session
             if (_cache.State != RecordingStateEnum.READY)
                 return null;
 
-            return new RecordingResultDto
+            RecordingResultDto recording = new RecordingResultDto
             {
                 Actions = _cache.Actions.ToList(),
                 ClickedElements = _cache.ClickedElements.ToList(),
@@ -252,6 +253,15 @@ namespace Business.Recording.Session
                 PressedElements = _pressedElements.ElementsOf(_cache.Actions),
                 GestureAnswers = _gestureAsker.AnswersOf(_cache.Actions),
             };
+
+            foreach (RecordedActionDto action in recording.Actions)
+            {
+                string name = RecordingDraft.ShortText(PressName.Of(action.Index, recording));
+                if (name.Length > 0)
+                    recording.PressNames[action.Index] = name;
+            }
+
+            return recording;
         }
 
         public RecordingGestureDto? GetGesture()

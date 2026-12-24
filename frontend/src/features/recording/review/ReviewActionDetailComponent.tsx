@@ -83,7 +83,7 @@ export default function ReviewActionDetailComponent({ result, action, review, on
             id="review-detail-heading"
             className="m-0 text-sm font-semibold"
           >
-            {position} · {Review.titleOf(action, element)}
+            {position} · {Review.titleOf(result, action)}
           </h2>
           <span
             className="text-xs"

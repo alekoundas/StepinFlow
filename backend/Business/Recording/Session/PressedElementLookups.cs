@@ -1,4 +1,6 @@
 using System.Drawing;
+using System.Globalization;
+using System.Text;
 using Core.Models.Business;
 using Core.Models.Dtos;
 using Core.Ports;
@@ -108,7 +110,7 @@ namespace Business.Recording.Session
                 {
                     ActionIndex = action.Index,
                     Role = element.Role,
-                    Name = element.Name,
+                    Name = WithoutIcons(element.Name),
                     IsEnabled = element.IsEnabled,
                     IsChecked = element.IsChecked,
                     IsPassword = element.IsPassword,
@@ -117,6 +119,18 @@ namespace Business.Recording.Session
             }
 
             return elements;
+        }
+
+
+        // ================================================================
+        // Private methods
+        // ================================================================
+
+        // An icon font's pictures are characters private to it, and an empty box in any other font.
+        private static string WithoutIcons(string name)
+        {
+            IEnumerable<Rune> readable = name.EnumerateRunes().Where(x => Rune.GetUnicodeCategory(x) != UnicodeCategory.PrivateUse);
+            return string.Concat(readable).Trim();
         }
     }
 }

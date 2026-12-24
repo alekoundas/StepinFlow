@@ -23,6 +23,9 @@ namespace Core.Models.Dtos
         /// <summary>What each press landed on, as its application described it. Only presses an application answered for.</summary>
         public List<PressedElementDto> PressedElements { get; set; } = [];
 
+        /// <summary>What each press is called, by its action's index, as the step it becomes is named. Only presses something names. Screen text.</summary>
+        public Dictionary<int, string> PressNames { get; set; } = new Dictionary<int, string>();
+
         /// <summary>What the local model saw at the presses worth a look. Filled only as the recording goes to a model.</summary>
         public List<ScreenDescriptionDto> ScreenDescriptions { get; set; } = [];
 

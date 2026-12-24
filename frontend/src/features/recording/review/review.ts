@@ -1,4 +1,5 @@
 import { RecordedWindowEnum } from "../../../../../electron/shared/types";
+import { CursorButtonActionTypeEnum } from "@/shared/enums/backend/cursor-button-action-type-enum";
 import { ElementFoundByEnum } from "@/shared/enums/backend/element-found-by-enum";
 import { RecordedActionKindEnum } from "@/shared/enums/backend/recorded-action-kind-enum";
 import { ReviewChoiceEnum } from "@/shared/enums/backend/review-choice-enum";
@@ -259,13 +260,18 @@ function toSeconds(milliseconds: number): string {
   return `${(milliseconds / 1000).toFixed(1)} s`;
 }
 
-function titleOf(action: RecordedActionDto, element: ClickedElementDto | undefined): string {
-  const text = element?.text ?? "";
+/** A press by what it is called, as the step it becomes is named. */
+function titleOf(result: RecordingResultDto, action: RecordedActionDto): string {
+  const name = result.pressNames[action.index] ?? "";
 
-  if (action.kind === RecordedActionKindEnum.CLICK && text.length > 0) return `Clicked “${text}”`;
-  if (action.kind === RecordedActionKindEnum.DRAG && text.length > 0) return `Dragged “${text}”`;
+  if (action.kind === RecordedActionKindEnum.CLICK && name.length > 0) {
+    const isDouble = action.cursorButtonActionType === CursorButtonActionTypeEnum.DOUBLE_CLICK;
+    return `${isDouble ? "Double-clicked" : "Clicked"} “${name}”`;
+  }
 
-  if (action.kind === RecordedActionKindEnum.CHECK) return text.length > 0 ? `Check “${text}”` : "A check";
+  if (action.kind === RecordedActionKindEnum.DRAG && name.length > 0) return `Dragged “${name}”`;
+
+  if (action.kind === RecordedActionKindEnum.CHECK) return name.length > 0 ? `Check “${name}”` : "A check";
   if (action.kind === RecordedActionKindEnum.SUBSTITUTE) return "Instead of a click";
   if (action.kind === RecordedActionKindEnum.STAGE) return "A stage begins";
 

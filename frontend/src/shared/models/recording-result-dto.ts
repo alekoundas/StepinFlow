@@ -29,6 +29,9 @@ export interface RecordingResultDto {
   /** What each press landed on, as its application described it. Only presses an application answered for. */
   pressedElements: PressedElementDto[];
 
+  /** What each press is called, by its action's index, as the step it becomes is named. Only presses something names. */
+  pressNames: Record<number, string>;
+
   /** What the local model saw at the presses worth a look. Filled only as the recording goes to a model. */
   screenDescriptions: ScreenDescriptionDto[];
 

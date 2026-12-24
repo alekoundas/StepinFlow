@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Globalization;
 using Business.FlowScript.Models;
 using Business.Recording.Draft.Models;
+using Business.Recording.Elements;
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Business;
@@ -33,9 +34,6 @@ namespace Business.Recording.Draft
 
         // Long enough for a button's label, short enough for a line of the script.
         private const int NAME_LENGTH = 40;
-
-        // What a press sits in rather than what was pressed: its name says where, not what.
-        private static readonly HashSet<string> SURROUNDING_ROLES = ["", "dialog", "window", "document", "group", "list", "tool bar", "data grid", "table", "tree", "pane", "menu bar", "status bar", "title bar", "custom"];
 
         private readonly RecordingResultDto _result;
         private readonly Func<int, RecordingScreenDto?> _screenAt;
@@ -96,36 +94,10 @@ namespace Business.Recording.Draft
             return _result.ClickedElements.FirstOrDefault(x => x.ActionIndex == action.Index);
         }
 
-        /// <summary>
-        /// What a press is named for, the first of these there is: its name as its application has
-        /// it, when that names the thing itself rather than what it sits in; the words read on it -
-        /// the whole line under the click first, where its rectangle is only a box around the click
-        /// and cuts the words; what the local model called it; and last what it sits in.
-        /// </summary>
+        /// <summary>What the press is called, which its step is named after.</summary>
         public string TextOf(RecordedActionDto action)
         {
-            PressedElementDto? pressed = _result.PressedElements.FirstOrDefault(x => x.ActionIndex == action.Index);
-            if (pressed != null && pressed.Name.Length > 0 && !SURROUNDING_ROLES.Contains(pressed.Role))
-                return pressed.Name;
-
-            ClickedElementDto? element = ElementOf(action);
-            string read = element?.Text ?? string.Empty;
-            string line = element?.LineText ?? string.Empty;
-
-            if (element?.FoundBy == ElementFoundByEnum.FALLBACK && line.Length > 0)
-                return line;
-
-            if (read.Length > 0)
-                return read;
-
-            if (line.Length > 0)
-                return line;
-
-            string seen = _result.ScreenDescriptions.FirstOrDefault(x => x.ActionIndex == action.Index)?.Element ?? string.Empty;
-            if (seen.Length > 0)
-                return seen;
-
-            return pressed?.Name ?? string.Empty;
+            return PressName.Of(action.Index, _result);
         }
 
         /// <summary>The name, or with the first free number after it when the flow has it already.</summary>

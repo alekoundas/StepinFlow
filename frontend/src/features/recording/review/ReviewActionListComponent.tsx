@@ -95,7 +95,7 @@ export default function ReviewActionListComponent({ result, reviews, selectedInd
                 </span>
                 <span className="flex flex-column flex-1 min-w-0">
                   <span className="text-sm font-medium white-space-nowrap overflow-hidden text-overflow-ellipsis">
-                    {Review.titleOf(action, element)}
+                    {Review.titleOf(result, action)}
                   </span>
                   <span
                     className="text-xs white-space-nowrap overflow-hidden text-overflow-ellipsis"

@@ -731,6 +731,47 @@ namespace Business.Tests.Recording
             recording.PressedElements.ShouldBeEmpty();
         }
 
+        // As Font Awesome and Material Design Icons have them.
+        [Theory]
+        [InlineData("\uF0C9", "")]
+        [InlineData("\uF07A Cart", "Cart")]
+        [InlineData("\U000F035C", "")]
+        public async Task An_icon_font_s_picture_is_no_name(string name, string expected)
+        {
+            _accessibility.Element = new AccessibleElement { Role = "button", Name = name };
+
+            await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
+            Raise(RecordedInputTypeEnum.BUTTON_DOWN);
+            Raise(RecordedInputTypeEnum.BUTTON_UP);
+            await _session.StopAsync(Ct);
+
+            RecordingResultDto recording = await WaitUntilReadyAsync();
+
+            recording.PressedElements.ShouldHaveSingleItem().Name.ShouldBe(expected);
+        }
+
+        // Inside the window the words read are "Checkout", and at 10, 10, outside it, nothing is read.
+        [Theory]
+        [InlineData(300, "text field", "Username", "Username")]
+        [InlineData(300, "group", "Login form", "Checkout")]
+        [InlineData(300, "link", "Sauce Labs Backpack carry.allTheThings() with the sleek, streamlined Sly Pack", "Sauce Labs Backpack carry.allTheThings()")]
+        [InlineData(10, "button", "Save", "Save")]
+        [InlineData(10, "", "", null)]
+        public async Task A_press_is_called_as_the_step_it_becomes_is_named(int at, string role, string name, string? called)
+        {
+            _accessibility.Element = new AccessibleElement { Role = role, Name = name };
+
+            await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
+            Raise(RecordedInputTypeEnum.BUTTON_DOWN, at, at);
+            Raise(RecordedInputTypeEnum.BUTTON_UP, at, at);
+            await _session.StopAsync(Ct);
+
+            RecordingResultDto recording = await WaitUntilReadyAsync();
+
+            int click = recording.Actions.Single(x => x.Kind == RecordedActionKindEnum.CLICK).Index;
+            recording.PressNames.GetValueOrDefault(click).ShouldBe(called);
+        }
+
         [Fact]
         public async Task Clicks_on_the_same_picture_in_two_places_come_back_as_one_moving_group()
         {

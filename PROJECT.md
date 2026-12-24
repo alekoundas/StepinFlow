@@ -791,8 +791,10 @@ program is left out, as it has its parts further up and left than they are drawn
 Recording). GNOME needs window control for it. A program that counts its shadow in, as Chrome does,
 is placed there from the next sign-in on, when GNOME uses the newer extension; Firefox does not, on
 GNOME or on KDE (the probe of 2026-12-18). Asked in WSL, a GTK 3 program answers in about 10 ms and
-an Electron one in 40 to 50, at 100% and at 200% (2026-12-24). What Firefox and Qt answer goes by
-their sources, and all of it on a real desktop is *unchecked*.
+an Electron one in 40 to 50, at 100% and at 200% (2026-12-24). On the VMs, GNOME's and KDE's,
+Firefox named a text field, a password field and a button right the same day. What Qt answers goes
+by its source, and by Dolphin's a click on one of its files has no name, as it looks for the file in
+the wrong place. On a real desktop every program but Firefox is *unchecked*.
 
 **The UI's words follow the system**, since 2026-12-18: the preload gives the platform, and
 `PlatformWords` (`frontend/src/shared/utils/platform-words.ts`) the shell a Shell step's command
@@ -1536,8 +1538,10 @@ text field, check box), its name - its label, a web page's `aria-label` - whethe
 ticked or a password field, and up to four named things it sits in, nearest first: `button "Add to
 cart", in group "Shipping", in window "Checkout"`. An application that draws its own pixels, a game,
 answers with its window at most, which says nothing its title does not, so that answer is dropped.
-Asking turns on an application's accessibility tree if nothing had, which a browser builds for the
-whole page, so the first press of a recording can cost it a moment.
+An icon font's pictures are taken out of a name (`PressedElementLookups`, since 2026-12-24): a
+button with nothing else on it is named by the character that font has its picture under, an empty
+box in any other font. Asking turns on an application's accessibility tree if nothing had, which a
+browser builds for the whole page, so the first press of a recording can cost it a moment.
 
 Windows is asked through UI Automation (`Platform.Windows/Elements/AccessibleElementService`), which
 Chromium answers natively since Chrome 138. Its three COM interfaces are declared by hand, slot for
@@ -1548,8 +1552,9 @@ Linux), and macOS wants an adapter of its own (`TODO.md`, Recording).
 
 Review shows it as "The application says"; a typed field takes its input's name from it before the
 text read on the field, which may be a placeholder or what the field held, and a password field is
-made secret. The draft names a press by it before the text read on it, unless it names only what the
-press sits in (below). For names and structure only: execution stays image-based.
+made secret. Review's titles and the draft name a press by it before the text read on it, unless it
+names only what the press sits in (`PressName`, below). For names and structure only: execution
+stays image-based.
 
 **Review** comes before anything becomes a step (`features/recording/review/`). Every action is listed
 with a checkbox to keep it, the main area at that moment (`Recording.getScreen`: the action's own
@@ -1563,6 +1568,9 @@ that becomes - three times as long, at least ten seconds, at most sixty - and th
 picture are shown beside it. A gesture shows the forms its window asks with (below), starting from
 what the tester answered there. Nothing goes to the backend until the draft is asked for, which
 sends it all in one call (`Recording.review`) for the draft to be built from.
+
+A click, a drag or a check is titled with the name its step gets (`RecordingResultDto.PressNames`,
+since 2026-12-24): `Clicked "Username"` becomes `Find Username`.
 
 ### A recording and a description become a flow
 
@@ -1591,6 +1599,7 @@ Business/Recording/
   Elements/     ClickedElementFinder      per click: place in the main area, the element's rectangle,
                                           the text on it
                 ClickedElementGrouper     the clicks that hit the same picture
+                PressName                 what a press is called, in Review and in its step
   Screens/      RecordedScreenReader      what changed between presses, which page each was on, the
                                           line under each click
                 RecordingScreenDescriber  the local model looking at new pages and wordless clicks
@@ -1660,7 +1669,7 @@ comes after the steps the flow already has - the setup's Launch step first.
   Text` there. A text search succeeds with its area's centre, so the move goes to the middle of the
   rectangle, which is why for a click it sits on what was clicked. Words left empty go by the
   picture. Read by PaddleOCR, the same on every system (§8, Reading text).
-- **A search is named after what was pressed** (`RecordingDraft.TextOf`): as its application named
+- **A search is named after what was pressed** (`PressName`): as its application named
   it - `Find Username`, `Find Open Menu` - unless that names what it sits in, a group, a page or a
   pane, rather than the thing; then the words read on it, and when the element is only a
   box around the click, the whole line under the click read on the screenshot, which a box cuts
@@ -4080,7 +4089,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2557 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2565 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
 tell what starts one, 220 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
@@ -4092,7 +4101,7 @@ listener's, about a press with no known place, which only Linux has.
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 301 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default |
-| `Business.Tests` | 1391 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Business.Tests` | 1399 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 16 | the layering in §2 as failing tests |
 | `Transport.Tests` | 114 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; the windows an area's Test finds, with their sizes, the first brought to the front when asked; a screenshot of each monitor for the overlay, and a template cut from them; a capture of the keys and the mouse, and why not while a permission is off; an area's preview, or why it has none; the header's search over flows and steps |
@@ -4240,7 +4249,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 2557 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 2565 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute and are recorded on GNOME and KDE
 Plasma. The recorder still reads the words on its own bar there, which comes next (`PLAN.md` phase
