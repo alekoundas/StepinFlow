@@ -24,14 +24,15 @@ namespace Platform.Linux.DBus
         public static async Task<bool> LoadScriptAsync(DBusConnection connection, string file, string name)
         {
             MessageBuffer messageBuffer = LoadMessage(connection, file, name);
-            int id = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadInt32(message));
+            int id = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadInt32(message));
             return id >= 0;
         }
 
         /// <summary>Has KWin execute what was loaded. It answers first and reads the script's file after.</summary>
         public static async Task StartScriptsAsync(DBusConnection connection)
         {
-            MessageBuffer messageBuffer = StartMessage(connection);
+            // Every script loaded and not started yet. One alone has an id that two scripts can share.
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_INTERFACE, "start");
             await connection.CallMethodAsync(messageBuffer);
         }
 
@@ -73,26 +74,12 @@ namespace Platform.Linux.DBus
             return writer.CreateMessage();
         }
 
-        // Every script loaded and not started yet. One alone has an id that two scripts can share.
-        private static MessageBuffer StartMessage(DBusConnection connection)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_INTERFACE, "start");
-            return writer.CreateMessage();
-        }
-
         private static MessageBuffer UnloadMessage(DBusConnection connection, string name)
         {
             using MessageWriter writer = connection.GetMessageWriter();
             writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_INTERFACE, "unloadScript", "s", MessageFlags.NoReplyExpected);
             writer.WriteString(name);
             return writer.CreateMessage();
-        }
-
-        private static int ReadInt32(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadInt32();
         }
     }
 }

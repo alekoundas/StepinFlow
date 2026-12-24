@@ -3,7 +3,6 @@ using Core.Ports;
 using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.Windowing;
-using System.Collections.Concurrent;
 using System.Drawing;
 using Tmds.DBus.Protocol;
 
@@ -34,9 +33,6 @@ namespace Platform.Linux.Accessibility
 
         // Past this it is not a browser's own controls.
         private const int MAXIMUM_ELEMENTS = 3000;
-
-        // A browser answers each question within a millisecond or so, and a read asks a few hundred.
-        private const int ANSWERS_WITHIN_MS = 5_000;
 
         private readonly LinuxWindowService _windows;
 
@@ -276,26 +272,13 @@ namespace Platform.Linux.Accessibility
         // What the browser says, or otherwise when it closed as it was asked or does not answer in time.
         private static T Answer<T>(Task<T> asking, T otherwise)
         {
-            // Its own, so an answer that comes too late reaches nobody.
-            BlockingCollection<T> answers = new BlockingCollection<T>();
-            _ = HearAsync(asking, otherwise, answers);
-
-            if (answers.TryTake(out T? answer, ANSWERS_WITHIN_MS))
-                return answer;
-
-            return otherwise;
-        }
-
-        // Never throws.
-        private static async Task HearAsync<T>(Task<T> asking, T otherwise, BlockingCollection<T> answers)
-        {
             try
             {
-                answers.Add(await asking);
+                return DBusCalls.WaitFor(asking);
             }
             catch (Exception)
             {
-                answers.Add(otherwise);
+                return otherwise;
             }
         }
 

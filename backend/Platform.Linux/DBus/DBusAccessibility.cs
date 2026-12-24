@@ -22,7 +22,6 @@ namespace Platform.Linux.DBus
         private const string DBUS_TEXT = "org.a11y.atspi.Text";
         private const string DBUS_SELECTION = "org.a11y.atspi.Selection";        // A list's choosing among its children
         private const string DBUS_ACTION = "org.a11y.atspi.Action";              // Pressing it
-        private const string DBUS_PROPERTIES = "org.freedesktop.DBus.Properties";
         private const string DBUS_SERVICE = "org.freedesktop.DBus";              // The bus itself, which knows each program's process
         private const string DBUS_OBJECT_PATH = "/org/freedesktop/DBus";
 
@@ -38,43 +37,34 @@ namespace Platform.Linux.DBus
         /// <summary>Whether the desktop's switch for accessibility is on.</summary>
         public static async Task<bool> IsOnAsync(DBusConnection session)
         {
-            MessageBuffer messageBuffer = PropertyMessage(session, DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_STATUS, "IsEnabled");
-            VariantValue value = await session.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadVariant(message));
-            return DBusReplies.Unwrap(value).GetBool();
+            VariantValue isOn = await DBusProperties.GetAsync(session, DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_STATUS, "IsEnabled");
+            return isOn.GetBool();
         }
 
         /// <summary>Turns the switch on or off for the whole desktop, and for good: the desktop keeps it in its settings.</summary>
         public static async Task TurnAsync(DBusConnection session, bool isOn)
         {
-            MessageBuffer messageBuffer = TurnMessage(session, isOn);
-            await session.CallMethodAsync(messageBuffer);
+            await DBusProperties.SetAsync(session, DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_STATUS, "IsEnabled", VariantValue.Bool(isOn));
         }
 
         /// <summary>Calls onChanged with where the switch is each time anyone turns it, on the connection's thread.</summary>
         public static async Task<IDisposable> WatchSwitchAsync(DBusConnection session, Action<bool> onChanged)
         {
-            return await session.WatchSignalAsync(DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_PROPERTIES, "PropertiesChanged",
-                (Message message, object? state) => ReadSwitchChange(message),
-                (Notification<bool?> notification) =>
-                {
-                    if (notification.HasValue && notification.Value is bool isOn)
-                        onChanged(isOn);
-                },
-                ObserverFlags.None,
-                emitOnCapturedContext: false);
+            return await DBusProperties.WatchAsync(session, DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_STATUS, "IsEnabled",
+                (VariantValue isOn) => onChanged(isOn.GetBool()));
         }
 
         /// <summary>The accessibility bus's address. Asking starts the bus where nothing had.</summary>
         public static async Task<string> AddressAsync(DBusConnection session)
         {
-            MessageBuffer messageBuffer = CallMessage(session, DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_BUS_SERVICE, "GetAddress");
-            return await session.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadString(message));
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(session, DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_BUS_SERVICE, "GetAddress");
+            return await session.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadString(message));
         }
 
         /// <summary>Each program on the accessibility bus, as its own node, whose children are its windows.</summary>
         public static async Task<List<AccessibleNode>> ProgramsAsync(DBusConnection connection)
         {
-            MessageBuffer messageBuffer = CallMessage(connection, DBUS_REGISTRY, DBUS_ROOT_PATH, DBUS_ACCESSIBLE, "GetChildren");
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, DBUS_REGISTRY, DBUS_ROOT_PATH, DBUS_ACCESSIBLE, "GetChildren");
             return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadNodes(message));
         }
 
@@ -82,36 +72,35 @@ namespace Platform.Linux.DBus
         public static async Task<int> ProcessIdAsync(DBusConnection connection, string busName)
         {
             MessageBuffer messageBuffer = ProcessIdMessage(connection, busName);
-            uint processId = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadUInt32(message));
+            uint processId = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadUInt32(message));
             return (int)processId;
         }
 
         /// <summary>In the order they are drawn.</summary>
         public static async Task<List<AccessibleNode>> ChildrenAsync(DBusConnection connection, AccessibleNode node)
         {
-            MessageBuffer messageBuffer = CallMessage(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetChildren");
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetChildren");
             return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadNodes(message));
         }
 
         /// <summary>What it is, such as a window, a tab or a page: one of AT-SPI's role numbers.</summary>
         public static async Task<uint> RoleAsync(DBusConnection connection, AccessibleNode node)
         {
-            MessageBuffer messageBuffer = CallMessage(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetRole");
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadUInt32(message));
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetRole");
+            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadUInt32(message));
         }
 
         /// <summary>A window's is its title.</summary>
         public static async Task<string> NameAsync(DBusConnection connection, AccessibleNode node)
         {
-            MessageBuffer messageBuffer = PropertyMessage(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "Name");
-            VariantValue value = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadVariant(message));
-            return DBusReplies.Unwrap(value).GetString();
+            VariantValue name = await DBusProperties.GetAsync(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "Name");
+            return name.GetString();
         }
 
         /// <summary>A bit for each state it is in, numbered as AT-SPI numbers them, 32 to a word.</summary>
         public static async Task<List<uint>> StatesAsync(DBusConnection connection, AccessibleNode node)
         {
-            MessageBuffer messageBuffer = CallMessage(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetState");
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, node.BusName, node.Path, DBUS_ACCESSIBLE, "GetState");
             return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadWords(message));
         }
 
@@ -126,7 +115,7 @@ namespace Platform.Linux.DBus
         public static async Task<string> TextAsync(DBusConnection connection, AccessibleNode node)
         {
             MessageBuffer messageBuffer = TextMessage(connection, node);
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadString(message));
+            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadString(message));
         }
 
         /// <summary>
@@ -136,14 +125,14 @@ namespace Platform.Linux.DBus
         public static async Task<bool> SelectChildAsync(DBusConnection connection, AccessibleNode list, int index)
         {
             MessageBuffer messageBuffer = IndexMessage(connection, list, DBUS_SELECTION, "SelectChild", index);
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadBool(message));
+            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadBool(message));
         }
 
         /// <summary>Does its first action, which is what pressing it does. False when it refuses.</summary>
         public static async Task<bool> PressAsync(DBusConnection connection, AccessibleNode node)
         {
             MessageBuffer messageBuffer = IndexMessage(connection, node, DBUS_ACTION, "DoAction", 0);
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadBool(message));
+            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadBool(message));
         }
 
 
@@ -153,32 +142,6 @@ namespace Platform.Linux.DBus
 
         // The calls' messages: the header names the interface and the method, then the arguments
         // follow in the order of the method's signature.
-        private static MessageBuffer CallMessage(DBusConnection connection, string service, string path, string @interface, string method)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(service, path, @interface, method);
-            return writer.CreateMessage();
-        }
-
-        private static MessageBuffer PropertyMessage(DBusConnection connection, string service, string path, string @interface, string property)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(service, path, DBUS_PROPERTIES, "Get", "ss");
-            writer.WriteString(@interface);
-            writer.WriteString(property);
-            return writer.CreateMessage();
-        }
-
-        private static MessageBuffer TurnMessage(DBusConnection connection, bool isOn)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_BUS_SERVICE, DBUS_BUS_PATH, DBUS_PROPERTIES, "Set", "ssv");
-            writer.WriteString(DBUS_STATUS);
-            writer.WriteString("IsEnabled");
-            writer.WriteVariantBool(isOn);
-            return writer.CreateMessage();
-        }
-
         private static MessageBuffer ProcessIdMessage(DBusConnection connection, string busName)
         {
             using MessageWriter writer = connection.GetMessageWriter();
@@ -255,46 +218,6 @@ namespace Platform.Linux.DBus
             int width = reader.ReadInt32();
             int height = reader.ReadInt32();
             return new Rectangle(x, y, width, height);
-        }
-
-        private static string ReadString(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadString();
-        }
-
-        private static uint ReadUInt32(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadUInt32();
-        }
-
-        private static bool ReadBool(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadBool();
-        }
-
-        // Properties.Get's reply: the value, in a variant.
-        private static VariantValue ReadVariant(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadVariantValue();
-        }
-
-        // PropertiesChanged's (sa{sv}as): the interface, what changed to what, and what changed without
-        // saying to what. Null when the switch is not among them.
-        private static bool? ReadSwitchChange(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            if (reader.ReadString() != DBUS_STATUS)
-                return null;
-
-            Dictionary<string, VariantValue> changed = reader.ReadDictionaryOfStringToVariantValue();
-            if (!changed.TryGetValue("IsEnabled", out VariantValue value))
-                return null;
-
-            return DBusReplies.Unwrap(value).GetBool();
         }
     }
 }

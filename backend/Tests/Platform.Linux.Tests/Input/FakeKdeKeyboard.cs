@@ -19,6 +19,9 @@ namespace Platform.Linux.Tests.Input
         /// <summary>The layout that types.</summary>
         public int Layout { get; set; }
 
+        /// <summary>What its answers wait for. On something that never ends it is stuck.</summary>
+        public Task AnswersAfter { get; set; } = Task.CompletedTask;
+
         public string Path
         {
             get { return "/Layouts"; }
@@ -41,14 +44,14 @@ namespace Platform.Linux.Tests.Input
             return keyboard;
         }
 
-        public ValueTask HandleMethodAsync(MethodContext context)
+        public async ValueTask HandleMethodAsync(MethodContext context)
         {
+            await AnswersAfter;
+
             if ($"{context.Request.InterfaceAsString}.{context.Request.MemberAsString}" == "org.kde.KeyboardLayouts.getLayout")
                 ReplyUInt32(context, (uint)Layout);
             else
                 context.ReplyUnknownMethodError();
-
-            return ValueTask.CompletedTask;
         }
 
         public void Dispose()

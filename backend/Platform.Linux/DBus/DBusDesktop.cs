@@ -11,7 +11,6 @@ namespace Platform.Linux.DBus
         public const string DBUS_SERVICE = "org.freedesktop.portal.Desktop";         // xdg-desktop-portal, which hands each call to GNOME's or KDE's own backend
         public const string DBUS_OBJECT_PATH = "/org/freedesktop/portal/desktop";    // The one object every call goes to
         private const string DBUS_REGISTRY = "org.freedesktop.host.portal.Registry"; // Tells the desktop which app is asking, so the permission is StepinFlow's
-        private const string DBUS_PROPERTIES = "org.freedesktop.DBus.Properties";    // Reads the interfaces versions and what they can do
 
         private const string APP_ID = "com.AlexPs.Stepinflow"; // package.json's desktopName, the installed desktop file.
 
@@ -45,9 +44,7 @@ namespace Platform.Linux.DBus
         {
             try
             {
-                MessageBuffer messageBuffer = PropertyMessage(connection, @interface, property);
-                VariantValue value = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadVariant(message));
-                value = DBusReplies.Unwrap(value);
+                VariantValue value = await DBusProperties.GetAsync(connection, DBUS_SERVICE, DBUS_OBJECT_PATH, @interface, property);
                 if (value.Type == VariantValueType.UInt32)
                     return value.GetUInt32();
             }
@@ -74,22 +71,6 @@ namespace Platform.Linux.DBus
             ArrayStart options = writer.WriteDictionaryStart();
             writer.WriteDictionaryEnd(options);
             return writer.CreateMessage();
-        }
-
-        private static MessageBuffer PropertyMessage(DBusConnection connection, string @interface, string property)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_PROPERTIES, "Get", "ss");
-            writer.WriteString(@interface);
-            writer.WriteString(property);
-            return writer.CreateMessage();
-        }
-
-        // Properties.Get's reply: the value, in a variant.
-        private static VariantValue ReadVariant(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadVariantValue();
         }
     }
 }

@@ -17,26 +17,8 @@ namespace Platform.Linux.DBus
         /// <summary>Which of the keymap's layouts is active, by its place in the keymap.</summary>
         public static async Task<uint> GetLayoutAsync(DBusConnection connection)
         {
-            MessageBuffer messageBuffer = GetLayoutMessage(connection);
-            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadUInt32(message));
-        }
-
-
-        // ================================================================
-        // Private methods
-        // ================================================================
-
-        private static MessageBuffer GetLayoutMessage(DBusConnection connection)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_INTERFACE, "getLayout");
-            return writer.CreateMessage();
-        }
-
-        private static uint ReadUInt32(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadUInt32();
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_INTERFACE, "getLayout");
+            return await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadUInt32(message));
         }
     }
 }

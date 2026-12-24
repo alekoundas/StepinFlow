@@ -33,21 +33,21 @@ namespace Platform.Linux.DBus
             if (what == DBusLogind.SLEEP)
                 asked = SLEEPING;
 
-            MessageBuffer messageBuffer = CallMessage(connection, DBUS_OBJECT_PATH, DBUS_INTERFACE, "GetInhibitors");
+            MessageBuffer messageBuffer = DBusCalls.WithoutArguments(connection, DBUS_SERVICE, DBUS_OBJECT_PATH, DBUS_INTERFACE, "GetInhibitors");
             List<string> inhibitors = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadPaths(message));
 
             List<PowerBlocker> blockers = new List<PowerBlocker>();
             foreach (string inhibitor in inhibitors)
             {
-                messageBuffer = CallMessage(connection, inhibitor, DBUS_INHIBITOR, "GetFlags");
-                uint flags = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadUInt32(message));
+                messageBuffer = DBusCalls.WithoutArguments(connection, DBUS_SERVICE, inhibitor, DBUS_INHIBITOR, "GetFlags");
+                uint flags = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadUInt32(message));
                 if ((flags & asked) == 0)
                     continue;
 
-                messageBuffer = CallMessage(connection, inhibitor, DBUS_INHIBITOR, "GetAppId");
-                string program = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadText(message));
-                messageBuffer = CallMessage(connection, inhibitor, DBUS_INHIBITOR, "GetReason");
-                string reason = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => ReadText(message));
+                messageBuffer = DBusCalls.WithoutArguments(connection, DBUS_SERVICE, inhibitor, DBUS_INHIBITOR, "GetAppId");
+                string program = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadString(message));
+                messageBuffer = DBusCalls.WithoutArguments(connection, DBUS_SERVICE, inhibitor, DBUS_INHIBITOR, "GetReason");
+                string reason = await connection.CallMethodAsync(messageBuffer, (Message message, object? state) => DBusReplies.ReadString(message));
 
                 blockers.Add(new PowerBlocker { Program = program, Reason = reason });
             }
@@ -60,13 +60,6 @@ namespace Platform.Linux.DBus
         // Private methods
         // ================================================================
 
-        private static MessageBuffer CallMessage(DBusConnection connection, string path, string @interface, string method)
-        {
-            using MessageWriter writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(DBUS_SERVICE, path, @interface, method);
-            return writer.CreateMessage();
-        }
-
         private static List<string> ReadPaths(Message message)
         {
             List<string> paths = new List<string>();
@@ -77,18 +70,6 @@ namespace Platform.Linux.DBus
                 paths.Add(reader.ReadObjectPathAsString());
 
             return paths;
-        }
-
-        private static uint ReadUInt32(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadUInt32();
-        }
-
-        private static string ReadText(Message message)
-        {
-            Reader reader = message.GetBodyReader();
-            return reader.ReadString();
         }
     }
 }

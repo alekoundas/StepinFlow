@@ -28,6 +28,18 @@ namespace Platform.Linux.Tests.Input
             Should.Throw<InvalidOperationException>(() => activeLayout.Read()).Message.ShouldContain("org.kde.keyboard");
         }
 
+        // Waits for as long as StepinFlow does, five seconds.
+        [Fact]
+        public async Task A_KWin_that_does_not_answer_is_named()
+        {
+            await using TestBus bus = await TestBus.StartAsync();
+            using FakeKdeKeyboard kwin = await FakeKdeKeyboard.StartAsync(bus);
+            kwin.AnswersAfter = new TaskCompletionSource().Task;
+            using KdeActiveLayout activeLayout = new KdeActiveLayout(bus.Address);
+
+            Should.Throw<InvalidOperationException>(() => activeLayout.Read()).Message.ShouldBe("KWin does not answer.");
+        }
+
         [Fact]
         public void Without_a_session_bus_it_says_so()
         {

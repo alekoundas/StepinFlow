@@ -1,7 +1,6 @@
 using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
-using System.Collections.Concurrent;
 using Tmds.DBus.Protocol;
 
 namespace Platform.Linux.Windowing
@@ -12,9 +11,6 @@ namespace Platform.Linux.Windowing
     /// </summary>
     public sealed class GnomeExtension : IWindowScript, IDisposable
     {
-        // GNOME Shell takes a few milliseconds. One that has not answered by then is stuck.
-        private const int ANSWERS_WITHIN_MS = 5_000;
-
         private const string NO_BUS = "this session has no D-Bus session bus, which GNOME Shell is asked over.";
         private const string NO_ANSWER = "GNOME Shell does not answer.";
         private const string NOT_THERE = "window control is off. Allow it on Home. GNOME also turns it off while the screen is locked.";
@@ -49,39 +45,26 @@ namespace Platform.Linux.Windowing
             if (_connection == null)
                 throw WindowScriptMessages.Failure(NO_BUS);
 
-            // Its own, so an answer that comes too late reaches nobody.
-            BlockingCollection<Answer> answers = new BlockingCollection<Answer>();
-            _ = AskAsync(_connection, WindowScriptMessages.Write(request), answers);
-
-            if (!answers.TryTake(out Answer? answer, ANSWERS_WITHIN_MS))
-                throw WindowScriptMessages.Failure(NO_ANSWER);
-
-            if (answer.WhyNot.Length > 0)
-                throw WindowScriptMessages.Failure(answer.WhyNot);
-
-            return WindowScriptMessages.ReadWindows(answer.Text);
-        }
-
-
-        // ================================================================
-        // Private methods
-        // ================================================================
-
-        // Never throws.
-        private static async Task AskAsync(DBusConnection connection, string request, BlockingCollection<Answer> answers)
-        {
+            string text = WindowScriptMessages.Write(request);
+            string answer;
             try
             {
-                answers.Add(new Answer(await DBusGnomeShell.AskWindowsAsync(connection, request), string.Empty));
+                answer = DBusCalls.WaitFor(DBusGnomeShell.AskWindowsAsync(_connection, text));
+            }
+            catch (TimeoutException)
+            {
+                throw WindowScriptMessages.Failure(NO_ANSWER);
             }
             catch (DBusErrorReplyException ex) when (DBusGnomeShell.IsNotThere(ex))
             {
-                answers.Add(new Answer(string.Empty, NOT_THERE));
+                throw WindowScriptMessages.Failure(NOT_THERE);
             }
             catch (Exception ex)
             {
-                answers.Add(new Answer(string.Empty, ex.Message));
+                throw WindowScriptMessages.Failure(ex.Message);
             }
+
+            return WindowScriptMessages.ReadWindows(answer);
         }
 
 
@@ -93,13 +76,5 @@ namespace Platform.Linux.Windowing
         {
             _connection?.Dispose();
         }
-
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        // What the extension said, or why nothing did.
-        private sealed record Answer(string Text, string WhyNot);
     }
 }

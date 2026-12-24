@@ -5,10 +5,34 @@ using Tmds.DBus.Protocol;
 namespace Platform.Linux.DBus
 {
     /// <summary>
-    /// What a desktop call answer, read out of their D-Bus variants.
+    /// What a call answered or a signal said, read out of its message and its D-Bus variants.
     /// </summary>
     public static class DBusReplies
     {
+        public static string ReadString(Message message)
+        {
+            Reader reader = message.GetBodyReader();
+            return reader.ReadString();
+        }
+
+        public static bool ReadBool(Message message)
+        {
+            Reader reader = message.GetBodyReader();
+            return reader.ReadBool();
+        }
+
+        public static int ReadInt32(Message message)
+        {
+            Reader reader = message.GetBodyReader();
+            return reader.ReadInt32();
+        }
+
+        public static uint ReadUInt32(Message message)
+        {
+            Reader reader = message.GetBodyReader();
+            return reader.ReadUInt32();
+        }
+
         /// <summary>A string or object path. empty when it is missing.</summary>
         public static string ReadText(Dictionary<string, VariantValue> results, string key)
         {
