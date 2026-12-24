@@ -52,6 +52,10 @@ export const AutoUpdaterStateEnum = {
   UP_TO_DATE: "UP_TO_DATE",
   DOWNLOADING: "DOWNLOADING",
   READY: "READY",
+  // Only on Linux, where StepinFlow installs it with the window open and the backend stopped.
+  INSTALLING: "INSTALLING",
+  INSTALL_FAILED: "INSTALL_FAILED",
+  // The check or the download.
   FAILED: "FAILED",
 } as const;
 export type AutoUpdaterStateEnum =
@@ -70,6 +74,8 @@ export interface AutoUpdaterStatus {
   // Both are 0 until the first bytes arrive.
   transferredBytes: number;
   totalBytes: number;
+  // The end of what the installer said, when an install failed. Empty until one.
+  installerOutput: string;
   // Where the reason for a failure is. Empty until one.
   logPath: string;
 }

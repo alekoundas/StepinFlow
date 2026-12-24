@@ -18,7 +18,7 @@ import { registerRecordingGestureHandler } from "./ipc/handlers/recording-gestur
 import { registerFilesHandler } from "./ipc/handlers/files-handler.js";
 import { registerAutoUpdaterHandler } from "./ipc/handlers/auto-updater-handler.js";
 import { registerWhatsNewHandler } from "./ipc/handlers/whats-new-handler.js";
-import { startAutoUpdaterChecks } from "./ipc/services/auto-updater-service.js";
+import { hasUpdateToInstall, installUpdate, startAutoUpdaterChecks } from "./ipc/services/auto-updater-service.js";
 import { BackendStateEnum } from "./shared/types.js";
 import { IS_DEVELOPING, loadPage, PRELOAD_PATH } from "./app-paths.js";
 import { relaunchOnLinux } from "./linux-relaunch.js";
@@ -46,9 +46,10 @@ function createWindow() {
   loadPage(mainWindow);
   if (IS_DEVELOPING) mainWindow.webContents.openDevTools();
 
-  // The window stays, saying so, while the backend stops. macOS closes it and keeps the app open.
+  // The window stays, saying so, while the backend stops and an update installs. macOS closes it and
+  // keeps the app open.
   mainWindow.on("close", (event) => {
-    if (!backendProcess || process.platform === "darwin") return;
+    if (!hasWorkBeforeQuit() || process.platform === "darwin") return;
 
     event.preventDefault();
     app.quit();
@@ -81,12 +82,24 @@ function startBackend(): void {
   started.once("error", forget);
 }
 
-// It stops an execution still going and writes its history before it leaves.
-async function stopBackendAndQuit(started: ChildProcess): Promise<void> {
-  setBackendStopping();
-  await BackendService().stopDotNetProcess(started);
+function hasWorkBeforeQuit(): boolean {
+  return backendProcess !== null || hasUpdateToInstall();
+}
 
-  backendProcess = null;
+async function finishAndQuit(): Promise<void> {
+  // It stops an execution still going and writes its history before it leaves.
+  if (backendProcess) {
+    setBackendStopping();
+    await BackendService().stopDotNetProcess(backendProcess);
+    backendProcess = null;
+  }
+
+  // After the backend, whose files it replaces too.
+  if (hasUpdateToInstall()) {
+    const canQuit = await installUpdate();
+    if (!canQuit) return;
+  }
+
   app.quit();
 }
 
@@ -155,12 +168,12 @@ if (needsXWayland) {
   app.whenReady().then(startApp);
 }
 
-// Held until the backend has left, and then asked for again.
+// Held until the backend has left and a waiting update is installed, and then asked for again.
 app.on("before-quit", (event) => {
-  if (!backendProcess) return;
+  if (!hasWorkBeforeQuit()) return;
 
   event.preventDefault();
-  if (getBackendStatus().state !== BackendStateEnum.STOPPING) void stopBackendAndQuit(backendProcess);
+  if (getBackendStatus().state !== BackendStateEnum.STOPPING) void finishAndQuit();
 });
 
 app.on("window-all-closed", () => {

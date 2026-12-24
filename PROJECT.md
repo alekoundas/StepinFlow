@@ -893,9 +893,21 @@ Check for updates, which becomes Restart to update once one is ready. The bottom
 list shows only the version. A failed check nobody asked for says nothing, since it usually means the
 machine is offline, and all of it goes to `main.log`. Started from source the version reads `dev` and
 there is nothing to check. macOS needs the app signed first, since Squirrel.Mac refuses an unsigned
-update. On Linux electron-updater replaces an AppImage itself and installs a deb or rpm through
-pkexec, which asks for the password (`PLAN.md` phase 16.3). After Restart to update, StepinFlow
-opens itself once its backend has left, the way it starts again onto XWayland.
+update.
+
+**On Linux StepinFlow installs the deb or the rpm itself**, and electron-updater only downloads it.
+electron-updater's own install holds Electron's main process still until the package is in, so the
+desktop calls StepinFlow not responding, and closing it by force cuts the install off. After that it
+no longer started on Ubuntu (2026-12-24): tried again in WSL, the package was left without the
+AppArmor profile Electron needs there. So quitting with an update ready, which is all Restart to
+update does, first stops the backend, whose files are replaced too, and then installs while the
+window stays open and says Installing… (`UpdateGateComponent`). A shell of its own does it
+(`electron/linux-install.ts`): pkexec asks for the password, `apt-get` or `dnf` writes to
+`install.log` beside `main.log`, and both go on when StepinFlow is closed or killed. After Restart
+to update StepinFlow opens again the way it starts again onto XWayland, also when the password
+dialog was closed and nothing changed. When an install fails the window stays, with the end of what
+the installer said and a button that opens StepinFlow again. electron-updater 7 no longer holds the
+app still, so this step may go once that version is out of alpha (`TODO.md`, Dependencies).
 
 **What's new** is each release's notes, as the description of its GitHub release has them: written
 for whoever uses the app, and pasted into the draft before it is published. `latest.yml` carries no
@@ -1066,7 +1078,8 @@ over everything, an open dialog included. It asks by closing the backend's stdin
 `HostedLifecycleService` turns into `StopApplication`. In every stop, whatever asked for it, the same
 service's `StoppingAsync` then stops an execution still going, before any hosted service stops, and
 waits while it lets go of what it held and writes its history and its screenshots. A backend still
-there after 10 seconds is killed. The one in Visual Studio is not Electron's to stop, so the window closes at once; its
+there after 10 seconds is killed. On Linux a waiting update installs next (§2, Building and
+releasing). The one in Visual Studio is not Electron's to stop, so the window closes at once; its
 stdin is a console's, which stays open. A backend started with no stdin at all, as a script or a CI
 step starts one, leaves as soon as it starts.
 

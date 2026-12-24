@@ -189,8 +189,8 @@ app. Left:
       nothing on screen, and that has never been measured. If it is too long, show NSIS's window
       again (`quitAndInstall(false, true)`) or take Velopack, below.
 - [ ] **On macOS and Linux.** The block works the same on macOS once the app is signed, since
-      Squirrel.Mac refuses an unsigned update. On Linux electron-updater replaces an AppImage itself
-      and installs a deb or rpm through pkexec, which asks for the password: phase 16.3, below.
+      Squirrel.Mac refuses an unsigned update. On Linux StepinFlow installs a deb or rpm itself:
+      phase 16.3, below.
 - [ ] Optional: for the session after an update, "Updated to 0.1.2 · What's new", linking to the
       release's notes.
 - [ ] Later, if the update's size or the first install's grey window starts to matter: Velopack.
@@ -698,6 +698,11 @@ click through it. The Firestone research screen was not among the screenshots.
         inherit, so StepinFlow has to take them out as it starts, and `APPIMAGE` for the backend.
       - Its file name can hold no version, as the updater renames one that does, and the menu's
         entry would lose it.
+      - Its updates need a way of their own beside the deb's and the rpm's. electron-updater
+        replaces the file itself, without a password, but starts the new copy while the old one is
+        open, which the single-instance lock closes again (read in its code). So
+        `quitAndInstall(true, false)`, with `relaunchOnLinux` on Electron's
+        `before-quit-for-update`, and `autoInstallOnAppQuit` on, as 0.10.1 has them.
       To build, once agreed, and to see on GNOME and KDE: the dialogs and KDE's notice name
       StepinFlow, started from the file and from the menu, and the permission is asked for once.
 
@@ -730,18 +735,17 @@ alike.
       whose switch GTK and Qt read too. Asking at a screen point works for XWayland windows alone;
       for the rest the point goes in window coordinates, from the compositor's window position, as
       a tab's page does in 16.1.
-- [ ] **Updates for deb and rpm** are already on in an installed copy: electron-builder writes the
-      package's kind beside the app, and electron-updater takes its `DebUpdater` or `RpmUpdater`
-      by it. Releases hold a `latest-linux.yml` since 0.10.0, so StepinFlow downloads the next
-      one and installs it through pkexec, on Restart to update or as it closes, without checking a
-      signature. The password as it closes is fine, decided 2026-12-23. Built 2026-12-23: after
-      Restart to update StepinFlow opens itself through `electron/linux-relaunch.ts`, not
-      electron-updater's `app.relaunch`, whose copy can never become root, so input monitoring and
-      the next update failed there. Tried the same day in WSL with the unpacked app and a stand-in
-      for the password and the install: two updates in a row, a cancelled password, and closing
-      with an update waiting. Still to see: a real update. Both virtual machines have 0.10.0 since
-      2026-12-23, so the next release brings the first. By electron-updater's code the window
-      stands still while the password is asked and the package installs.
+- [ ] **Updates for deb and rpm, on a real desktop.** The first one, 0.10.0 to 0.10.1 on both
+      virtual machines (2026-12-24), hung after the password, and after a forced close StepinFlow no
+      longer started on Ubuntu. Since then StepinFlow installs the package itself (`PROJECT.md` §2,
+      Building and releasing). Tried the same day in WSL: the app with a stand-in for the password
+      and the package manager, and the real `apt-get` with StepinFlow's package in a folder of
+      their own. `dnf` was not tried there. Still to see, on GNOME and on KDE: an update, the
+      password dialog closed, StepinFlow closed halfway, and an update that installs as it closes,
+      where the password is fine (decided 2026-12-23). A test installer with a lower version finds
+      the published release, so this needs no release of its own. 0.10.1 still installs the old way:
+      its update to the next release hangs for as long as the install takes, so that release's notes
+      should say to wait rather than close it by force.
 - [ ] **Sway, Hyprland and COSMIC.** Sway and Hyprland: their IPC for windows, the virtual-pointer
       and virtual-keyboard protocols for input. COSMIC: its own window protocols (*unchecked*).
 - [ ] **Electron on Wayland, now and then.** Started once without `--ozone-platform=x11` to see what

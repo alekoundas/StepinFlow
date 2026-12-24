@@ -1,7 +1,10 @@
-import { app, autoUpdater as nativeAutoUpdater, BrowserWindow } from "electron";
+import { readFileSync } from "fs";
+import path from "path";
+import { app, BrowserWindow } from "electron";
 import log from "electron-log";
 import pkg from "electron-updater";
 import { IS_DEVELOPING } from "../../app-paths.js";
+import { installOnLinux, PASSWORD_DIALOG_CLOSED } from "../../linux-install.js";
 import { relaunchOnLinux } from "../../linux-relaunch.js";
 import { IPC_CHANNELS } from "../../shared/channels.js";
 import { AutoUpdaterStateEnum, type AutoUpdaterStatus } from "../../shared/types.js";
@@ -9,6 +12,14 @@ import { AutoUpdaterStateEnum, type AutoUpdaterStatus } from "../../shared/types
 const { autoUpdater } = pkg;
 
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
+
+// Checking again from these would announce the same update and start its progress over.
+const STATES_WITH_AN_UPDATE: AutoUpdaterStateEnum[] = [
+  AutoUpdaterStateEnum.DOWNLOADING,
+  AutoUpdaterStateEnum.READY,
+  AutoUpdaterStateEnum.INSTALLING,
+  AutoUpdaterStateEnum.INSTALL_FAILED,
+];
 
 let status: AutoUpdaterStatus = {
   state: AutoUpdaterStateEnum.NOT_CHECKED,
@@ -18,6 +29,7 @@ let status: AutoUpdaterStatus = {
   version: "",
   transferredBytes: 0,
   totalBytes: 0,
+  installerOutput: "",
   logPath: "",
 };
 
@@ -25,6 +37,8 @@ let status: AutoUpdaterStatus = {
 if (IS_DEVELOPING) status = { ...status, state: AutoUpdaterStateEnum.UNAVAILABLE, currentVersion: "dev" };
 
 let stateBeforeCheck = status.state;
+let downloadedFile = "";
+let isRestartAsked = false;
 
 export function getAutoUpdaterStatus(): AutoUpdaterStatus {
   return status;
@@ -36,6 +50,8 @@ export function startAutoUpdaterChecks(): void {
 
   autoUpdater.logger = log;
   autoUpdater.disableWebInstaller = true;
+  // On Linux installUpdate does it.
+  autoUpdater.autoInstallOnAppQuit = process.platform !== "linux";
 
   autoUpdater.on("update-not-available", () =>
     change({ ...status, state: AutoUpdaterStateEnum.UP_TO_DATE, lastCheckedAt: new Date().toISOString() }),
@@ -53,14 +69,11 @@ export function startAutoUpdaterChecks(): void {
   autoUpdater.on("download-progress", (progress) =>
     change({ ...status, transferredBytes: progress.transferred, totalBytes: progress.total }),
   );
-  autoUpdater.on("update-downloaded", (info) =>
-    change({ ...status, state: AutoUpdaterStateEnum.READY, version: info.version }),
-  );
+  autoUpdater.on("update-downloaded", (info) => {
+    downloadedFile = info.downloadedFile;
+    change({ ...status, state: AutoUpdaterStateEnum.READY, version: info.version });
+  });
   autoUpdater.on("error", onAutoUpdaterError);
-
-  // electron-updater sends it once the new version is installed, just before it quits.
-  if (process.platform === "linux")
-    nativeAutoUpdater.on("before-quit-for-update", () => relaunchOnLinux(process.argv.slice(1)));
 
   check(false);
   setInterval(() => check(false), CHECK_EVERY_MS);
@@ -73,16 +86,46 @@ export function checkForNewVersion(): void {
 export function restartToInstall(): void {
   if (status.state !== AutoUpdaterStateEnum.READY) return;
 
-  // Silent, and the installer opens the app again when it is done. On Linux that would be
-  // app.relaunch, so relaunchOnLinux opens it instead.
-  autoUpdater.quitAndInstall(true, process.platform !== "linux");
+  // Quitting installs it.
+  if (process.platform === "linux") {
+    isRestartAsked = true;
+    app.quit();
+    return;
+  }
+
+  // Silent, and the installer opens the app again when it is done.
+  autoUpdater.quitAndInstall(true, true);
+}
+
+// Only Linux's has to be in before StepinFlow quits. Elsewhere the installer starts as it leaves.
+export function hasUpdateToInstall(): boolean {
+  return process.platform === "linux" && status.state === AutoUpdaterStateEnum.READY;
+}
+
+// In place of electron-updater's own install, which holds this whole process still until it is done.
+// False when it failed, so StepinFlow stays open and the window says so.
+export async function installUpdate(): Promise<boolean> {
+  change({ ...status, state: AutoUpdaterStateEnum.INSTALLING });
+
+  const logPath = path.join(path.dirname(log.transports.file.getFile().path), "install.log");
+  const exitCode = await installOnLinux(downloadedFile, logPath);
+  log.info(`[ELECTRON] The update's installer exited with code ${exitCode}`);
+
+  if (exitCode !== 0 && exitCode !== PASSWORD_DIALOG_CLOSED) {
+    // Without the progress, which apt-get draws over one line again and again.
+    const output = readFileSync(logPath, "utf8").replace(/.*\r(?!\n)/g, "").trim();
+    const installerOutput = output.split("\n").slice(-10).join("\n");
+    change({ ...status, state: AutoUpdaterStateEnum.INSTALL_FAILED, installerOutput, logPath });
+    return false;
+  }
+
+  if (isRestartAsked) relaunchOnLinux(process.argv.slice(1));
+  return true;
 }
 
 function check(isAsked: boolean): void {
   if (status.state === AutoUpdaterStateEnum.UNAVAILABLE) return;
-  // Checking again would announce the same update and start its progress over.
-  if (status.state === AutoUpdaterStateEnum.DOWNLOADING || status.state === AutoUpdaterStateEnum.READY)
-    return;
+  if (STATES_WITH_AN_UPDATE.includes(status.state)) return;
 
   if (status.state === AutoUpdaterStateEnum.CHECKING) {
     if (isAsked) change({ ...status, isAskedCheck: true });

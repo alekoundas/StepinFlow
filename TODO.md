@@ -857,6 +857,21 @@ the history.
 
 ## Dependencies
 
+- [ ] **Look now and then whether electron-builder 27 is out of alpha, and move to it.** The user
+      asked for it on 2026-12-24. Last looked 2026-12-24: 27.0.0-alpha.18, with electron-updater
+      7.0.0-alpha.17, both of 2026-12-18. It is out once `npm view electron-builder dist-tags` gives
+      a 27 as `latest`. A maintainer means to take it out of alpha "in the very near future", and
+      will not bring the change below to 6.8 (2026-11-21,
+      [electron-userland/electron-builder#10645](https://github.com/electron-userland/electron-builder/issues/10645)).
+      - Why: electron-updater 7 installs a deb or an rpm without holding the app still, so
+        `electron/linux-install.ts` may go. The Installing… page stays.
+      - To check first, as its alpha did both on 2026-12-24: it opens the app again through
+        `app.relaunch()`, whose copy can never become root (`PROJECT.md` §2, Linux), and as the app
+        quits it still installs the old way, which a forced close cuts off.
+      - The move is a job of its own. `electron-builder migrate-schema` rewrites the config, it
+        needs Node.js 22.12, and on Linux a launcher script starts the app, which the AppArmor
+        profile and the menu entry's `--ozone-platform=x11` have to survive. Try an update across it
+        on Windows and on both Linux systems before the release.
 - [ ] **Held back on 2026-10-31, when everything else went to its newest version.**
       - **PrimeReact 11.** Not an upgrade but a rewrite into unstyled primitives, under the PrimeUI
         License rather than MIT, which this GPL repository would have to clear first. On 10.9.9.

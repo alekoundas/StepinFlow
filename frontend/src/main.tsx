@@ -33,6 +33,7 @@ import FlowFormPage from "@/features/flow/FlowFormPage";
 import SettingsPage from "@/features/settings/SettingsPage";
 import RecordingPage from "@/features/recording/RecordingPage";
 import ImportFlowPage from "@/features/flow-script/ImportFlowPage";
+import UpdateGateComponent from "@/features/auto-updater/components/UpdateGateComponent";
 import BackendGateComponent from "@/shared/components/BackendGateComponent";
 import DialogRootComponent from "@/shared/components/modal-component/DialogRootComponent";
 import OverlayCapturePage from "@/windows/overlay/OverlayCapturePage";
@@ -43,9 +44,11 @@ import RecordingGesturePage from "@/windows/recording-gesture/RecordingGesturePa
 const router = createHashRouter([
   {
     element: (
-      <BackendGateComponent>
-        <AppLayout />
-      </BackendGateComponent>
+      <UpdateGateComponent>
+        <BackendGateComponent>
+          <AppLayout />
+        </BackendGateComponent>
+      </UpdateGateComponent>
     ),
     children: [
       {
