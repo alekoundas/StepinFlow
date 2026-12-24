@@ -165,7 +165,6 @@ export const BackendApiService = {
     update: (dto: DiscordBotDto) => call<DiscordBotDto>("DiscordBot.update", dto),
     delete: (id: number) => call<boolean>("DiscordBot.delete", id),
 
-    get: (id: number) => call<DiscordBotDto>("DiscordBot.get", id),
     getLazy: (dto: LazyDto) =>
       call<LazyResponseDto<DiscordBotDto>>("DiscordBot.getLazy", dto),
 
@@ -182,8 +181,6 @@ export const BackendApiService = {
       call<FlowStepDeleteImpactDto>("FlowStep.getDeleteImpact", id),
 
     get: (id: number) => call<FlowStepDto>("FlowStep.get", id),
-    getDataTable: (dto: LazyDto) =>
-      call<LazyResponseDto<FlowStepDto>>("FlowStep.getLazy", dto),
     getTreeNodes: (dto: TreeNodeRequestDto) =>
       call<TreeNodeDto[]>("FlowStep.getTreeNodes", dto),
 
@@ -223,9 +220,6 @@ export const BackendApiService = {
     update: (dto: FlowAreaDto) =>
       call<FlowAreaDto>("FlowArea.update", dto),
     delete: (id: number) => call<boolean>("FlowArea.delete", id),
-    get: (id: number) => call<FlowAreaDto>("FlowArea.get", id),
-    getLazy: (dto: LazyDto) =>
-      call<LazyResponseDto<FlowAreaDto>>("FlowArea.getLazy", dto),
     getPreview: (id: number) =>
       call<FlowAreaPreviewDto>("FlowArea.getPreview", id),
   },
@@ -235,7 +229,6 @@ export const BackendApiService = {
     update: (dto: FlowPointDto) =>
       call<FlowPointDto>("FlowPoint.update", dto),
     delete: (id: number) => call<boolean>("FlowPoint.delete", id),
-    get: (id: number) => call<FlowPointDto>("FlowPoint.get", id),
     getPreview: (id: number) =>
       call<ScreenPointDto>("FlowPoint.getPreview", id),
     /** Where a location as its form has it lands now, measured from its saved area. */

@@ -103,7 +103,6 @@ namespace Transport.Ipc
                 "DiscordBot.create" => InTurn(() => Handler<CreateDiscordBotHandler>().HandleAsync(Payload<DiscordBotDto>(request), ct)),
                 "DiscordBot.update" => InTurn(() => Handler<UpdateDiscordBotHandler>().HandleAsync(Payload<DiscordBotDto>(request), ct)),
                 "DiscordBot.delete" => InTurn(() => Handler<DeleteDiscordBotHandler>().HandleAsync(Payload<int>(request), ct)),
-                "DiscordBot.get" => SideBySide(() => Handler<GetDiscordBotHandler>().HandleAsync(Payload<int>(request), ct)),
                 "DiscordBot.getLazy" => SideBySide(() => Handler<GetLazyDiscordBotHandler>().HandleAsync(Payload<LazyRequestDto>(request), ct)),
                 "DiscordBot.test" => SideBySide(() => Handler<TestDiscordBotHandler>().HandleAsync(Payload<TestDiscordBotDto>(request), ct)),
 
@@ -112,7 +111,6 @@ namespace Transport.Ipc
                 "FlowStep.update" => InTurn(() => Handler<UpdateFlowStepHandler>().HandleAsync(Payload<FlowStepDto>(request), ct)),
                 "FlowStep.delete" => InTurn(() => Handler<DeleteFlowStepHandler>().HandleAsync(Payload<int>(request), ct)),
                 "FlowStep.get" => SideBySide(() => Handler<GetFlowStepHandler>().HandleAsync(Payload<int>(request), ct)),
-                "FlowStep.getLazy" => SideBySide(() => Handler<GetLazyFlowStepHandler>().HandleAsync(Payload<LazyRequestDto>(request), ct)),
                 "FlowStep.getTreeNodes" => SideBySide(() => Handler<GetFlowStepTreeNodeHandler>().HandleAsync(Payload<TreeNodeRequestDto>(request), ct)),
                 "FlowStep.getTreeNodesRecursive" => SideBySide(() => Handler<GetFlowStepTreeNodesRecursiveHandler>().HandleAsync(Payload<int>(request), ct)),
                 "FlowStep.getDeleteImpact" => SideBySide(() => Handler<GetFlowStepDeleteImpactHandler>().HandleAsync(Payload<int>(request), ct)),
@@ -131,15 +129,12 @@ namespace Transport.Ipc
                 "FlowArea.create" => InTurn(() => Handler<CreateFlowAreaHandler>().HandleAsync(Payload<FlowAreaDto>(request), ct)),
                 "FlowArea.update" => InTurn(() => Handler<UpdateFlowAreaHandler>().HandleAsync(Payload<FlowAreaDto>(request), ct)),
                 "FlowArea.delete" => InTurn(() => Handler<DeleteFlowAreaHandler>().HandleAsync(Payload<int>(request), ct)),
-                "FlowArea.get" => SideBySide(() => Handler<GetFlowAreaHandler>().HandleAsync(Payload<int>(request), ct)),
-                "FlowArea.getLazy" => SideBySide(() => Handler<GetLazyFlowAreaHandler>().HandleAsync(Payload<LazyRequestDto>(request), ct)),
                 "FlowArea.getPreview" => SideBySide(() => Handler<GetFlowAreaPreviewHandler>().HandleAsync(Payload<int>(request), ct)),
 
                 // FlowPoint
                 "FlowPoint.create" => InTurn(() => Handler<CreateFlowPointHandler>().HandleAsync(Payload<FlowPointDto>(request), ct)),
                 "FlowPoint.update" => InTurn(() => Handler<UpdateFlowPointHandler>().HandleAsync(Payload<FlowPointDto>(request), ct)),
                 "FlowPoint.delete" => InTurn(() => Handler<DeleteFlowPointHandler>().HandleAsync(Payload<int>(request), ct)),
-                "FlowPoint.get" => SideBySide(() => Handler<GetFlowPointHandler>().HandleAsync(Payload<int>(request), ct)),
                 "FlowPoint.getPreview" => SideBySide(() => Handler<GetFlowPointPreviewHandler>().HandleAsync(Payload<int>(request), ct)),
                 "FlowPoint.resolve" => SideBySide(() => Handler<ResolveFlowPointHandler>().HandleAsync(Payload<FlowPointDto>(request), ct)),
 

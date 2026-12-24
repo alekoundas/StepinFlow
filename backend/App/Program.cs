@@ -248,7 +248,6 @@ namespace App
             builder.Services.AddTransient<CreateDiscordBotHandler>();
             builder.Services.AddTransient<UpdateDiscordBotHandler>();
             builder.Services.AddTransient<DeleteDiscordBotHandler>();
-            builder.Services.AddTransient<GetDiscordBotHandler>();
             builder.Services.AddTransient<GetLazyDiscordBotHandler>();
             builder.Services.AddTransient<TestDiscordBotHandler>();
             builder.Services.AddTransient<CreateFlowStepHandler>();
@@ -256,7 +255,6 @@ namespace App
             builder.Services.AddTransient<SetFlowStepDisabledHandler>();
             builder.Services.AddTransient<DeleteFlowStepHandler>();
             builder.Services.AddTransient<GetFlowStepHandler>();
-            builder.Services.AddTransient<GetLazyFlowStepHandler>();
             builder.Services.AddTransient<GetFlowStepTreeNodeHandler>();
             builder.Services.AddTransient<GetFlowStepTreeNodesRecursiveHandler>();
             builder.Services.AddTransient<GetFlowStepDeleteImpactHandler>();
@@ -271,13 +269,10 @@ namespace App
             builder.Services.AddTransient<CreateFlowAreaHandler>();
             builder.Services.AddTransient<UpdateFlowAreaHandler>();
             builder.Services.AddTransient<DeleteFlowAreaHandler>();
-            builder.Services.AddTransient<GetFlowAreaHandler>();
-            builder.Services.AddTransient<GetLazyFlowAreaHandler>();
             builder.Services.AddTransient<GetFlowAreaPreviewHandler>();
             builder.Services.AddTransient<CreateFlowPointHandler>();
             builder.Services.AddTransient<UpdateFlowPointHandler>();
             builder.Services.AddTransient<DeleteFlowPointHandler>();
-            builder.Services.AddTransient<GetFlowPointHandler>();
             builder.Services.AddTransient<GetFlowPointPreviewHandler>();
             builder.Services.AddTransient<ResolveFlowPointHandler>();
             builder.Services.AddTransient<CreateFlowInputHandler>();

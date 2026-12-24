@@ -839,13 +839,9 @@ the history.
 
 ## Platform projects
 
-From the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on 2026-12-23, in the
-order to do them: one at a time, each with its docs. The folders come last, in a commit of their
-own.
+The last item from the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
+2026-12-23, in a commit of its own.
 
-- [ ] **Five API methods nobody calls** in `backend-api-service.ts`: `DiscordBot.get`,
-      `FlowStep.getDataTable`, `FlowArea.get`, `FlowArea.getLazy` and `FlowPoint.get`, with their
-      routes where nothing else uses them.
 - [ ] **A folder is one job, with the same name in each project that has it.** Raw system calls only
       in `Native/` and `DBus/`, and the browser tabs' code in `Browser/`, not `Accessibility/`.
 
@@ -910,8 +906,8 @@ own.
 
 ## Transport
 
-- [ ] **Thirteen handler files sit in a sub-namespace and the other 85 do not.** `Handlers.Ai`
-      (7), `Handlers.Execution` (4) and `Handlers.Lookup` (2) against `Transport.Ipc.Handlers`
+- [ ] **Twenty handler files sit in a sub-namespace and the other 132 do not.** `Handlers.Ai`
+      (10), `Handlers.Execution` (8) and `Handlers.Lookup` (2) against `Transport.Ipc.Handlers`
       everywhere else. It cost nothing while dispatch was reflective; now `IpcDispatcher.cs` and
       `Program.cs` each carry three `using` lines that exist only for those files. Flattening them
       deletes six lines and the inconsistency - it is the IDE0130 argument, finally with a price
