@@ -13,6 +13,7 @@ namespace Business.Recording.ActionBuilder
     /// A press and a release are one click.
     /// 2 quick clicks are a double click.
     /// press-drag-release as a cursor drag.
+    /// A gesture is the check or the step it marks.
     /// A scroll, with the notches follow the same direction is a cursor scroll step. 
     /// 
     /// A burst of typing is one entry (shift is ignored if used to make a char capital).
@@ -45,6 +46,10 @@ namespace Business.Recording.ActionBuilder
                 {
                     case RecordedInputTypeEnum.BUTTON_DOWN:
                         ClickActionBuilder.Build(input, reader);
+                        break;
+
+                    case RecordedInputTypeEnum.GESTURE:
+                        GestureActionBuilder.Build(input, reader);
                         break;
 
                     case RecordedInputTypeEnum.CURSOR_SCROLL:

@@ -14,7 +14,7 @@ namespace Business.Recording.Session
     /// the time F9 came. A key held down repeats, and only its first press counts.
     ///
     /// A recording gesture's modifiers are held back the same way. The hook decides which press is
-    /// a gesture, and marks it; the modifiers held for it are left out with it.
+    /// a gesture, and it comes as an input of its own; the modifiers held for it are left out.
     /// </summary>
     public sealed class RecordingHotkeyReader
     {
@@ -100,9 +100,8 @@ namespace Business.Recording.Session
                         }
                         break;
 
-                    case RecordedInputTypeEnum.BUTTON_DOWN:
-                        if (input.Gesture != null)
-                            SwallowGestureModifiers();
+                    case RecordedInputTypeEnum.GESTURE:
+                        SwallowGestureModifiers();
                         break;
                 }
 
@@ -183,8 +182,8 @@ namespace Business.Recording.Session
             return modifier != null && _gestureModifiers.Contains(modifier);
         }
 
-        // The modifiers held back for a gesture's press. One already recorded keeps its key-up, as
-        // for a hotkey.
+        // The modifiers held back for a gesture. One already recorded keeps its key-up, as for a
+        // hotkey.
         private void SwallowGestureModifiers()
         {
             foreach (RecordedInput heldBack in _heldBack.Where(x => x.KeyChar != null && PressGesture.ModifierOf(x.KeyChar) != null))

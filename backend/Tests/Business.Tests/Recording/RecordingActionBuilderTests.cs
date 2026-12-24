@@ -205,20 +205,16 @@ namespace Business.Tests.Recording
         // Gestures
         // ================================================================
 
-        // A press and its release the hook held back from the application.
-        private RecordingActionBuilderTests Gesture(int ms, int x, int y, RecordingGestureEnum gesture, int releasedAtX)
+        private RecordingActionBuilderTests Gesture(int ms, int x, int y, RecordingGestureEnum gesture)
         {
-            Press(ms, x, y).Release(ms + 50, releasedAtX, y);
-            _events[^2].Gesture = gesture;
-            _events[^1].Gesture = gesture;
-
+            _events.Add(new RecordedInput { Type = RecordedInputTypeEnum.GESTURE, PhysicalX = x, PhysicalY = y, Gesture = gesture, CreatedOn = START.AddMilliseconds(ms), Index = _events.Count });
             return this;
         }
 
         [Fact]
-        public void A_check_is_marked_where_it_was_pressed_wherever_it_was_let_go()
+        public void A_check_is_marked_where_the_cursor_was()
         {
-            Gesture(0, 100, 200, RecordingGestureEnum.CHECK, 160);
+            Gesture(0, 100, 200, RecordingGestureEnum.CHECK);
 
             RecordedActionDto check = Build().ShouldHaveSingleItem();
 
@@ -230,15 +226,40 @@ namespace Business.Tests.Recording
         [Fact]
         public void Two_checks_at_one_spot_are_two_rather_than_a_double_click()
         {
-            Gesture(0, 100, 200, RecordingGestureEnum.CHECK, 100).Gesture(200, 100, 200, RecordingGestureEnum.CHECK, 100);
+            Gesture(0, 100, 200, RecordingGestureEnum.CHECK).Gesture(200, 100, 200, RecordingGestureEnum.CHECK);
 
             Build().Select(x => x.Kind).ShouldBe([RecordedActionKindEnum.CHECK, RecordedActionKindEnum.CHECK]);
         }
 
         [Fact]
+        public void A_check_right_after_a_click_at_its_spot_is_no_double_click_either()
+        {
+            Click(0, 100, 200).Gesture(200, 100, 200, RecordingGestureEnum.CHECK);
+
+            List<RecordedActionDto> actions = Build();
+
+            actions.Select(x => x.Kind).ShouldBe([RecordedActionKindEnum.CLICK, RecordedActionKindEnum.CHECK]);
+            actions[0].CursorButtonActionType.ShouldBe(CursorButtonActionTypeEnum.SINGLE_CLICK);
+        }
+
+        // Made with a key, it comes in the middle of a word as easily as between two clicks.
+        [Fact]
+        public void A_check_between_two_keys_parts_what_was_typed()
+        {
+            Down(0, KeyCodeEnum.A).Up(50, KeyCodeEnum.A).Gesture(100, 100, 200, RecordingGestureEnum.CHECK).Down(200, KeyCodeEnum.B).Up(250, KeyCodeEnum.B);
+
+            Build().Select(x => (x.Kind, x.Text)).ShouldBe(
+            [
+                (RecordedActionKindEnum.TYPING, "a"),
+                (RecordedActionKindEnum.CHECK, null),
+                (RecordedActionKindEnum.TYPING, "b"),
+            ]);
+        }
+
+        [Fact]
         public void A_substitute_is_a_step_that_is_not_a_click()
         {
-            Gesture(0, 100, 200, RecordingGestureEnum.SUBSTITUTE, 100).Click(500, 300, 400);
+            Gesture(0, 100, 200, RecordingGestureEnum.SUBSTITUTE).Click(500, 300, 400);
 
             Build().Select(x => x.Kind).ShouldBe([RecordedActionKindEnum.SUBSTITUTE, RecordedActionKindEnum.CLICK]);
         }

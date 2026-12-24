@@ -8,7 +8,7 @@ interface Props {
   fields: GestureFields;
   onChange: (patch: Partial<GestureFields>) => void;
 
-  /** What was read on what was clicked, when it has been. */
+  /** What was read on what was marked, when it has been. */
   readText: string | null;
 }
 
@@ -70,7 +70,7 @@ export default function CheckRuleFieldsComponent({ fields, onChange, readText }:
       </div>
 
       <span className="text-xs text-color-secondary">
-        {readText ? `Read on what you clicked: “${readText}”. ` : ""}A pattern is a regular expression.
+        {readText ? `Read on what you marked: “${readText}”. ` : ""}A pattern is a regular expression.
       </span>
     </div>
   );

@@ -484,6 +484,10 @@ stayed held (bugs.kde.org 519973 and 520990). So KDE is sent keys, as a hand pre
 that types each keysym, with the layout's own Shift, AltGr or both held around it, the fewest first,
 as a libxkbcommon state with them held works it out.
 
+With Caps Lock on, capitals and small letters come out swapped on both, "Hello" as "hELLO", as on a
+keyboard, where Windows types a text as written. It stays so (2026-12-24): a flow started with Caps
+Lock on is the person's mistake.
+
 KWin tells any program which layout is active, with `getLayout` on `org.kde.keyboard`. GNOME Shell
 tells none, so `GnomeActiveLayout` has `gsettings` read its settings: the last used of the input
 sources the person still has (`mru-sources`), as GNOME Shell itself picks one when it starts, and
@@ -495,7 +499,10 @@ switch once, and with one for each window whenever another window comes to the f
 An accented letter that takes two keys reaches the program finished, from the desktop's input
 method, and a program takes that ahead of the keys still in its queue: with Plasma Keyboard on, έ
 came out before the letter typed ahead of it. So each of its two keys waits for the presses before
-it and 100 ms more, as between the keys of a hand. A Stop lands before the next letter.
+it and 100 ms more, as between the keys of a hand. A Stop lands before the next letter. GNOME's own
+Text Editor still loses the accent when it opened a file with its Restore Session setting off, until
+its window loses the focus and gets it back: the editor's bug, unfixed on 2026-12-23
+([gnome-text-editor 840](https://gitlab.gnome.org/GNOME/gnome-text-editor/-/issues/840)).
 
 **Losing the session.** Both desktops show while the screen is shared, and the person can stop it
 there. The session's `Closed` signal ends it: the next screenshot or press fails with the reason,
@@ -1351,6 +1358,8 @@ builders, one per kind:
   Click, Release Ctrl. Nothing is worked out about what the modifier meant - the order replays it.
   Shift held over typed text and nothing else is the one exception: its capitals already carry it,
   so it is part of the text instead.
+- **A gesture** is the check or the step it marks (below), made with a button or with a key: never
+  half of a double click, nor a letter of the text around it, which it ends.
 - **A key that is pressed** - one that typed nothing or only a control character like Enter's, or
   any key under a held Ctrl, Alt or Win - is a press of that one key, said to be held from half a
   second on: by its time, as Linux tells no repeats. AltGr is Ctrl and Alt on Windows, so its
@@ -1492,7 +1501,7 @@ Linux's, by AT-SPI, is `PLAN.md` phase 16.3.
 
 **Review** comes before anything becomes a step (`features/recording/review/`). Every action is listed
 with a checkbox to keep it, the main area at that moment (`Recording.getScreen`: the action's own
-press, or for typed text and keys the last click's before it) with where it was clicked, and the
+press, or for typed text and keys the last click's before it) with where the cursor was, and the
 rectangle the template will be cut from, whose corners are dragged to change it. Each action says
 what it becomes - wait for the element then click it, click the exact spot, an input or the text
 as written, or left out; a click outside the main area starts left out, and one on nothing at its
@@ -1789,14 +1798,16 @@ it was and Check says why beside the ask. The script goes as the flow holds it, 
 included, so a cloud model without screen content gets the names the plain draft read off the
 screen (`TODO.md`, Recording). What it wrote never executes on its own (§10).
 
-**Two gestures while recording**, in either kind of flow. Each is a setting under Recording keys,
-Ctrl + click and Ctrl + right click by default; a real Ctrl + click is recorded once they are
-rebound. Since 2026-11-09 a gesture pauses the recording and asks what it is for, in a window of its
-own over the application (below); with "Ask at once" off (`RECORDING_GESTURE_ASK`), it only marks,
-and Review asks, as before.
+**Two gestures while recording**, in either kind of flow: a key held, and a click or another key
+pressed with it, where the cursor is. Each is a row under Recording keys in Settings, with the
+cursor's place fixed and the other two the tester's to pick. By default they are Ctrl + click and
+Ctrl + right click, and on Linux, since 2026-12-24, Ctrl + F8 and Ctrl + F11 (below); a real Ctrl +
+click is recorded once no gesture is bound to it. Since 2026-11-09 a gesture pauses the recording
+and asks what it is for, in a window of its own over the application (below); with "Ask at once" off
+(`RECORDING_GESTURE_ASK`), it only marks, and Review asks, as before.
 
-- **Ctrl + click marks a check at that spot**, where the position matters, which is why it is the
-  left button: by its picture, or by its words and a rule they follow - Check Text's contains, is
+- **"Check here" marks a check on what the cursor is on**, which is why it is the left button where
+  it is a click: by its picture, or by its words and a rule they follow - Check Text's contains, is
   exactly, matches a pattern, a number above, below or between, not empty - waiting until it is
   there or until it has gone. Every recorded check waits, so "it must be there" and "wait until it
   appears" are one step. The draft makes it a `Wait For Image`, a `Wait Until No Image`, or a `Wait
@@ -1810,38 +1821,39 @@ and Review asks, as before.
   comes before the `End Execution failed` already in its Failure branch
   (`RecordingDraft.AddToFailure`), each `with result of` the check, so what it found, or why it
   failed, goes with the message and there is nothing to pick for it.
-- **Ctrl + right click marks a step that is not a click** where one would have been: a command, an
-  application opened, a notification through a bot, an input's value typed, a wait of a
+- **"Do something else here" marks a step that is not a click** where one would have been: a
+  command, an application opened, a notification through a bot, an input's value typed, a wait of a
   set time, or a stage begun there - a `Shell`, a `Launch`, a `Notify`, a `Type {{input}}`, a `Wait`,
   or no step, its name beginning the stage at the next search as any action's does
   (`SubstituteDraftBuilder`). Where it was marked does not matter, which is why it is the right
-  button. An input the flow does not have yet is added with no value.
-- **A notification can read the screen where it was marked** and send what it read: "Read text
-  from the screen" on its form, and a pattern for the part to keep. The draft writes a `Wait For
-  Text` on an area of its own, the rectangle Review left around what was pressed, that waits until
-  it reads anything, its timeout a recorded search's, with the `Notify` in its Success branch `with
-  result of` it, since a Notify reports only on a step it sits under (`RecordingDraft.AddRead`,
+  button where it is a click. An input the flow does not have yet is added with no value.
+- **A notification can read the screen where it was marked** and send what it read: "Read text from
+  the screen" on its form, and a pattern for the part to keep. The draft writes a `Wait For Text` on
+  an area of its own, the rectangle Review left around what was pressed, that waits until it reads
+  anything, its timeout a recorded search's, with the `Notify` in its Success branch `with result
+  of` it, since a Notify reports only on a step it sits under (`RecordingDraft.AddRead`,
   `AddToSuccess`). Its Failure branch is empty, so a read that finds nothing sends nothing and
   carries on, and what was done next sits beside it, as after a Find All Images. It is named by the
   words read there with no digits in them, "Read Gold" for "Gold 1,234", or "Read text" for a price
   alone: the value seen while recording changes, and the name heads every message. It is the one
-  step marked instead of a click whose place matters, so every right click's press is found as a
-  check's is; the window shows the area and what reads in it now, and says it is moved and resized
-  in Review. A press outside the main area has nowhere to read, and the notification goes without
-  it. In a QA test the read is a check that cannot fail the execution, so validation notes it as one.
-- **Asked at once.** The session pauses itself at the gesture's press, as it is drained - the release
-  is still held back, since the hook holds back the button rather than the list - notes the window
-  in front, and `RECORDING_PROGRESS` carries `Asking` until it is answered: in the progress, sent
-  whole, because the question's window opens after it. The bar opens that window
-  (`electron/ipc/handlers/recording-gesture-handler.ts`, `windows/recording-gesture/`): frameless, on
-  top, left out of screenshots, and focusable where the bar is not, since its forms are typed into.
-  The choices one under the other, then the form of the one picked with a way back; the forms are
-  the ones Review shows (`features/recording/gesture/`). For either gesture, `ClickedElementFinder.FindAtAsync`
-  finds what was pressed while the window is open - the CPU is the tester's while paused - and for a
-  check `Recording.testGestureRule` tests the rule against the words read there with
-  `ConditionEvaluatorHelper`, the code an execution tests it with. The detector stays loaded for the
-  next gesture, and the stop's finding takes each press found already as it was and lets the
-  detector go.
+  step marked instead of a click whose place matters, so what the cursor was on is found for each of
+  them as for a check; the window shows the area and what reads in it now, and says it is moved and
+  resized in Review. A press outside the main area has nowhere to read, and the notification goes
+  without it. In a QA test the read is a check that cannot fail the execution, so validation notes
+  it as one.
+- **Asked at once.** The session pauses itself at the gesture, as it is drained - its release is
+  still held back, since the hook goes by the press it held rather than by the list - notes the
+  window in front, and `RECORDING_PROGRESS` carries `Asking` until it is answered: in the progress,
+  sent whole, because the question's window opens after it. The bar opens that window
+  (`electron/ipc/handlers/recording-gesture-handler.ts`, `windows/recording-gesture/`): frameless,
+  on top, left out of screenshots, and focusable where the bar is not, since its forms are typed
+  into. The choices one under the other, then the form of the one picked with a way back; the forms
+  are the ones Review shows (`features/recording/gesture/`). For either gesture,
+  `ClickedElementFinder.FindAtAsync` finds what was pressed while the window is open - the CPU is
+  the tester's while paused - and for a check `Recording.testGestureRule` tests the rule against the
+  words read there with `ConditionEvaluatorHelper`, the code an execution tests it with. The
+  detector stays loaded for the next gesture, and the stop's finding takes each press found already
+  as it was and lets the detector go.
 - **Add and keep recording, or Decide in Review.** `Recording.decideGesture` keeps the answer by the
   press, or none, resumes, and gives the keyboard back to the window that had it
   (`IWindowService.FocusWindow`); a resume or a stop from the bar or a hotkey meanwhile leaves it for
@@ -1850,15 +1862,22 @@ and Review asks, as before.
   or leave out. `RecordingResultDto.GestureAnswers` carries the answers by action
   (`RecordedActionDto.PressIndex`), Review starts from them and has the last word, and the bar's live
   list says what each was answered as. The time spent asking is no wait: the resume marks it.
-- **Neither click reaches the application** - a Ctrl + right click would open its menu, a Ctrl +
-  click a link in a new tab. The hook's handlers run on a thread of their own, too late to hold an
-  input back, so `Platform.Shared/Input/GestureGlobalHook`, SharpHook's event loop written again
-  because that one is sealed, decides on the hook's own thread whether a press is a gesture's
-  modifiers and button, holds it and its release back, and marks both. The recorder leaves out the
-  modifiers held for it, as it does a hotkey's (`RecordingHotkeyReader`). Paused, nothing is held
-  back. Windows and macOS only: on Linux the press reaches the application too, the question's
-  window can be in a screenshot taken as it closes, since `setContentProtection` does nothing
-  there, and Wayland lets no application give another the keyboard back (`PLAN.md` phase 16).
+- **A gesture is one input** (`RecordedInputTypeEnum.GESTURE`, 2026-12-24), the same for a button
+  and for a key, placed where the cursor is. Neither its release nor a held key's repeats are
+  raised, so no part of it is left to read as a click or as text: a check marked right after a click
+  at its spot used to be taken for the second half of a double click, and was lost. The recorder
+  leaves out the modifiers held for it, as it does a hotkey's (`RecordingHotkeyReader`).
+- **On Windows and macOS it never reaches the application** - a Ctrl + right click would open its
+  menu, a Ctrl + click a link in a new tab. The hook's handlers run on a thread of their own, too
+  late to hold an input back, so `Platform.Shared/Input/GestureGlobalHook`, SharpHook's event loop
+  written again because that one is sealed, decides on the hook's own thread whether a press is a
+  gesture, and holds it and its release back. Paused, nothing is held back.
+- **On Linux it does**, since input monitoring listens beside the desktop and can hold nothing back.
+  So there it is a key that nothing uses: Ctrl + F8 and Ctrl + F11 are the only Ctrl + F-keys that
+  GNOME, KDE Plasma, Chrome and Firefox all leave alone (read in their sources, 2026-12-24). A click
+  can be picked there as well, and Settings says that the application gets it. The question's window
+  can be in a screenshot taken as it closes, since `setContentProtection` does nothing on Linux, and
+  Wayland lets no application give another the keyboard back (`PLAN.md` phase 16).
 
 **The tester names the stages**, since what they are testing is the one thing no model can work
 out. Stage on the bar marks where one begins - paused as well, while the next part is made
@@ -1874,8 +1893,8 @@ model's words reach: a model can only propose one before a search where none beg
 
 **A QA test adds to it**: stage markers and `End Execution` checks for what the description says
 the flow is meant to prove (above), and failure paths written by provoking them rather than
-imagining them. The tester types a wrong value on purpose, marks the application's rejection with
-Ctrl + click, and in Review makes the typed text **Wrong on purpose**, offered only in a QA test.
+imagining them. The tester types a wrong value on purpose, marks a check on the application's
+rejection, and in Review makes the typed text **Wrong on purpose**, offered only in a QA test.
 The draft types it as written - never an input, which changing its value could put right, and
 never a secret - with the comment `# wrong on purpose: the application should reject
 it` (`TypingDraftBuilder`), and the model is told to give it a stage of its own, "Rejects a wrong
@@ -4009,7 +4028,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2498 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+2513 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
 tell what starts one, 176 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
@@ -4020,14 +4039,14 @@ listener's, about a press with no known place, which only Linux has.
 
 | project | tests | what it holds |
 | --- | --- | --- |
-| `Core.Tests` | 295 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures |
-| `Business.Tests` | 1388 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Core.Tests` | 301 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default |
+| `Business.Tests` | 1391 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what Windows said each press landed on, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as Windows named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
 | `Architecture.Tests` | 16 | the layering in §2 as failing tests |
 | `Transport.Tests` | 114 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; the windows an area's Test finds, with their sizes, the first brought to the front when asked; a screenshot of each monitor for the overlay, and a template cut from them; a capture of the keys and the mouse, and why not while a permission is off; an area's preview, or why it has none; the header's search over flows and steps |
 | `Platform.Windows.Tests` | 32 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; a process started again by its program; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
 | `Platform.Linux.Tests` | 418 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, and a browser from before showing nothing until it is started again, with the switch left as it was; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
-| `Platform.Shared.Tests` | 128 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture's press held back with its release; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
+| `Platform.Shared.Tests` | 134 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture made with a button or a key, one input where the cursor is, held back with its release and its repeats; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
 | `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
 ```bash
@@ -4169,7 +4188,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 2498 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 2513 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute on GNOME and KDE Plasma.
 Recording is not finished there and comes next (`PLAN.md` phase 16.2).

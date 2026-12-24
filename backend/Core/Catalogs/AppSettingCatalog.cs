@@ -22,20 +22,21 @@ namespace Core.Catalogs
             "End the recording and review what was recorded.",
             "VcF10");
 
-        // Recording gestures. The press never reaches the application, on Windows and macOS.
-        public static readonly GestureAppSettingDefinition RecordingGestureCheck = new(
+        // Recording gestures. On Linux the application gets the press too, so there they are keys
+        // that GNOME, KDE and the browsers leave free.
+        public static readonly GestureAppSettingDefinition RecordingGestureCheck = new GestureAppSettingDefinition(
             AppSettingKeyEnum.RECORDING_HOTKEY_CHECK,
             RecordingGestureEnum.CHECK,
             "Check here",
-            "Click something to check it is there, or that it goes, by its picture or its words.",
-            "VcLeftControl+LEFT_BUTTON");
+            "Checks what the cursor is on: that it is there, or that it goes, by its picture or its words.",
+            OperatingSystem.IsLinux() ? "VcLeftControl+VcF8" : "VcLeftControl+LEFT_BUTTON");
 
-        public static readonly GestureAppSettingDefinition RecordingGestureSubstitute = new(
+        public static readonly GestureAppSettingDefinition RecordingGestureSubstitute = new GestureAppSettingDefinition(
             AppSettingKeyEnum.RECORDING_HOTKEY_SUBSTITUTE,
             RecordingGestureEnum.SUBSTITUTE,
             "Do something else here",
-            "Click anywhere for a step that is not a click: a command, an application opened, a notification, an input's value typed, a wait or a stage.",
-            "VcLeftControl+RIGHT_BUTTON");
+            "Adds a step that is not a click: a command, an application opened, a notification, an input's value typed, a wait or a stage.",
+            OperatingSystem.IsLinux() ? "VcLeftControl+VcF11" : "VcLeftControl+RIGHT_BUTTON");
 
         // The window takes the keyboard from the application, which may close an open menu.
         public static readonly BoolAppSettingDefinition RecordingGestureAsk = new BoolAppSettingDefinition(

@@ -25,7 +25,7 @@ namespace Core.Models.Dtos
         public int LocationX { get; set; }
         public int LocationY { get; set; }
 
-        /// <summary>What the press hit and the words read on it. Null until found, or for a Ctrl + right click, which is looked at for nothing.</summary>
+        /// <summary>What the press hit and the words read on it. Null until found, and for a press outside the main area.</summary>
         public ClickedElementDto? Element { get; set; }
 
         /// <summary>Whether looking for it has finished, found or not.</summary>

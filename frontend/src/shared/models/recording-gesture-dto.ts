@@ -20,7 +20,7 @@ export interface RecordingGestureDto {
   locationX: number;
   locationY: number;
 
-  /** What the press hit and the words read on it. Null until found, and for a step that is not a click. */
+  /** What the press hit and the words read on it. Null until found, and for a press outside the main area. */
   element?: ClickedElementDto | null;
 
   /** Whether looking for it has finished, found or not. */

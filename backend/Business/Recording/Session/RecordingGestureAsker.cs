@@ -59,8 +59,8 @@ namespace Business.Recording.Session
 
         /// <summary>
         /// Paused, so nothing the tester does in the question's window, or meanwhile, is recorded.
-        /// The press's release is still held back: the hook holds back the button it held, whatever
-        /// the pause does to the list.
+        /// The press's release is still held back: the hook holds back what it held, whatever the
+        /// pause does to the list.
         /// </summary>
         public void Ask(int pressIndex, RecordedInput press, RecordingGestureEnum gesture)
         {

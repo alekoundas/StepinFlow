@@ -19,6 +19,10 @@ interface Words {
   programAndArguments: string;
   /** A program a launch marked while recording starts. */
   programName: string;
+  /** Which of the recording's keys the application gets too. */
+  recordingKeys: string;
+  /** Whether the recording bar is in the screenshots, after what its clicks do. */
+  barInScreenshots: string;
 }
 
 const WORDS: Record<ElectronApi["platform"], Words> = {
@@ -32,6 +36,9 @@ const WORDS: Record<ElectronApi["platform"], Words> = {
     browser: '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"',
     programAndArguments: '"C:\\Program Files\\App\\app.exe" --flag',
     programName: "notepad.exe",
+    recordingKeys:
+      "The application still gets the keys that pause and stop, so pick ones it does not use. What marks a check or a step never reaches it.",
+    barInScreenshots: "and it never shows up in a screenshot",
   },
   linux: {
     metaKey: "Super",
@@ -43,6 +50,8 @@ const WORDS: Record<ElectronApi["platform"], Words> = {
     browser: "firefox",
     programAndArguments: "/usr/bin/app --flag",
     programName: "firefox",
+    recordingKeys: "The application gets them too, so pick ones it does not use.",
+    barInScreenshots: "but it does show up in the screenshots",
   },
   // Not a system StepinFlow runs on yet.
   darwin: {
@@ -55,11 +64,15 @@ const WORDS: Record<ElectronApi["platform"], Words> = {
     browser: "/Applications/Firefox.app/Contents/MacOS/firefox",
     programAndArguments: "/Applications/App.app/Contents/MacOS/App --flag",
     programName: "/Applications/TextEdit.app/Contents/MacOS/TextEdit",
+    recordingKeys:
+      "The application still gets the keys that pause and stop, so pick ones it does not use. What marks a check or a step never reaches it.",
+    barInScreenshots: "and it never shows up in a screenshot",
   },
 };
 
 /**
  * The words and examples of the system StepinFlow runs on: Super where Windows has Win, bash where
- * it has PowerShell, and its own paths. A page with no preload, as in a test, gets Windows'.
+ * it has PowerShell, its own paths, and what a recording can hold back there. A page with no
+ * preload, as in a test, gets Windows'.
  */
 export const PlatformWords: Words = WORDS[window.electronApi?.platform] ?? WORDS.win32;

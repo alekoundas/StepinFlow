@@ -134,6 +134,25 @@ namespace Business.Tests.Recording
         }
 
         // ================================================================
+        // Gestures
+        // ================================================================
+
+        // A key can make one, and the keys may go to another window than the one the cursor is on.
+        [Fact]
+        public void A_gesture_belongs_to_the_window_the_cursor_is_on()
+        {
+            RecordedInput gesture = new RecordedInput { Type = RecordedInputTypeEnum.GESTURE, PhysicalX = 10, PhysicalY = 10, Gesture = RecordingGestureEnum.CHECK };
+            _windows.InFront = NOTEPAD;
+            _windows.Pointed = MAIN;
+
+            _filter.Keep(gesture).ShouldBeTrue();
+            (gesture.WindowTitle, gesture.Window).ShouldBe(("Swag Labs", RecordedWindowEnum.MAIN_AREA));
+
+            _windows.Pointed = STEPINFLOW;
+            _filter.Keep(gesture).ShouldBeFalse();
+        }
+
+        // ================================================================
         // Pausing
         // ================================================================
 

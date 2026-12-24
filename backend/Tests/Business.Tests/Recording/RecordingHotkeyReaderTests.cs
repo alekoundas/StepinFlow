@@ -178,20 +178,15 @@ namespace Business.Tests.Recording
             ]);
         }
 
-        private static RecordedInput GesturePress(RecordingGestureEnum gesture)
-        {
-            return new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_DOWN, Gesture = gesture };
-        }
-
         [Fact]
-        public void A_gesture_s_modifier_is_left_out_with_its_press()
+        public void A_gesture_s_modifier_is_left_out_and_the_gesture_is_not()
         {
             BindGestures();
-            RecordedInput press = GesturePress(RecordingGestureEnum.SUBSTITUTE);
+            RecordedInput gesture = new RecordedInput { Type = RecordedInputTypeEnum.GESTURE, Gesture = RecordingGestureEnum.SUBSTITUTE };
 
             Read(Down(ALT)).ShouldBeEmpty();
             Read(Down(ALT)).ShouldBeEmpty();
-            Read(press).ShouldBe([press]);
+            Read(gesture).ShouldBe([gesture]);
             Read(Up(ALT)).ShouldBeEmpty();
         }
 

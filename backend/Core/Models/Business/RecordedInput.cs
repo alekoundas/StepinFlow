@@ -20,7 +20,7 @@ namespace Core.Models.Business
         public int PhysicalY { get; set; }
         public CursorButtonTypeEnum? CursorButtonType { get; set; }
 
-        /// <summary> On a press the application never got: the recording gesture it is. </summary>
+        /// <summary> On a GESTURE input: which one it is. </summary>
         public RecordingGestureEnum? Gesture { get; set; }
 
         // Scroll

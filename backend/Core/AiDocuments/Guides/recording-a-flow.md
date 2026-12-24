@@ -39,9 +39,10 @@ screen you were looking at when you decided to click, rather than whatever the c
 Record now minimises StepinFlow and opens a small bar at the top of the screen. Arrange your windows,
 then press Start on the bar. While recording, the bar shows whether it is recording or paused, a
 clock, the last few actions, and Pause, Stage and Stop. Closing the bar before Start records nothing
-and brings StepinFlow back. Nothing you do on the bar is recorded, and it never appears in a
-screenshot. Pause and Stop also have keys, F9 and F10 by default, which work whatever window is in
-front and are never recorded; they are under Recording keys in Settings. Stage is only on the bar.
+and brings StepinFlow back. Nothing you do on the bar is recorded. On Windows it never appears in a
+screenshot; on Linux it does, so keep what you work on clear of it. Pause and Stop also have keys, F9
+and F10 by default, which work whatever window is in front and are never recorded; they are under
+Recording keys in Settings. Stage is only on the bar.
 
 Stage marks where a part of what you are testing begins - "Sign in", "Delete customer" - which is
 the one thing no model can work out. Nothing is typed then: Review asks for its name. Typed text shows in the
@@ -49,22 +50,27 @@ bar as a count, "Typed 15 characters", never as the text.
 
 ## Marking a check or a step while recording
 
-Two clicks mark something rather than click it, and never reach the application: **Ctrl + click**
-marks a check on what you click, and **Ctrl + right click** a step that is not a click. Either
-pauses the recording and opens a window over the application that asks what it is for. The window
-takes the keyboard, so an application may close an open menu meanwhile; when it closes, the window
-you were in gets the keyboard back.
+Two combinations mark something where the cursor is: one a check on what the cursor is on, the other
+a step that is not a click. On Windows they are **Ctrl + click** for a check and **Ctrl + right
+click** for a step; on Linux, **Ctrl + F8** and **Ctrl + F11**. Under Recording keys in Settings
+each can be a click or a key, with Ctrl, Alt, Shift or Win held (Super on Linux). On Windows the
+application never gets them; on Linux it does, so pick ones it does not use. With the cursor on
+StepinFlow's own bar they mark nothing.
+
+Either pauses the recording and opens a window over the application that asks what it is for. The
+window takes the keyboard, so an application may close an open menu meanwhile; when it closes, the
+window you were in gets the keyboard back.
 
 - **A check** goes by its picture, or by its words and a rule they follow: contain, are exactly,
   match a pattern, are a number above, below or between, or are not empty. It waits until it is
-  there or until it has gone. While the window is open, StepinFlow finds what you clicked and reads
+  there or until it has gone. While the window is open, StepinFlow finds what you marked and reads
   the words on it, a second or two, and says whether the rule passes on the screen as it is. It can
   tell Discord when it succeeds, when it fails, or both, each with a message of its own, through
   one of your bots or a new one made there; what the check found, or why it failed, goes with it.
 - **A step** is a command, an application opened, a notification through a bot, an input's value
-  typed, a wait of a set time, or a stage begun and named there. Where you right clicked does not
+  typed, a wait of a set time, or a stage begun and named there. Where the cursor was does not
   matter, except to a notification with "Read text from the screen" ticked: it reads the text
-  around where you right clicked and sends it with the message, or only the part a pattern keeps.
+  around the cursor and sends it with the message, or only the part a pattern keeps.
   The window shows the area it reads and what reads there now; you move and resize the area in
   Review. In the flow it is a Wait For Text on an area of its own, waiting until it reads anything,
   with the Notify and its result in the read's Success branch. When nothing reads in time, nothing
@@ -98,7 +104,7 @@ would find the wrong place, so Review starts the click at its exact spot.
 ## Review
 
 Every action is listed with a checkbox to keep it or leave it out. Select one to see the window at
-that moment, where you clicked, and the rectangle the template will be cut from; drag its corners
+that moment, where the cursor was, and the rectangle the template will be cut from; drag its corners
 to change it. Each action says what it becomes:
 
 - **A click**: wait for it, then click (the default); click this exact spot without looking for
@@ -116,7 +122,7 @@ to change it. Each action says what it becomes:
 - **A stage you marked**: its name. With none it is no stage. Where the screen showed a new page,
   Review offers to begin a stage there as well, and the list marks it "new page".
 
-Beside it: the text read under the click, what Windows says it was, how long you waited before it,
+Beside it: the text read under the cursor, what Windows says it was, how long you waited before it,
 and which other clicks hit the same picture. "What it should do" can be edited here too.
 
 ## The plain draft

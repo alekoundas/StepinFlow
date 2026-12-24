@@ -46,7 +46,7 @@ namespace Core.Models.Business
         public override string DefaultAsText => DefaultCombination;
     }
 
-    /// <summary>Modifiers and a mouse button, "VcLeftControl+LEFT_BUTTON", read as a <see cref="PressGesture"/>.</summary>
+    /// <summary>Modifiers, and a mouse button or a key pressed with them, read as a <see cref="PressGesture"/>.</summary>
     public sealed class GestureAppSettingDefinition : AppSettingDefinition
     {
         public GestureAppSettingDefinition(
@@ -64,9 +64,15 @@ namespace Core.Models.Business
         public RecordingGestureEnum Gesture { get; }
         public string DefaultCombination { get; }
 
-        public override AppSettingKindEnum Kind => AppSettingKindEnum.GESTURE;
+        public override AppSettingKindEnum Kind
+        {
+            get { return AppSettingKindEnum.GESTURE; }
+        }
 
-        public override string DefaultAsText => DefaultCombination;
+        public override string DefaultAsText
+        {
+            get { return DefaultCombination; }
+        }
     }
 
     public sealed class IntAppSettingDefinition : AppSettingDefinition

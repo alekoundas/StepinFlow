@@ -32,9 +32,9 @@ namespace Core.Ports
         void StopListeningForText();
 
         /// <summary>
-        /// A press matching one of these is held back from the application, and so is its release.
-        /// The press is still raised, with <see cref="RecordedInput.Gesture"/> set. Empty holds nothing back.
-        /// On Linux it goes through too.
+        /// A button or a key pressed as one of these is held back from the application, and so is its release.
+        /// It is raised as one GESTURE where the cursor is. Empty holds nothing back.
+        /// On Linux the application gets it too.
         /// </summary>
         void HoldBackPresses(IReadOnlyList<PressGesture> gestures);
     }

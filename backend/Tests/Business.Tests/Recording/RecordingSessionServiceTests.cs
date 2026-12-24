@@ -324,15 +324,23 @@ namespace Business.Tests.Recording
         // Gestures
         // ================================================================
 
+        private void Gesture(RecordingGestureEnum gesture)
+        {
+            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.GESTURE, PhysicalX = 500, PhysicalY = 400, Gesture = gesture, CreatedOn = _clock.GetLocalNow().DateTime });
+        }
+
         // Paused, a Ctrl + click is the tester's own, and the application must get it.
         [Fact]
         public async Task The_gestures_are_held_back_while_recording_and_never_while_paused()
         {
+            _settings.Stored[AppSettingKeyEnum.RECORDING_HOTKEY_CHECK] = "VcLeftControl+LEFT_BUTTON";
+            _settings.Stored[AppSettingKeyEnum.RECORDING_HOTKEY_SUBSTITUTE] = "VcLeftAlt+VcF11";
+
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
-            _listener.HeldBack.Select(x => (x.Gesture, x.Button)).ShouldBe(
+            _listener.HeldBack.Select(x => (x.Gesture, x.Press)).ShouldBe(
             [
-                (RecordingGestureEnum.CHECK, CursorButtonTypeEnum.LEFT_BUTTON),
-                (RecordingGestureEnum.SUBSTITUTE, CursorButtonTypeEnum.RIGHT_BUTTON),
+                (RecordingGestureEnum.CHECK, "LEFT_BUTTON"),
+                (RecordingGestureEnum.SUBSTITUTE, "VcF11"),
             ]);
 
             _session.Pause();
@@ -361,32 +369,19 @@ namespace Business.Tests.Recording
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
             RaiseKey(RecordedInputTypeEnum.KEY_DOWN, KeyCodeEnum.LeftCtrl, "VcLeftControl");
-            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_DOWN, PhysicalX = 500, PhysicalY = 400, CursorButtonType = CursorButtonTypeEnum.LEFT_BUTTON, Gesture = RecordingGestureEnum.CHECK, CreatedOn = _clock.GetLocalNow().DateTime });
-            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_UP, PhysicalX = 500, PhysicalY = 400, CursorButtonType = CursorButtonTypeEnum.LEFT_BUTTON, CreatedOn = _clock.GetLocalNow().DateTime });
+            Gesture(RecordingGestureEnum.CHECK);
             RaiseKey(RecordedInputTypeEnum.KEY_UP, KeyCodeEnum.LeftCtrl, "VcLeftControl");
 
             IReadOnlyList<RecordedInput> recorded = await _session.StopAsync(Ct);
 
-            recorded.Select(x => (x.Type, x.Gesture)).ShouldBe(
-            [
-                (RecordedInputTypeEnum.BUTTON_DOWN, RecordingGestureEnum.CHECK),
-                (RecordedInputTypeEnum.BUTTON_UP, null),
-            ]);
-            recorded[0].HasScreenshot.ShouldBeTrue();
+            RecordedInput check = recorded.ShouldHaveSingleItem();
+            (check.Type, check.Gesture, check.HasScreenshot).ShouldBe((RecordedInputTypeEnum.GESTURE, RecordingGestureEnum.CHECK, true));
             (await WaitUntilReadyAsync()).Actions.ShouldHaveSingleItem().Kind.ShouldBe(RecordedActionKindEnum.CHECK);
         }
 
         // ================================================================
         // Asking at a gesture
         // ================================================================
-
-        private void Gesture(RecordingGestureEnum gesture, int x = 500, int y = 400)
-        {
-            CursorButtonTypeEnum button = gesture == RecordingGestureEnum.CHECK ? CursorButtonTypeEnum.LEFT_BUTTON : CursorButtonTypeEnum.RIGHT_BUTTON;
-
-            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_DOWN, PhysicalX = x, PhysicalY = y, CursorButtonType = button, Gesture = gesture, CreatedOn = _clock.GetLocalNow().DateTime });
-            _listener.Raise(new RecordedInput { Type = RecordedInputTypeEnum.BUTTON_UP, PhysicalX = x, PhysicalY = y, CursorButtonType = button, CreatedOn = _clock.GetLocalNow().DateTime });
-        }
 
         private async Task<RecordingGestureAskDto> AskedAsync(bool isFound = true)
         {
@@ -458,8 +453,7 @@ namespace Business.Tests.Recording
             Raise(RecordedInputTypeEnum.BUTTON_UP);
             (await _session.StopAsync(Ct)).Select(x => x.Type).ShouldBe(
             [
-                RecordedInputTypeEnum.BUTTON_DOWN,
-                RecordedInputTypeEnum.BUTTON_UP,
+                RecordedInputTypeEnum.GESTURE,
                 RecordedInputTypeEnum.RESUMED,
                 RecordedInputTypeEnum.BUTTON_DOWN,
                 RecordedInputTypeEnum.BUTTON_UP,

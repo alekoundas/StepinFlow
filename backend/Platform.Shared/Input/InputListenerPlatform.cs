@@ -143,10 +143,11 @@ namespace Platform.Shared.Input
                 return;
             }
 
-            // Held back by the hook, so the application never got it.
-            RecordingGestureEnum? gesture = null;
-            if ((e.RawEvent.Mask & EventMask.SuppressEvent) != EventMask.None)
-                gesture = _hook.Match(e.RawEvent.Mask, e.Data.Button);
+            if (IsHeldBack(e))
+            {
+                RaiseGesture(e, position.Value);
+                return;
+            }
 
             Raise(e, new RecordedInput
             {
@@ -154,13 +155,12 @@ namespace Platform.Shared.Input
                 PhysicalX = position.Value.X,
                 PhysicalY = position.Value.Y,
                 CursorButtonType = buttonType,
-                Gesture = gesture,
             });
         }
 
         private void OnMouseReleased(object? sender, MouseHookEventArgs e)
         {
-            if (!_isListeningForMouse)
+            if (!_isListeningForMouse || IsHeldBack(e))
                 return;
 
             CursorButtonTypeEnum? buttonType = HookEventMap.Button(e.Data.Button);
@@ -238,13 +238,20 @@ namespace Platform.Shared.Input
         }
 
         // Where a mouse event happened, in physical pixels: where the hook says, or on Wayland, where
-        // it says nothing, where the screen's stream last showed the pointer. Null, with why, where
-        // nothing knows, as with desktop control off; the event is then dropped.
+        // it says nothing, where the cursor is.
         private Point? PositionOf(int x, int y, out string why)
         {
             why = string.Empty;
             if (!_isPositionFromStream)
                 return new Point(x, y);
+
+            return CursorPosition(out why);
+        }
+
+        // Null, with why, where nothing knows, as on Linux with desktop control off. The input is then dropped.
+        private Point? CursorPosition(out string why)
+        {
+            why = string.Empty;
 
             try
             {
@@ -278,6 +285,19 @@ namespace Platform.Shared.Input
         {
             KeyCodeEnum key = HookEventMap.Key(e.Data.KeyCode);
             _lastPressedKey = key;
+
+            if (IsHeldBack(e))
+            {
+                Point? position = CursorPosition(out string why);
+                if (position == null)
+                    Console.Error.WriteLine("[Input] A gesture is dropped: " + why);
+                else
+                    RaiseGesture(e, position.Value);
+
+                // The application got it on Linux, so the next key is typed after it.
+                _keyText?.Press(e.Data.RawCode);
+                return;
+            }
 
             Raise(e, new RecordedInput
             {
@@ -314,6 +334,9 @@ namespace Platform.Shared.Input
         {
             _keyText?.Release(e.Data.RawCode);
 
+            if (IsHeldBack(e))
+                return;
+
             Raise(e, new RecordedInput
             {
                 Type = RecordedInputTypeEnum.KEY_UP,
@@ -326,6 +349,28 @@ namespace Platform.Shared.Input
         // ================================================================
         // Private methods - both
         // ================================================================
+
+        // A gesture's press or its release.
+        private static bool IsHeldBack(HookEventArgs e)
+        {
+            return (e.RawEvent.Mask & EventMask.SuppressEvent) != EventMask.None;
+        }
+
+        private void RaiseGesture(HookEventArgs e, Point position)
+        {
+            // None once the recording has paused or stopped meanwhile.
+            RecordingGestureEnum? gesture = _hook.GestureOf(e.RawEvent);
+            if (gesture == null)
+                return;
+
+            Raise(e, new RecordedInput
+            {
+                Type = RecordedInputTypeEnum.GESTURE,
+                PhysicalX = position.X,
+                PhysicalY = position.Y,
+                Gesture = gesture,
+            });
+        }
 
         private void Raise(HookEventArgs e, RecordedInput input)
         {

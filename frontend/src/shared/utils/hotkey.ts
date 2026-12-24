@@ -1,11 +1,7 @@
 import { PlatformWords } from "@/shared/utils/platform-words";
 
-// A recording gesture ends with the mouse button, in the backend's own name for it. The Win key
-// goes by this system's name for it.
-const BUTTON_NAMES: Record<string, string> = {
-  LEFT_BUTTON: "Click",
-  RIGHT_BUTTON: "Right click",
-  MIDDLE_BUTTON: "Middle click",
+// The Win key goes by this system's name for it.
+const KEY_NAMES: Record<string, string> = {
   VcLeftMeta: PlatformWords.metaKey,
   VcRightMeta: PlatformWords.metaKey,
 };
@@ -17,5 +13,5 @@ const BUTTON_NAMES: Record<string, string> = {
 export const toHotkeyDisplay = (combination: string): string =>
   combination
     .split("+")
-    .map((part) => BUTTON_NAMES[part] ?? (part.startsWith("Vc") ? part.slice(2) : part))
+    .map((part) => KEY_NAMES[part] ?? (part.startsWith("Vc") ? part.slice(2) : part))
     .join(" + ");

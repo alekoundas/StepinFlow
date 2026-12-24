@@ -91,6 +91,7 @@ namespace Business.Recording.Session
                         return _buttonsDown.Remove(input.CursorButtonType.Value);
 
                 case RecordedInputTypeEnum.CURSOR_SCROLL:
+                case RecordedInputTypeEnum.GESTURE:
                     return KeepPointed(input);
 
                 case RecordedInputTypeEnum.KEY_DOWN:

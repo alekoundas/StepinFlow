@@ -20,6 +20,7 @@ namespace Platform.Shared.Tests.Input
         private const ushort E_KEY = 18;
         private const ushort ENTER_KEY = 28;
         private const ushort RIGHT_ALT = 100;
+        private const ushort F8_KEY = 66;
 
         private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(5);
 
@@ -269,44 +270,140 @@ namespace Platform.Shared.Tests.Input
             (scroll.ScrollDirection, scroll.ScrollRotation, scroll.ScrollUnitsPerNotch).ShouldBe((CursorScrollDirectionTypeEnum.DOWN, 720, 360));
         }
 
+
+        // ================================================================
+        // Gestures
+        // ================================================================
+
         [Fact]
-        public async Task A_press_held_back_says_which_gesture_it_is_and_its_release_is_held_back_too()
+        public async Task A_click_that_marks_is_heard_as_its_gesture_and_held_back_with_its_release()
         {
-            PressGesture check = PressGesture.Parse(RecordingGestureEnum.CHECK, "VcLeftControl+LEFT_BUTTON").ShouldNotBeNull();
             MouseEventData left = new MouseEventData { Button = MouseButton.Button1 };
-            _platform.HoldBackPresses([check]);
+            _platform.HoldBackPresses([Check("VcLeftControl+LEFT_BUTTON")]);
             _platform.StartListeningForMouse();
 
             EventMask pressed = _hook.Raise(new UioHookEvent { Type = EventType.MousePressed, Mask = EventMask.LeftCtrl, Mouse = left });
             EventMask released = _hook.Raise(new UioHookEvent { Type = EventType.MouseReleased, Mask = EventMask.LeftCtrl, Mouse = left });
+            _hook.Tap(KeyCode.VcE, E_KEY);
 
             pressed.HasFlag(EventMask.SuppressEvent).ShouldBeTrue();
             released.HasFlag(EventMask.SuppressEvent).ShouldBeTrue();
-            (await HearAsync(2)).Select(x => (x.Type, x.Gesture)).ShouldBe(
+            (await HearAsync(3)).Select(x => (x.Type, x.Gesture)).ShouldBe(
             [
-                (RecordedInputTypeEnum.BUTTON_DOWN, RecordingGestureEnum.CHECK),
-                (RecordedInputTypeEnum.BUTTON_UP, null),
+                (RecordedInputTypeEnum.GESTURE, RecordingGestureEnum.CHECK),
+                (RecordedInputTypeEnum.KEY_DOWN, null),
+                (RecordedInputTypeEnum.KEY_UP, null),
             ]);
+        }
+
+        // Its press says no place on any system, so the mouse is asked.
+        [Fact]
+        public async Task A_key_that_marks_does_it_where_the_cursor_is()
+        {
+            _mouse.Cursor = new Point(700, 500);
+            _platform.HoldBackPresses([Check("VcLeftControl+VcF8")]);
+
+            EventMask pressed = _hook.Raise(Key(EventType.KeyPressed, EventMask.LeftCtrl));
+            EventMask released = _hook.Raise(Key(EventType.KeyReleased, EventMask.LeftCtrl));
+            _hook.Tap(KeyCode.VcE, E_KEY);
+
+            pressed.HasFlag(EventMask.SuppressEvent).ShouldBeTrue();
+            released.HasFlag(EventMask.SuppressEvent).ShouldBeTrue();
+
+            List<RecordedInput> heard = await HearAsync(3);
+            heard.Select(x => x.Type).ShouldBe([RecordedInputTypeEnum.GESTURE, RecordedInputTypeEnum.KEY_DOWN, RecordedInputTypeEnum.KEY_UP]);
+            (heard[0].Gesture, heard[0].PhysicalX, heard[0].PhysicalY).ShouldBe((RecordingGestureEnum.CHECK, 700, 500));
+        }
+
+        // A held key repeats, and the first press already paused the recording to ask what it was for.
+        [Fact]
+        public async Task A_key_held_down_marks_once_and_is_held_back_until_it_is_let_go()
+        {
+            _platform.HoldBackPresses([Check("VcLeftControl+VcF8")]);
+
+            _hook.Raise(Key(EventType.KeyPressed, EventMask.LeftCtrl));
+            (await HearAsync(1))[0].Type.ShouldBe(RecordedInputTypeEnum.GESTURE);
+            _platform.HoldBackPresses([]);
+
+            EventMask repeated = _hook.Raise(Key(EventType.KeyPressed, EventMask.LeftCtrl));
+            EventMask released = _hook.Raise(Key(EventType.KeyReleased, EventMask.LeftCtrl));
+            EventMask pressedAgain = _hook.Raise(Key(EventType.KeyPressed, EventMask.LeftCtrl));
+
+            repeated.HasFlag(EventMask.SuppressEvent).ShouldBeTrue();
+            released.HasFlag(EventMask.SuppressEvent).ShouldBeTrue();
+            pressedAgain.HasFlag(EventMask.SuppressEvent).ShouldBeFalse();
+            (await HearAsync(1)).Select(x => (x.Type, x.KeyChar)).ShouldBe([(RecordedInputTypeEnum.KEY_DOWN, "VcF8")]);
+        }
+
+        [Fact]
+        public async Task A_key_that_marks_where_nobody_knows_the_cursor_is_dropped()
+        {
+            _mouse.Cursor = null;
+            _platform.HoldBackPresses([Check("VcLeftControl+VcF8")]);
+
+            _hook.Raise(Key(EventType.KeyPressed, EventMask.LeftCtrl));
+            _hook.Raise(Key(EventType.KeyReleased, EventMask.LeftCtrl));
+            _hook.Tap(KeyCode.VcE, E_KEY);
+
+            (await HearAsync(1))[0].KeyCode.ShouldBe(KeyCodeEnum.E);
+        }
+
+        // On Linux the application got the key too, so the next one is typed after it.
+        [Fact]
+        public async Task The_key_text_service_is_told_of_a_key_that_marks_and_nothing_is_typed()
+        {
+            _keyText.TextByKey[F8_KEY] = "8";
+            _platform.StartListeningForText();
+            _platform.HoldBackPresses([Check("VcLeftControl+VcF8")]);
+
+            _hook.Raise(Key(EventType.KeyPressed, EventMask.LeftCtrl));
+            _hook.Raise(Key(EventType.KeyReleased, EventMask.LeftCtrl));
+            _hook.Tap(KeyCode.VcEnter, ENTER_KEY);
+
+            (await HearAsync(3)).Select(x => x.Type).ShouldBe([RecordedInputTypeEnum.GESTURE, RecordedInputTypeEnum.KEY_DOWN, RecordedInputTypeEnum.KEY_UP]);
+            _keyText.Calls.ShouldBe(["start", "press 66", "release 66", "press 28", "release 28"]);
         }
 
         [Fact]
         public async Task With_nothing_to_hold_back_the_same_press_is_a_click()
         {
-            PressGesture check = PressGesture.Parse(RecordingGestureEnum.CHECK, "VcLeftControl+LEFT_BUTTON").ShouldNotBeNull();
-            _platform.HoldBackPresses([check]);
+            _platform.HoldBackPresses([Check("VcLeftControl+LEFT_BUTTON")]);
             _platform.HoldBackPresses([]);
             _platform.StartListeningForMouse();
 
             EventMask pressed = _hook.Raise(new UioHookEvent { Type = EventType.MousePressed, Mask = EventMask.LeftCtrl, Mouse = new MouseEventData { Button = MouseButton.Button1 } });
 
             pressed.HasFlag(EventMask.SuppressEvent).ShouldBeFalse();
-            (await HearAsync(1))[0].Gesture.ShouldBeNull();
+            (await HearAsync(1))[0].Type.ShouldBe(RecordedInputTypeEnum.BUTTON_DOWN);
+        }
+
+        [Theory]
+        [InlineData(EventMask.None)]
+        [InlineData(EventMask.LeftCtrl | EventMask.LeftShift)]
+        public async Task The_same_key_with_other_modifiers_is_an_ordinary_key(EventMask held)
+        {
+            _platform.HoldBackPresses([Check("VcLeftControl+VcF8")]);
+
+            EventMask pressed = _hook.Raise(Key(EventType.KeyPressed, held));
+
+            pressed.HasFlag(EventMask.SuppressEvent).ShouldBeFalse();
+            (await HearAsync(1)).Select(x => (x.Type, x.KeyChar)).ShouldBe([(RecordedInputTypeEnum.KEY_DOWN, "VcF8")]);
         }
 
 
         // ================================================================
         // Private methods
         // ================================================================
+
+        private static PressGesture Check(string combination)
+        {
+            return PressGesture.Parse(RecordingGestureEnum.CHECK, combination).ShouldNotBeNull();
+        }
+
+        private static UioHookEvent Key(EventType type, EventMask held)
+        {
+            return new UioHookEvent { Type = type, Mask = held, Keyboard = new KeyboardEventData { KeyCode = KeyCode.VcF8, RawCode = F8_KEY } };
+        }
 
         private async Task<List<RecordedInput>> HearAsync(int count)
         {

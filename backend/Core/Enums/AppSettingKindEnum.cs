@@ -6,7 +6,7 @@ namespace Core.Enums
         INT,
         HOTKEY,
 
-        /// <summary>Modifiers and a mouse button, pressed while recording.</summary>
+        /// <summary>Modifiers, and a mouse button or a key pressed with them while recording.</summary>
         GESTURE,
         TEXT,
 

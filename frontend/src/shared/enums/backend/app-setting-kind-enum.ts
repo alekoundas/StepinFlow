@@ -2,7 +2,7 @@
 export const AppSettingKindEnum = {
   INT: "INT",
   HOTKEY: "HOTKEY",
-  GESTURE: "GESTURE", // Modifiers and a mouse button, pressed while recording
+  GESTURE: "GESTURE", // Modifiers, and a mouse button or a key pressed with them while recording
   TEXT: "TEXT",
   SECRET: "SECRET",
   CHOICE: "CHOICE",

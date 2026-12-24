@@ -68,8 +68,8 @@ the history.
       - SharpHook's XTest for input and its XRecord for recording, with no permission. Whether it
         marks its own XTest events as simulated is not documented; if not, their XInput2 source,
         "Virtual core XTEST pointer", tells them apart.
-      - Gesture presses held back by passive grabs, `GrabButton` with `AllowEvents(ReplayPointer)`
-        letting the rest through, as sxhkd does.
+      - Gestures held back by passive grabs: `GrabButton`, with `AllowEvents(ReplayPointer)` letting
+        the rest through, as sxhkd does, and `GrabKey` for one made with a key.
       - X11's auto-repeat sends a fake key-up before each repeated key-down, at the same timestamp,
         so `InputListenerPlatform` would drop a key-up followed at once by a key-down of the same
         key.
@@ -81,19 +81,24 @@ the history.
       `TensorPrimitives.CosineSimilarity`, which drops it on every system. OpenCV takes
       `OpenCvSharp4.runtime.linux-arm64`.
 - [ ] **On GNOME above 100%, a move past the screen's top-left part is refused**, found 2026-12-20
-      on the Ubuntu 26.04 VM at 200%, to check again once its packages are updated. `main.log` has
-      "The desktop refused a press: Invalid position" for every Move and Click past 1794x979, the
-      screen's logical size, and none at 100%. The portal lets an absolute move through only
-      inside the stream's `size` (`check_position` in xdg-desktop-portal's `remote-desktop.c`),
-      which GNOME gives in logical units, as the portal's spec has it; mutter then reads the
-      numbers as stream pixels and divides them by the scale (`meta-stream-monitor.c`), and
-      xdg-desktop-portal-gnome passes them on unconverted. So `MousePlatform`'s stream pixels reach
-      only the top-left 1/scale of each side, and logical units would stop at 1/scale of the way.
-      If it stays, two ways round it: an absolute move to the farthest point accepted and a
-      relative one for the rest, which mutter applies in logical units at any scale and the portal
-      does not check (Linux-only, so asked first); or libei through `ConnectToEIS`, which takes
-      every key, button and wheel step with it, as the portal refuses the Notify methods once it
-      is used. Reporting it to GNOME is the user's call.
+      on the Ubuntu 26.04 VM at 200%. `main.log` has "The desktop refused a press: Invalid position"
+      for every Move and Click past 1794x979, the screen's logical size, and none at 100%. The
+      portal lets an absolute move through only inside the stream's `size` (`check_position` in
+      xdg-desktop-portal's `remote-desktop.c`), which GNOME gives in logical units, as the portal's
+      spec has it; mutter then reads the numbers as stream pixels and divides them by the scale
+      (`meta-stream-monitor.c`), and xdg-desktop-portal-gnome passes them on unconverted. So
+      `MousePlatform`'s stream pixels reach only the top-left 1/scale of each side, and logical
+      units would stop at 1/scale of the way. GNOME has it reported, as
+      [issue 179](https://gitlab.gnome.org/GNOME/xdg-desktop-portal-gnome/-/issues/179), open since
+      July 2025, and [mutter 5089](https://gitlab.gnome.org/GNOME/mutter/-/issues/5089). A fix,
+      [mutter !5430](https://gitlab.gnome.org/GNOME/mutter/-/merge_requests/5430), has waited since
+      2026-10-26, and Ubuntu 26.04's updates up to 2026-12-10 do not have it (read 2026-12-24), so
+      updating the VM does not help yet. With it mutter reads logical units, as KWin does, and
+      `MousePlatform`, which sends GNOME pixels, has to go by GNOME's version. Until then, two ways
+      round it: an absolute move to the farthest point accepted and a relative one for the rest,
+      which mutter applies in logical units at any scale and the portal does not check (Linux-only,
+      so asked first); or libei through `ConnectToEIS`, which takes every key, button and wheel step
+      with it, as the portal refuses the Notify methods once it is used.
 - [ ] **Linux types only what the active keyboard layout has.** Since 2026-12-22 a text with any
       other character, an emoji too, fails its step, where Windows types all of them. Only with a
       real need for it: give the desktop the finished text in place of keys, so no layout counts. On
@@ -624,11 +629,24 @@ the history.
       waits with Send and Cancel only; leaving the screen text out means Settings and a second
       generation. A third button would build the draft again withheld, as with the setting off,
       and send that.
-- [ ] **The recording gestures on macOS. Check with its adapter.** Since 2026-10-28 a Ctrl + click
-      or Ctrl + right click while recording is held back from the application by
-      `GestureGlobalHook`, which sets SharpHook's suppress flag on the hook's own thread. SharpHook
-      suppresses on macOS, where the hook needs the accessibility permission either way: check that
-      suppressing works under it. Linux's is `PLAN.md` phase 16.2.
+- [ ] **The recording gestures on macOS. Check with its adapter.** Since 2026-10-28 what marks a
+      check or a step while recording is held back from the application by `GestureGlobalHook`,
+      which sets SharpHook's suppress flag on the hook's own thread. SharpHook suppresses on macOS,
+      where the hook needs the accessibility permission either way: check that suppressing works
+      under it, for a click and for a key. If it does not, the defaults there become keys, as on
+      Linux (`AppSettingCatalog`).
+- [ ] **A recording bar that can be moved.** Raised 2026-12-24, as a feature for later. The bar
+      opens at the top centre of the screen and covers what is behind it, on Windows too, so nobody
+      can click there while recording. A button on it undocks it, so it can be dragged anywhere, and
+      one docks it again, back at its first place. On Linux, where the bar shows in screenshots,
+      moving it away also keeps it out of a template image. Today the page marks its left part - the
+      state, the clock and the last action - as what drags the window (`WebkitAppRegion` in
+      `RecordingBarPage.tsx`), and `recording-bar-handler.ts` keeps a moved bar in place as it
+      resizes, but nothing on the bar shows it, and whether it works on Windows is *unchecked*. On
+      Linux it cannot: the bar takes no focus (`focusable: false`), which by Electron's
+      documentation takes a window out of the window manager's hands there, and GNOME ignores such a
+      window's request to be moved (read in mutter 50.1). The page following the pointer, with
+      Electron moving the window, would do on every system.
 - [ ] **The recording bar on macOS. Check with its adapter.** It is kept out of screenshots by
       `setContentProtection`, which on macOS sets the window's sharing type, and newer capture APIs
       are reported to ignore that - check against whatever the macOS adapter captures with. Linux,

@@ -77,7 +77,7 @@ const STEP_OPTIONS: StepOption[] = [
   {
     label: "Send a notification",
     value: ReviewChoiceEnum.NOTIFY,
-    description: "Posts to a Discord channel through one of your bots, with the text read where you right clicked if you like.",
+    description: "Posts to a Discord channel through one of your bots, with the text read where the cursor was if you like.",
     icon: "bell",
   },
   {
@@ -159,7 +159,7 @@ function stepNote(fields: GestureFields): string {
     case ReviewChoiceEnum.EXECUTE_COMMAND:
       return `Executes the command in ${PlatformWords.shell}, and waits for it to finish.`;
     case ReviewChoiceEnum.LAUNCH_APP:
-      return "Opens the program and carries on without waiting for its window. To wait for it, Ctrl + click a check on its window next.";
+      return "Opens the program and carries on without waiting for its window. To wait for it, mark a check on its window next.";
     case ReviewChoiceEnum.TYPE_INPUT:
       return "Types the input's value. One the flow does not have yet is added with no value, to be given before it executes.";
     case ReviewChoiceEnum.NOTIFY:

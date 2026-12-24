@@ -43,9 +43,9 @@ interface Status {
 }
 
 /**
- * The window a gesture asks in, while the recording is paused at it: what a Ctrl + click checks,
- * or which step a Ctrl + right click is. The choices first, one under the other, then the form of
- * the one picked, with a way back. Adding keeps the answer for Review to start from; Decide in
+ * The window a gesture asks in, while the recording is paused at it: how to check what was marked,
+ * or which step was marked. The choices first, one under the other, then the form of the one
+ * picked, with a way back. Adding keeps the answer for Review to start from; Decide in
  * Review keeps none. Either resumes the recording, and the backend gives the keyboard back to the
  * window that had it.
  *
@@ -233,7 +233,7 @@ export default function RecordingGesturePage() {
               <ChoiceCardComponent
                 icon="image"
                 title="By its picture"
-                description="Waits for what you clicked to look as it does now. You set the exact crop in Review, after you stop."
+                description="Waits for what you marked to look as it does now. You set the exact crop in Review, after you stop."
                 onSelect={() => pickCheck(SearchByEnum.IMAGE)}
               />
               <ChoiceCardComponent
@@ -286,7 +286,7 @@ export default function RecordingGesturePage() {
                 <Message
                   severity="info"
                   className="w-full justify-content-start"
-                  text="The template is the element found under your click, cut from the screenshot taken just before it. You set its exact edges in Review, after you stop."
+                  text="The template is the element found under the cursor, cut from the screenshot taken just before. You set its exact edges in Review, after you stop."
                 />
               )}
 
@@ -432,7 +432,7 @@ function PreviewComponent({ gesture, caption }: { gesture: RecordingGestureDto |
           <>
             <img
               src={`data:image/png;base64,${gesture.image}`}
-              alt="Where you clicked, just before the click"
+              alt="The screen around what you marked"
               className="absolute"
               style={{ left: left(0), top: top(0), maxWidth: "none" }}
             />
@@ -451,20 +451,20 @@ function PreviewComponent({ gesture, caption }: { gesture: RecordingGestureDto |
           </>
         ) : (
           <span className="flex align-items-center justify-content-center h-full text-sm text-color-secondary">
-            No screenshot of where you clicked.
+            No screenshot of what you marked.
           </span>
         )}
 
         <span className="absolute" style={{ top: 8, right: 8 }}>
           {gesture?.isElementFound ? (
             <Tag
-              value={element ? "Found what you clicked" : "Nothing found: a box around the click"}
+              value={element ? "Found what you marked" : "Nothing found: a box around the cursor"}
               icon={element ? "pi pi-check" : "pi pi-info-circle"}
               severity={element ? "success" : "info"}
             />
           ) : (
             <Tag
-              value="Finding what you clicked..."
+              value="Finding what you marked..."
               icon="pi pi-spin pi-spinner"
               severity="info"
             />
@@ -487,7 +487,7 @@ function RuleStatusComponent({ status }: { status: Status }) {
 
 function ruleStatus(fields: GestureFields, gesture: RecordingGestureDto | null | undefined, readText: string | null, passes: boolean | null): Status {
   if (!gesture?.isElementFound) return { severity: "info", text: "Tested against the screen as soon as the words on it are read." };
-  if (!readText) return { severity: "warn", text: "Nothing was read on what you clicked, so the rule cannot be tested on the screen as it is now." };
+  if (!readText) return { severity: "warn", text: "Nothing was read on what you marked, so the rule cannot be tested on the screen as it is now." };
   if (passes === null) return { severity: "info", text: "Testing it against the screen..." };
 
   const isThere = fields.choice === ReviewChoiceEnum.CHECK_THERE;
@@ -502,18 +502,18 @@ function headingOf(screen: Screen, isCheck: boolean, fields: GestureFields): { t
   if (screen === "bot") return { title: "New Discord bot", subtitle: "A channel to post to. Notify steps pick one of these." };
 
   if (isCheck && screen === "choice")
-    return { title: "Add a check here", subtitle: "The recording is paused. How should the flow check what you Ctrl + clicked?" };
+    return { title: "Add a check here", subtitle: "The recording is paused. How should the flow check what you marked?" };
 
   if (isCheck && fields.searchBy === SearchByEnum.TEXT)
     return { title: "Check it by its words", subtitle: "Waits for the words read on it, or for text that follows a rule." };
 
-  if (isCheck) return { title: "Check it by its picture", subtitle: "Waits for what you clicked to look as it does now." };
+  if (isCheck) return { title: "Check it by its picture", subtitle: "Waits for what you marked to look as it does now." };
 
   if (screen === "choice")
     return {
       title: "Add a step here",
       subtitle:
-        "The recording is paused. The step goes after the last thing you did. Where you right clicked matters only to a notification that reads the text there.",
+        "The recording is paused. The step goes after the last thing you did. Where the cursor was matters only to a notification that reads the text there.",
     };
 
   const option = Gesture.STEP_OPTIONS.find((x) => x.value === fields.choice);
@@ -521,17 +521,17 @@ function headingOf(screen: Screen, isCheck: boolean, fields: GestureFields): { t
 }
 
 function captionOf(screen: Screen, fields: GestureFields): string {
-  if (screen === "choice") return "What you Ctrl + clicked";
+  if (screen === "choice") return "What you marked";
   if (fields.searchBy === SearchByEnum.TEXT || Gesture.isReadingChoice(fields)) return "Where it reads";
 
-  return "The template, cut from the screenshot before your click";
+  return "The template, cut from the screenshot taken just before";
 }
 
 function readingNote(gesture: RecordingGestureDto | null | undefined, readText: string | null): string {
   const later = "You can move and resize the area in Review, after you stop.";
 
-  if (!gesture?.isElementFound) return `It reads inside the area found around where you right clicked. ${later}`;
-  if (!gesture.element) return "You right clicked outside the window the flow works in, so there is nothing to read there.";
+  if (!gesture?.isElementFound) return `It reads inside the area found around the cursor. ${later}`;
+  if (!gesture.element) return "The cursor was outside the window the flow works in, so there is nothing to read there.";
   if (!readText) return `Nothing reads in the area right now. ${later}`;
 
   return `It reads “${readText}” there now. ${later}`;

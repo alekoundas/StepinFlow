@@ -17,19 +17,9 @@ import { AppSettingKindEnum } from "@/shared/enums/backend/app-setting-kind-enum
 import type { AppSettingDto } from "@/shared/models/database/app-setting-dto";
 import { AppSettingHooks } from "@/features/settings/hooks/use-app-settings";
 import { SystemPermissionHooks } from "@/features/system-permission/hooks/use-system-permission";
+import GestureRowComponent from "@/features/settings/components/GestureRowComponent";
+import { GestureBinding } from "@/shared/utils/gesture-binding";
 import { toHotkeyDisplay } from "@/shared/utils/hotkey";
-
-// The hook's names for the keys a gesture may hold: either side of Ctrl, Alt, Shift and Win.
-const MODIFIER_KEYS = [
-  "VcLeftControl",
-  "VcRightControl",
-  "VcLeftAlt",
-  "VcRightAlt",
-  "VcLeftShift",
-  "VcRightShift",
-  "VcLeftMeta",
-  "VcRightMeta",
-];
 
 interface Props {
   header: string;
@@ -54,8 +44,7 @@ interface Props {
  * The backend only reports keys. What counts as a combination, and when one is finished, is decided
  * here: keys accumulate while they are held, and the first release commits what was down.
  *
- * A recording gesture is modifiers and a mouse button, so for one the click commits what was held,
- * and a key let go first only stops being held. The click lands on a box that does nothing.
+ * A recording gesture's modifiers are picked from a list, so for one the first other key is it.
  */
 export default function HotkeysPanelComponent({
   header,
@@ -76,8 +65,6 @@ export default function HotkeysPanelComponent({
   const [heldKeys, setHeldKeys] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const isCapturingGesture = hotkeys.find((x) => x.key === capturingKey)?.kind === AppSettingKindEnum.GESTURE;
-
   // Written in an effect rather than during render: the subscription below needs the current
   // bindings to spot a clash, but re-subscribing whenever the list identity changes would tear
   // down the capture halfway through a combination being held.
@@ -90,8 +77,34 @@ export default function HotkeysPanelComponent({
   // handler cannot read state it closed over before the first key arrived.
   const heldRef = useRef<string[]>([]);
 
+  // A gesture takes either side of the keyboard, a hotkey only the one it was bound with.
+  const clashOf = (setting: AppSettingDto, combination: string) =>
+    hotkeysRef.current.find((x) => {
+      if (x.key === setting.key || !x.value) return false;
+      if (x.kind === AppSettingKindEnum.HOTKEY && setting.kind === AppSettingKindEnum.HOTKEY)
+        return x.value === combination;
+
+      return GestureBinding.isSame(x.value, combination);
+    });
+
+  // Two commands on one combination means one of them can never fire, so it is refused here
+  // rather than silently lost.
+  const save = (setting: AppSettingDto, combination: string) => {
+    const clash = clashOf(setting, combination);
+    if (clash) {
+      const isGesture = setting.kind === AppSettingKindEnum.GESTURE;
+      const keys = isGesture ? GestureBinding.toDisplay(combination) : toHotkeyDisplay(combination);
+      setError(`${keys} is already "${clash.label}".`);
+      return;
+    }
+
+    setError(null);
+    setSettingMutation.mutate({ key: setting.key, value: combination });
+  };
+
   useEffect(() => {
-    if (!capturingKey) return;
+    const setting = hotkeysRef.current.find((x) => x.key === capturingKey);
+    if (!setting) return;
 
     heldRef.current = [];
 
@@ -100,54 +113,29 @@ export default function HotkeysPanelComponent({
       setHeldKeys([]);
       heldRef.current = [];
       void BackendApiService.System.stopInputCapture(InputCaptureEnum.HOTKEY);
-
-      // Two commands on one combination means one of them can never fire, so it is refused here
-      // rather than silently lost.
-      const clash = hotkeysRef.current.find(
-        (x) => x.key !== capturingKey && x.value === combination,
-      );
-
-      if (clash) {
-        setError(`${toHotkeyDisplay(combination)} is already ${clash.label.toLowerCase()}.`);
-        return;
-      }
-
-      setError(null);
-      setSettingMutation.mutate({ key: capturingKey as never, value: combination });
+      save(setting, combination);
     };
-
-    const isGesture = hotkeysRef.current.find((x) => x.key === capturingKey)?.kind === AppSettingKindEnum.GESTURE;
 
     const unsubscribe = ElectronApiService.BackendApi.onBroadcast((message) => {
       if (message.type !== BroadcastTypeEnum.HOTKEY_CAPTURE_EVENT) return;
 
       const input = message.payload as RecordedInput;
 
-      // A gesture's click commits the modifiers held for it, in the backend's name for the button.
-      if (isGesture && input.type === RecordedInputTypeEnum.BUTTON_DOWN) {
-        const held = heldRef.current;
-        if (held.length > 0 && held.every((x) => MODIFIER_KEYS.includes(x)))
-          commit([...held, input.cursorButtonType].join("+"));
-        else setError("Hold Ctrl, Alt, Shift or Win, and nothing else, as you click.");
-        return;
-      }
-
       // The hook's own name for the key, which is what gets stored: nothing translates it.
       const name = input.keyChar;
       if (!name) return;
+
+      if (setting.kind === AppSettingKindEnum.GESTURE) {
+        if (input.type === RecordedInputTypeEnum.KEY_DOWN && !GestureBinding.isModifier(name))
+          commit(`${GestureBinding.parse(setting.value).modifiers}+${name}`);
+        return;
+      }
 
       if (input.type === RecordedInputTypeEnum.KEY_DOWN) {
         // A held key repeats, so the same one arriving twice is not a second key.
         if (heldRef.current.includes(name)) return;
 
         heldRef.current = [...heldRef.current, name];
-        setHeldKeys(heldRef.current);
-        return;
-      }
-
-      // For a gesture a key let go is only no longer held: the click is what commits it.
-      if (isGesture && input.type === RecordedInputTypeEnum.KEY_UP) {
-        heldRef.current = heldRef.current.filter((x) => x !== name);
         setHeldKeys(heldRef.current);
         return;
       }
@@ -184,8 +172,12 @@ export default function HotkeysPanelComponent({
     await BackendApiService.System.stopInputCapture(InputCaptureEnum.HOTKEY);
   };
 
-  const clear = (setting: AppSettingDto) =>
-    setSettingMutation.mutate({ key: setting.key, value: "" });
+  // The first click that is free with the same key held.
+  const pickMouse = (setting: AppSettingDto) => {
+    const { modifiers } = GestureBinding.parse(setting.value);
+    const clicks = GestureBinding.BUTTONS.map((x) => `${modifiers}+${x.value}`);
+    save(setting, clicks.find((x) => !clashOf(setting, x)) ?? clicks[0]);
+  };
 
   return (
     <Panel header={header}>
@@ -204,96 +196,92 @@ export default function HotkeysPanelComponent({
       )}
 
       <div className="flex flex-column gap-3 mt-4">
-        {hotkeys.map((setting) => (
-          <div
-            key={setting.key}
-            className="flex align-items-center justify-content-between gap-3"
-          >
-            <div className="flex flex-column">
-              <LabelComponent text={setting.label} />
-              <LabelComponent
-                text={setting.description}
-                size="xs"
-                color="secondary"
-              />
-            </div>
+        {hotkeys.map((setting) =>
+          setting.kind === AppSettingKindEnum.GESTURE ? (
+            <GestureRowComponent
+              key={setting.key}
+              setting={setting}
+              isCapturing={capturingKey === setting.key}
+              isDisabled={capturingKey !== null}
+              reason={reason}
+              onSave={(combination) => save(setting, combination)}
+              onMouse={() => pickMouse(setting)}
+              onKeyboard={() => void rebind(setting)}
+              onCancel={() => void cancel()}
+            />
+          ) : (
+            <div
+              key={setting.key}
+              className="flex align-items-center justify-content-between gap-3"
+            >
+              <div className="flex flex-column">
+                <LabelComponent text={setting.label} />
+                <LabelComponent
+                  text={setting.description}
+                  size="xs"
+                  color="secondary"
+                />
+              </div>
 
-            <div className="flex align-items-center gap-2 flex-shrink-0">
-              {capturingKey === setting.key ? (
-                <>
-                  <span
-                    className="font-mono text-sm"
-                    style={{ minWidth: "9rem", textAlign: "right" }}
-                  >
-                    {heldKeys.length > 0 ? (
-                      toHotkeyDisplay(heldKeys.join("+"))
-                    ) : (
-                      <span className="text-color-secondary">press the keys...</span>
-                    )}
-                  </span>
-
-                  {isCapturingGesture && (
+              <div className="flex align-items-center gap-2 flex-shrink-0">
+                {capturingKey === setting.key ? (
+                  <>
                     <span
-                      className="text-xs border-1 border-dashed border-round-md px-3 py-2 select-none"
-                      style={{ borderColor: "var(--surface-border)", color: "var(--text-color-secondary)" }}
+                      className="font-mono text-sm"
+                      style={{ minWidth: "9rem", textAlign: "right" }}
                     >
-                      Hold them and click here
+                      {heldKeys.length > 0 ? (
+                        toHotkeyDisplay(heldKeys.join("+"))
+                      ) : (
+                        <span className="text-color-secondary">press the keys...</span>
+                      )}
                     </span>
-                  )}
 
-                  <Button
-                    type="button"
-                    label="Cancel"
-                    onClick={() => void cancel()}
-                    className="p-button-text p-button-sm"
-                  />
-                </>
-              ) : (
-                <>
-                  <span
-                    className="font-mono text-sm"
-                    style={{ minWidth: "9rem", textAlign: "right" }}
-                  >
-                    {setting.value ? (
-                      toHotkeyDisplay(setting.value)
-                    ) : (
-                      <span className="text-color-secondary">not bound</span>
-                    )}
-                  </span>
-
-                  <DisabledTooltipComponent tooltip={reason}>
                     <Button
                       type="button"
-                      label="Rebind"
-                      onClick={() => void rebind(setting)}
-                      disabled={capturingKey !== null || !isGranted}
-                      className="p-button-outlined p-button-sm"
+                      label="Cancel"
+                      onClick={() => void cancel()}
+                      className="p-button-text p-button-sm"
                     />
-                  </DisabledTooltipComponent>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className="font-mono text-sm"
+                      style={{ minWidth: "9rem", textAlign: "right" }}
+                    >
+                      {setting.value ? (
+                        toHotkeyDisplay(setting.value)
+                      ) : (
+                        <span className="text-color-secondary">not bound</span>
+                      )}
+                    </span>
 
-                  <Button
-                    type="button"
-                    icon="pi pi-times"
-                    aria-label={`Clear the ${setting.label} binding`}
-                    onClick={() => clear(setting)}
-                    disabled={!setting.value || capturingKey !== null}
-                    className="p-button-text p-button-sm"
-                  />
-                </>
-              )}
+                    <DisabledTooltipComponent tooltip={reason}>
+                      <Button
+                        type="button"
+                        label="Rebind"
+                        onClick={() => void rebind(setting)}
+                        disabled={capturingKey !== null || !isGranted}
+                        className="p-button-outlined p-button-sm"
+                      />
+                    </DisabledTooltipComponent>
+
+                    <Button
+                      type="button"
+                      icon="pi pi-times"
+                      aria-label={`Clear the ${setting.label} binding`}
+                      onClick={() => save(setting, "")}
+                      disabled={!setting.value || capturingKey !== null}
+                      className="p-button-text p-button-sm"
+                    />
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          ),
+        )}
       </div>
-
-      {hotkeys.some((x) => x.kind === AppSettingKindEnum.GESTURE) && (
-        <LabelComponent
-          text="To rebind a click, hold its keys and click with the button it should use."
-          size="xs"
-          color="secondary"
-          className="mt-3"
-        />
-      )}
     </Panel>
   );
 }

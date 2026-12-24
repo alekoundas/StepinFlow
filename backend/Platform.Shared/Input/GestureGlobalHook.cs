@@ -10,10 +10,10 @@ namespace Platform.Shared.Input
 {
     /// <summary>
     /// SharpHook's event loop hook, with one thing decided on the hook's own thread before an input
-    /// is queued: whether a press is a recording gesture. One is held back from the application, and
-    /// so is its release - a Ctrl + right click would open its menu, a Ctrl + click a link in a new
-    /// tab. The handlers run on the loop's thread, too late to hold anything back, which is why this
-    /// is not EventLoopGlobalHook itself: that one is sealed.
+    /// is queued: whether a press, of a button or of a key, is a recording gesture. One is held back
+    /// from the application, and so is its release - a Ctrl + right click would open its menu, a
+    /// Ctrl + click a link in a new tab. The handlers run on the loop's thread, too late to hold
+    /// anything back, which is why this is not EventLoopGlobalHook itself: that one is sealed.
     ///
     /// Holding back works on Windows and macOS only. On Linux the press reaches the application too.
     /// </summary>
@@ -32,8 +32,8 @@ namespace Platform.Shared.Input
 
         private volatile IReadOnlyList<PressGesture> _gestures = [];
 
-        // The buttons whose press was held back, so their release is too. The hook's thread only.
-        private readonly HashSet<MouseButton> _heldBack = new HashSet<MouseButton>();
+        // The buttons and keys whose press was held back, so their release is too. The hook's thread only.
+        private readonly HashSet<string> _heldBack = new HashSet<string>();
 
         public GestureGlobalHook(IGlobalHookProvider provider) : base(provider)
         {
@@ -51,18 +51,20 @@ namespace Platform.Shared.Input
         }
 
         /// <summary>The gesture a press is, from the modifiers the hook saw held with it.</summary>
-        public RecordingGestureEnum? Match(EventMask mask, MouseButton button)
+        public RecordingGestureEnum? GestureOf(UioHookEvent press)
         {
-            CursorButtonTypeEnum? pressed = HookEventMap.Button(button);
-            if (pressed == null)
+            // Asked at every press, and nothing is held back but while recording.
+            IReadOnlyList<PressGesture> gestures = _gestures;
+            if (gestures.Count == 0)
                 return null;
 
+            string name = NameOf(press);
             HashSet<string> held = ModifierMasks
-                .Where(x => (mask & x.Mask) != EventMask.None)
+                .Where(x => (press.Mask & x.Mask) != EventMask.None)
                 .Select(x => x.Modifier)
                 .ToHashSet();
 
-            return _gestures.FirstOrDefault(x => x.Matches(held, pressed.Value))?.Gesture;
+            return gestures.FirstOrDefault(x => x.Matches(held, name))?.Gesture;
         }
 
 
@@ -72,6 +74,9 @@ namespace Platform.Shared.Input
 
         protected override void BeforeRun()
         {
+            // A release while no hook ran was missed.
+            _heldBack.Clear();
+
             if (_loop.ThreadState.HasFlag(ThreadState.Unstarted))
                 _loop.Start();
         }
@@ -79,14 +84,31 @@ namespace Platform.Shared.Input
         // Marked before it is queued, so the handler sees it was held back.
         protected override void HandleHookEvent(ref UioHookEvent @event)
         {
-            if (@event.Type == EventType.MousePressed && Match(@event.Mask, @event.Mouse.Button) != null)
+            switch (@event.Type)
             {
-                @event.Mask |= EventMask.SuppressEvent;
-                _heldBack.Add(@event.Mouse.Button);
-            }
-            else if (@event.Type == EventType.MouseReleased && _heldBack.Remove(@event.Mouse.Button))
-            {
-                @event.Mask |= EventMask.SuppressEvent;
+                case EventType.MousePressed:
+                case EventType.KeyPressed:
+                    // A key held down repeats: held back as its first press was, and heard once.
+                    if (_heldBack.Contains(NameOf(@event)))
+                    {
+                        @event.Mask |= EventMask.SuppressEvent;
+                        return;
+                    }
+
+                    if (GestureOf(@event) != null)
+                    {
+                        @event.Mask |= EventMask.SuppressEvent;
+                        _heldBack.Add(NameOf(@event));
+                    }
+
+                    break;
+
+                case EventType.MouseReleased:
+                case EventType.KeyReleased:
+                    if (_heldBack.Remove(NameOf(@event)))
+                        @event.Mask |= EventMask.SuppressEvent;
+
+                    break;
             }
 
             if (ShouldDispatchEvent(ref @event) && !_queue.IsAddingCompleted)
@@ -103,6 +125,15 @@ namespace Platform.Shared.Input
         // ================================================================
         // Private methods
         // ================================================================
+
+        // The button or the key, by the name a gesture's setting stores. Empty for a side button, which is none.
+        private static string NameOf(UioHookEvent input)
+        {
+            if (input.Type == EventType.KeyPressed || input.Type == EventType.KeyReleased)
+                return input.Keyboard.KeyCode.ToString();
+
+            return HookEventMap.Button(input.Mouse.Button)?.ToString() ?? string.Empty;
+        }
 
         // One at a time, in the order they were raised. One handler throwing must not end the loop,
         // or every input after it would be lost.

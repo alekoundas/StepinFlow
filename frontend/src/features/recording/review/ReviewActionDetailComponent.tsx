@@ -39,7 +39,7 @@ interface Props {
 }
 
 /**
- * One action: the screen at that moment with where it was clicked and the template to be cut,
+ * One action: the screen at that moment with where the cursor was and the template to be cut,
  * what is known about it, and what it becomes.
  */
 export default function ReviewActionDetailComponent({ result, action, review, onChange, recordingKey, isQaTest }: Props) {
@@ -89,7 +89,7 @@ export default function ReviewActionDetailComponent({ result, action, review, on
             className="text-xs"
             style={MUTED}
           >
-            {isOwnScreen ? "The screen at the moment you pressed" : "The screen at the last click before it"}
+            {isOwnScreen ? "The screen at the moment you pressed" : "The last screen before it"}
           </span>
         </div>
 
@@ -121,7 +121,7 @@ export default function ReviewActionDetailComponent({ result, action, review, on
               className="border-circle"
               style={{ width: 12, height: 12, border: "2px solid #E5484D" }}
             />
-            Where you clicked
+            Where the cursor was
           </span>
           <span className="flex align-items-center gap-2">
             <span style={{ width: 14, height: 10, border: "2px dashed #4F63E6" }} />
@@ -326,7 +326,7 @@ function factsOf(result: RecordingResultDto, action: RecordedActionDto, review: 
     if (!element) read = "Nothing: it was outside the window you picked";
     else if (element.foundBy === ElementFoundByEnum.NOTHING) read = "Nothing: the spot is empty";
     else if (element.text.length > 0) read = `“${element.text}”`;
-    facts.push({ name: "Read under the click", value: read });
+    facts.push({ name: "Read under the cursor", value: read });
 
     const pressed = Review.pressedOf(result, action);
     if (pressed) facts.push({ name: "Windows says", value: Review.describePressed(pressed) });
@@ -389,7 +389,7 @@ function noteOf(action: RecordedActionDto, review: ActionReview, fallbackNote: s
   }
 
   if (Gesture.isReadingChoice(review) && !review.element)
-    return "Nothing to read: you right clicked outside the window you picked, so it becomes a notification without the text.";
+    return "Nothing to read: the cursor was outside the window you picked, so it becomes a notification without the text.";
   if (Gesture.isStepChoice(review.choice)) return Gesture.stepNote(review);
 
   switch (review.choice) {

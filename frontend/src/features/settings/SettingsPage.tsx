@@ -9,6 +9,7 @@ import AiSettingsPanelComponent from "@/features/settings/components/AiSettingsP
 import RepositoryPanelComponent from "@/features/settings/components/RepositoryPanelComponent";
 import AppVersionComponent from "@/features/auto-updater/components/AppVersionComponent";
 import PageComponent from "@/shared/components/PageComponent";
+import { PlatformWords } from "@/shared/utils/platform-words";
 
 const MUTED: CSSProperties = { color: "var(--text-color-secondary)" };
 
@@ -58,7 +59,7 @@ const SECTIONS: Section[] = [
       <div className="flex flex-column gap-3">
         <HotkeysPanelComponent
           header="Recording keys"
-          description="These work while you record, whichever window is in front, and are never recorded. The application still gets the keys, so pick ones it does not use; the two clicks never reach it."
+          description={`These work while you record, whichever window is in front, and are never recorded. ${PlatformWords.recordingKeys}`}
           keyPrefix="RECORDING_HOTKEY_"
         />
         <AppSettingsPanelComponent

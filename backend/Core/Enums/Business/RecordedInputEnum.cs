@@ -14,6 +14,9 @@
         KEY_DOWN,
         KEY_TYPED,  // What a key-down typed, as the layout made it, raised right after it
 
+        // A recording gesture, made with a button or a key where the cursor is. Its release is not raised.
+        GESTURE,
+
         // Session: the tester resumed after a pause, so the gap before this is not a wait
         RESUMED,
 

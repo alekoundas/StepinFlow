@@ -57,7 +57,7 @@ wait in `TODO.md`, Recording.
 ### 7.1. A gesture asks what it is for, while recording
 
 Decided and built 2026-11-09 (`PROJECT.md` §6, Two gestures while recording), from the sketch at
-https://claude.ai/artifact/W9Ut1T3RmDMsjB3jeVCoPs: a Ctrl + click or a Ctrl + right click pauses the
+https://claude.ai/artifact/W9Ut1T3RmDMsjB3jeVCoPs: either of the two recording gestures pauses the
 recording and asks what it is for, in a window of its own over the application, unless "Ask at
 once" is off. A check by its picture or by its words and Check Text's rule, tested against the words
 read on what was pressed, found while the window is open; Discord told when it succeeds, when it
@@ -87,9 +87,9 @@ Left:
       front, so try it on a browser and on the game, and fall back on how `Focus Window` brings a
       window forward.
 - [ ] **macOS and Linux.** macOS needs the application activated again. On Linux
-      `setContentProtection` does nothing, so the window can be in a screenshot taken as it closes;
-      Wayland lets no application give another the focus; and the gesture reaches the application
-      there anyway. Phase 16, below, has Linux's plan for each.
+      `setContentProtection` does nothing, so the window can be in a screenshot taken as it closes,
+      and Wayland lets no application give another the focus. Phase 16, below, has Linux's plan for
+      each.
 - [ ] Optional: Stage on the bar opens the window on Begin a stage, so a stage is named as it is
       marked.
 - [ ] Optional: Browse... beside Open an application's program, which the sketch had. A dialog of
@@ -648,29 +648,6 @@ click through it. The Firestone research screen was not among the screenshots.
 - [ ] **Desktop control on Ubuntu 24.04's GNOME 46.** GNOME 50 shows the dialog once and keeps the
       answer across a reboot, and KDE Plasma 6.8 across a restart of StepinFlow (2026-12-13). From
       which GNOME version this holds is not confirmed, so 46 may ask at every start.
-- [ ] **Text on the active layout**, decided 2026-12-22, with no paste and no switch of layout.
-      Typed by keysym, which both compositors look up on the active layout, é and ψ came out as
-      nothing on either desktop (2026-12-13). Switching to a layout that has the text, built
-      2026-12-21, was taken out: only GNOME Shell may switch GNOME's, so it took the extension and a
-      sign-out, and Plasma Keyboard mixed the letters up around each switch. Built 2026-12-22
-      (`PROJECT.md` §2, Linux): libxkbcommon reads what the active layout types from the
-      compositor's keymap, dead keys and all, and a character it lacks, an emoji say, fails the step
-      before anything is typed and is named. GNOME's settings say which layout is active, and
-      `getLayout` on KDE's `org.kde.keyboard`. KDE is sent keys instead of keysyms, each with the
-      layout's own Shift, AltGr or both held around it, as KWin only marks them held for a keysym
-      and an input method can lose that (bugs.kde.org 519973): capitals and symbols came out right
-      with Plasma Keyboard on (2026-12-22). An accent and its letter each wait for the keys before
-      them. Tried 2026-12-22 on GNOME and KDE: Greek words keep their accents while Greek is active,
-      and a text the active layout lacks - ψ while English is, an emoji - fails its step with
-      nothing typed. A recorded flow's Greek failed so on both, typed right behind the layout's
-      shortcut (2026-12-23). GNOME's layout is now read again for up to a second, and the Greek came
-      out in both executions there. On KDE that did not help: a known issue, in `TODO.md`. GNOME's
-      Text Editor loses the accents, `έ` coming out as `ε`, when it opens a file with its Restore
-      Session setting off, until its window loses the focus and gets it back. The setting is on by
-      default, and the bug is the editor's own, unfixed on 2026-12-23:
-      [gnome-text-editor 840](https://gitlab.gnome.org/GNOME/gnome-text-editor/-/issues/840). Still
-      open: with Caps Lock on, "Hello" came out as "hELLO" on both, as on a keyboard, where Windows
-      types it as written.
 - [ ] **The extension on extensions.gnome.org**, to save the sign-out: StepinFlow would ask GNOME
       Shell to install it from there (`InstallRemoteExtension`), and GNOME asks in its own dialog
       and loads it at once (*spike*). Each new version can wait days for GNOME's review, so the one
@@ -733,15 +710,16 @@ fullscreen window sits above the windows kept on top.
 
 ### 16.2. Recording
 
-- [ ] **No held-back gesture presses on Wayland**, and the recorder says so. Only the compositor
-      could; the GNOME extension, later.
 - [ ] **The recording bar shows in screenshots.** Linux has no content protection, and every
       screenshot is cut from the screen's stream, so the bar is in any screenshot it overlaps. It
-      stays there, decided 2026-12-09, as hiding it four times a second would flicker. Electron
-      tells the backend where the bar is whenever it moves, and the recorder leaves that rectangle
-      out of what it reads and compares, and erases it from a template image cut over it, as the
-      image editor's eraser does. The gesture window finds the cursor through the backend, since
-      `getCursorScreenPoint` is right under XWayland only over an X11 window.
+      stays there, decided 2026-12-09, as hiding it four times a second would flicker, and in a
+      template image cut over it too, decided 2026-12-24: a bar that can be moved out of the way is
+      the answer to that (`TODO.md`, Recording). Left to do is what the recorder reads there. The
+      bar lists each action, so a model writing the flow is told that a click made "Typed 15
+      characters" appear, and may propose a check on words that no execution shows (read in the
+      code). Electron tells the backend where the bar is whenever it moves, and the recorder leaves
+      out what it reads inside that rectangle. The gesture window finds the cursor through the
+      backend, since `getCursorScreenPoint` is right under XWayland only over an X11 window.
 
 Done when a recording on GNOME 50 and KDE Plasma 6.8 hears the Steam build and the browser version
 alike.

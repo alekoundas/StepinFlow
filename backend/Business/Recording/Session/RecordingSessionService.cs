@@ -150,7 +150,7 @@ namespace Business.Recording.Session
             if (!IsRecording || _filter.IsPaused)
                 return;
 
-            // Paused, a Ctrl + click is the tester's own and reaches the application.
+            // Paused, a Ctrl + click or a Ctrl + F8 is the tester's own and reaches the application.
             _inputListenerService.HoldBackPresses([]);
             _filter.IsPaused = true;
             _cache.State = RecordingStateEnum.PAUSED;
@@ -402,7 +402,7 @@ namespace Business.Recording.Session
             return ResultDto<bool>.Success(true);
         }
 
-        // An unbound or unreadable one is no gesture: its presses are clicks.
+        // An unbound or unreadable one is no gesture: its presses are recorded as what they are.
         private async Task<IReadOnlyList<PressGesture>> GesturesAsync(CancellationToken ct)
         {
             List<PressGesture> gestures = [];
@@ -543,7 +543,7 @@ namespace Business.Recording.Session
                 return;
 
             RecordingScreenshot? screenshot = null;
-            if (input.Type == RecordedInputTypeEnum.BUTTON_DOWN)
+            if (IsPress(input))
                 screenshot = _cache.GetRecentScreenshotBefore(input.CreatedOn);
 
             queue.Writer.TryWrite(new PendingInput(input, screenshot));
@@ -603,11 +603,17 @@ namespace Business.Recording.Session
             if (pending.Screenshot != null)
                 KeepPress(index, pending.Input, pending.Screenshot);
 
-            if (pending.Input.Type == RecordedInputTypeEnum.BUTTON_DOWN)
+            if (IsPress(pending.Input))
                 _pressedElements.Ask(index, pending.Input);
 
-            if (pending.Input.Type == RecordedInputTypeEnum.BUTTON_DOWN && pending.Input.Gesture != null && _isAskingAtGesture)
+            if (pending.Input.Gesture != null && _isAskingAtGesture)
                 _gestureAsker.Ask(index, pending.Input, pending.Input.Gesture.Value);
+        }
+
+        // A click's press, or a gesture, which a key can make too.
+        private static bool IsPress(RecordedInput input)
+        {
+            return input.Type == RecordedInputTypeEnum.BUTTON_DOWN || input.Type == RecordedInputTypeEnum.GESTURE;
         }
 
         // The whole main area, which Review shows and the draft cuts its templates from. A failed

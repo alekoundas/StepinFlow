@@ -111,7 +111,7 @@ export default function StepFieldsComponent({ fields, onChange, onNewBot }: Prop
               checked={fields.isReadingText}
               onChange={(e) => onChange({ isReadingText: !!e.checked })}
             />
-            <label htmlFor="gesture-step-read">Read text from the screen where you right clicked, and send it</label>
+            <label htmlFor="gesture-step-read">Read text from the screen where the cursor was, and send it</label>
           </div>
           {fields.isReadingText && (
             <FieldComponent
