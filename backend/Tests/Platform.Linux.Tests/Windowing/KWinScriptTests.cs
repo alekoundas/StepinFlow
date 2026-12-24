@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Time.Testing;
-using Platform.Linux.Enums;
-using Platform.Linux.Models;
 using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
+using Platform.Linux.Windowing.Enums;
+using Platform.Linux.Windowing.Models;
 
 namespace Platform.Linux.Tests.Windowing
 {

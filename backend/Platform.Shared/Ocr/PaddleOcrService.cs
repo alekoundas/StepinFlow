@@ -5,8 +5,6 @@ using Core.Models.Dtos;
 using Core.Ports;
 using Microsoft.ML.OnnxRuntime;
 using OpenCvSharp;
-using Platform.Shared.Ocr.CharacterExtractor;
-using Platform.Shared.Ocr.Text;
 
 namespace Platform.Shared.Ocr
 {

@@ -1,7 +1,7 @@
 using Core.Models.Business;
-using Platform.Linux.Enums;
-using Platform.Linux.SystemPermission.Window;
+using Platform.Linux.SystemPermission;
 using Platform.Linux.Windowing;
+using Platform.Linux.Windowing.Enums;
 using System.Drawing;
 
 namespace Platform.Linux.Tests.Windowing

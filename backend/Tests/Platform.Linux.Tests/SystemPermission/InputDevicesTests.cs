@@ -1,4 +1,4 @@
-using Platform.Linux.SystemPermission.Input;
+using Platform.Linux.SystemPermission;
 
 namespace Platform.Linux.Tests.SystemPermission
 {

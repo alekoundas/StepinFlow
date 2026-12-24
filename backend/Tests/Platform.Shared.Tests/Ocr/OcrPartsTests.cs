@@ -1,5 +1,4 @@
-using Platform.Shared.Ocr.CharacterExtractor;
-using Platform.Shared.Ocr.Text;
+using Platform.Shared.Ocr;
 
 namespace Platform.Shared.Tests.Ocr
 {

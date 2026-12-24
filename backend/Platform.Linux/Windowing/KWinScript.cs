@@ -2,6 +2,7 @@ using Core.Helpers;
 using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
+using Platform.Linux.Windowing.Models;
 using System.Collections.Concurrent;
 using System.Reflection;
 using Tmds.DBus.Protocol;

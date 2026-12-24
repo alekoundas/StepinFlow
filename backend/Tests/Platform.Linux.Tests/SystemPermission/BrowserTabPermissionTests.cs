@@ -1,7 +1,7 @@
 using Core.Enums;
 using Core.Models.Dtos;
-using Platform.Linux.SystemPermission.BrowserTab;
-using Platform.Linux.Tests.Accessibility;
+using Platform.Linux.SystemPermission;
+using Platform.Linux.Tests.Browser;
 
 namespace Platform.Linux.Tests.SystemPermission
 {

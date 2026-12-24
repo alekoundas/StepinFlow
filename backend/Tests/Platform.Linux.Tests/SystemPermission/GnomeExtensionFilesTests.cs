@@ -1,4 +1,4 @@
-using Platform.Linux.SystemPermission.Window;
+using Platform.Linux.SystemPermission;
 using System.Text.Json;
 
 namespace Platform.Linux.Tests.SystemPermission

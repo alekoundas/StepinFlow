@@ -1,6 +1,6 @@
 using Core.Enums.Business;
 using Core.Ports;
-using Platform.Linux.Models;
+using Platform.Linux.Input.Models;
 using Platform.Linux.RemoteDesktop;
 
 namespace Platform.Linux.Input

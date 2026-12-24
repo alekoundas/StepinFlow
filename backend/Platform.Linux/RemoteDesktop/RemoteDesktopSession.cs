@@ -2,7 +2,6 @@ using Microsoft.Win32.SafeHandles;
 using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.Screen;
-using Platform.Linux.SystemPermission.Desktop;
 using Tmds.DBus.Protocol;
 
 namespace Platform.Linux.RemoteDesktop

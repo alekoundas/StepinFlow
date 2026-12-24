@@ -129,7 +129,7 @@ system. `Business` consumes the interface and never sees the implementation.
 
 ```
 Core/Ports/IScreenshotService        →  Platform.Windows/Screen/ScreenshotService
-Core/Ports/IImageCodecService        →  Platform.Shared/Imaging/ImageCodecService
+Core/Ports/IImageCodecService        →  Platform.Shared/Images/ImageCodecService
 Core/Ports/IScreenService            →  Platform.Windows/Screen/ScreenService
 Core/Ports/IMousePlatform            →  Platform.Windows/Input/MousePlatform
 Core/Ports/IKeyboardPlatform         →  Platform.Windows/Input/KeyboardPlatform
@@ -137,11 +137,13 @@ Core/Ports/IInputListenerPlatform    →  Platform.Shared/Input/InputListenerPla
 Core/Ports/IKeyTextService           →  Platform.Linux/Input/KeyTextService
 Core/Ports/ISystemPermissionService  →  Platform.Linux/SystemPermission/SystemPermissionService
 Core/Ports/IWindowService            →  Platform.Windows/Windowing/WindowService
+Core/Ports/IBrowserTabService        →  Platform.Windows/Browser/BrowserTabService
+Core/Ports/IAccessibleElementService →  Platform.Windows/Elements/AccessibleElementService
 Core/Ports/IOcrService               →  Platform.Shared/Ocr/PaddleOcrService
 Core/Ports/ISystemActionService      →  Platform.Windows/SystemActions/SystemActionService
-Core/Ports/IProcessService           →  Platform.Windows/SystemActions/ProcessService
+Core/Ports/IProcessService           →  Platform.Windows/Processes/ProcessService
 Core/Ports/IShellService             →  Platform.Windows/Shell/ShellService
-Core/Ports/IImageMatchService        →  Platform.Shared/Vision/ImageMatchService
+Core/Ports/IImageMatchService        →  Platform.Shared/Images/ImageMatchService
 Core/Ports/IGitService               →  Platform.Shared/Git/GitService
 Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
@@ -176,8 +178,16 @@ site.
 
 ```
 Platform.Windows/
-  Screen/  Input/  Windowing/  SystemActions/  Native/   — Win32, GDI+
+  Browser/  Elements/  Input/  Native/  Processes/  Screen/  Shell/  SystemActions/
+  SystemPermission/  Windowing/
 ```
+
+**A folder is one job, with the same name in every platform project that has it**, so a port's
+adapter is in the same place on each system. `Platform.Linux` has these ten and three of its own:
+`DBus/` asks the desktop's services, `RemoteDesktop/` holds the one session its screen and its input
+share, and `Models/` has the models more than one of its folders uses. A model or an enum only one
+folder uses sits inside that folder, as in `Windowing/Models/`. `Platform.Shared` has four:
+`Git/`, `Images/`, `Input/` and `Ocr/`.
 
 There is no `Windows/` wrapper folder: the project name already carries the OS. Code that would
 move unchanged into `Platform.Linux` is not here but in `Platform.Shared`, below. OpenCvSharp was
@@ -620,13 +630,13 @@ check before each use, to fail the same way.
 
 **On Linux the four stand on one small class**, `PermissionState`: where a permission stands and
 what its row says about it, changed from any thread and told to Home after every change. Of two
-requests at once only the first goes through, so no dialog shows twice. `SystemPermission/` holds it
-beside the service, and a folder for each permission: `Desktop/` has `DesktopPermission`,
-`PersonPresence` and the token's file, `Input/` has `InputPermission`, the device check and
-`AdminScript`, which executes a script as root through pkexec, `Window/` has `WindowPermission` and
-the extension's files, and `BrowserTab/` has `BrowserTabPermission`. From the port to the card each
-permission keeps a request and a stop of its own: eight methods in place of two that take the
-permission, as eight are clearer to read (decided 2026-12-23).
+requests at once only the first goes through, so no dialog shows twice. Beside it and the service,
+`SystemPermission/` has a class for each permission, with what that one needs: `DesktopPermission`
+with `PersonPresence`, `InputPermission` with the device check and `AdminScript`, which executes a
+script as root through pkexec, `WindowPermission` with the extension's files, and
+`BrowserTabPermission`. The restore token's file belongs to the session, in `RemoteDesktop/`. From
+the port to the card each permission keeps a request and a stop of its own: eight methods in place
+of two that take the permission, as eight are clearer to read (decided 2026-12-23).
 
 **Locking, sleeping and shutting down go through logind** (`DBusLogind`), the part of systemd that
 knows who is signed in, which the desktops' own Suspend and Power Off ask too. It is on the system
@@ -1460,7 +1470,7 @@ clicked beside its placeholder; the text read on the element is cut by its recta
 not.
 
 **What a press landed on, as its application tells Windows** (`Core/Ports/IAccessibleElementService`,
-`Platform.Windows/Accessibility/AccessibleElementService`). Every press is asked of Windows' UI
+`Platform.Windows/Elements/AccessibleElementService`). Every press is asked of Windows' UI
 Automation - what a screen reader is told - at once and off the drain, which every input after it
 waits on, and the stop waits up to three seconds for the last answer. The answer is the element's
 kind in English whatever the system's language (button, link, text field, check box), its name - its

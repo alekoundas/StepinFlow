@@ -1,11 +1,12 @@
 using Core.Helpers;
 using Core.Models.Business;
 using Core.Ports;
-using Platform.Linux.Enums;
 using Platform.Linux.Models;
+using Platform.Linux.Processes;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.Screen;
-using Platform.Linux.SystemActions;
+using Platform.Linux.Windowing.Enums;
+using Platform.Linux.Windowing.Models;
 using System.Drawing;
 
 namespace Platform.Linux.Windowing

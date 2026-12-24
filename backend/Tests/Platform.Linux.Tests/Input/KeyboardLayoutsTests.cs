@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using Platform.Linux.Input;
-using Platform.Linux.Models;
+using Platform.Linux.Input.Models;
 using static Platform.Linux.Tests.Input.TestKeymap;
 
 namespace Platform.Linux.Tests.Input

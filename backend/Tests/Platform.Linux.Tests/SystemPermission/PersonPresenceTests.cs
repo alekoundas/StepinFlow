@@ -1,4 +1,4 @@
-using Platform.Linux.SystemPermission.Desktop;
+using Platform.Linux.SystemPermission;
 using Platform.Linux.Tests.DBus;
 
 namespace Platform.Linux.Tests.SystemPermission

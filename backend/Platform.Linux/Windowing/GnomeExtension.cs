@@ -1,6 +1,7 @@
 using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
+using Platform.Linux.Windowing.Models;
 using Tmds.DBus.Protocol;
 
 namespace Platform.Linux.Windowing

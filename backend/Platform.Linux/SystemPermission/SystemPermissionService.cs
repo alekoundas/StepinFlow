@@ -2,10 +2,6 @@ using Core.Enums;
 using Core.Models.Dtos;
 using Core.Ports;
 using Platform.Linux.RemoteDesktop;
-using Platform.Linux.SystemPermission.BrowserTab;
-using Platform.Linux.SystemPermission.Desktop;
-using Platform.Linux.SystemPermission.Input;
-using Platform.Linux.SystemPermission.Window;
 
 namespace Platform.Linux.SystemPermission
 {

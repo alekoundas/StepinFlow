@@ -49,10 +49,9 @@ using Core.Helpers;
 using Core.Ports;
 
 using Platform.Shared.Git;
-using Platform.Shared.Imaging;
+using Platform.Shared.Images;
 using Platform.Shared.Input;
 using Platform.Shared.Ocr;
-using Platform.Shared.Vision;
 
 namespace App
 {

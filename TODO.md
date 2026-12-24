@@ -837,14 +837,6 @@ the history.
       is public or private. `IpcRequestPipe.HandleRequestsAsync` is internal only so
       `IpcRequestPipeTests` can hand it a stream of its own; public would open it to App as well.
 
-## Platform projects
-
-The last item from the review of `Platform.Shared`, `Platform.Windows` and `Platform.Linux` on
-2026-12-23, in a commit of its own.
-
-- [ ] **A folder is one job, with the same name in each project that has it.** Raw system calls only
-      in `Native/` and `DBus/`, and the browser tabs' code in `Browser/`, not `Accessibility/`.
-
 ## Dependencies
 
 - [ ] **Held back on 2026-10-31, when everything else went to its newest version.**

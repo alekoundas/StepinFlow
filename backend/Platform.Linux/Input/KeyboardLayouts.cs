@@ -1,3 +1,4 @@
+using Platform.Linux.Input.Models;
 using Platform.Linux.Models;
 using Platform.Linux.Native;
 using System.Text;

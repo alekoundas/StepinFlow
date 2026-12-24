@@ -1,4 +1,5 @@
 using Platform.Linux.Models;
+using Platform.Linux.Windowing.Models;
 using System.Text.Json;
 
 namespace Platform.Linux.Windowing
