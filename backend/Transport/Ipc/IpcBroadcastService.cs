@@ -9,20 +9,17 @@ namespace Transport.Ipc
     public sealed class IpcBroadcastService : IIpcBroadcastService
     {
         private readonly IpcBroadcastPipe _ipcBroadcastPipe;
-        private static readonly JsonSerializerOptions _jsonOptions = new()
+        private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
         {
             //PropertyNameCaseInsensitive = true, // JS -> .Net
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase, // .Net -> JS
-            ReferenceHandler = ReferenceHandler.IgnoreCycles // Ignore circular objects
-
+            ReferenceHandler = ReferenceHandler.IgnoreCycles, // Ignore circular objects
+            Converters = { new JsonStringEnumConverter() } // Add Enum to string converter
         };
 
         public IpcBroadcastService(IpcBroadcastPipe ipcBroadcastPipe)
         {
             _ipcBroadcastPipe = ipcBroadcastPipe;
-
-            // Add Enum to string converter
-            _jsonOptions.Converters.Add(new JsonStringEnumConverter());
         }
 
 

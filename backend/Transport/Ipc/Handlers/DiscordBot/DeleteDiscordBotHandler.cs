@@ -30,7 +30,7 @@ namespace Transport.Ipc.Handlers
                 .AsNoTracking()
                 .Where(x => x.DiscordBotId == id)
                 .Where(x => dbContext.Flows.Any(flow => flow.Id == x.RootId && !flow.IsDeleted))
-                .Select(x => x.Flow!.Name + " - " + x.Name)
+                .Select(x => dbContext.Flows.Where(flow => flow.Id == x.RootId).Select(flow => flow.Name).First() + " - " + x.Name)
                 .Distinct()
                 .OrderBy(x => x)
                 .ToListAsync(ct);

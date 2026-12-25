@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -38,6 +37,7 @@ namespace Transport.Ipc
             PropertyNameCaseInsensitive = true,                 // JS -> .Net
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,  // .Net -> JS
             ReferenceHandler = ReferenceHandler.IgnoreCycles,   // Ignore circular objects
+            MaxDepth = 1000,                                    // A step inside a step is two levels
             Converters = { new JsonStringEnumConverter() }
         };
 
@@ -285,13 +285,8 @@ namespace Transport.Ipc
             }
             catch (Exception ex)
             {
-                // Without the action and the payload a deserialization failure is just a stack
-                // trace in System.Text.Json, with no way to tell which call sent what.
-                string payloadPreview = request.Payload == null || request.Payload.Length == 0
-                    ? "<empty>"
-                    : Encoding.UTF8.GetString(request.Payload, 0, Math.Min(request.Payload.Length, 512));
-
-                Console.Error.WriteLine($"[.NET Dispatcher] '{request.Action}' failed: {ex.Message}{Environment.NewLine}  payload: {payloadPreview}");
+                // Never what it was sent: that may be a password.
+                Console.Error.WriteLine($"[.NET Dispatcher] '{request.Action}' failed: {ex.Message}");
 
                 return new IpcResponse
                 {

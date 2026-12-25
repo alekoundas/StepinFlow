@@ -64,8 +64,7 @@ namespace Transport.Ipc.Handlers.Execution
                 Inconclusive = counts.GetValueOrDefault(ExecutionStatusEnum.INCONCLUSIVE),
                 Stopped = counts.GetValueOrDefault(ExecutionStatusEnum.STOPPED),
                 Abandoned = counts.GetValueOrDefault(ExecutionStatusEnum.ABANDONED),
-                // SQLite gives a time back with no zone, which goes out with none and is read as local time.
-                LastFailureOn = lastFailureOn == null ? null : DateTime.SpecifyKind(lastFailureOn.Value, DateTimeKind.Utc),
+                LastFailureOn = lastFailureOn,
                 UsualDurationMilliseconds = MedianOf(completed),
             };
 
