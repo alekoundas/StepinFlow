@@ -3,6 +3,7 @@ using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
 using Platform.Linux.Windowing.Enums;
 using Platform.Linux.Windowing.Models;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.Windowing
 {
@@ -12,11 +13,6 @@ namespace Platform.Linux.Tests.Windowing
         private const string STUCK = "Windows cannot be found or changed: KDE's window manager does not answer.";
 
         private static readonly WindowRequest LIST = new WindowRequest { Type = WindowRequestTypeEnum.LIST };
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         [Fact]
         public async Task KWin_is_given_the_script_once_and_its_file_goes()

@@ -3,9 +3,9 @@ using System.Drawing;
 using Core.Models.Business;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
-    /// <summary>A screenshot the size asked for, and nothing in it. The matcher is faked too.</summary>
+    /// <summary>A screenshot the size asked for, and nothing in it.</summary>
     public sealed class FakeScreenshotService : IScreenshotService
     {
         public List<Rectangle> Captured { get; } = new List<Rectangle>();

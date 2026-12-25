@@ -2,7 +2,7 @@ using Core.Enums;
 using Core.Models.Dtos;
 using Core.Ports;
 
-namespace Transport.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     /// <summary>The permissions, granted until a test turns one off. Records the stops it is asked for.</summary>
     public sealed class FakeSystemPermissionService : ISystemPermissionService

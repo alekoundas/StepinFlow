@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Transport.Ipc;
 using Transport.Ipc.Models;
 using Transport.Ipc.Protobuf;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Ipc
 {
@@ -9,11 +10,6 @@ namespace Transport.Tests.Ipc
     public sealed class IpcDispatcherTests
     {
         private readonly IpcDispatcher _dispatcher = new IpcDispatcher(new NoServices(), NullLogger<IpcDispatcher>.Instance);
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         // A write, the execution, and anything nobody wrote a route for wait their turn.
         [Theory]

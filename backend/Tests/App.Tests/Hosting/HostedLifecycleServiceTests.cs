@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using static Tests.Shared.TestToken;
 
 namespace App.Tests.Hosting
 {
@@ -30,11 +31,6 @@ namespace App.Tests.Hosting
         private readonly FakeLifetime _lifetime = new FakeLifetime();
         private readonly FakeExecutionEngine _engine = new FakeExecutionEngine();
         private readonly HostedLifecycleService _lifecycle;
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         public HostedLifecycleServiceTests()
         {
@@ -162,13 +158,9 @@ namespace App.Tests.Hosting
 
         private int SavedRunningExecution()
         {
+            Execution execution = new Execution { Flow = new Flow { Name = "Looping" }, Status = ExecutionStatusEnum.RUNNING };
+
             using AppDbContext db = new AppDbContext(_options);
-
-            Flow flow = new Flow { Name = "Looping", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            Execution execution = new Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.RUNNING };
             db.Executions.Add(execution);
             db.SaveChanges();
 

@@ -5,7 +5,7 @@ using Business.ScreenText;
 using Core.Catalogs;
 using Core.Models.Business.Ocr;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.ScreenText
 {

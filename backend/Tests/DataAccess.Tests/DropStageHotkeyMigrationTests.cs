@@ -3,6 +3,7 @@ using Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -24,7 +25,7 @@ namespace DataAccess.Tests
         {
             MigrateTo(BEFORE);
 
-            using (AppDbContext db = _database.Open())
+            using (AppDbContext db = _database.CreateDbContext())
             {
                 db.Database.ExecuteSql($"INSERT INTO AppSettings (\"Key\", Value) VALUES ('RECORDING_HOTKEY_PAUSE', 'VcF6')");
                 db.Database.ExecuteSql($"INSERT INTO AppSettings (\"Key\", Value) VALUES ('RECORDING_HOTKEY_STAGE', 'VcF7')");
@@ -49,14 +50,14 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         // As the Settings page reads them, so every row left has to load as a setting.
         private Dictionary<AppSettingKeyEnum, string> Read()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return db.AppSettings.AsNoTracking().ToDictionary(x => x.Key, x => x.Value);
         }
     }

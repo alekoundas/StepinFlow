@@ -3,7 +3,7 @@ using System.Drawing;
 using Core.Models.Business;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     /// <summary>Browser windows, each with its tabs' addresses and the one in front, and the page that tab shows.</summary>
     public sealed class FakeBrowserTabService : IBrowserTabService
@@ -13,13 +13,13 @@ namespace Business.Tests.Fakes
 
         public Rectangle Page { get; set; } = new Rectangle(0, 120, 1280, 680);
 
-        // How many reads come before the page, as the first of a browser does.
+        /// <summary>How many reads come before the page, as the first of a browser does.</summary>
         public int ReadsWithoutPage { get; set; }
 
-        // Each window read, in order.
+        /// <summary>Each window read, in order.</summary>
         public List<WindowHandle> Reads { get; } = new List<WindowHandle>();
 
-        // Each tab brought to the front, as "window:index".
+        /// <summary>Each tab brought to the front, as "window:index".</summary>
         public List<string> Selected { get; } = new List<string>();
 
         public FakeBrowserTabService With(WindowHandle window, int front, params string[] addresses)
@@ -52,7 +52,7 @@ namespace Business.Tests.Fakes
             return true;
         }
 
-        // What Ctrl+W does: the tab in front goes, and the one before it comes to the front.
+        /// <summary>What Ctrl+W does: the tab in front goes, and the one before it comes to the front.</summary>
         public void CloseFront(WindowHandle window)
         {
             List<string> tabs = _tabs[window];

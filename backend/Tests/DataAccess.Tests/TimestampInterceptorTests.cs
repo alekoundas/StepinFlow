@@ -2,6 +2,8 @@ using Core.Models.Database;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace DataAccess.Tests
 {
@@ -24,34 +26,25 @@ namespace DataAccess.Tests
             _database = new TestDatabase(_clock);
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         public void Dispose()
         {
             _database.Dispose();
         }
 
-        private async Task<int> InsertAsync()
+        private int Insert()
         {
-            await using AppDbContext db = _database.Open();
             Flow flow = new Flow { Name = "Login" };
-
             flow.CreatedOn.ShouldBe(default);
 
-            db.Flows.Add(flow);
-            await db.SaveChangesAsync(Ct);
-            return flow.Id;
+            return _database.SaveFlow(flow);
         }
 
         [Fact]
         public async Task A_new_row_is_stamped_when_it_is_saved_and_not_before()
         {
-            int id = await InsertAsync();
+            int id = Insert();
 
-            await using AppDbContext db = _database.Open();
+            await using AppDbContext db = _database.CreateDbContext();
             Flow flow = await db.Flows.SingleAsync(x => x.Id == id, Ct);
 
             flow.CreatedOn.ShouldBe(Start);
@@ -61,17 +54,17 @@ namespace DataAccess.Tests
         [Fact]
         public async Task A_change_stamps_UpdatedOn_and_leaves_CreatedOn_alone()
         {
-            int id = await InsertAsync();
+            int id = Insert();
             _clock.Advance(TimeSpan.FromHours(3));
 
-            await using (AppDbContext db = _database.Open())
+            await using (AppDbContext db = _database.CreateDbContext())
             {
                 Flow flow = await db.Flows.SingleAsync(x => x.Id == id, Ct);
                 flow.Name = "Login, edited";
                 await db.SaveChangesAsync(Ct);
             }
 
-            await using AppDbContext reread = _database.Open();
+            await using AppDbContext reread = _database.CreateDbContext();
             Flow saved = await reread.Flows.SingleAsync(x => x.Id == id, Ct);
 
             saved.CreatedOn.ShouldBe(Start);

@@ -1,5 +1,5 @@
 using Business.Shell;
-using Business.Tests.Fakes;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Shell
 {

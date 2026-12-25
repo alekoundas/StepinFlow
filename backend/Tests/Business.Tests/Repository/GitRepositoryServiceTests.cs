@@ -7,9 +7,10 @@ using Core.Models.Business.Git;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.Repository;
-using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Repository
 {
@@ -49,17 +50,6 @@ namespace Business.Tests.Repository
             await Service().CommitAsync(new RepositoryCommitRequestDto { Message = "Fix the login", Paths = ["Login.sflw"] }, Ct);
 
             return _git.Commits.ShouldHaveSingleItem().Author;
-        }
-
-        private int SeedFlow(string name)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
         }
 
         private static GitFileChange Change(string path, GitChangeKindEnum kind)
@@ -240,7 +230,7 @@ namespace Business.Tests.Repository
         [Fact]
         public async Task Each_change_belongs_to_the_flow_its_path_names()
         {
-            int login = SeedFlow("Login");
+            int login = _database.SaveFlow(new Flow { Name = "Login" });
             Directory.CreateDirectory(Path.Combine(_path, "Login"));
             await File.WriteAllBytesAsync(Path.Combine(_path, "Login", "template-a1b2c.png"), [7], Ct);
 
@@ -265,8 +255,8 @@ namespace Business.Tests.Repository
         [Fact]
         public async Task The_status_counts_each_flows_changes()
         {
-            int login = SeedFlow("Login");
-            SeedFlow("Other");
+            int login = _database.SaveFlow(new Flow { Name = "Login" });
+            _database.SaveFlow(new Flow { Name = "Other" });
 
             _git.PendingChanges =
             [
@@ -286,7 +276,7 @@ namespace Business.Tests.Repository
         [Fact]
         public async Task A_flows_changes_hold_its_script_then_and_now()
         {
-            int login = SeedFlow("Login");
+            int login = _database.SaveFlow(new Flow { Name = "Login" });
             await File.WriteAllTextAsync(Path.Combine(_path, "Login.sflw"), "Flow: Login\nnow\n", Ct);
             _git.Committed["Login.sflw"] = "Flow: Login\nthen\n"u8.ToArray();
             _git.PendingChanges = [Change("Login.sflw", GitChangeKindEnum.MODIFIED)];

@@ -14,6 +14,7 @@
       "Tests/DataAccess.Tests/DataAccess.Tests.csproj",
       "Tests/Platform.Linux.Tests/Platform.Linux.Tests.csproj",
       "Tests/Platform.Shared.Tests/Platform.Shared.Tests.csproj",
+      "Tests/Tests.Shared/Tests.Shared.csproj",
       "Tests/Transport.Tests/Transport.Tests.csproj"
     ]
   }

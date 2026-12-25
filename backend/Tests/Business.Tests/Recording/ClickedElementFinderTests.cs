@@ -5,7 +5,8 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Dtos;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Recording
 {

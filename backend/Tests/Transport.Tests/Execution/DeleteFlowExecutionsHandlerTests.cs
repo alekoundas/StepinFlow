@@ -2,8 +2,10 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers;
 using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Execution
 {
@@ -18,36 +20,14 @@ namespace Transport.Tests.Execution
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private Task<ResultDto<int>> DeleteAsync(int flowId)
         {
             return new DeleteFlowExecutionsHandler(TestDataService.For(_database), _engine).HandleAsync(flowId, Ct);
         }
 
-        private int SeedFlow()
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
-        }
-
         private int SeedExecution(int flowId)
         {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Core.Models.Database.Execution execution = new Core.Models.Database.Execution { FlowId = flowId, Status = ExecutionStatusEnum.STOPPED };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
-            return execution.Id;
+            return _database.SaveExecution(new Core.Models.Database.Execution { FlowId = flowId, Status = ExecutionStatusEnum.STOPPED });
         }
 
         private List<int> ListedIds()
@@ -60,7 +40,7 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task The_execution_going_now_is_left_and_the_rest_go()
         {
-            int flowId = SeedFlow();
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             SeedExecution(flowId);
             int going = SeedExecution(flowId);
             _engine.IsExecuting = true;
@@ -76,7 +56,7 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task With_nothing_going_every_execution_of_the_flow_goes()
         {
-            int flowId = SeedFlow();
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             _engine.ExecutionId = SeedExecution(flowId);
             SeedExecution(flowId);
 

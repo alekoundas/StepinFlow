@@ -10,7 +10,9 @@ using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Flows
 {
@@ -661,11 +663,7 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task A_hidden_flow_does_not_hold_its_name()
         {
-            using (AppDbContext db = _database.CreateDbContext())
-            {
-                db.Flows.Add(new Flow { Name = "Login", IsHidden = true });
-                db.SaveChanges();
-            }
+            _database.SaveFlow(new Flow { Name = "Login", IsHidden = true });
 
             ResultDto<int> created = await _dataService.Flow.CreateAsync(new Flow { Name = "Login" }, Ct);
 

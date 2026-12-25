@@ -2,8 +2,8 @@ using System.Drawing;
 
 using Business.Input;
 using Core.Enums;
-using Core.Ports;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Input
 {
@@ -144,61 +144,6 @@ namespace Business.Tests.Input
         // ================================================================
         // Private types
         // ================================================================
-
-        private sealed class FakeMousePlatform : IMousePlatform
-        {
-            public List<string> Actions { get; } = new List<string>();
-
-            public Func<Point, bool> Reaches { get; set; } = x => true;
-
-            public Action? OnScroll { get; set; }
-
-            public string? MoveCursor(int x, int y)
-            {
-                Actions.Add($"move {x},{y}");
-
-                if (!Reaches(new Point(x, y)))
-                    return $"{x},{y} is out of reach.";
-
-                return null;
-            }
-
-            public void ButtonDown(CursorButtonTypeEnum button)
-            {
-                Actions.Add($"{button} down");
-            }
-
-            public void ButtonUp(CursorButtonTypeEnum button)
-            {
-                Actions.Add($"{button} up");
-            }
-
-            public void ScrollNotch(CursorScrollDirectionTypeEnum direction)
-            {
-                Actions.Add($"scroll {direction}");
-                OnScroll?.Invoke();
-            }
-
-            public Point CursorPosition()
-            {
-                throw new NotImplementedException();
-            }
-
-            public uint ScrollPerNotch(bool isHorizontal)
-            {
-                throw new NotImplementedException();
-            }
-
-            public void StartFollowingCursor()
-            {
-                throw new NotImplementedException();
-            }
-
-            public void StopFollowingCursor()
-            {
-                throw new NotImplementedException();
-            }
-        }
 
         // A clock whose waits are over at once, each noted among the presses: "wait 16".
         private sealed class InstantClock : TimeProvider

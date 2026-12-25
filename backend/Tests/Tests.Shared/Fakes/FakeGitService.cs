@@ -2,7 +2,7 @@ using Core.Enums;
 using Core.Models.Business.Git;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     /// <summary>
     /// A repository that is only a folder. What changed is every file in it, unless a test says
@@ -138,7 +138,7 @@ namespace Business.Tests.Fakes
             return new GitCommit { Sha = new string('a', 40), Message = message, AuthorName = author.Name, AuthorEmail = author.Email, When = author.When };
         }
 
-        // Every commit made, newest first, whatever the paths: none of them is ever about another flow here.
+        /// <summary>Every commit made, newest first, whatever the paths: none of them is ever about another flow here.</summary>
         public List<GitCommit> Log(string folderPath, IReadOnlyList<string> paths, int max)
         {
             return Commits

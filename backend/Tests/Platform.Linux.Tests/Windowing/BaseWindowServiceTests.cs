@@ -6,6 +6,7 @@ using Platform.Linux.Processes;
 using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
 using System.Drawing;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.Windowing
 {
@@ -371,7 +372,7 @@ namespace Platform.Linux.Tests.Windowing
             desktop.Windows.CloseWindow(window).ShouldBeTrue();
 
             for (int i = 0; i < 100 && desktop.Windows.IsWindowOpen(window); i++)
-                await Task.Delay(20, TestContext.Current.CancellationToken);
+                await Task.Delay(20, Ct);
 
             desktop.Windows.IsWindowOpen(window).ShouldBeFalse();
             desktop.FindWindow(FIRESTONE).ShouldBe(WindowHandle.None);
@@ -391,7 +392,7 @@ namespace Platform.Linux.Tests.Windowing
             WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.CloseWindow(window).ShouldBeTrue();
 
-            await Task.Delay(100, TestContext.Current.CancellationToken);
+            await Task.Delay(100, Ct);
             desktop.Windows.IsWindowOpen(window).ShouldBeTrue();
         }
 
@@ -403,7 +404,7 @@ namespace Platform.Linux.Tests.Windowing
             WindowHandle window = desktop.FindWindow(FIRESTONE);
             desktop.Windows.CloseWindow(window).ShouldBeFalse();
 
-            await Task.Delay(100, TestContext.Current.CancellationToken);
+            await Task.Delay(100, Ct);
             desktop.Windows.IsWindowOpen(window).ShouldBeTrue();
         }
 

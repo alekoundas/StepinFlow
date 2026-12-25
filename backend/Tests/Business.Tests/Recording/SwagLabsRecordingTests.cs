@@ -6,14 +6,14 @@ using Business.Recording.Draft;
 using Business.Recording.Draft.Models;
 using Business.Recording.Generation;
 using Business.Recording.Generation.Models;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using OllamaSharp;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Recording
 {

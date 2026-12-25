@@ -1,11 +1,12 @@
-using Business.Tests.Fakes;
 using Business.Flows.FlowValidationService;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Flows.Validation
 {
@@ -22,25 +23,12 @@ namespace Business.Tests.Flows.Validation
             _database.Dispose();
         }
 
+        // With an area named after it.
         private int Seed(string name, params FlowStep[] steps)
         {
-            using AppDbContext db = _database.CreateDbContext();
+            FlowArea area = new FlowArea { Name = name + " area", Type = FlowAreaTypeEnum.MONITOR };
 
-            Flow flow = new Flow { Name = name };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            foreach (FlowStep step in steps)
-            {
-                step.RootId = flow.Id;
-                step.FlowId = flow.Id;
-                db.FlowSteps.Add(step);
-            }
-
-            db.FlowAreas.Add(new FlowArea { FlowId = flow.Id, Name = name + " area", Type = FlowAreaTypeEnum.MONITOR });
-            db.SaveChanges();
-
-            return flow.Id;
+            return _database.SaveFlow(new Flow { Name = name, FlowAreas = [area] }, steps);
         }
 
         private static List<FlowValidationCodeEnum> Codes(FlowValidationResultDto result)

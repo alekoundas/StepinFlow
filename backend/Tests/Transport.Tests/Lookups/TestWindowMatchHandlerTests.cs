@@ -3,8 +3,9 @@ using System.Drawing;
 using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Dtos;
+using Tests.Shared.Fakes;
 using Transport.Ipc.Handlers;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Lookups
 {
@@ -12,14 +13,14 @@ namespace Transport.Tests.Lookups
     public sealed class TestWindowMatchHandlerTests
     {
         private readonly FakeWindowService _windows = new FakeWindowService()
-            .With(1, "explorer", "Swag Labs photos", new Rectangle(0, 0, 500, 400))
-            .With(2, "chrome", "Swag Labs - Cart", new Rectangle(100, 131, 1280, 720))
-            .With(3, "chrome", "News", new Rectangle(50, 50, 640, 360))
-            .With(4, "chrome", "Swag Labs", new Rectangle(200, 231, 800, 600));
+            .With(new WindowHandle(1), "explorer", "Swag Labs photos", new Rectangle(0, 0, 500, 400))
+            .With(new WindowHandle(2), "chrome", "Swag Labs - Cart", new Rectangle(100, 131, 1280, 720))
+            .With(new WindowHandle(3), "chrome", "News", new Rectangle(50, 50, 640, 360))
+            .With(new WindowHandle(4), "chrome", "Swag Labs", new Rectangle(200, 231, 800, 600));
 
         private Task<ResultDto<WindowMatchTestResultDto>> TestAsync(WindowMatchTestRequestDto dto)
         {
-            return new TestWindowMatchHandler(_windows).HandleAsync(dto, TestContext.Current.CancellationToken);
+            return new TestWindowMatchHandler(_windows).HandleAsync(dto, Ct);
         }
 
         [Fact]

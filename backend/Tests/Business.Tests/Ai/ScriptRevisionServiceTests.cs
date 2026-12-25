@@ -10,8 +10,9 @@ using Business.Tests.Fakes;
 using Business.Tests.FlowScript;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
 using Core.Enums;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Ai
 {

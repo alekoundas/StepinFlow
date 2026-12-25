@@ -1,7 +1,8 @@
 using Core.Models.Business;
 using Core.Models.Dtos;
+using Tests.Shared.Fakes;
 using Transport.Ipc.Handlers;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Overlay
 {
@@ -15,11 +16,6 @@ namespace Transport.Tests.Overlay
         private const int HEIGHT = 2;
 
         private readonly FakeImageCodecService _codec = new FakeImageCodecService();
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         // Every byte of a pixel holds first plus its index, which makes a cut readable.
         private ScreenshotMonitorResponseDto Monitor(int x, byte first)
@@ -52,7 +48,7 @@ namespace Transport.Tests.Overlay
             ResultDto<byte[]> result = await Crop(-1, 2, Monitor(-WIDTH, 0), Monitor(0, 100));
 
             result.IsSuccess.ShouldBeTrue();
-            result.Data.ShouldBe(new byte[] { 7, 7, 7, 7, 104, 104, 104, 104 });
+            _codec.Encoded.ShouldHaveSingleItem().Pixels.ShouldBe(new byte[] { 7, 7, 7, 7, 104, 104, 104, 104 });
         }
 
         [Fact]

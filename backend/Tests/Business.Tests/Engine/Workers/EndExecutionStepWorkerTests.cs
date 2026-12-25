@@ -2,7 +2,7 @@ using Business.Engine.Memory;
 using Business.Engine.Workers;
 using Core.Enums;
 using Core.Models.Database;
-using static Business.Tests.TestToken;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {

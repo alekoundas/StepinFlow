@@ -9,7 +9,8 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
 using Microsoft.Extensions.AI;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Ai
 {
@@ -70,24 +71,12 @@ namespace Business.Tests.Ai
 
         private int AddFlowWithExecution(string flowName, string stepName)
         {
-            using AppDbContext db = _database.CreateDbContext();
+            FlowStep step = new FlowStep { Name = stepName, FlowStepType = FlowStepTypeEnum.WAIT };
+            int flowId = _database.SaveFlow(new Flow { Name = flowName }, step);
 
-            Flow flow = new Flow { Name = flowName, PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            FlowStep step = new FlowStep { Name = stepName, FlowStepType = FlowStepTypeEnum.WAIT, RootId = flow.Id, FlowId = flow.Id };
-            db.FlowSteps.Add(step);
-            db.SaveChanges();
-
-            Execution execution = new Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.FAILED };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
-            db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = execution.Id, Sequence = 1, Name = stepName, FlowStepId = step.Id, FlowStepType = FlowStepTypeEnum.WAIT, Outcome = StepOutcomeEnum.FAILURE });
-            db.SaveChanges();
-
-            return execution.Id;
+            return _database.SaveExecution(
+                new Execution { FlowId = flowId, Status = ExecutionStatusEnum.FAILED },
+                new ExecutionStep { Name = stepName, FlowStepId = step.Id, FlowStepType = FlowStepTypeEnum.WAIT, Outcome = StepOutcomeEnum.FAILURE });
         }
 
         private static FunctionCallContent ToolCall(string callId, string name, params (string Name, object? Value)[] arguments)

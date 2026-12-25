@@ -4,6 +4,7 @@ using Core.Models.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -236,13 +237,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Evening");
         }
@@ -261,14 +262,14 @@ namespace DataAccess.Tests
         private int SavedStep(int flowId, int? parentId, int orderNumber, string type, string name,
             string mode = "CUSTOM", string value = "", string action = "LOCK_WORKSTATION", int? referenceId = null, bool isDisabled = false)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.StepWithoutShell(db, flowId, parentId, type, name, orderNumber, mode, value, action, referenceId, isDisabled);
         }
 
         private Step Read(int id)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.FlowSteps
                 .Where(x => x.Id == id)
@@ -278,7 +279,7 @@ namespace DataAccess.Tests
 
         private string ReadWords(int id)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.Database
                 .SqlQueryRaw<string>(@"
@@ -290,21 +291,21 @@ namespace DataAccess.Tests
 
         private int? ReferenceOf(int id)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.FlowSteps.Where(x => x.Id == id).Select(x => x.FlowStepReferenceId).Single();
         }
 
         private List<int> DisabledOf(int flowId)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.FlowSteps.Where(x => x.RootId == flowId && x.IsDisabled).Select(x => x.Id).ToList();
         }
 
         private int CountSteps()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.FlowSteps.Count();
         }
@@ -312,7 +313,7 @@ namespace DataAccess.Tests
         // Each step as its order number and name, indented under its parent.
         private List<string> Outline(int flowId)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             List<FlowStep> steps = db.FlowSteps
                 .Where(x => x.RootId == flowId)

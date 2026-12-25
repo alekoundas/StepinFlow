@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -27,7 +28,7 @@ namespace DataAccess.Tests
             int id = SavedExecution();
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.Executions.Where(x => x.Id == id).Select(x => x.ErrorMessage).Single().ShouldBe("It failed");
             db.ExecutionSteps.Where(x => x.ExecutionId == id).OrderBy(x => x.Sequence).Select(x => x.Name).ToList().ShouldBe(["Find", "Click"]);
 
@@ -45,7 +46,7 @@ namespace DataAccess.Tests
             int id = SavedExecution();
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.Executions.Where(x => x.Id == id).ExecuteDelete();
 
             db.ExecutionSteps.Count(x => x.ExecutionId == id).ShouldBe(0);
@@ -58,14 +59,14 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         // As SQL: the table still has the columns, which take no default and the model no longer has.
         private int SavedExecution()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             int flowId = OldRows.Flow(db, "Login");
 

@@ -4,6 +4,7 @@ using Core.Models.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -59,13 +60,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Firestone");
         }
@@ -74,7 +75,7 @@ namespace DataAccess.Tests
         // set as text, since the enum no longer has it.
         private int SavedSearch(int flowId, string mode, params float[] accuracies)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             FlowStep step = new FlowStep
             {
@@ -98,13 +99,13 @@ namespace DataAccess.Tests
 
         private TemplateMatchModeEnum ModeOf(int stepId)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return db.FlowSteps.Where(x => x.Id == stepId).Select(x => x.TemplateMatchMode).Single();
         }
 
         private List<float> AccuraciesOf(int stepId)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return db.FlowStepTemplates.Where(x => x.FlowStepId == stepId).OrderBy(x => x.OrderNumber).Select(x => x.Accuracy).ToList();
         }
     }

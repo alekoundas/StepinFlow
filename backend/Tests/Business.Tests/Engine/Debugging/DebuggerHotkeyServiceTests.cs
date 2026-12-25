@@ -1,8 +1,8 @@
 using Business.Engine.Debugging;
 using Business.Tests.Fakes;
 using Core.Catalogs;
+using static Tests.Shared.TestToken;
 
-using static Business.Tests.TestToken;
 
 namespace Business.Tests.Engine.Debugging
 {

@@ -1,11 +1,12 @@
 using System.Drawing;
 
 using Business.AreaPoint;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
+using Tests.Shared;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.AreaPoint
 {
@@ -256,8 +257,9 @@ namespace Business.Tests.AreaPoint
         [Fact]
         public void An_application_area_is_its_window()
         {
-            _windows.With(new WindowHandle(41), "explorer").With(new WindowHandle(42), "chrome").With(new WindowHandle(43), "chrome");
-            _windows.Bounds = new Rectangle(100, 100, 800, 600);
+            _windows.With(new WindowHandle(41), "explorer")
+                .With(new WindowHandle(42), "chrome", inside: new Rectangle(100, 100, 800, 600))
+                .With(new WindowHandle(43), "chrome");
 
             AreaResolution area = Resolver().ResolveArea(new FlowArea { Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION, ProcessName = "chrome" });
 
@@ -274,9 +276,11 @@ namespace Business.Tests.AreaPoint
         public void A_minimised_window_has_no_area()
         {
             _windows.With(new WindowHandle(42), "chrome");
-            _windows.Bounds = Rectangle.Empty;
+            _windows.Minimised.Add(new WindowHandle(42));
 
-            Resolver().ResolveArea(new FlowArea { Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION }).IsResolved.ShouldBeFalse();
+            AreaResolution area = Resolver().ResolveArea(new FlowArea { Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION, ProcessName = "chrome" });
+
+            area.Error.ShouldBe(@"""Browser"" was found but has no visible area.");
         }
 
         // ================================================================
@@ -391,18 +395,11 @@ namespace Business.Tests.AreaPoint
         public async Task A_point_not_saved_yet_is_measured_from_its_saved_area()
         {
             using TestDatabase database = new TestDatabase();
-            int areaId;
-            using (DataAccess.AppDbContext db = database.CreateDbContext())
-            {
-                Flow flow = new Flow { Name = "Flow" };
-                FlowArea area = new FlowArea { Name = "Screen", Type = FlowAreaTypeEnum.MONITOR, Flow = flow };
-                db.FlowAreas.Add(area);
-                db.SaveChanges();
-                areaId = area.Id;
-            }
+            FlowArea area = new FlowArea { Name = "Screen", Type = FlowAreaTypeEnum.MONITOR };
+            database.SaveFlow(new Flow { Name = "Flow", FlowAreas = [area] });
 
             AreaPointResolver resolver = new AreaPointResolver(database, _windows, _screen, Tabs());
-            FlowPoint unsaved = new FlowPoint { FlowAreaId = areaId, OffsetMode = AreaSizingModeEnum.RATIO, RatioX = 0.5f, RatioY = 0.25f };
+            FlowPoint unsaved = new FlowPoint { FlowAreaId = area.Id, OffsetMode = AreaSizingModeEnum.RATIO, RatioX = 0.5f, RatioY = 0.25f };
 
             PointResolution point = await resolver.ResolvePointAsync(unsaved, TestToken.Ct);
 

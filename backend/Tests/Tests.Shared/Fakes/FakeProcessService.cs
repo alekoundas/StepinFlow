@@ -1,16 +1,20 @@
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
-    /// <summary>What starts each running process's app, by id. Anything else has exited or will not say.</summary>
+    /// <summary>Starts and ends nothing: keeps what it was asked, and does what a test says a program would.</summary>
     public sealed class FakeProcessService : IProcessService
     {
+        /// <summary>What starts each running process's app, by its id. Any other has exited or will not say.</summary>
         public Dictionary<int, string> Launchers { get; } = new Dictionary<int, string>();
 
-        // Each process ended by its id, whether it would end, and what ending it does - close its
-        // window, say.
+        /// <summary>Each process ended by its id.</summary>
         public List<int> Killed { get; } = new List<int>();
+
+        /// <summary>False is a process that does not end when asked by its id.</summary>
         public bool Ends { get; set; } = true;
+
+        /// <summary>What ending a process does, such as close its window.</summary>
         public Action? OnKill { get; set; }
 
         public bool Kill(int processId)
@@ -23,9 +27,12 @@ namespace Business.Tests.Fakes
             return true;
         }
 
-        // The programs running by name, each ended by name, and why ending them fails when it should.
+        /// <summary>The programs running, by name.</summary>
         public HashSet<string> Running { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public List<string> KilledByName { get; } = new List<string>();
+
+        /// <summary>Why ending a program by name fails. Null when it works.</summary>
         public string? KillAllError { get; set; }
 
         public bool IsRunning(string name)
@@ -48,8 +55,9 @@ namespace Business.Tests.Fakes
             return Launchers.GetValueOrDefault(processId);
         }
 
-        // The programs this machine lacks, and each one looked for. Any other is where it was asked for.
+        /// <summary>The programs this machine lacks. Any other is where it was asked for.</summary>
         public HashSet<string> MissingPrograms { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         public List<string> LookedFor { get; } = new List<string>();
 
         public string? FindProgram(string program)
@@ -62,10 +70,13 @@ namespace Business.Tests.Fakes
             return program;
         }
 
-        // Each launch as "program | arguments", why the next one fails when it should, and what the
-        // program does once started - open its window, say.
+        /// <summary>Each launch, as "program | arguments".</summary>
         public List<string> Launched { get; } = new List<string>();
+
+        /// <summary>Why a launch fails. Null when it works.</summary>
         public string? LaunchError { get; set; }
+
+        /// <summary>What a program does once started, such as open its window.</summary>
         public Action? OnLaunch { get; set; }
 
         public string? Launch(string program, string arguments, string workingDirectory)

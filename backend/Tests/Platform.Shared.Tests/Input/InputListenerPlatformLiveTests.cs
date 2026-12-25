@@ -1,4 +1,6 @@
 using Platform.Shared.Input;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Shared.Tests.Input
 {
@@ -11,11 +13,6 @@ namespace Platform.Shared.Tests.Input
     {
         private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan TO_START = TimeSpan.FromMilliseconds(500);
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         // The host waits for it as the app closes, and only then stops the execution engine.
         [Fact]

@@ -1,9 +1,9 @@
 using System.Drawing;
 
 using Business.Engine.Memory;
-using Business.Tests.Fakes;
 using Core.Models.Database;
 using Core.Ports;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Engine.Workers
 {

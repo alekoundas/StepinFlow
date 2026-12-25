@@ -2,6 +2,7 @@ using Core.Enums;
 using Core.Models.Dtos;
 using Platform.Linux.SystemPermission;
 using Platform.Linux.Tests.Browser;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.SystemPermission
 {
@@ -168,10 +169,10 @@ namespace Platform.Linux.Tests.SystemPermission
         private static async Task<PermissionStatusDto> SettledAsync(BrowserTabPermission permission, PermissionStateEnum state, string saying = "")
         {
             if (state == PermissionStateEnum.NOT_GRANTED && saying.Length == 0)
-                await Task.Delay(400, TestContext.Current.CancellationToken);
+                await Task.Delay(400, Ct);
 
             for (int i = 0; i < 100 && !IsSaying(permission.GetStatus(), state, saying); i++)
-                await Task.Delay(50, TestContext.Current.CancellationToken);
+                await Task.Delay(50, Ct);
 
             PermissionStatusDto status = permission.GetStatus();
             status.State.ShouldBe(state, status.Message);

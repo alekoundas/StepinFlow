@@ -2,9 +2,9 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.Database;
-using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers.Execution;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Execution
 {
@@ -22,34 +22,18 @@ namespace Transport.Tests.Execution
 
         public DeletedExecutionReadsTests()
         {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            Core.Models.Database.Execution kept = new Core.Models.Database.Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.COMPLETED };
-            Core.Models.Database.Execution deleted = new Core.Models.Database.Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.FAILED, IsDeleted = true };
-            db.Executions.AddRange(kept, deleted);
-            db.SaveChanges();
-
-            db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = kept.Id, Sequence = 1, Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
-            db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = deleted.Id, Sequence = 1, Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
-            db.SaveChanges();
-
-            _flowId = flow.Id;
-            _keptId = kept.Id;
-            _deletedId = deleted.Id;
+            _flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
+            _keptId = _database.SaveExecution(
+                new Core.Models.Database.Execution { FlowId = _flowId, Status = ExecutionStatusEnum.COMPLETED },
+                new ExecutionStep { Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
+            _deletedId = _database.SaveExecution(
+                new Core.Models.Database.Execution { FlowId = _flowId, Status = ExecutionStatusEnum.FAILED, IsDeleted = true },
+                new ExecutionStep { Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
         }
 
         public void Dispose()
         {
             _database.Dispose();
-        }
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
         }
 
         [Fact]

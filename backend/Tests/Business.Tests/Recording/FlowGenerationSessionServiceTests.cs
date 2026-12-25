@@ -1,9 +1,9 @@
 using Business.Recording.Generation;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Recording
 {

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -27,7 +28,7 @@ namespace DataAccess.Tests
             int id = SavedExecution();
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.Executions.Where(x => x.Id == id).Select(x => x.ErrorMessage).Single().ShouldBe("It failed");
             db.ExecutionSteps.Where(x => x.ExecutionId == id).OrderBy(x => x.Sequence).Select(x => x.Name).ToList().ShouldBe(["Find", "Click"]);
 
@@ -45,7 +46,7 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
@@ -53,7 +54,7 @@ namespace DataAccess.Tests
         // starts migrated to the end, and the way down leaves IsDeleted without its default.
         private int SavedExecution()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             int flowId = OldRows.Flow(db, "Login");
 

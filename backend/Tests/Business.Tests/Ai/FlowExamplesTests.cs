@@ -7,7 +7,8 @@ using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Dtos.FlowScript;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Ai
 {

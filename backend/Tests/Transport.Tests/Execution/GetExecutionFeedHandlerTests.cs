@@ -1,9 +1,9 @@
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers.Execution;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Execution
 {
@@ -16,44 +16,22 @@ namespace Transport.Tests.Execution
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private async Task<List<ExecutionFeedItemDto>> FeedAsync(ExecutionFeedRequestDto dto)
         {
             ResultDto<List<ExecutionFeedItemDto>> result = await new GetExecutionFeedHandler(_database).HandleAsync(dto, Ct);
             return result.Data!;
         }
 
-        private int SeedFlow(string name, bool isHidden = false)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, IsHidden = isHidden };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
-        }
-
         private int SeedExecution(int flowId, ExecutionStatusEnum status, int? errorFlowStepId = null)
         {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Core.Models.Database.Execution execution = new Core.Models.Database.Execution { FlowId = flowId, Status = status, ErrorFlowStepId = errorFlowStepId };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
-            return execution.Id;
+            return _database.SaveExecution(new Core.Models.Database.Execution { FlowId = flowId, Status = status, ErrorFlowStepId = errorFlowStepId });
         }
 
         [Fact]
         public async Task Every_flows_executions_come_newest_first_with_the_flows_name()
         {
-            int login = SeedFlow("Login");
-            int price = SeedFlow("Price");
+            int login = _database.SaveFlow(new Flow { Name = "Login" });
+            int price = _database.SaveFlow(new Flow { Name = "Price" });
             int first = SeedExecution(login, ExecutionStatusEnum.COMPLETED);
             int second = SeedExecution(price, ExecutionStatusEnum.FAILED);
 
@@ -66,7 +44,7 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task A_page_after_another_starts_below_the_id_it_ended_on()
         {
-            int flowId = SeedFlow("Login");
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
             int first = SeedExecution(flowId, ExecutionStatusEnum.COMPLETED);
             int second = SeedExecution(flowId, ExecutionStatusEnum.COMPLETED);
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED);
@@ -79,8 +57,8 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task One_flow_and_some_outcomes_narrow_it()
         {
-            int login = SeedFlow("Login");
-            int price = SeedFlow("Price");
+            int login = _database.SaveFlow(new Flow { Name = "Login" });
+            int price = _database.SaveFlow(new Flow { Name = "Price" });
             SeedExecution(login, ExecutionStatusEnum.COMPLETED);
             int failed = SeedExecution(login, ExecutionStatusEnum.FAILED);
             int errored = SeedExecution(login, ExecutionStatusEnum.ERRORED);
@@ -98,8 +76,8 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task A_flow_the_branch_hides_is_left_out()
         {
-            int shown = SeedFlow("Login");
-            int hidden = SeedFlow("Gone", true);
+            int shown = _database.SaveFlow(new Flow { Name = "Login" });
+            int hidden = _database.SaveFlow(new Flow { Name = "Gone", IsHidden = true });
             int kept = SeedExecution(shown, ExecutionStatusEnum.COMPLETED);
             SeedExecution(hidden, ExecutionStatusEnum.COMPLETED);
 
@@ -111,16 +89,9 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task An_errored_execution_names_the_step_that_threw()
         {
-            int flowId = SeedFlow("Login");
-            int stepId;
-            using (AppDbContext db = _database.CreateDbContext())
-            {
-                FlowStep step = new FlowStep { Name = "Find Login", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, FlowId = flowId, RootId = flowId };
-                db.FlowSteps.Add(step);
-                db.SaveChanges();
-                stepId = step.Id;
-            }
-            SeedExecution(flowId, ExecutionStatusEnum.ERRORED, stepId);
+            FlowStep find = new FlowStep { Name = "Find Login", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE };
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, find);
+            SeedExecution(flowId, ExecutionStatusEnum.ERRORED, find.Id);
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED);
 
             List<ExecutionFeedItemDto> feed = await FeedAsync(new ExecutionFeedRequestDto());
@@ -132,12 +103,8 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task Its_times_are_marked_as_utc()
         {
-            SeedExecution(SeedFlow("Login"), ExecutionStatusEnum.COMPLETED);
-            using (AppDbContext db = _database.CreateDbContext())
-            {
-                db.Executions.Single().CompletedAt = new DateTime(2026, 11, 7, 12, 0, 0);
-                db.SaveChanges();
-            }
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
+            _database.SaveExecution(new Core.Models.Database.Execution { FlowId = flowId, CompletedAt = new DateTime(2026, 11, 7, 12, 0, 0) });
 
             ExecutionFeedItemDto item = (await FeedAsync(new ExecutionFeedRequestDto())).Single();
 

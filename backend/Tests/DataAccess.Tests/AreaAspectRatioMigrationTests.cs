@@ -4,6 +4,7 @@ using Core.Models.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -129,13 +130,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Firestone");
         }
@@ -144,7 +145,7 @@ namespace DataAccess.Tests
         private int SavedArea(int flowId, string name, FlowAreaTypeEnum type, string? scalesWith, int? parentId = null, string sizingMode = "ABSOLUTE_PX",
             float ratioWidth = 0f, float ratioHeight = 0f, int width = 0, int height = 0)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.AreaWithBorders(db, flowId, name, type.ToString(), true, scalesWith, parentId, sizingMode, ratioWidth, ratioHeight, width, height);
         }
@@ -153,7 +154,7 @@ namespace DataAccess.Tests
         // before and after, so the model writes them.
         private List<int> SavedSearch(int flowId, int flowAreaId, params (int Width, int Height)[] captured)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             FlowStep step = new FlowStep
             {
@@ -184,7 +185,7 @@ namespace DataAccess.Tests
 
         private (string? ScalesWith, int AspectRatioWidth, int AspectRatioHeight) ReadArea(int id)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             FlowArea area = db.FlowAreas.AsNoTracking().Single(x => x.Id == id);
             return (area.ScalesWith?.ToString(), area.AspectRatioWidth, area.AspectRatioHeight);
@@ -192,7 +193,7 @@ namespace DataAccess.Tests
 
         private List<(int Width, int Height)> ReadSizes(List<int> templateIds)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.FlowTemplates
                 .AsNoTracking()

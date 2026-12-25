@@ -3,6 +3,7 @@ using Core.Models.Database;
 
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -57,20 +58,20 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private string LanguageOf(int stepId)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return db.FlowSteps.Where(x => x.Id == stepId).Select(x => x.OcrLanguage).Single();
         }
 
         // The table is the same before and after, so the model can write it.
         private int SavedTextSearch(string language)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             int flowId = OldRows.Flow(db, "Price - Crude Oil");
 

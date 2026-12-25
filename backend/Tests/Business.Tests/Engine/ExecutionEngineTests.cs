@@ -11,7 +11,9 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine
 {
@@ -47,42 +49,6 @@ namespace Business.Tests.Engine
             ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
 
             return new ExecutionEngine(_database, _workers, memory, history, _broadcast, _mouse, _keyboard, TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
-        }
-
-        // Steps in script order; a step with a ParentFlowStep sits under it.
-        private int SeedFlow(bool isQaTest, params FlowStep[] steps)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = "Login", PublicId = Guid.NewGuid(), IsQaTest = isQaTest };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            for (int i = 0; i < steps.Length; i++)
-            {
-                FlowStep step = steps[i];
-                step.RootId = flow.Id;
-                step.OrderNumber = steps.Take(i).Count(x => x.ParentFlowStep == step.ParentFlowStep);
-
-                if (step.ParentFlowStep == null)
-                    step.FlowId = flow.Id;
-
-                db.FlowSteps.Add(step);
-            }
-
-            db.SaveChanges();
-            return flow.Id;
-        }
-
-        private void SeedInputs(int flowId, params FlowInput[] inputs)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            foreach (FlowInput input in inputs)
-                input.FlowId = flowId;
-
-            db.FlowInputs.AddRange(inputs);
-            db.SaveChanges();
         }
 
         private async Task<ExecutionStatusEnum?> ExecuteAsync(int flowId)
@@ -194,11 +160,16 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task A_step_types_each_inputs_value_and_a_secrets_saved_value()
         {
-            FlowStep type = new FlowStep { Name = "Sign in", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{username}} {{password}}" };
-            int flowId = SeedFlow(false, type);
-            SeedInputs(flowId,
-                new FlowInput { Name = "username", DefaultValue = "standard_user" },
-                new FlowInput { Name = "password", IsSecret = true, SecretValue = "secret_sauce" });
+            Flow login = new Flow
+            {
+                Name = "Login",
+                FlowInputs =
+                [
+                    new FlowInput { Name = "username", DefaultValue = "standard_user" },
+                    new FlowInput { Name = "password", IsSecret = true, SecretValue = "secret_sauce" },
+                ],
+            };
+            int flowId = _database.SaveFlow(login, new FlowStep { Name = "Sign in", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{username}} {{password}}" });
 
             await ExecuteAsync(flowId);
 
@@ -208,11 +179,11 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task The_started_flows_input_wins_over_a_sub_flows_of_the_same_name()
         {
-            int subFlowId = SeedFlow(false, new FlowStep { Name = "Open the site", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
-            SeedInputs(subFlowId, new FlowInput { Name = "site", DefaultValue = "sub.example.com" });
+            Flow open = new Flow { Name = "Open the site", FlowInputs = [new FlowInput { Name = "site", DefaultValue = "sub.example.com" }] };
+            int subFlowId = _database.SaveFlow(open, new FlowStep { Name = "Open the site", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
 
-            int flowId = SeedFlow(false, new FlowStep { Name = "Open it", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId });
-            SeedInputs(flowId, new FlowInput { Name = "site", DefaultValue = "main.example.com" });
+            Flow login = new Flow { Name = "Login", FlowInputs = [new FlowInput { Name = "site", DefaultValue = "main.example.com" }] };
+            int flowId = _database.SaveFlow(login, new FlowStep { Name = "Open it", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId });
 
             await ExecuteAsync(flowId);
 
@@ -227,7 +198,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task An_automation_that_reaches_its_end_completed()
         {
-            int flowId = SeedFlow(false, Wait());
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait());
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.COMPLETED);
         }
@@ -235,7 +206,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task A_qa_test_that_reaches_its_end_without_saying_is_inconclusive()
         {
-            int flowId = SeedFlow(true, Wait());
+            int flowId = _database.SaveFlow(new Flow { Name = "Login", IsQaTest = true }, Wait());
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.INCONCLUSIVE);
         }
@@ -246,7 +217,7 @@ namespace Business.Tests.Engine
         public async Task An_End_Execution_decides_the_verdict_of_either_kind(bool isQaTest)
         {
             FlowStep end = new FlowStep { Name = "End", FlowStepType = FlowStepTypeEnum.END_EXECUTION, EndExecutionAsSuccess = false, Message = "did not sign in" };
-            int flowId = SeedFlow(isQaTest, Wait(), end);
+            int flowId = _database.SaveFlow(new Flow { Name = "Login", IsQaTest = isQaTest }, Wait(), end);
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.FAILED);
         }
@@ -259,7 +230,7 @@ namespace Business.Tests.Engine
             FlowStep leaf = Wait("Disabled leaf");
             leaf.IsDisabled = true;
 
-            int flowId = SeedFlow(false, Wait("Before"), loop, Under(loop, Wait("Under it")), leaf, Wait("After"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Before"), loop, Under(loop, Wait("Under it")), leaf, Wait("After"));
 
             await ExecuteAsync(flowId);
 
@@ -270,7 +241,7 @@ namespace Business.Tests.Engine
         public async Task A_disabled_End_Execution_decides_nothing()
         {
             FlowStep end = new FlowStep { Name = "End", FlowStepType = FlowStepTypeEnum.END_EXECUTION, EndExecutionAsSuccess = false, IsDisabled = true };
-            int flowId = SeedFlow(false, end, Wait("After"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, end, Wait("After"));
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.COMPLETED);
             Started().ShouldBe(["After"]);
@@ -279,7 +250,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task Each_step_is_broadcast_as_it_starts_and_finishes_then_the_end_and_the_row_agrees()
         {
-            int flowId = SeedFlow(false, Wait("First"), Wait("Second"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("First"), Wait("Second"));
 
             await ExecuteAsync(flowId);
 
@@ -303,7 +274,7 @@ namespace Business.Tests.Engine
         public async Task A_worker_that_throws_errors_the_execution_on_its_step()
         {
             FlowStep broken = Wait("Broken");
-            int flowId = SeedFlow(false, Wait("First"), broken, Wait("Never"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("First"), broken, Wait("Never"));
             _workers.Does("Broken", ct => throw new InvalidOperationException("The screen went away."));
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.ERRORED);
@@ -319,7 +290,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task What_a_step_left_held_is_let_go_of_as_the_execution_ends()
         {
-            int flowId = SeedFlow(false, Wait("Broken"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Broken"));
             _workers.Does("Broken", ct => throw new InvalidOperationException("The screen went away."));
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.ERRORED);
@@ -331,7 +302,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task A_key_that_stays_down_does_not_keep_a_button_down()
         {
-            int flowId = SeedFlow(false, Wait("Fine"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Fine"));
             _keyboard.CannotRelease = "Desktop control is off.";
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.COMPLETED);
@@ -342,7 +313,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task Stop_during_a_step_ends_the_execution_as_stopped_not_errored()
         {
-            int flowId = SeedFlow(false, Wait("Slow"), Wait("Never"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Slow"), Wait("Never"));
             TaskCompletionSource started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _workers.Does("Slow", async ct =>
             {
@@ -368,7 +339,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task A_stopped_execution_keeps_the_count_of_the_steps_it_executed()
         {
-            int flowId = SeedFlow(false, Wait("First"), Wait("Second"), Wait("Slow"), Wait("Never"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("First"), Wait("Second"), Wait("Slow"), Wait("Never"));
             TaskCompletionSource started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _workers.Does("Slow", async ct =>
             {
@@ -393,7 +364,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task An_errored_execution_keeps_the_count_of_the_steps_it_executed()
         {
-            int flowId = SeedFlow(false, Wait("First"), Wait("Broken"), Wait("Never"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("First"), Wait("Broken"), Wait("Never"));
             _workers.Does("Broken", ct => throw new InvalidOperationException("The screen went away."));
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.ERRORED);
@@ -410,7 +381,7 @@ namespace Business.Tests.Engine
         public async Task The_state_says_which_execution_it_is_and_how_far_it_got_and_keeps_it_after_the_end()
         {
             FlowStep second = Wait("Second");
-            int flowId = SeedFlow(false, Wait("First"), second);
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("First"), second);
 
             ExecutionEngine engine = Engine();
             int executionId = await engine.StartAsync(new ExecutionStartDto { FlowId = flowId, Breakpoints = [second.Id] }, Ct);
@@ -442,7 +413,7 @@ namespace Business.Tests.Engine
         public async Task A_second_start_is_refused_while_one_is_going()
         {
             FlowStep first = Wait("First");
-            int flowId = SeedFlow(false, first);
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, first);
             ExecutionEngine engine = await HeldAtAsync(flowId, first);
 
             await Should.ThrowAsync<InvalidOperationException>(() => engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct));
@@ -459,11 +430,11 @@ namespace Business.Tests.Engine
         public async Task A_refused_start_leaves_the_steps_and_inputs_of_the_execution_going_alone()
         {
             FlowStep first = Wait("First");
-            int flowId = SeedFlow(false, first, new FlowStep { Name = "Type", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
-            SeedInputs(flowId, new FlowInput { Name = "site", DefaultValue = "going.example.com" });
+            Flow going = new Flow { Name = "Going", FlowInputs = [new FlowInput { Name = "site", DefaultValue = "going.example.com" }] };
+            int flowId = _database.SaveFlow(going, first, new FlowStep { Name = "Type", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
 
-            int otherFlowId = SeedFlow(false, new FlowStep { Name = "Type", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
-            SeedInputs(otherFlowId, new FlowInput { Name = "site", DefaultValue = "refused.example.com" });
+            Flow refused = new Flow { Name = "Refused", FlowInputs = [new FlowInput { Name = "site", DefaultValue = "refused.example.com" }] };
+            int otherFlowId = _database.SaveFlow(refused, new FlowStep { Name = "Type", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{site}}" });
 
             ExecutionEngine engine = await HeldAtAsync(flowId, first);
 
@@ -488,7 +459,7 @@ namespace Business.Tests.Engine
             thrown.ShouldNotBeNull();
             engine.IsExecuting.ShouldBeFalse();
 
-            int flowId = SeedFlow(false, Wait());
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait());
             await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
             await engine.Completion.WaitAsync(TIMEOUT, Ct);
 
@@ -498,7 +469,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task A_start_that_fails_before_the_walk_leaves_the_engine_free()
         {
-            int flowId = SeedFlow(false, Wait());
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait());
             ExecutionEngine engine = Engine();
             using CancellationTokenSource cancelled = new CancellationTokenSource();
             await cancelled.CancelAsync();
@@ -520,7 +491,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task The_engine_lets_go_once_the_history_is_written_and_takes_a_start_once_the_end_is_sent()
         {
-            int flowId = SeedFlow(false, Wait());
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait());
             _broadcast.HoldAt(IsEnd);
 
             ExecutionEngine engine = Engine();
@@ -553,7 +524,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task A_command_after_the_end_is_refused_and_leaves_the_engine_free()
         {
-            int flowId = SeedFlow(false, Wait());
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait());
             ExecutionEngine engine = Engine();
             await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
             await engine.Completion.WaitAsync(TIMEOUT, Ct);
@@ -574,7 +545,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task Each_command_applies_only_in_the_states_its_button_is_on_in()
         {
-            int flowId = SeedFlow(false, Wait("Slow"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Slow"));
             ExecutionEngine engine = Slow(out TaskCompletionSource started);
             await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
             await started.Task.WaitAsync(TIMEOUT, Ct);
@@ -597,7 +568,7 @@ namespace Business.Tests.Engine
         [Fact]
         public async Task Stop_is_broadcast_at_once_and_ahead_of_the_end()
         {
-            int flowId = SeedFlow(false, Wait("Slow"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Slow"));
             ExecutionEngine engine = Slow(out TaskCompletionSource started);
             await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
             await started.Task.WaitAsync(TIMEOUT, Ct);
@@ -618,7 +589,7 @@ namespace Business.Tests.Engine
         {
             FlowStep find = FindAll("Find all");
             FlowStep found = SuccessOf(find);
-            int flowId = SeedFlow(false, find, found, Under(found, Wait("Click")), Wait("After"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, find, found, Under(found, Wait("Click")), Wait("After"));
             _workers.Finds("Find all", new Point(10, 10), new Point(20, 10), new Point(30, 10));
             _workers.ReadsLocationOf("Click", "Find all");
 
@@ -639,7 +610,7 @@ namespace Business.Tests.Engine
         {
             FlowStep find = FindAll("Find all");
             FlowStep found = SuccessOf(find);
-            int flowId = SeedFlow(false, find, found, Under(found, Wait("Click")));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, find, found, Under(found, Wait("Click")));
             _workers.Finds("Find all", new Point(10, 10), new Point(20, 10), new Point(30, 10));
 
             ExecutionEngine engine = await HeldAtAsync(flowId, find);
@@ -667,7 +638,7 @@ namespace Business.Tests.Engine
         public async Task A_breakpoint_holds_the_walk_until_Continue()
         {
             FlowStep second = Wait("Second");
-            int flowId = SeedFlow(false, Wait("First"), second);
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("First"), second);
 
             ExecutionEngine engine = await HeldAtAsync(flowId, second);
 
@@ -686,7 +657,7 @@ namespace Business.Tests.Engine
         {
             FlowStep first = Wait("First");
             FlowStep second = Wait("Second");
-            int flowId = SeedFlow(false, first, second, Wait("Third"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, first, second, Wait("Third"));
 
             ExecutionEngine engine = await HeldAtAsync(flowId, first);
 
@@ -706,7 +677,7 @@ namespace Business.Tests.Engine
         {
             FlowStep loop = new FlowStep { Name = "Loop", FlowStepType = FlowStepTypeEnum.LOOP, LoopCount = 1 };
             FlowStep after = Wait("After");
-            int flowId = SeedFlow(false, loop, Under(loop, Wait("Inside 1")), Under(loop, Wait("Inside 2")), after);
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, loop, Under(loop, Wait("Inside 1")), Under(loop, Wait("Inside 2")), after);
 
             ExecutionEngine engine = await HeldAtAsync(flowId, loop);
 
@@ -725,7 +696,7 @@ namespace Business.Tests.Engine
         {
             FlowStep loop = new FlowStep { Name = "Loop", FlowStepType = FlowStepTypeEnum.LOOP, LoopCount = 1 };
             FlowStep inside = Under(loop, Wait("Inside 2"));
-            int flowId = SeedFlow(false, loop, Under(loop, Wait("Inside 1")), inside, Wait("After"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, loop, Under(loop, Wait("Inside 1")), inside, Wait("After"));
 
             ExecutionEngine engine = await HeldAtAsync(flowId, loop, inside);
 
@@ -744,7 +715,7 @@ namespace Business.Tests.Engine
         public async Task Stop_while_held_ends_the_execution_as_stopped()
         {
             FlowStep first = Wait("First");
-            int flowId = SeedFlow(false, first);
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, first);
 
             ExecutionEngine engine = await HeldAtAsync(flowId, first);
 

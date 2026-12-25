@@ -1,7 +1,7 @@
 using Core.Ports;
 using System.Globalization;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     /// <summary>Does nothing to the PC: keeps what it was asked, and refuses the next one when told to.</summary>
     public sealed class FakeSystemActionService : ISystemActionService

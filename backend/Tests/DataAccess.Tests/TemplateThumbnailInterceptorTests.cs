@@ -1,11 +1,11 @@
-using Core.Enums;
-using Core.Models.Business;
 using Core.Models.Database;
-using Core.Ports;
 
 using DataAccess.Interceptors;
 
 using Microsoft.EntityFrameworkCore;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace DataAccess.Tests
 {
@@ -20,19 +20,16 @@ namespace DataAccess.Tests
     public sealed class TemplateThumbnailInterceptorTests : IDisposable
     {
         private static readonly byte[] Picture = [1, 2, 3];
+        private static readonly byte[] Thumbnail = [1, 2, 3, 9];
         private static readonly byte[] OtherPicture = [4, 5, 6];
+        private static readonly byte[] OtherThumbnail = [4, 5, 6, 9];
 
-        private readonly FakeThumbnails _thumbnails = new FakeThumbnails();
+        private readonly FakeImageCodecService _codec = new FakeImageCodecService();
         private readonly TestDatabase _database;
 
         public TemplateThumbnailInterceptorTests()
         {
-            _database = new TestDatabase(null, new TemplateThumbnailInterceptor(_thumbnails));
-        }
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
+            _database = new TestDatabase(null, new TemplateThumbnailInterceptor(_codec));
         }
 
         public void Dispose()
@@ -42,7 +39,7 @@ namespace DataAccess.Tests
 
         private async Task<int> InsertAsync()
         {
-            await using AppDbContext db = _database.Open();
+            await using AppDbContext db = _database.CreateDbContext();
             FlowTemplate template = new FlowTemplate
             {
                 Name = "template-a1b2c.png",
@@ -57,7 +54,7 @@ namespace DataAccess.Tests
 
         private async Task MoveClickPointAsync(int id)
         {
-            await using AppDbContext db = _database.Open();
+            await using AppDbContext db = _database.CreateDbContext();
             FlowTemplate template = await db.FlowTemplates.SingleAsync(x => x.Id == id, Ct);
             template.ClickOffsetX = 7;
             await db.SaveChangesAsync(Ct);
@@ -65,7 +62,7 @@ namespace DataAccess.Tests
 
         private async Task<byte[]?> ThumbnailAsync(int id)
         {
-            await using AppDbContext db = _database.Open();
+            await using AppDbContext db = _database.CreateDbContext();
             FlowTemplate template = await db.FlowTemplates.SingleAsync(x => x.Id == id, Ct);
             return template.Thumbnail;
         }
@@ -75,9 +72,7 @@ namespace DataAccess.Tests
         {
             int id = await InsertAsync();
 
-            byte[]? thumbnail = await ThumbnailAsync(id);
-            byte[] expected = FakeThumbnails.Of(Picture);
-            thumbnail.ShouldBe(expected);
+            (await ThumbnailAsync(id)).ShouldBe(Thumbnail);
         }
 
         [Fact]
@@ -85,30 +80,26 @@ namespace DataAccess.Tests
         {
             int id = await InsertAsync();
 
-            await using (AppDbContext db = _database.Open())
+            await using (AppDbContext db = _database.CreateDbContext())
             {
                 FlowTemplate template = await db.FlowTemplates.SingleAsync(x => x.Id == id, Ct);
                 template.TemplateImage = OtherPicture;
                 await db.SaveChangesAsync(Ct);
             }
 
-            byte[]? thumbnail = await ThumbnailAsync(id);
-            byte[] expected = FakeThumbnails.Of(OtherPicture);
-            thumbnail.ShouldBe(expected);
+            (await ThumbnailAsync(id)).ShouldBe(OtherThumbnail);
         }
 
         [Fact]
         public async Task Moving_the_click_point_alone_keeps_the_thumbnail()
         {
             int id = await InsertAsync();
-            _thumbnails.Calls = 0;
+            _codec.Thumbnailed.Clear();
 
             await MoveClickPointAsync(id);
 
-            _thumbnails.Calls.ShouldBe(0);
-            byte[]? thumbnail = await ThumbnailAsync(id);
-            byte[] expected = FakeThumbnails.Of(Picture);
-            thumbnail.ShouldBe(expected);
+            _codec.Thumbnailed.ShouldBeEmpty();
+            (await ThumbnailAsync(id)).ShouldBe(Thumbnail);
         }
 
         // As the rows written before thumbnails were made: a save that loads the template fills it
@@ -117,64 +108,20 @@ namespace DataAccess.Tests
         public async Task A_picture_saved_without_a_thumbnail_gets_one_when_it_is_saved_again()
         {
             int id = await InsertAsync();
-            await using (AppDbContext db = _database.Open())
+            await using (AppDbContext db = _database.CreateDbContext())
             {
                 await db.FlowTemplates
                     .Where(x => x.Id == id)
                     .ExecuteUpdateAsync(x => x.SetProperty(t => t.Thumbnail, (byte[]?)null), Ct);
             }
 
-            await using (AppDbContext db = _database.Open())
+            await using (AppDbContext db = _database.CreateDbContext())
             {
                 await db.FlowTemplates.SingleAsync(x => x.Id == id, Ct);
                 await db.SaveChangesAsync(Ct);
             }
 
-            byte[]? thumbnail = await ThumbnailAsync(id);
-            byte[] expected = FakeThumbnails.Of(Picture);
-            thumbnail.ShouldBe(expected);
-        }
-
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        // A thumbnail is the picture with a 9 on the end, so a test can tell which picture it came from.
-        private sealed class FakeThumbnails : IImageCodecService
-        {
-            public int Calls { get; set; }
-
-            public static byte[] Of(byte[] png)
-            {
-                return [.. png, 9];
-            }
-
-            public byte[]? Thumbnail(byte[] png, int maxEdge)
-            {
-                Calls++;
-                return Of(png);
-            }
-
-            public byte[] Encode(RawImage image, ScreenshotFormatEnum screenshotFormat, int jpegQuality)
-            {
-                throw new NotImplementedException();
-            }
-
-            public RawImage Decode(byte[] encoded)
-            {
-                throw new NotImplementedException();
-            }
-
-            public byte[]? FlattenErasedPixels(byte[] png)
-            {
-                throw new NotImplementedException();
-            }
-
-            public byte[] Downscale(byte[] jpeg, int maxEdge, int quality)
-            {
-                throw new NotImplementedException();
-            }
+            (await ThumbnailAsync(id)).ShouldBe(Thumbnail);
         }
     }
 }

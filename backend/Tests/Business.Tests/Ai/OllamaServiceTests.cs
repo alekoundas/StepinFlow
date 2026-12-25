@@ -4,7 +4,7 @@ using System.Text.Json;
 using Business.Ai.Providers;
 using Core.Models.Dtos;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Ai
 {

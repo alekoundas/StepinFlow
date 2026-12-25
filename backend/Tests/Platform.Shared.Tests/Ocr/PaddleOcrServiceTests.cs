@@ -4,6 +4,7 @@ using Core.Models.Business;
 using Core.Models.Dtos;
 using OpenCvSharp;
 using Platform.Shared.Ocr;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Shared.Tests.Ocr
 {
@@ -54,7 +55,7 @@ namespace Platform.Shared.Tests.Ocr
             SkipWithoutModels();
             (RawImage image, List<Point2f> centres) = Draw(tilt, 1);
 
-            IReadOnlyList<OcrWord> words = await _ocr.ReadWordsAsync(image, string.Empty, 96, TestContext.Current.CancellationToken);
+            IReadOnlyList<OcrWord> words = await _ocr.ReadWordsAsync(image, string.Empty, 96, Ct);
 
             for (int i = 0; i < LINES.Length; i++)
             {
@@ -78,7 +79,7 @@ namespace Platform.Shared.Tests.Ocr
             SkipWithoutModels();
             (RawImage image, _) = Draw(0, 1);
 
-            IReadOnlyList<OcrWord> words = await _ocr.ReadWordsAsync(image, string.Empty, 96, TestContext.Current.CancellationToken);
+            IReadOnlyList<OcrWord> words = await _ocr.ReadWordsAsync(image, string.Empty, 96, Ct);
 
             List<OcrWord> battle = words.Where(x => x.LineIndex == words.First(w => w.Text == "Battle").LineIndex).ToList();
             battle.Count.ShouldBe(5);
@@ -93,7 +94,7 @@ namespace Platform.Shared.Tests.Ocr
             SkipWithoutModels();
             (RawImage image, _) = Draw(0, 1.5);
 
-            string text = await _ocr.ReadAsync(image, string.Empty, 144, TestContext.Current.CancellationToken);
+            string text = await _ocr.ReadAsync(image, string.Empty, 144, Ct);
 
             foreach ((string line, _) in LINES)
                 text.ShouldContain(line);
@@ -102,7 +103,7 @@ namespace Platform.Shared.Tests.Ocr
         [Fact]
         public async Task An_empty_picture_reads_nothing()
         {
-            (await _ocr.ReadAsync(new RawImage(), string.Empty, 96, TestContext.Current.CancellationToken)).ShouldBeEmpty();
+            (await _ocr.ReadAsync(new RawImage(), string.Empty, 96, Ct)).ShouldBeEmpty();
         }
 
         [Fact]
@@ -111,7 +112,7 @@ namespace Platform.Shared.Tests.Ocr
             SkipWithoutModels();
             (RawImage image, _) = Draw(0, 1);
 
-            InvalidOperationException refused = await Should.ThrowAsync<InvalidOperationException>(() => _ocr.ReadAsync(image, "greek", 96, TestContext.Current.CancellationToken));
+            InvalidOperationException refused = await Should.ThrowAsync<InvalidOperationException>(() => _ocr.ReadAsync(image, "greek", 96, Ct));
 
             refused.Message.ShouldContain("Greek");
             refused.Message.ShouldContain("Settings");
@@ -122,7 +123,7 @@ namespace Platform.Shared.Tests.Ocr
         {
             (RawImage image, _) = Draw(0, 1);
 
-            await Should.ThrowAsync<InvalidOperationException>(() => _ocr.ReadAsync(image, "klingon", 96, TestContext.Current.CancellationToken));
+            await Should.ThrowAsync<InvalidOperationException>(() => _ocr.ReadAsync(image, "klingon", 96, Ct));
         }
 
         [Fact]

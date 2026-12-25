@@ -1,6 +1,8 @@
 using Core.Models.Dtos;
+using Tests.Shared.Fakes;
 using Transport.Ipc.Handlers;
 using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.SystemPermission
 {
@@ -8,11 +10,6 @@ namespace Transport.Tests.SystemPermission
     {
         private readonly FakeSystemPermissionService _permissions = new FakeSystemPermissionService();
         private readonly FakeExecutionEngine _engine = new FakeExecutionEngine { IsExecuting = true };
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         [Fact]
         public async Task Stopping_desktop_control_stops_the_flow_executing()

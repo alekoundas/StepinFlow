@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\App\App.csproj" />
+    <ProjectReference Include="..\Tests.Shared\Tests.Shared.csproj" />
   </ItemGroup>
 
 </Project>

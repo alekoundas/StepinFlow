@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -30,7 +31,7 @@ namespace DataAccess.Tests
             int bare = SavedLaunch(flowId, areaId, "\"C:\\Program Files\\App\\app.exe\"");
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             LaunchCommandOf(db, areaId).ShouldBe("\"C:\\Program Files\\App\\app.exe\"");
             Launch(db, quoted).ShouldBe(("", "--profile test", areaId));
             Launch(db, bare).ShouldBe(("", "", areaId));
@@ -47,7 +48,7 @@ namespace DataAccess.Tests
             int other = SavedLaunch(flowId, areaId, "msedge.exe https://example.com");
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             LaunchCommandOf(db, areaId).ShouldBe("chrome.exe");
             Launch(db, other).ShouldBe(("msedge.exe https://example.com", "", (int?)null));
         }
@@ -60,7 +61,7 @@ namespace DataAccess.Tests
             int launch = SavedLaunch(flowId, null, "notepad.exe notes.txt");
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             Launch(db, launch).ShouldBe(("notepad.exe notes.txt", "", (int?)null));
         }
 
@@ -71,7 +72,7 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
@@ -94,20 +95,20 @@ namespace DataAccess.Tests
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Login");
         }
 
         private int SavedArea(int flowId, string name)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return OldRows.Area(db, flowId, name);
         }
 
         private int SavedLaunch(int flowId, int? areaId, string command)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return OldRows.Step(db, flowId, null, "SYSTEM_COMMAND", "", 0, areaId, "LAUNCH_APP", command);
         }
 

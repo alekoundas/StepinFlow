@@ -5,7 +5,8 @@ using Core.Enums;
 using Core.Models.Database;
 
 using DataAccess;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {
@@ -25,15 +26,14 @@ namespace Business.Tests.Engine.Workers
 
         private (int FlowId, int BotId) Seed()
         {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = "Login smoke", PublicId = Guid.NewGuid() };
+            int flowId = _database.SaveFlow(new Flow { Name = "Login smoke" });
             DiscordBot bot = new DiscordBot { Name = "Team", BotName = "StepinFlow", WebhookUrl = "https://discord.example/hook", RateLimitSeconds = 30 };
-            db.Flows.Add(flow);
+
+            using AppDbContext db = _database.CreateDbContext();
             db.DiscordBots.Add(bot);
             db.SaveChanges();
 
-            return (flow.Id, bot.Id);
+            return (flowId, bot.Id);
         }
 
         private async Task<ExecutionStep> Notify(FlowStep notify, params FlowStep[] others)

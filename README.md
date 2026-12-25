@@ -231,8 +231,8 @@ failed while loading.
   person has read
 - **Template matching on real PNGs** against the real OpenCV, so the table of match scores in
   PROJECT.md is a test rather than a claim
-- **Coverage reported per project, not as one number** — the domain high, the code that touches the
-  machine near zero on purpose
+- **77.6% of the lines covered** on 2026-12-25, counting Windows and Linux together, on the way to
+  90% at least
 
 ```bash
 npm run test:backend

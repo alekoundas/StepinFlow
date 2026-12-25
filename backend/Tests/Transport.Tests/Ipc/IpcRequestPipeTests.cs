@@ -7,6 +7,7 @@ using ProtoBuf;
 using Transport.Ipc;
 using Transport.Ipc.Models;
 using Transport.Ipc.Protobuf;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Ipc
 {
@@ -32,11 +33,6 @@ namespace Transport.Tests.Ipc
         {
             _server = new NamedPipeServerStream(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 64 * 1024, 64 * 1024);
             _client = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
-        }
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
         }
 
         public async ValueTask DisposeAsync()

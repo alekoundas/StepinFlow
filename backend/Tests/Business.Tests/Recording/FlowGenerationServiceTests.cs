@@ -20,7 +20,9 @@ using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Recording
 {
@@ -63,7 +65,7 @@ namespace Business.Tests.Recording
             _generation = new FlowGenerationService(flowScriptService, draftBuilder, _dataService, revision, words, examples, _provider, describer);
 
             _resolver.AreasByName["chrome"] = AreaResolution.Ok(new Rectangle(0, 0, 800, 600), new WindowHandle(7));
-            _windows.WindowProcessId = CHROME;
+            _windows.With(new WindowHandle(7), "chrome", processId: CHROME);
             _processes.Launchers[CHROME] = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
         }
 

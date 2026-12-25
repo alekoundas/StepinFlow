@@ -1,5 +1,6 @@
 using Core.Enums;
 using Core.Models.Database;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -14,33 +15,17 @@ namespace DataAccess.Tests
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private int SavedExecution(ExecutionStatusEnum status, int stepCount, int keptSteps)
         {
-            using AppDbContext db = _database.Open();
+            int flowId = _database.SaveFlow(new Flow { Name = "Looping" });
+            ExecutionStep[] steps = Enumerable.Range(0, keptSteps).Select(x => new ExecutionStep { Name = "Wait", FlowStepType = FlowStepTypeEnum.WAIT }).ToArray();
 
-            Flow flow = new Flow { Name = "Looping", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            Execution execution = new Execution { FlowId = flow.Id, Status = status, StepCount = stepCount };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
-            for (int sequence = 0; sequence < keptSteps; sequence++)
-                db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = execution.Id, Sequence = sequence, Name = "Wait", FlowStepType = FlowStepTypeEnum.WAIT });
-
-            db.SaveChanges();
-            return execution.Id;
+            return _database.SaveExecution(new Execution { FlowId = flowId, Status = status, StepCount = stepCount }, steps);
         }
 
         private Execution Saved(int id)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return db.Executions.Single(x => x.Id == id);
         }
 
@@ -49,7 +34,7 @@ namespace DataAccess.Tests
         {
             int id = SavedExecution(ExecutionStatusEnum.RUNNING, 0, 3);
 
-            using (AppDbContext db = _database.Open())
+            using (AppDbContext db = _database.CreateDbContext())
                 await AppDbContextInitialize.AbandonUnfinishedExecutionsAsync(db, new FixedTimeProvider());
 
             Execution execution = Saved(id);
@@ -63,7 +48,7 @@ namespace DataAccess.Tests
         {
             int id = SavedExecution(ExecutionStatusEnum.STOPPED, 7, 2);
 
-            using (AppDbContext db = _database.Open())
+            using (AppDbContext db = _database.CreateDbContext())
                 await AppDbContextInitialize.AbandonUnfinishedExecutionsAsync(db, new FixedTimeProvider());
 
             Execution execution = Saved(id);

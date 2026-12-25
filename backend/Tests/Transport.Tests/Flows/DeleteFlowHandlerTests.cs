@@ -1,8 +1,10 @@
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers;
 using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Flows
 {
@@ -17,25 +19,9 @@ namespace Transport.Tests.Flows
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private Task<ResultDto<bool>> DeleteAsync(int flowId)
         {
             return new DeleteFlowHandler(TestDataService.For(_database), _engine).HandleAsync(flowId, Ct);
-        }
-
-        private int SeedFlow()
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = "Claim rewards", PublicId = Guid.NewGuid(), IsSubFlow = true };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
         }
 
         private bool IsDeleted(int flowId)
@@ -48,7 +34,7 @@ namespace Transport.Tests.Flows
         [Fact]
         public async Task A_flow_an_execution_is_using_is_not_deleted()
         {
-            int flowId = SeedFlow();
+            int flowId = _database.SaveFlow(new Flow { Name = "Claim rewards", IsSubFlow = true });
             _engine.IsExecuting = true;
             _engine.ExecutingFlowIds.Add(flowId);
 
@@ -61,7 +47,7 @@ namespace Transport.Tests.Flows
         [Fact]
         public async Task A_flow_no_execution_is_using_is_deleted()
         {
-            int flowId = SeedFlow();
+            int flowId = _database.SaveFlow(new Flow { Name = "Claim rewards", IsSubFlow = true });
             _engine.IsExecuting = true;
             _engine.ExecutingFlowIds.Add(flowId + 1);
 

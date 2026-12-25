@@ -2,6 +2,7 @@ using Core.Models.Database;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using static Tests.Shared.TestToken;
 
 namespace DataAccess.Tests
 {
@@ -13,11 +14,6 @@ namespace DataAccess.Tests
     {
         private readonly string _file = Path.Combine(Path.GetTempPath(), "sflw-vacuum-" + Guid.NewGuid().ToString("N")[..8] + ".db");
         private readonly DbContextOptions<AppDbContext> _options;
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         public IncrementalVacuumTests()
         {
@@ -67,21 +63,11 @@ namespace DataAccess.Tests
 
             await using (AppDbContext db = new AppDbContext(_options))
             {
-                Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-                db.Flows.Add(flow);
-                await db.SaveChangesAsync(Ct);
-
-                Execution execution = new Execution { FlowId = flow.Id };
-                db.Executions.Add(execution);
-                await db.SaveChangesAsync(Ct);
-
-                db.ExecutionSteps.AddRange(Enumerable.Range(0, 10_000).Select(i => new ExecutionStep
+                db.Executions.Add(new Execution
                 {
-                    ExecutionId = execution.Id,
-                    Sequence = i,
-                    Name = "Image Search Tavern",
-                    Message = new string('x', 200),
-                }));
+                    Flow = new Flow { Name = "Firestone" },
+                    ExecutionSteps = Enumerable.Range(0, 10_000).Select(i => new ExecutionStep { Sequence = i, Name = "Image Search Tavern", Message = new string('x', 200) }).ToList(),
+                });
                 await db.SaveChangesAsync(Ct);
 
                 await db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);", Ct);
@@ -110,15 +96,11 @@ namespace DataAccess.Tests
             Prepare();
 
             await using AppDbContext db = new AppDbContext(_options);
-            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            await db.SaveChangesAsync(Ct);
-
-            Execution execution = new Execution { FlowId = flow.Id };
-            db.Executions.Add(execution);
-            await db.SaveChangesAsync(Ct);
-
-            db.ExecutionSteps.AddRange(Enumerable.Range(0, 5_000).Select(i => new ExecutionStep { ExecutionId = execution.Id, Sequence = i, Message = new string('x', 200) }));
+            db.Executions.Add(new Execution
+            {
+                Flow = new Flow { Name = "Firestone" },
+                ExecutionSteps = Enumerable.Range(0, 5_000).Select(i => new ExecutionStep { Sequence = i, Message = new string('x', 200) }).ToList(),
+            });
             await db.SaveChangesAsync(Ct);
             await db.ExecutionSteps.ExecuteDeleteAsync(Ct);
 

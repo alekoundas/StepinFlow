@@ -9,7 +9,8 @@ using Core.Models.Business;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {
@@ -249,6 +250,7 @@ namespace Business.Tests.Engine.Workers
             FlowStep launch = Launch();
             launch.FlowArea!.LaunchCommand = "steam://rungameid/1013320";
             launch.ShellArguments = "";
+            _processes.OnLaunch = () => _resolver.Areas[APP_WINDOW_AREA] = OPEN;
 
             await ExecuteAsync(launch);
 
@@ -261,6 +263,7 @@ namespace Business.Tests.Engine.Workers
         {
             FlowStep launch = Launch();
             launch.FlowArea!.LaunchCommand = $"\"{APP}\" --safe-mode";
+            _processes.OnLaunch = () => _resolver.Areas[APP_WINDOW_AREA] = OPEN;
 
             await ExecuteAsync(launch);
 

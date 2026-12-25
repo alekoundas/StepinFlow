@@ -6,7 +6,9 @@ using Core.Models.Business.Git;
 using Core.Models.Database;
 using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Repository
 {
@@ -65,39 +67,21 @@ namespace Business.Tests.Repository
         // A flow with one image search, looking for each template given.
         private int SeedFlow(string name, params (string Name, byte[] Image)[] templates)
         {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            FlowStep find = new FlowStep { FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, SearchMode = SearchModeEnum.FIND_BEST, Name = "Find " + name, RootId = flow.Id, FlowId = flow.Id };
-            db.FlowSteps.Add(find);
-            db.SaveChanges();
-
-            int order = 0;
-            foreach ((string templateName, byte[] image) in templates)
+            Flow flow = new Flow { Name = name };
+            FlowStep find = new FlowStep
             {
-                FlowTemplate template = new FlowTemplate { FlowId = flow.Id, Name = templateName, TemplateImage = image, ClickOffsetX = 1, ClickOffsetY = 1 };
-                db.FlowStepTemplates.Add(new FlowStepTemplate { FlowStepId = find.Id, FlowTemplate = template, OrderNumber = order++, Accuracy = 0.9f });
-            }
+                FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE,
+                SearchMode = SearchModeEnum.FIND_BEST,
+                Name = "Find " + name,
+                FlowStepTemplates = templates.Select((x, i) => new FlowStepTemplate
+                {
+                    FlowTemplate = new FlowTemplate { Flow = flow, Name = x.Name, TemplateImage = x.Image, ClickOffsetX = 1, ClickOffsetY = 1 },
+                    OrderNumber = i,
+                    Accuracy = 0.9f,
+                }).ToList(),
+            };
 
-            db.SaveChanges();
-            return flow.Id;
-        }
-
-        private int SeedCaller(string name, int subFlowId)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            db.FlowSteps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.SUB_FLOW, Name = "Pay up", SubFlowId = subFlowId, RootId = flow.Id, FlowId = flow.Id });
-            db.SaveChanges();
-
-            return flow.Id;
+            return _database.SaveFlow(flow, find);
         }
 
         private void Rename(int flowId, string name)
@@ -231,7 +215,7 @@ namespace Business.Tests.Repository
         public async Task A_flow_that_calls_a_renamed_sub_flow_is_written_again()
         {
             int subFlow = SeedFlow("Checkout");
-            int caller = SeedCaller("Shop", subFlow);
+            int caller = _database.SaveFlow(new Flow { Name = "Shop" }, new FlowStep { FlowStepType = FlowStepTypeEnum.SUB_FLOW, Name = "Pay up", SubFlowId = subFlow });
             await Service().WriteAsync([subFlow, caller], Ct);
             Rename(subFlow, "Pay");
 
@@ -259,7 +243,7 @@ namespace Business.Tests.Repository
         public async Task A_flows_version_is_the_last_commit_and_counts_a_sub_flows_changes()
         {
             int checkout = SeedFlow("Checkout");
-            int shop = SeedCaller("Shop", checkout);
+            int shop = _database.SaveFlow(new Flow { Name = "Shop" }, new FlowStep { FlowStepType = FlowStepTypeEnum.SUB_FLOW, Name = "Pay up", SubFlowId = checkout });
             SeedFlow("Other");
             await Service().StartAsync(Ct);
 

@@ -1,9 +1,8 @@
 using Core.Enums;
-using Core.Models.Business;
 using Core.Models.Dtos;
-using Core.Ports;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.SystemPermission;
+using Tests.Shared.Fakes;
 
 namespace Platform.Linux.Tests.SystemPermission
 {
@@ -13,13 +12,13 @@ namespace Platform.Linux.Tests.SystemPermission
         private const string UNSUPPORTED_HERE = "Only where StepinFlow cannot drive the desktop, as on Windows and in CI.";
         private const string SUPPORTED_HERE = "Only on GNOME or KDE on Wayland.";
 
-        private readonly RecordingBroadcastService _broadcast = new RecordingBroadcastService();
+        private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
         private readonly RemoteDesktopSession _session = new RemoteDesktopSession(TimeProvider.System);
         private readonly SystemPermissionService _permissions;
 
         public SystemPermissionServiceTests()
         {
-            _permissions = new SystemPermissionService(_session, _broadcast, new SilentInputListenerPlatform(), TimeProvider.System);
+            _permissions = new SystemPermissionService(_session, _broadcast, new FakeInputListenerPlatform(), TimeProvider.System);
         }
 
         [Fact]
@@ -98,54 +97,6 @@ namespace Platform.Linux.Tests.SystemPermission
         {
             _permissions.Dispose();
             _session.Dispose();
-        }
-
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        private sealed class RecordingBroadcastService : IIpcBroadcastService
-        {
-            public List<BroadcastTypeEnum> Sent { get; } = new List<BroadcastTypeEnum>();
-
-            public ValueTask SendAsync<T>(BroadcastTypeEnum type, T payload)
-            {
-                Sent.Add(type);
-                return ValueTask.CompletedTask;
-            }
-        }
-
-        // A listener that hears nothing: these tests never start it.
-        private sealed class SilentInputListenerPlatform : IInputListenerPlatform
-        {
-            public event Action<RecordedInput>? InputHeard { add { } remove { } }
-
-            public Task StartGlobalHookAsync(CancellationToken ct)
-            {
-                return Task.CompletedTask;
-            }
-
-            public void StartListeningForMouse()
-            {
-            }
-
-            public void StopListeningForMouse()
-            {
-            }
-
-            public string? StartListeningForText()
-            {
-                return null;
-            }
-
-            public void StopListeningForText()
-            {
-            }
-
-            public void HoldBackPresses(IReadOnlyList<PressGesture> gestures)
-            {
-            }
         }
     }
 }

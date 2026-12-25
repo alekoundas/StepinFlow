@@ -1,8 +1,8 @@
 using Business.Engine.Workers;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {

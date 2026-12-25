@@ -12,7 +12,9 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
 using Microsoft.Extensions.Time.Testing;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Recording
 {
@@ -52,7 +54,7 @@ namespace Business.Tests.Recording
             _session = new RecordingSessionService(_listener, _screenshots, _codec, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
 
             _resolver.AreasByName["Browser"] = AreaResolution.Ok(BOUNDS, BROWSER_WINDOW, dpi: 120);
-            _windows.WindowProcessId = BROWSER;
+            _windows.With(BROWSER_WINDOW, "chrome", "Swag Labs", BOUNDS, BROWSER);
             _windows.Pointed = MAIN;
             _windows.InFront = MAIN;
         }
@@ -65,16 +67,9 @@ namespace Business.Tests.Recording
 
         private int NewFlow(bool withMainArea)
         {
-            using AppDbContext db = _database.CreateDbContext();
+            FlowArea browser = new FlowArea { Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION, ProcessName = "chrome.exe", IsMain = withMainArea };
 
-            Flow flow = new Flow { Name = "Recorded" };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            db.FlowAreas.Add(new FlowArea { FlowId = flow.Id, Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION, ProcessName = "chrome.exe", IsMain = withMainArea });
-            db.SaveChanges();
-
-            return flow.Id;
+            return _database.SaveFlow(new Flow { Name = "Recorded", FlowAreas = [browser] });
         }
 
         // What the setup's "Also add a step that resizes the window" writes.
@@ -208,7 +203,7 @@ namespace Business.Tests.Recording
         {
             int flowId = NewFlow(withMainArea: true);
             AddResize(flowId, 1280, 720);
-            _windows.Bounds = new Rectangle(0, 0, 1920, 1080);
+            _windows.Place(BROWSER_WINDOW, new Rectangle(0, 0, 1920, 1080));
             _windows.KeepsItsSize = true;
 
             ResultDto<bool> started = await _session.StartAsync(flowId, OWN, Ct);

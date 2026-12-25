@@ -3,7 +3,8 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Dtos.FlowScript;
 using DataAccess;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.FlowScript
 {

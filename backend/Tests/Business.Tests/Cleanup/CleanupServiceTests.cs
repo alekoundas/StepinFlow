@@ -1,15 +1,15 @@
 using Business.Cleanup;
 using Business.Cleanup.Cleaners;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using Core.Ports;
 using DataAccess;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Cleanup
 {
@@ -43,7 +43,7 @@ namespace Business.Tests.Cleanup
                 Directory.Delete(_sandbox, recursive: true);
         }
 
-        private CleanupService Cleanup(IIpcBroadcastService? broadcast = null, IDbContextFactory<AppDbContext>? database = null)
+        private CleanupService Cleanup(IDbContextFactory<AppDbContext>? database = null)
         {
             IDbContextFactory<AppDbContext> db = database ?? _database;
 
@@ -52,50 +52,23 @@ namespace Business.Tests.Cleanup
                 new ExecutionCleaner(db, NullLogger<ExecutionCleaner>.Instance, _historyFolder),
                 new FlowCleaner(db),
                 new DatabaseFileCleaner(db, NullLogger<DatabaseFileCleaner>.Instance),
-                broadcast ?? _broadcast,
+                _broadcast,
                 TimeProvider.System,
                 NullLogger<CleanupService>.Instance);
-        }
-
-        private int SeedFlow(string name, bool isDeleted = false)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid(), IsDeleted = isDeleted, IsHidden = isDeleted };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
-        }
-
-        private int SeedStep(int flowId)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            FlowStep step = new FlowStep { FlowId = flowId, RootId = flowId, Name = "Find the button" };
-            db.FlowSteps.Add(step);
-            db.SaveChanges();
-
-            return step.Id;
         }
 
         // Its screenshot on disk, in a folder of its own.
         private int SeedExecution(int flowId, string folderName, bool isDeleted, int steps = 3, int? flowStepId = null)
         {
-            using AppDbContext db = _database.CreateDbContext();
-
             Execution execution = new Execution { FlowId = flowId, Status = ExecutionStatusEnum.STOPPED, ScreenshotFolderName = folderName, IsDeleted = isDeleted };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
-            db.ExecutionSteps.AddRange(Enumerable.Range(0, steps).Select(i => new ExecutionStep { ExecutionId = execution.Id, Sequence = i, Name = "Find the button", FlowStepId = flowStepId }));
-            db.SaveChanges();
+            ExecutionStep[] executed = Enumerable.Range(0, steps).Select(x => new ExecutionStep { Name = "Find the button", FlowStepId = flowStepId }).ToArray();
+            int executionId = _database.SaveExecution(execution, executed);
 
             string folder = Path.Combine(_historyFolder, folderName);
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, "0 Find the button.jpg"), [1, 2, 3]);
 
-            return execution.Id;
+            return executionId;
         }
 
         private List<int> AllExecutionIds()
@@ -122,7 +95,7 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task Cleaning_up_takes_the_deleted_executions_steps_screenshots_and_rows()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             SeedExecution(flowId, "Firestone - 1", isDeleted: true, steps: MORE_THAN_A_CHUNK);
             int kept = SeedExecution(flowId, "Firestone - 2", isDeleted: false);
 
@@ -138,10 +111,10 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task Cleaning_up_takes_the_deleted_flows_and_clears_the_links_to_their_steps()
         {
-            int subFlowId = SeedFlow("Claim rewards", isDeleted: true);
-            int subFlowStepId = SeedStep(subFlowId);
-            int callerId = SeedFlow("Firestone");
-            int callerExecutionId = SeedExecution(callerId, "Firestone - 1", isDeleted: false, flowStepId: subFlowStepId);
+            FlowStep find = new FlowStep { Name = "Find the button" };
+            int subFlowId = _database.SaveFlow(new Flow { Name = "Claim rewards", IsDeleted = true, IsHidden = true }, find);
+            int callerId = _database.SaveFlow(new Flow { Name = "Firestone" });
+            int callerExecutionId = SeedExecution(callerId, "Firestone - 1", isDeleted: false, flowStepId: find.Id);
 
             await CleanUpAsync(Cleanup());
 
@@ -162,7 +135,7 @@ namespace Business.Tests.Cleanup
         [InlineData(@"..\Database")]
         public async Task A_folder_name_that_is_not_one_of_the_historys_own_is_not_deleted(string folderName)
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int executionId = SeedExecution(flowId, "Firestone - 1", isDeleted: true);
             using (AppDbContext db = _database.CreateDbContext())
             {
@@ -178,11 +151,11 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task The_status_says_what_the_deletes_left()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             SeedExecution(flowId, "Firestone - 1", isDeleted: true);
             SeedExecution(flowId, "Firestone - 2", isDeleted: true);
             SeedExecution(flowId, "Firestone - 3", isDeleted: false);
-            SeedFlow("Claim rewards", isDeleted: true);
+            _database.SaveFlow(new Flow { Name = "Claim rewards", IsDeleted = true, IsHidden = true });
 
             CleanupStatusDto status = await Cleanup().GetStatusAsync(Ct);
 
@@ -195,7 +168,7 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task Enough_to_win_back_is_worth_the_card_on_Home()
         {
-            SeedExecution(SeedFlow("Firestone"), "Firestone - 1", isDeleted: true);
+            SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }), "Firestone - 1", isDeleted: true);
             using (FileStream screenshot = File.Create(Path.Combine(_historyFolder, "Firestone - 1", "1 Big.jpg")))
                 screenshot.SetLength(60L * 1024 * 1024);
 
@@ -207,7 +180,7 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task It_says_how_it_goes_and_ends_done()
         {
-            SeedExecution(SeedFlow("Firestone"), "Firestone - 1", isDeleted: true, steps: MORE_THAN_A_CHUNK);
+            SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }), "Firestone - 1", isDeleted: true, steps: MORE_THAN_A_CHUNK);
 
             await CleanUpAsync(Cleanup());
 
@@ -222,16 +195,17 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task Only_one_cleanup_goes_at_a_time()
         {
-            HeldBroadcast held = new HeldBroadcast();
-            CleanupService cleanup = Cleanup(held);
+            // Held at its first word, so it is still going.
+            _broadcast.HoldAt(x => true);
+            CleanupService cleanup = Cleanup();
 
             cleanup.Start().ShouldBeTrue();
-            await held.Reached;
+            await _broadcast.SentAsync(x => true);
 
             cleanup.Start().ShouldBeFalse();
             (await cleanup.GetStatusAsync(Ct)).Progress.ShouldNotBeNull();
 
-            held.Release();
+            _broadcast.Release();
             await cleanup.Completion;
 
             cleanup.Start().ShouldBeTrue();
@@ -242,15 +216,15 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task Closing_the_app_stops_it_between_two_chunks()
         {
-            int executionId = SeedExecution(SeedFlow("Firestone"), "Firestone - 1", isDeleted: true);
-            HeldBroadcast held = new HeldBroadcast();
-            CleanupService cleanup = Cleanup(held);
+            int executionId = SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }), "Firestone - 1", isDeleted: true);
+            _broadcast.HoldAt(x => true);
+            CleanupService cleanup = Cleanup();
 
             cleanup.Start().ShouldBeTrue();
-            await held.Reached;
+            await _broadcast.SentAsync(x => true);
 
             ValueTask closing = cleanup.DisposeAsync();
-            held.Release();
+            _broadcast.Release();
             await closing;
 
             AllExecutionIds().ShouldBe([executionId]);
@@ -266,22 +240,19 @@ namespace Business.Tests.Cleanup
 
             await using (AppDbContext db = database.CreateDbContext())
             {
-                Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-                db.Flows.Add(flow);
-                await db.SaveChangesAsync(Ct);
-
-                Execution execution = new Execution { FlowId = flow.Id, IsDeleted = true };
-                db.Executions.Add(execution);
-                await db.SaveChangesAsync(Ct);
-
-                db.ExecutionSteps.AddRange(Enumerable.Range(0, 10_000).Select(i => new ExecutionStep { ExecutionId = execution.Id, Sequence = i, Message = new string('x', 200) }));
+                db.Executions.Add(new Execution
+                {
+                    Flow = new Flow { Name = "Firestone" },
+                    IsDeleted = true,
+                    ExecutionSteps = Enumerable.Range(0, 10_000).Select(i => new ExecutionStep { Sequence = i, Message = new string('x', 200) }).ToList(),
+                });
                 await db.SaveChangesAsync(Ct);
                 await AppDbContextInitialize.EmptyWALAsync(db, Ct);
             }
 
             long full = new FileInfo(file).Length;
 
-            await CleanUpAsync(Cleanup(database: database));
+            await CleanUpAsync(Cleanup(database));
 
             await using (AppDbContext db = database.CreateDbContext())
                 (await AppDbContextInitialize.FreePageCountAsync(db, Ct)).ShouldBe(0);
@@ -294,29 +265,6 @@ namespace Business.Tests.Cleanup
         // ================================================================
         // Private types
         // ================================================================
-
-        // Holds the cleanup at its first word, so a test can act while it is going.
-        private sealed class HeldBroadcast : IIpcBroadcastService
-        {
-            private readonly TaskCompletionSource _reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            private readonly TaskCompletionSource _released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            public Task Reached
-            {
-                get { return _reached.Task; }
-            }
-
-            public void Release()
-            {
-                _released.TrySetResult();
-            }
-
-            public async ValueTask SendAsync<T>(BroadcastTypeEnum type, T payload)
-            {
-                _reached.TrySetResult();
-                await _released.Task;
-            }
-        }
 
         private sealed class FileDatabase : IDbContextFactory<AppDbContext>
         {

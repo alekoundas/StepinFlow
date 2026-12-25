@@ -4,6 +4,7 @@ using Core.Models.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -92,7 +93,7 @@ namespace DataAccess.Tests
         {
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.Database
                 .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM pragma_table_info('FlowSteps') WHERE name = 'ShellType'")
                 .AsEnumerable()
@@ -107,13 +108,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Export");
         }
@@ -121,21 +122,21 @@ namespace DataAccess.Tests
         // As SQL: the table still has the shell, which the model has not.
         private int SavedStep(int flowId, int orderNumber, string flowStepType, string mode, string shellType, string value)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.StepWithShell(db, flowId, flowStepType, orderNumber, mode, shellType, value);
         }
 
         private string ReadCommand(int id)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.FlowSteps.Where(x => x.Id == id).Select(x => x.ShellCommandValue).Single();
         }
 
         private (ShellCommandModeEnum Mode, string Value) ReadStep(int id)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             FlowStep step = db.FlowSteps
                 .Where(x => x.Id == id)

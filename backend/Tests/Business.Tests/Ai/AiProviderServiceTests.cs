@@ -2,7 +2,7 @@ using Business.Ai.Providers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
-using static Business.Tests.TestToken;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Ai
 {

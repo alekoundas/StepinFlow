@@ -3,6 +3,7 @@ using Core.Models.Database;
 
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -95,13 +96,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Firestone");
         }
@@ -109,14 +110,14 @@ namespace DataAccess.Tests
         // As SQL: the table is older than the model's aspect ratio.
         private int SavedArea(int flowId, string name, FlowAreaTypeEnum type, bool ignoreWindowBorders)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.AreaWithBorders(db, flowId, name, type.ToString(), ignoreWindowBorders);
         }
 
         private int SavedResize(int flowId, int flowAreaId, int width, int height, string name)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             FlowStep step = new FlowStep
             {
@@ -137,7 +138,7 @@ namespace DataAccess.Tests
         // One template image per size given, each used by the search.
         private void SavedSearch(int flowId, int flowAreaId, params (int Width, int Height)[] captured)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             FlowStep step = new FlowStep
             {
@@ -165,7 +166,7 @@ namespace DataAccess.Tests
 
         private (string Name, int Width, int Height) Read(int stepId)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             FlowStep step = db.FlowSteps.Single(x => x.Id == stepId);
             return (step.Name, step.WindowWidth, step.WindowHeight);

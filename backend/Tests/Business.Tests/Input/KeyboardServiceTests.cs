@@ -1,6 +1,6 @@
 using Business.Input;
 using Core.Enums.Business;
-using Core.Ports;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Input
 {
@@ -45,31 +45,6 @@ namespace Business.Tests.Input
             _keyboardService.ReleaseHeld();
 
             _machine.Actions.ShouldBe(["A up", "LeftCtrl up"]);
-        }
-
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        private sealed class FakeKeyboardPlatform : IKeyboardPlatform
-        {
-            public List<string> Actions { get; } = new List<string>();
-
-            public void KeyDown(KeyCodeEnum key)
-            {
-                Actions.Add($"{key} down");
-            }
-
-            public void KeyUp(KeyCodeEnum key)
-            {
-                Actions.Add($"{key} up");
-            }
-
-            public string? TypeText(string text, CancellationToken ct)
-            {
-                throw new NotImplementedException();
-            }
         }
     }
 }

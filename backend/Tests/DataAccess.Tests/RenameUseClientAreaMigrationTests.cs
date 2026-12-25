@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -23,7 +24,7 @@ namespace DataAccess.Tests
             int whole = SavedArea("The whole window", false);
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.FlowAreas.Where(x => x.Id == inside).Select(x => x.IgnoreWindowBorders).Single().ShouldBeTrue();
             db.FlowAreas.Where(x => x.Id == whole).Select(x => x.IgnoreWindowBorders).Single().ShouldBeFalse();
         }
@@ -35,13 +36,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedArea(string name, bool useClientArea)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             int flowId = OldRows.Flow(db, name);
 

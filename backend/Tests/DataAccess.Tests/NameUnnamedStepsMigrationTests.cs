@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -25,7 +26,7 @@ namespace DataAccess.Tests
             MigrateTo(BEFORE);
 
             int flowId;
-            using (AppDbContext db = _database.Open())
+            using (AppDbContext db = _database.CreateDbContext())
             {
                 flowId = OldRows.Flow(db, "Login");
                 int checkoutId = OldRows.Flow(db, "Checkout", isSubFlow: true);
@@ -44,7 +45,7 @@ namespace DataAccess.Tests
 
             MigrateTo(AFTER);
 
-            using AppDbContext after = _database.Open();
+            using AppDbContext after = _database.CreateDbContext();
             after.FlowSteps
                 .Where(x => x.RootId == flowId)
                 .OrderBy(x => x.OrderNumber)
@@ -60,7 +61,7 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
     }

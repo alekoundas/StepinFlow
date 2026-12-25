@@ -7,7 +7,8 @@ using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {
@@ -20,9 +21,9 @@ namespace Business.Tests.Engine.Workers
     {
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
         private readonly FakeWindowService _windows = new FakeWindowService()
-            .With(new WindowHandle(40), "chrome", "News")
+            .With(new WindowHandle(40), "chrome", "News", processId: 7100)
             .With(new WindowHandle(41), "firefox", "Swag Labs")
-            .With(new WindowHandle(42), "chrome", "Swag Labs")
+            .With(new WindowHandle(42), "chrome", "Swag Labs", processId: 7140)
             .With(new WindowHandle(43), "notepad", "Notes");
         private readonly FakeBrowserTabService _tabs = new FakeBrowserTabService();
         private readonly FakeProcessService _processes = new FakeProcessService();
@@ -56,7 +57,7 @@ namespace Business.Tests.Engine.Workers
             ExecutionStep result = await Window(Step(FlowStepTypeEnum.WINDOW_FOCUS, Browser));
 
             _windows.Actions.ShouldBe(["focus"]);
-            _windows.Focused.ShouldBe(new WindowHandle(42));
+            _windows.InFront.Handle.ShouldBe(new WindowHandle(42));
             result.Message.ShouldBe("Browser - focused");
         }
 
@@ -188,8 +189,7 @@ namespace Business.Tests.Engine.Workers
         public async Task A_forced_close_ends_the_program_of_that_window()
         {
             _windows.ClosesWhenAsked = false;
-            _windows.WindowProcessId = 7140;
-            _processes.OnKill = () => _windows.IsClosed = true;
+            _processes.OnKill = () => _windows.Remove(new WindowHandle(42));
 
             ExecutionStep result = await Window(Close(Browser, isForced: true));
 
@@ -201,7 +201,6 @@ namespace Business.Tests.Engine.Workers
         public async Task A_forced_close_whose_program_will_not_end_is_a_failure()
         {
             _windows.ClosesWhenAsked = false;
-            _windows.WindowProcessId = 7140;
             _processes.Ends = false;
 
             ExecutionStep result = await Window(Close(Browser, isForced: true));
@@ -243,7 +242,6 @@ namespace Business.Tests.Engine.Workers
         {
             _windows.With(new WindowHandle(1), "chrome");
             _tabs.With(new WindowHandle(1), 0, "shop.example.com/cart");
-            _windows.WindowProcessId = 7140;
 
             ExecutionStep result = await Window(Close(Cart, isForced: true));
 
@@ -279,7 +277,7 @@ namespace Business.Tests.Engine.Workers
             _tabs.Selected.ShouldBe(["1:1", "1:0", "2:1"]);
             _tabs.Read(new WindowHandle(1)).Address.ShouldBe("news.example.com");
             _windows.Actions.ShouldBe(["focus"]);
-            _windows.Focused.ShouldBe(new WindowHandle(2));
+            _windows.InFront.Handle.ShouldBe(new WindowHandle(2));
         }
 
         [Fact]

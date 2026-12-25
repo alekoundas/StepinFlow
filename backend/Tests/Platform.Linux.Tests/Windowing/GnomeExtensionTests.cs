@@ -3,6 +3,7 @@ using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
 using Platform.Linux.Windowing.Enums;
 using Platform.Linux.Windowing.Models;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.Windowing
 {
@@ -15,11 +16,6 @@ namespace Platform.Linux.Tests.Windowing
         private static readonly WindowRequest LIST = new WindowRequest { Type = WindowRequestTypeEnum.LIST };
 
         private readonly FakeGnomeAccount _account = new FakeGnomeAccount();
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         public void Dispose()
         {

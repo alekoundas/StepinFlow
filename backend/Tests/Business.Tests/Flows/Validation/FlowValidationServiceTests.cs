@@ -1,9 +1,9 @@
 using Business.Flows.FlowValidationService;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using System.Drawing;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Flows.Validation
 {

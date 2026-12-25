@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -59,26 +60,26 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int StepCountOf(int executionId)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             return db.Executions.Where(x => x.Id == executionId).Select(x => x.StepCount).Single();
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Looping");
         }
 
         private int SavedExecution(int flowId, string status, int stepCount, int keptSteps)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             db.Database.ExecuteSqlRaw(@"
                 INSERT INTO Executions (Status, HistoryLevel, StepCount, CsvRowIndex, ErrorMessage, FlowStructureHash, FlowId, CreatedOn)

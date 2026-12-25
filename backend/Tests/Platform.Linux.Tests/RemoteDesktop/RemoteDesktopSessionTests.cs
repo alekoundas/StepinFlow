@@ -2,6 +2,7 @@ using Core.Enums;
 using Platform.Linux.Input;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.Screen;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.RemoteDesktop
 {
@@ -30,7 +31,7 @@ namespace Platform.Linux.Tests.RemoteDesktop
             using KdeActiveLayout activeLayout = new KdeActiveLayout(null);
             KeyboardPlatform keyboard = new KeyboardPlatform(_session, activeLayout, TimeProvider.System);
 
-            Should.Throw<InvalidOperationException>(() => keyboard.TypeText("ψ", TestContext.Current.CancellationToken)).Message.ShouldBe(_session.UnsupportedReason());
+            Should.Throw<InvalidOperationException>(() => keyboard.TypeText("ψ", Ct)).Message.ShouldBe(_session.UnsupportedReason());
         }
 
         [Fact]

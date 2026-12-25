@@ -3,6 +3,7 @@ using Core.Models.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -29,7 +30,7 @@ namespace DataAccess.Tests
             int secret = SavedColumn(flowId, "input_2", string.Empty, true, 7);
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             FlowInput first = db.FlowInputs.Single(x => x.Id == phone);
             first.Name.ShouldBe("phone_number");
             first.DefaultValue.ShouldBe("555-01");
@@ -55,7 +56,7 @@ namespace DataAccess.Tests
             int later = SavedColumn(flowId, "email", "b@example.com", false, 1);
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.FlowInputs.Single(x => x.Id == first).Name.ShouldBe("email");
             db.FlowInputs.Single(x => x.Id == later).Name.ShouldBe("email " + later);
         }
@@ -67,13 +68,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Sign up");
         }
@@ -81,7 +82,7 @@ namespace DataAccess.Tests
         // The table is older than the model, so written as SQL.
         private int SavedColumn(int flowId, string name, string defaultValue, bool isSecret, int orderNumber)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             db.Database.ExecuteSqlRaw(@"
                 INSERT INTO FlowCsvColumns (Name, DefaultValue, IsSecret, OrderNumber, FlowId, CreatedOn)

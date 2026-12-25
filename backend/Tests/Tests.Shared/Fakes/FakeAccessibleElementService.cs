@@ -2,7 +2,7 @@ using System.Drawing;
 using Core.Models.Business;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     /// <summary>The same element wherever it is asked, or none.</summary>
     public sealed class FakeAccessibleElementService : IAccessibleElementService

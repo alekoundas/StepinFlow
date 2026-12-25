@@ -1,5 +1,6 @@
 using Platform.Linux.SystemActions;
 using Platform.Linux.Tests.DBus;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.SystemActions
 {
@@ -8,11 +9,6 @@ namespace Platform.Linux.Tests.SystemActions
     {
         private static readonly DateTimeOffset NOW = new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
         private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(10);
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         // An app started from the desktop's menu is in no session itself, so "auto" and not "self".
         [Fact]

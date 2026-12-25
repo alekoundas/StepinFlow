@@ -879,6 +879,15 @@ the history.
       is public or private. `IpcRequestPipe.HandleRequestsAsync` is internal only so
       `IpcRequestPipeTests` can hand it a stream of its own; public would open it to App as well.
 
+## Tests
+
+- [ ] **The backend's tests on GitHub for a pull request, once somebody else contributes.** Agreed
+      2026-12-25: on every push would be too much for one person, and a release tests both systems
+      before anything is built. `release.yml`'s `test-windows` and `test-linux` jobs would go in a
+      workflow of their own, side by side, about five minutes and free in a public repository. On
+      `pull_request` alone, never `pull_request_target`, which would give a stranger's code the
+      repository's own token.
+
 ## Dependencies
 
 - [ ] **Look now and then whether electron-builder 27 is out of alpha, and move to it.** The user

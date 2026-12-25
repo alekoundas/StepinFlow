@@ -3,6 +3,7 @@ using Core.Models.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -31,7 +32,7 @@ namespace DataAccess.Tests
             int window = SavedArea(flowId, "Game", "APPLICATION", "Firestone", "");
             MigrateTo(AFTER);
 
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             FlowArea tabArea = db.FlowAreas
                 .Where(x => x.Id == tab)
                 .Select(x => new FlowArea { TabAddress = x.TabAddress, TitlePattern = x.TitlePattern })
@@ -47,13 +48,13 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         private int SavedFlow()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return OldRows.Flow(db, "Prices");
         }
@@ -61,7 +62,7 @@ namespace DataAccess.Tests
         // As SQL: the model has a column the table does not have yet, and not one it still has.
         private int SavedArea(int flowId, string name, string type, string titlePattern, string tabMatchValue)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             db.Database.ExecuteSqlRaw(@"
                 INSERT INTO FlowAreas (Name, Type, SizingMode, LocationX, LocationY, Width, Height, RatioX, RatioY, RatioWidth, RatioHeight,

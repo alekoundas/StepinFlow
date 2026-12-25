@@ -4,9 +4,11 @@ using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using DataAccess;
+using Tests.Shared;
+using Tests.Shared.Fakes;
 using Transport.Ipc.Handlers;
 using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.FlowAreas
 {
@@ -15,11 +17,7 @@ namespace Transport.Tests.FlowAreas
     {
         private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
+        private readonly FakeScreenshotService _screenshots = new FakeScreenshotService();
 
         public void Dispose()
         {
@@ -28,18 +26,11 @@ namespace Transport.Tests.FlowAreas
 
         private async Task<FlowAreaPreviewDto> PreviewAsync(AreaResolution resolution)
         {
-            await using AppDbContext db = _database.CreateDbContext();
-            Flow flow = new Flow { Name = "Invoices" };
-            db.Flows.Add(flow);
-            await db.SaveChangesAsync(Ct);
-
-            FlowArea area = new FlowArea { FlowId = flow.Id, Name = "Billing portal", Type = FlowAreaTypeEnum.MONITOR };
-            db.FlowAreas.Add(area);
-            await db.SaveChangesAsync(Ct);
-
+            FlowArea area = new FlowArea { Name = "Billing portal", Type = FlowAreaTypeEnum.MONITOR };
+            _database.SaveFlow(new Flow { Name = "Invoices", FlowAreas = [area] });
             _resolver.Areas[area.Id] = resolution;
 
-            GetFlowAreaPreviewHandler handler = new GetFlowAreaPreviewHandler(_resolver, new FakeScreenshotService(), new FakeImageCodecService(), _database);
+            GetFlowAreaPreviewHandler handler = new GetFlowAreaPreviewHandler(_resolver, _screenshots, new FakeImageCodecService(), _database);
             ResultDto<FlowAreaPreviewDto> result = await handler.HandleAsync(area.Id, Ct);
 
             return result.Data!;
@@ -51,7 +42,8 @@ namespace Transport.Tests.FlowAreas
             FlowAreaPreviewDto preview = await PreviewAsync(AreaResolution.Ok(new Rectangle(10, 20, 30, 40)));
 
             preview.IsResolved.ShouldBeTrue();
-            preview.Screenshot.ShouldBe(new byte[] { 10, 20, 30, 40 });
+            _screenshots.Captured.ShouldBe([new Rectangle(10, 20, 30, 40)]);
+            preview.Screenshot.ShouldBe(new byte[] { 1 });
         }
 
         [Fact]

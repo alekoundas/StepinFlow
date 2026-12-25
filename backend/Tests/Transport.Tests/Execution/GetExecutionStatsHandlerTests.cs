@@ -1,9 +1,9 @@
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers.Execution;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Execution
 {
@@ -18,11 +18,6 @@ namespace Transport.Tests.Execution
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private static DateTime DaysAgo(double days)
         {
             return NOW.AddDays(-days);
@@ -34,33 +29,19 @@ namespace Transport.Tests.Execution
             return result.Data!;
         }
 
-        private int SeedFlow(string name, bool isHidden = false)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, IsHidden = isHidden };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
-        }
-
         private void SeedExecution(int flowId, ExecutionStatusEnum status, DateTime createdOn, double? tookSeconds = null)
         {
-            using AppDbContext db = _database.CreateDbContext();
-
             Core.Models.Database.Execution execution = new Core.Models.Database.Execution { FlowId = flowId, Status = status, CreatedOn = createdOn };
             if (tookSeconds != null)
                 execution.CompletedAt = createdOn.AddSeconds(tookSeconds.Value);
 
-            db.Executions.Add(execution);
-            db.SaveChanges();
+            _database.SaveExecution(execution);
         }
 
         [Fact]
         public async Task Executions_are_counted_by_how_they_ended()
         {
-            int flowId = SeedFlow("Login");
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 10);
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 20);
             SeedExecution(flowId, ExecutionStatusEnum.FAILED, DaysAgo(1));
@@ -85,7 +66,7 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task The_last_days_leave_older_executions_out()
         {
-            int flowId = SeedFlow("Login");
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED, DaysAgo(2), 10);
             SeedExecution(flowId, ExecutionStatusEnum.FAILED, DaysAgo(10));
 
@@ -99,9 +80,9 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task One_flow_and_a_hidden_one_are_kept_apart()
         {
-            int login = SeedFlow("Login");
-            int price = SeedFlow("Price");
-            int hidden = SeedFlow("Gone", true);
+            int login = _database.SaveFlow(new Flow { Name = "Login" });
+            int price = _database.SaveFlow(new Flow { Name = "Price" });
+            int hidden = _database.SaveFlow(new Flow { Name = "Gone", IsHidden = true });
             SeedExecution(login, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 10);
             SeedExecution(price, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 10);
             SeedExecution(hidden, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 10);
@@ -113,7 +94,7 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task The_usual_time_is_the_median_of_the_completed_ones()
         {
-            int flowId = SeedFlow("Login");
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 10);
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 12);
             SeedExecution(flowId, ExecutionStatusEnum.COMPLETED, DaysAgo(1), 3600);
@@ -127,7 +108,7 @@ namespace Transport.Tests.Execution
         [Fact]
         public async Task The_last_failure_is_the_newest_failed_or_errored_one()
         {
-            int flowId = SeedFlow("Login");
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
             DateTime older = DaysAgo(3);
             DateTime newer = DaysAgo(2);
             SeedExecution(flowId, ExecutionStatusEnum.FAILED, older);

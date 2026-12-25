@@ -1,9 +1,9 @@
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Flows
 {
@@ -25,11 +25,6 @@ namespace Transport.Tests.Flows
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private async Task<List<FlowSearchHitDto>> SearchAsync(string text)
         {
             ResultDto<List<FlowSearchHitDto>> found = await new SearchFlowsHandler(_database).HandleAsync(text, Ct);
@@ -38,26 +33,18 @@ namespace Transport.Tests.Flows
             return found.Data.ShouldNotBeNull();
         }
 
+        // Under each step a Success row of the same name, which the search is not to find.
         private int Seed(string name, string description, bool isHidden, params string[] stepNames)
         {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, Description = description, IsHidden = isHidden };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            int order = 0;
+            List<FlowStep> steps = new List<FlowStep>();
             foreach (string stepName in stepNames)
             {
-                FlowStep step = new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, Name = stepName, RootId = flow.Id, FlowId = flow.Id, OrderNumber = order++ };
-                db.FlowSteps.Add(step);
-                db.SaveChanges();
-
-                db.FlowSteps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.SUCCESS, Name = stepName, RootId = flow.Id, ParentFlowStepId = step.Id });
-                db.SaveChanges();
+                FlowStep step = new FlowStep { FlowStepType = FlowStepTypeEnum.WAIT, Name = stepName };
+                steps.Add(step);
+                steps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.SUCCESS, Name = stepName, ParentFlowStep = step });
             }
 
-            return flow.Id;
+            return _database.SaveFlow(new Flow { Name = name, Description = description, IsHidden = isHidden }, steps.ToArray());
         }
 
         [Fact]

@@ -5,6 +5,7 @@ using Core.Models.Database;
 using DataAccess;
 
 using Microsoft.EntityFrameworkCore;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.FlowScript
 {
@@ -31,17 +32,16 @@ namespace Business.Tests.FlowScript
 
         public static async Task<ScriptRows> LoadAsync(IDbContextFactory<AppDbContext> factory, int flowId)
         {
-            await using AppDbContext db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
-            CancellationToken ct = TestContext.Current.CancellationToken;
+            await using AppDbContext db = await factory.CreateDbContextAsync(Ct);
 
             return new ScriptRows
             {
-                Flow = await db.Flows.AsNoTracking().SingleAsync(x => x.Id == flowId, ct),
-                Areas = await db.FlowAreas.AsNoTracking().Where(x => x.FlowId == flowId).ToListAsync(ct),
-                Points = await db.FlowPoints.AsNoTracking().Where(x => x.FlowId == flowId).ToListAsync(ct),
-                Steps = await db.FlowSteps.AsNoTracking().Where(x => x.RootId == flowId).ToListAsync(ct),
-                Templates = await db.FlowStepTemplates.AsNoTracking().Include(x => x.FlowTemplate).Where(x => x.FlowStep.RootId == flowId).ToListAsync(ct),
-                Inputs = await db.FlowInputs.AsNoTracking().Where(x => x.FlowId == flowId).ToListAsync(ct),
+                Flow = await db.Flows.AsNoTracking().SingleAsync(x => x.Id == flowId, Ct),
+                Areas = await db.FlowAreas.AsNoTracking().Where(x => x.FlowId == flowId).ToListAsync(Ct),
+                Points = await db.FlowPoints.AsNoTracking().Where(x => x.FlowId == flowId).ToListAsync(Ct),
+                Steps = await db.FlowSteps.AsNoTracking().Where(x => x.RootId == flowId).ToListAsync(Ct),
+                Templates = await db.FlowStepTemplates.AsNoTracking().Include(x => x.FlowTemplate).Where(x => x.FlowStep.RootId == flowId).ToListAsync(Ct),
+                Inputs = await db.FlowInputs.AsNoTracking().Where(x => x.FlowId == flowId).ToListAsync(Ct),
             };
         }
 

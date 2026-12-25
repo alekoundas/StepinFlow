@@ -1,8 +1,7 @@
 using Business.Input;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business;
-using Core.Ports;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Input
 {
@@ -204,61 +203,6 @@ namespace Business.Tests.Input
 
             _personKeys.ShouldBe(["VcF9"]);
             _recorded.ShouldBe([RecordedInputTypeEnum.KEY_DOWN]);
-        }
-
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        private sealed class FakeInputListenerPlatform : IInputListenerPlatform
-        {
-            public event Action<RecordedInput>? InputHeard;
-
-            public List<string> Calls { get; } = new List<string>();
-
-            public string? WhyNoText { get; set; }
-
-            public void Raise(RecordedInputTypeEnum type)
-            {
-                InputHeard?.Invoke(new RecordedInput { Type = type });
-            }
-
-            public void RaiseKey(string name, bool isSimulated = false)
-            {
-                InputHeard?.Invoke(new RecordedInput { Type = RecordedInputTypeEnum.KEY_DOWN, KeyChar = name, IsSimulated = isSimulated });
-            }
-
-            public void StartListeningForMouse()
-            {
-                Calls.Add("listen for mouse");
-            }
-
-            public void StopListeningForMouse()
-            {
-                Calls.Add("stop mouse");
-            }
-
-            public string? StartListeningForText()
-            {
-                Calls.Add("listen for text");
-                return WhyNoText;
-            }
-
-            public void StopListeningForText()
-            {
-                Calls.Add("stop text");
-            }
-
-            public void HoldBackPresses(IReadOnlyList<PressGesture> gestures)
-            {
-                Calls.Add($"hold back {gestures.Count}");
-            }
-
-            public Task StartGlobalHookAsync(CancellationToken ct)
-            {
-                throw new NotImplementedException();
-            }
         }
     }
 }

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using Platform.Linux.Input;
 using Platform.Linux.Input.Models;
 using static Platform.Linux.Tests.Input.TestKeymap;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.Input
 {
@@ -163,7 +164,7 @@ namespace Platform.Linux.Tests.Input
             KeyboardLayout greek = new KeyboardLayout { Name = "Greek", Presses = { ['ψ'] = [GREEK_PSI] } };
             Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([english, english, greek]);
 
-            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => { }, new FakeTimeProvider(), TestContext.Current.CancellationToken).ShouldBe(greek);
+            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => { }, new FakeTimeProvider(), Ct).ShouldBe(greek);
 
             active.ShouldBeEmpty();
         }
@@ -177,7 +178,7 @@ namespace Platform.Linux.Tests.Input
             KeyboardLayout greek = new KeyboardLayout { Name = "Greek", Presses = { ['ψ'] = [GREEK_PSI] } };
             Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([english, english, greek]);
 
-            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => clock.Advance(TimeSpan.FromSeconds(5)), clock, TestContext.Current.CancellationToken).ShouldBe(greek);
+            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => clock.Advance(TimeSpan.FromSeconds(5)), clock, Ct).ShouldBe(greek);
         }
 
         [Fact]
@@ -186,7 +187,7 @@ namespace Platform.Linux.Tests.Input
             KeyboardLayout greek = new KeyboardLayout { Name = "Greek", Presses = { ['ψ'] = [GREEK_PSI] } };
             Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([greek, greek]);
 
-            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => Assert.Fail("It waited for the presses."), new FakeTimeProvider(), TestContext.Current.CancellationToken).ShouldBe(greek);
+            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => Assert.Fail("It waited for the presses."), new FakeTimeProvider(), Ct).ShouldBe(greek);
 
             active.Count.ShouldBe(1);
         }
@@ -203,7 +204,7 @@ namespace Platform.Linux.Tests.Input
                 reads++;
                 clock.Advance(TimeSpan.FromSeconds(0.4));
                 return english;
-            }, () => { }, clock, TestContext.Current.CancellationToken);
+            }, () => { }, clock, Ct);
 
             layout.ShouldBe(english);
             reads.ShouldBe(4);

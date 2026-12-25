@@ -3,6 +3,7 @@ using Core.Models.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -25,7 +26,7 @@ namespace DataAccess.Tests
             MigrateTo(BEFORE);
 
             int executionId;
-            using (AppDbContext db = _database.Open())
+            using (AppDbContext db = _database.CreateDbContext())
             {
                 OldRows.Flow(db, "Login");
                 int firestoneId = OldRows.Flow(db, "Firestone", isSubFlow: true);
@@ -39,7 +40,7 @@ namespace DataAccess.Tests
 
             MigrateTo(AFTER);
 
-            using AppDbContext after = _database.Open();
+            using AppDbContext after = _database.CreateDbContext();
             List<Flow> flows = after.Flows.OrderBy(x => x.Id).ToList();
             flows.Select(x => x.Name).ShouldBe(["Login", "Firestone"]);
             flows.Select(x => x.IsSubFlow).ShouldBe([false, true]);
@@ -53,7 +54,7 @@ namespace DataAccess.Tests
         [Fact]
         public void Only_the_live_flows_need_an_Id_of_their_own()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             Guid publicId = Guid.NewGuid();
 
             db.Flows.Add(new Flow { Name = "Login", PublicId = publicId, IsDeleted = true, IsHidden = true });
@@ -71,7 +72,7 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
     }

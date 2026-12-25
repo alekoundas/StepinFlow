@@ -9,7 +9,9 @@ using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Recording
 {
@@ -37,7 +39,7 @@ namespace Business.Tests.Recording
             _setup = new RecordingSetupService(_dataService, _resolver, _windows, _processes);
 
             _resolver.AreasByName["chrome"] = AreaResolution.Ok(new Rectangle(0, 0, 800, 600), CHROME_WINDOW);
-            _windows.WindowProcessId = CHROME;
+            _windows.With(CHROME_WINDOW, "chrome", processId: CHROME);
             _processes.Launchers[CHROME] = CHROME_PATH;
         }
 
@@ -165,7 +167,7 @@ namespace Business.Tests.Recording
         [Fact]
         public async Task A_window_that_keeps_its_size_is_said_and_nothing_is_saved()
         {
-            _windows.Bounds = new Rectangle(0, 0, 1920, 1080);
+            _windows.Place(CHROME_WINDOW, new Rectangle(0, 0, 1920, 1080));
             _windows.KeepsItsSize = true;
 
             RecordingSetupDto setup = Setup();

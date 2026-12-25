@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -76,7 +77,7 @@ namespace DataAccess.Tests
         {
             MigrateTo(BEFORE);
 
-            using (AppDbContext db = _database.Open())
+            using (AppDbContext db = _database.CreateDbContext())
             {
                 foreach (KeyValuePair<string, string> setting in oldSettings)
                     db.Database.ExecuteSql($"INSERT INTO AppSettings (\"Key\", Value) VALUES ({setting.Key}, {setting.Value})");
@@ -89,14 +90,14 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
 
         // Raw, because a key the enum no longer has would not load as an entity.
         private Dictionary<string, string> Read()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             return db.Database
                 .SqlQueryRaw<SettingRow>("SELECT \"Key\", Value FROM AppSettings")

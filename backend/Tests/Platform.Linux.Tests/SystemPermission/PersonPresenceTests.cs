@@ -1,5 +1,6 @@
 using Platform.Linux.SystemPermission;
 using Platform.Linux.Tests.DBus;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.SystemPermission
 {
@@ -9,11 +10,6 @@ namespace Platform.Linux.Tests.SystemPermission
     public sealed class PersonPresenceTests
     {
         private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(10);
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         [Theory]
         [InlineData(true, false, true)]  // Locked

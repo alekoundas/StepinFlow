@@ -4,10 +4,11 @@ using Core.Models.Business;
 using Core.Models.Dtos;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tests.Shared.Fakes;
 using Transport.Ipc;
 using Transport.Ipc.Handlers;
 using Transport.Ipc.Protobuf;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Overlay
 {
@@ -15,11 +16,6 @@ namespace Transport.Tests.Overlay
     {
         private readonly FakeSystemPermissionService _permissions = new FakeSystemPermissionService();
         private readonly FakeInputListenerService _listener = new FakeInputListenerService();
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         private Task<ResultDto<bool>> StartAsync(InputCaptureEnum capture)
         {

@@ -12,7 +12,9 @@ using Core.Models.Dtos.Repository;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Repository
 {
@@ -78,21 +80,17 @@ namespace Business.Tests.Repository
         // A flow with one image search.
         private int AddFlow(string name, bool isSubFlow = false)
         {
-            using AppDbContext db = _database.CreateDbContext();
+            Flow flow = new Flow { Name = name, IsSubFlow = isSubFlow };
+            FlowTemplate template = new FlowTemplate { Flow = flow, Name = "template-a1b2c.png", TemplateImage = PICTURE, ClickOffsetX = 1, ClickOffsetY = 1 };
+            FlowStep find = new FlowStep
+            {
+                FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE,
+                SearchMode = SearchModeEnum.FIND_BEST,
+                Name = "Find button",
+                FlowStepTemplates = [new FlowStepTemplate { FlowTemplate = template, Accuracy = 0.9f }],
+            };
 
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid(), IsSubFlow = isSubFlow };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            FlowStep find = new FlowStep { FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, SearchMode = SearchModeEnum.FIND_BEST, Name = "Find button", RootId = flow.Id, FlowId = flow.Id };
-            db.FlowSteps.Add(find);
-            db.SaveChanges();
-
-            FlowTemplate template = new FlowTemplate { FlowId = flow.Id, Name = "template-a1b2c.png", TemplateImage = PICTURE, ClickOffsetX = 1, ClickOffsetY = 1 };
-            db.FlowStepTemplates.Add(new FlowStepTemplate { FlowStepId = find.Id, FlowTemplate = template, OrderNumber = 0, Accuracy = 0.9f });
-            db.SaveChanges();
-
-            return flow.Id;
+            return _database.SaveFlow(flow, find);
         }
 
         private void Change(int flowId, Action<AppDbContext, Flow> change)
@@ -188,11 +186,7 @@ namespace Business.Tests.Repository
         {
             AddFlow("Login");
             int report = AddFlow("Report");
-            using (AppDbContext db = _database.CreateDbContext())
-            {
-                db.Executions.Add(new Execution { FlowId = report, Status = ExecutionStatusEnum.COMPLETED });
-                db.SaveChanges();
-            }
+            _database.SaveExecution(new Execution { FlowId = report, Status = ExecutionStatusEnum.COMPLETED });
 
             await KeepAsBranchAsync("main");
             Dictionary<string, byte[]> feature = _git.BranchFiles("feature");

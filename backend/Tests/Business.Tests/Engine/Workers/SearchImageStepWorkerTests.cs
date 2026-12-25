@@ -10,7 +10,8 @@ using Core.Models.Business.ImageMatch;
 using Core.Models.Database;
 
 using Microsoft.Extensions.Time.Testing;
-using static Business.Tests.TestToken;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {

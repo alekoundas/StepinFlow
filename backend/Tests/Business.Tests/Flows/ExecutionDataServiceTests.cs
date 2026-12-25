@@ -6,7 +6,8 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
 using DataAccess;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Flows
 {
@@ -30,41 +31,13 @@ namespace Business.Tests.Flows
             _database.Dispose();
         }
 
-        private int SeedFlow(string name, bool isSubFlow = false)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid(), IsSubFlow = isSubFlow };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow.Id;
-        }
-
         private int SeedExecution(int flowId)
         {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Execution execution = new Execution { FlowId = flowId, Status = ExecutionStatusEnum.STOPPED };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
-            for (int i = 0; i < 3; i++)
-                db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = execution.Id, Sequence = i, Name = "Find the button" });
-            db.SaveChanges();
-
-            return execution.Id;
-        }
-
-        private int SeedSubFlowCall(int callerId, int subFlowId)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            FlowStep step = new FlowStep { FlowId = callerId, RootId = callerId, Name = "Claim", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId };
-            db.FlowSteps.Add(step);
-            db.SaveChanges();
-
-            return step.Id;
+            return _database.SaveExecution(
+                new Execution { FlowId = flowId, Status = ExecutionStatusEnum.STOPPED },
+                new ExecutionStep { Name = "Find the button" },
+                new ExecutionStep { Name = "Click it" },
+                new ExecutionStep { Name = "Wait" });
         }
 
         // What every page sees.
@@ -104,7 +77,7 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task Deleting_an_execution_hides_it_at_once_and_leaves_its_rows_for_the_cleanup()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int deleted = SeedExecution(flowId);
             int kept = SeedExecution(flowId);
 
@@ -122,7 +95,7 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task Deleting_an_execution_twice_says_it_is_not_there_any_more()
         {
-            int executionId = SeedExecution(SeedFlow("Firestone"));
+            int executionId = SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }));
             await _data.Execution.DeleteAsync(executionId, Ct);
 
             ResultDto<bool> again = await _data.Execution.DeleteAsync(executionId, Ct);
@@ -133,10 +106,10 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task Deleting_a_flows_executions_leaves_the_one_it_is_told_to_and_other_flows()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int deleted = SeedExecution(flowId);
             int kept = SeedExecution(flowId);
-            int other = SeedExecution(SeedFlow("Login"));
+            int other = SeedExecution(_database.SaveFlow(new Flow { Name = "Login" }));
 
             ResultDto<int> result = await _data.Execution.DeleteForFlowAsync(flowId, kept, Ct);
 
@@ -149,7 +122,7 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task Deleting_a_flows_executions_counts_only_the_ones_it_deleted()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int first = SeedExecution(flowId);
             await _data.Execution.DeleteAsync(first, Ct);
             SeedExecution(flowId);
@@ -163,7 +136,7 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task An_import_counts_only_the_executions_not_deleted()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int deleted = SeedExecution(flowId);
             SeedExecution(flowId);
             await _data.Execution.DeleteAsync(deleted, Ct);
@@ -180,7 +153,7 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task Deleting_a_flows_executions_with_none_to_keep_takes_them_all()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int first = SeedExecution(flowId);
             int second = SeedExecution(flowId);
 
@@ -193,7 +166,7 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task Deleting_a_flow_hides_it_and_its_executions_for_good()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int executionId = SeedExecution(flowId);
 
             ResultDto<bool> result = await _data.Flow.DeleteAsync(flowId, Ct);
@@ -212,21 +185,21 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task Deleting_a_sub_flow_clears_its_callers_and_has_their_scripts_written_again()
         {
-            int subFlowId = SeedFlow("Claim rewards", isSubFlow: true);
-            int callerId = SeedFlow("Firestone");
-            int stepId = SeedSubFlowCall(callerId, subFlowId);
+            int subFlowId = _database.SaveFlow(new Flow { Name = "Claim rewards", IsSubFlow = true });
+            FlowStep call = new FlowStep { Name = "Claim", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId };
+            int callerId = _database.SaveFlow(new Flow { Name = "Firestone" }, call);
 
             await _data.Flow.DeleteAsync(subFlowId, Ct);
 
             using AppDbContext db = _database.CreateDbContext();
-            db.FlowSteps.Single(x => x.Id == stepId).SubFlowId.ShouldBeNull();
+            db.FlowSteps.Single(x => x.Id == call.Id).SubFlowId.ShouldBeNull();
             ChangedFlowIds().ShouldContain(callerId);
         }
 
         [Fact]
         public async Task A_deleted_flows_name_is_free_at_once()
         {
-            int flowId = SeedFlow("Firestone");
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             await _data.Flow.DeleteAsync(flowId, Ct);
 
             ResultDto<int> created = await _data.Flow.CreateAsync(new Flow { Name = "Firestone" }, Ct);
@@ -239,24 +212,17 @@ namespace Business.Tests.Flows
         [Fact]
         public async Task A_deleted_flows_script_comes_back_as_a_new_flow()
         {
-            int flowId = SeedFlow("Firestone");
-            Guid publicId;
-            using (AppDbContext db = _database.CreateDbContext())
-                publicId = db.Flows.Single(x => x.Id == flowId).PublicId;
+            Flow deleted = new Flow { Name = "Firestone" };
+            await _data.Flow.DeleteAsync(_database.SaveFlow(deleted), Ct);
 
-            await _data.Flow.DeleteAsync(flowId, Ct);
-
-            FlowScriptImportTargetDto target = await _data.Flow.GetImportTargetAsync(publicId, "Firestone", Ct);
+            FlowScriptImportTargetDto target = await _data.Flow.GetImportTargetAsync(deleted.PublicId, "Firestone", Ct);
             target.FlowId.ShouldBeNull();
             target.NameTaken.ShouldBeNull();
 
-            using (AppDbContext db = _database.CreateDbContext())
-            {
-                db.Flows.Add(new Flow { Name = "Firestone", PublicId = publicId });
-                db.SaveChanges();
+            _database.SaveFlow(new Flow { Name = "Firestone", PublicId = deleted.PublicId });
 
-                db.Flows.Count(x => x.PublicId == publicId).ShouldBe(2);
-            }
+            using AppDbContext db = _database.CreateDbContext();
+            db.Flows.Count(x => x.PublicId == deleted.PublicId).ShouldBe(2);
         }
     }
 }

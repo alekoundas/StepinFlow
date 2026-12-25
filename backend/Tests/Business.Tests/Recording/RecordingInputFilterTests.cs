@@ -2,10 +2,10 @@ using System.Drawing;
 
 using Business.Recording.Models.Session;
 using Business.Recording.Session;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Enums.Business;
 using Core.Models.Business;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Recording
 {

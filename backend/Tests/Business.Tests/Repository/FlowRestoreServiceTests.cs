@@ -7,7 +7,9 @@ using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
 using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Repository
 {
@@ -56,23 +58,16 @@ namespace Business.Tests.Repository
         // A flow with one image search, written to the folder and committed as it is.
         private async Task<int> SeedCommittedFlowAsync(string name)
         {
-            int flowId;
-            using (AppDbContext db = _database.CreateDbContext())
+            Flow flow = new Flow { Name = name };
+            FlowTemplate template = new FlowTemplate { Flow = flow, Name = "template-a1b2c.png", TemplateImage = PICTURE, ClickOffsetX = 1, ClickOffsetY = 1 };
+            FlowStep find = new FlowStep
             {
-                Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid() };
-                db.Flows.Add(flow);
-                db.SaveChanges();
-
-                FlowStep find = new FlowStep { FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, SearchMode = SearchModeEnum.FIND_BEST, Name = "Find button", RootId = flow.Id, FlowId = flow.Id };
-                db.FlowSteps.Add(find);
-                db.SaveChanges();
-
-                FlowTemplate template = new FlowTemplate { FlowId = flow.Id, Name = "template-a1b2c.png", TemplateImage = PICTURE, ClickOffsetX = 1, ClickOffsetY = 1 };
-                db.FlowStepTemplates.Add(new FlowStepTemplate { FlowStepId = find.Id, FlowTemplate = template, OrderNumber = 0, Accuracy = 0.9f });
-                db.SaveChanges();
-
-                flowId = flow.Id;
-            }
+                FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE,
+                SearchMode = SearchModeEnum.FIND_BEST,
+                Name = "Find button",
+                FlowStepTemplates = [new FlowStepTemplate { FlowTemplate = template, Accuracy = 0.9f }],
+            };
+            int flowId = _database.SaveFlow(flow, find);
 
             await _repository.WriteAsync([flowId], Ct);
 

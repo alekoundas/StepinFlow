@@ -3,8 +3,9 @@ using System.Drawing;
 using Core.Models.Business;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
+    /// <summary>The monitors a test gives it, and none until then.</summary>
     public sealed class FakeScreenService : IScreenService
     {
         public List<MonitorInfo> Monitors { get; } = new List<MonitorInfo>();

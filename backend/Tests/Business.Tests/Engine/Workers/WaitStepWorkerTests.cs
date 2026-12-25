@@ -3,7 +3,7 @@ using Core.Enums;
 using Core.Models.Database;
 
 using Microsoft.Extensions.Time.Testing;
-using static Business.Tests.TestToken;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {

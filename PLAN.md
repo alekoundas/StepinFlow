@@ -43,8 +43,10 @@ and Linux building and starting by 2026-12-10.
 | Tests 0-4 | 365 tests over Core, Business, DataAccess and the architecture | §15 |
 | Tests 5 | The engine end to end on SQLite, by 2026-10-26: what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger | §15 |
 | Tests, machine-only | The match-mode table on real PNGs against the real OpenCV; every P/Invoke bound to its library; the live-desktop tests traited `Desktop` and left out by default; `probes/` deleted | §8, §15 |
+| Tests, shared | `Tests.Shared`, by 2026-12-25: one fake for each port, a database the migrations build once and each test gets a copy of, and saving a flow or an execution | §15 |
 
-**Next:** phase 7.1's checks by hand; then phase 9, happy-path validation and the fix loop, in the order its last paragraph gives;
+**Next:** the tests, item by item (Tests, below); then phase 7.1's checks by hand; then phase 9,
+happy-path validation and the fix loop, in the order its last paragraph gives;
 then phases 5.16 and 5.17, releasing and updates; then 5.15's click-throughs, apps and browser tabs, built
 2026-11-01; then phase 8, inputs, secrets and the CSV round trip; 5.8's
 sub-stages wait on the questions listed with them. A QA test's screen sizes, with what happens when it ends,
@@ -734,23 +736,69 @@ alike.
 
 ## Tests
 
-Layers 0 to 5 and the machine-only bucket are done - see `PROJECT.md` §15 for what exists, how it
-is wired and what it found. What is left is optional:
+`PROJECT.md` §15 has the tests there are, how they are wired and what they found. What follows is
+one piece of work, agreed 2026-12-25: every function of the backend tested with every scenario we
+can think of. At least 90% of the lines, and 99 to 100% where that comes easily. That day it was
+77.6%, and of 600 bugs planted in the code the tests met 576 and caught 480. One item at a time,
+each reviewed and committed before the next. The percentage beside an item is a guess at the total
+once it is done.
+
+**The rules**
+
+- **A fake only for what is outside StepinFlow**: the mouse, the screen, a cloud model, the clock.
+  Never for its own classes; the ones there are go as each area gets its tests. A fake passes the
+  same tests as what it stands in for (item 6).
+- **Lines are counted**, Windows and Linux together, all but EF's generated migrations. What cannot
+  be covered stays in the number and is listed with why.
+- **Production code is moved for a test only after asking**, and a bug a test finds is told, with
+  its fix, before it is changed.
+- **One test class per class**, in folders that mirror the code's.
+
+**The items**
+
+- [ ] **2. Coverage in one command**, Windows and Linux put together, with the list of what cannot
+      be covered. A release stops when the number falls under the minimum; until it reaches 90%, the
+      minimum is the last number we had. Today's `npm run coverage:backend` measures Windows alone,
+      and leaves out `Platform.Shared` and `Platform.Linux`.
+- [ ] **3. Every call from the frontend** (85%): all 151, from the JSON to the answer, with the real
+      services, database and git, and nothing faked but the ports.
+      - To ask first: moving `Program.cs`'s 228 registrations beside the three classes in
+        `App/DependencyInjection`; handing the data folder to the seven classes that take it from
+        `PathHelper` themselves; and one line of `IpcBroadcastService`, since a second one in the
+        same program throws once the first has sent something.
+      - Bugs to tell: the Flows list and the question before a delete count a flow's top-level steps
+        alone (`GetLazyFlowHandler`); a Discord bot that cannot be deleted because a nested step
+        uses it does not say which flow (`DeleteDiscordBotHandler`); and a `DiscordBot.create` that
+        fails writes the webhook's address to the log (`IpcDispatcher`).
+      - Fails at random: `A_flow_a_save_says_changed_is_written_once_the_saves_go_quiet`.
+- [ ] **4. AI, Discord and settings** (89%), with stand-ins for Ollama, OpenAI and Discord.
+      - To ask first: what a cloud model may be shown. A step's typed text is kept back, but not the
+        step's name, which holds its first 30 characters, nor what was read off the screen
+        (`DbQueryTools`). Settings has hidden the cloud model since 0.8.4.
+      - Bugs to tell: Ollama's context length is never read (`OllamaShowResponse.ModelInfo`), and a
+        saved password used in a command stands in the execution's history as it is
+        (`SystemCommandStepWorker`).
+- [ ] **5. The program's start** (90%, the minimum reached), as a whole: an empty folder, a request
+      over the pipe, a clean close. On Linux, where `XDG_DATA_HOME` and `XDG_RUNTIME_DIR` give it
+      folders of its own; on Windows it would open the installed StepinFlow's database.
+- [ ] **6. Windows and Linux code** (94%), on windows and programs the tests open themselves, on
+      Windows on a desktop nobody sees. The few that need the real mouse stay off unless asked for,
+      as `Desktop` tests are today. Here each port's fake gets the tests its real adapter passes.
+      - Fails at random: `A_KWin_that_takes_no_script_is_named`.
+- [ ] **7. Every scenario, class by class** (97 to 98%). Each public function gets the same list:
+      every branch, the limits, empty or deleted things, every refusal, cancelling, two at once. The
+      22 step parsers, the 22 step writers and the five validators have no test class of their own.
+      - Random input for the script language, the recorder and the walker. The walker executes
+        nothing, so any tree and any results will do: the walk ends, its stack ends empty, every
+        step it returns exists, and no loop makes more passes than its count. CsCheck shrinks a
+        failing tree to the smallest that still fails; ask before downloading it.
+- [ ] **8. Stryker.NET over the whole backend**, once the rest is done. It changes the code a little
+      at a time and reports each change no test notices, two days of it by a guess; then tests for
+      what it shows. Ask before downloading it. On 2026-12-25 its support for our test platform was
+      in preview, and right only with one process at a time.
 
 ### Optional
 
-- [ ] **Property-based tests for the walker, and worth a conversation before they are started.**
-      The walker is the one place in the repository where random garbage is a legitimate input,
-      because it executes nothing - it takes a step and *a result handed to it* and returns the next
-      step. So a generator produces a structurally valid tree and a random sequence of outcomes, and
-      neither has to mean anything. The properties are all structural - the walk terminates, the
-      stack ends empty, every returned step exists in `StepsById`, no loop runs more passes than its
-      count. CsCheck then shrinks a failing 40-node tree to the smallest one that still fails, which
-      is the feature. Check its licence first.
-- [ ] **Stryker occasionally, scoped, and never in the build.** It runs the suite once per mutant,
-      so it is minutes to hours. Point it at the walker and `Business/FlowScript/`, read the
-      surviving mutants as a to-do list - each one is a sentence saying nothing checks this line -
-      fix what it finds, and put the number in the readme. Then leave it alone for a quarter.
 - [ ] **Try Fine Code Coverage.** Visual Studio's built-in coverage is Enterprise only, and Test
       Explorer's Run All gives pass and fail and nothing else. Fine Code Coverage is the free
       extension that hooks the test run, so Run All produces coverage into the editor margin. Rider

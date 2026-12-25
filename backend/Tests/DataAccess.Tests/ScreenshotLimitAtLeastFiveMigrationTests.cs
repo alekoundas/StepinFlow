@@ -3,6 +3,7 @@ using Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Tests.Shared;
 
 namespace DataAccess.Tests
 {
@@ -30,7 +31,7 @@ namespace DataAccess.Tests
         public void A_limit_below_five_is_raised_to_five(string stored, string migrated)
         {
             MigrateTo(BEFORE);
-            using (AppDbContext db = _database.Open())
+            using (AppDbContext db = _database.CreateDbContext())
             {
                 db.Database.ExecuteSqlRaw(@"
                     INSERT INTO AppSettings (Key, Value)
@@ -39,7 +40,7 @@ namespace DataAccess.Tests
 
             MigrateTo(AFTER);
 
-            using AppDbContext after = _database.Open();
+            using AppDbContext after = _database.CreateDbContext();
             after.AppSettings.Single(x => x.Key == AppSettingKeyEnum.EXECUTION_SCREENSHOT_LIMIT).Value.ShouldBe(migrated);
             after.AppSettings.Single(x => x.Key == AppSettingKeyEnum.AI_OLLAMA_CONTEXT_LENGTH).Value.ShouldBe("3");
         }
@@ -51,7 +52,7 @@ namespace DataAccess.Tests
 
         private void MigrateTo(string migration)
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
             db.GetService<IMigrator>().Migrate(migration);
         }
     }

@@ -2,6 +2,7 @@ using Core.Models.Database;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using static Tests.Shared.TestToken;
 
 namespace DataAccess.Tests
 {
@@ -12,11 +13,6 @@ namespace DataAccess.Tests
 
         private readonly string _file = Path.Combine(Path.GetTempPath(), "sflw-wal-" + Guid.NewGuid().ToString("N")[..8] + ".db");
         private readonly DbContextOptions<AppDbContext> _options;
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         public WriteAheadLogTests()
         {

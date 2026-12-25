@@ -6,7 +6,7 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
-using static Business.Tests.TestToken;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.Workers
 {

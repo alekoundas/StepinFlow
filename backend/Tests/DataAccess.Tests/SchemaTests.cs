@@ -2,6 +2,8 @@ using Core.Enums;
 using Core.Models.Database;
 
 using Microsoft.EntityFrameworkCore;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace DataAccess.Tests
 {
@@ -15,11 +17,6 @@ namespace DataAccess.Tests
     {
         private readonly TestDatabase _database = new TestDatabase();
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         public void Dispose()
         {
             _database.Dispose();
@@ -32,7 +29,7 @@ namespace DataAccess.Tests
         [Fact]
         public void Every_migration_applies_to_an_empty_database()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             db.Database.GetPendingMigrations().ShouldBeEmpty();
             db.Database.GetAppliedMigrations().ShouldBe(db.Database.GetMigrations());
@@ -43,7 +40,7 @@ namespace DataAccess.Tests
         [Fact]
         public void The_model_has_no_change_without_a_migration()
         {
-            using AppDbContext db = _database.Open();
+            using AppDbContext db = _database.CreateDbContext();
 
             db.Database.HasPendingModelChanges().ShouldBeFalse();
         }
@@ -54,50 +51,29 @@ namespace DataAccess.Tests
 
         private sealed record Seeded(int FlowId, int AreaId, int ChildAreaId, int PointId, int SearchId, int ClickId, int TemplateId, int ExecutionStepId);
 
-        private async Task<Seeded> SeedAsync()
+        private Seeded Seed()
         {
-            await using AppDbContext db = _database.Open();
+            FlowArea area = new FlowArea { Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION };
+            FlowArea child = new FlowArea { Name = "Header", Type = FlowAreaTypeEnum.CUSTOM, ParentFlowArea = area };
+            FlowPoint point = new FlowPoint { Name = "Menu", FlowArea = area };
+            Flow flow = new Flow { Name = "Login", FlowAreas = [area, child], FlowPoints = [point] };
 
-            Flow flow = new Flow { Name = "Login", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            await db.SaveChangesAsync(Ct);
+            FlowStepTemplate template = new FlowStepTemplate { FlowTemplate = new FlowTemplate { Flow = flow, Name = "button" } };
+            FlowStep search = new FlowStep { Name = "Find", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, FlowArea = area, FlowStepTemplates = [template] };
+            FlowStep click = new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_CLICK, ParentFlowStep = search, FlowPoint = point, FlowPointEnd = point, FlowStepReference = search };
+            int flowId = _database.SaveFlow(flow, search, click);
 
-            FlowArea area = new FlowArea { FlowId = flow.Id, Name = "Browser", Type = FlowAreaTypeEnum.APPLICATION };
-            db.FlowAreas.Add(area);
-            await db.SaveChangesAsync(Ct);
+            ExecutionStep executed = new ExecutionStep { FlowStepId = search.Id, Name = "Find", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE };
+            _database.SaveExecution(new Execution { FlowId = flowId }, executed);
 
-            FlowArea child = new FlowArea { FlowId = flow.Id, Name = "Header", Type = FlowAreaTypeEnum.CUSTOM, ParentFlowAreaId = area.Id };
-            FlowPoint point = new FlowPoint { FlowId = flow.Id, Name = "Menu", FlowAreaId = area.Id };
-            db.FlowAreas.Add(child);
-            db.FlowPoints.Add(point);
-            await db.SaveChangesAsync(Ct);
-
-            FlowStep search = new FlowStep { FlowId = flow.Id, RootId = flow.Id, Name = "Find", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, FlowAreaId = area.Id };
-            db.FlowSteps.Add(search);
-            await db.SaveChangesAsync(Ct);
-
-            FlowStep click = new FlowStep { RootId = flow.Id, ParentFlowStepId = search.Id, FlowStepType = FlowStepTypeEnum.CURSOR_CLICK, FlowPointId = point.Id, FlowPointEndId = point.Id, FlowStepReferenceId = search.Id };
-            FlowStepTemplate template = new FlowStepTemplate { FlowStepId = search.Id, FlowTemplate = new FlowTemplate { FlowId = flow.Id, Name = "button" } };
-            db.FlowSteps.Add(click);
-            db.FlowStepTemplates.Add(template);
-            await db.SaveChangesAsync(Ct);
-
-            Execution execution = new Execution { FlowId = flow.Id };
-            db.Executions.Add(execution);
-            await db.SaveChangesAsync(Ct);
-
-            ExecutionStep ran = new ExecutionStep { ExecutionId = execution.Id, FlowStepId = search.Id, Name = "Find", FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE };
-            db.ExecutionSteps.Add(ran);
-            await db.SaveChangesAsync(Ct);
-
-            return new Seeded(flow.Id, area.Id, child.Id, point.Id, search.Id, click.Id, template.Id, ran.Id);
+            return new Seeded(flowId, area.Id, child.Id, point.Id, search.Id, click.Id, template.Id, executed.Id);
         }
 
         [Fact]
         public async Task Deleting_an_area_clears_it_from_the_steps_and_keeps_the_steps()
         {
-            Seeded seeded = await SeedAsync();
-            await using AppDbContext db = _database.Open();
+            Seeded seeded = Seed();
+            await using AppDbContext db = _database.CreateDbContext();
 
             await db.FlowAreas.Where(x => x.Id == seeded.AreaId).ExecuteDeleteAsync(Ct);
 
@@ -108,8 +84,8 @@ namespace DataAccess.Tests
         [Fact]
         public async Task Deleting_an_area_detaches_the_regions_inside_it_rather_than_deleting_them()
         {
-            Seeded seeded = await SeedAsync();
-            await using AppDbContext db = _database.Open();
+            Seeded seeded = Seed();
+            await using AppDbContext db = _database.CreateDbContext();
 
             await db.FlowAreas.Where(x => x.Id == seeded.AreaId).ExecuteDeleteAsync(Ct);
 
@@ -120,8 +96,8 @@ namespace DataAccess.Tests
         [Fact]
         public async Task Deleting_a_point_clears_both_ends_of_the_steps_that_used_it()
         {
-            Seeded seeded = await SeedAsync();
-            await using AppDbContext db = _database.Open();
+            Seeded seeded = Seed();
+            await using AppDbContext db = _database.CreateDbContext();
 
             await db.FlowPoints.Where(x => x.Id == seeded.PointId).ExecuteDeleteAsync(Ct);
 
@@ -132,8 +108,8 @@ namespace DataAccess.Tests
         [Fact]
         public async Task Deleting_a_step_takes_its_children_and_templates_with_it()
         {
-            Seeded seeded = await SeedAsync();
-            await using AppDbContext db = _database.Open();
+            Seeded seeded = Seed();
+            await using AppDbContext db = _database.CreateDbContext();
 
             await db.FlowSteps.Where(x => x.Id == seeded.SearchId).ExecuteDeleteAsync(Ct);
 
@@ -145,14 +121,14 @@ namespace DataAccess.Tests
         [Fact]
         public async Task Deleting_a_step_keeps_the_history_of_what_it_did()
         {
-            Seeded seeded = await SeedAsync();
-            await using AppDbContext db = _database.Open();
+            Seeded seeded = Seed();
+            await using AppDbContext db = _database.CreateDbContext();
 
             await db.FlowSteps.Where(x => x.Id == seeded.SearchId).ExecuteDeleteAsync(Ct);
 
-            ExecutionStep ran = await db.ExecutionSteps.AsNoTracking().SingleAsync(x => x.Id == seeded.ExecutionStepId, Ct);
-            ran.FlowStepId.ShouldBeNull();
-            ran.Name.ShouldBe("Find");
+            ExecutionStep executed = await db.ExecutionSteps.AsNoTracking().SingleAsync(x => x.Id == seeded.ExecutionStepId, Ct);
+            executed.FlowStepId.ShouldBeNull();
+            executed.Name.ShouldBe("Find");
         }
     }
 }

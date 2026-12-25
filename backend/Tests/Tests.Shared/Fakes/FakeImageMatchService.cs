@@ -1,7 +1,7 @@
 using Core.Models.Business.ImageMatch;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     /// <summary>
     /// Answers a match by the template's first byte, so a test says which templates are "on screen"
@@ -80,7 +80,7 @@ namespace Business.Tests.Fakes
         /// <summary>Every call's elements, in order.</summary>
         public List<IReadOnlyList<ElementPicture>> Grouped { get; } = new List<IReadOnlyList<ElementPicture>>();
 
-        // Everything passed in at once is the same picture, unless a test says otherwise.
+        /// <summary>Everything passed in at once is the same picture, unless a test says otherwise.</summary>
         public Func<IReadOnlyList<ElementPicture>, IReadOnlyList<IReadOnlyList<int>>>? Groups { get; set; }
 
         public IReadOnlyList<IReadOnlyList<int>> GroupSameElements(IReadOnlyList<ElementPicture> elements)

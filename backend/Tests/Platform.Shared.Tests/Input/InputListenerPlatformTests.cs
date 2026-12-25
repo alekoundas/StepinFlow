@@ -3,11 +3,12 @@ using System.Threading.Channels;
 using Core.Enums;
 using Core.Enums.Business;
 using Core.Models.Business;
-using Core.Ports;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Shared.Input;
 using SharpHook.Data;
 using SharpHook.Providers;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Shared.Tests.Input
 {
@@ -37,11 +38,6 @@ namespace Platform.Shared.Tests.Input
         {
             _platform = new InputListenerPlatform(_mouse, _clock, _keyText, _hook);
             _platform.InputHeard += x => _heard.Writer.TryWrite(x);
-        }
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
         }
 
         public async ValueTask InitializeAsync()
@@ -498,42 +494,6 @@ namespace Platform.Shared.Tests.Input
             public void Dispose()
             {
                 _stop.Dispose();
-            }
-        }
-
-        private sealed class FakeKeyTextService : IKeyTextService
-        {
-            public Dictionary<int, string> TextByKey { get; } = new Dictionary<int, string>();
-
-            public List<string> Calls { get; } = new List<string>();
-
-            public string? WhyNot { get; set; }
-
-            public string? Start()
-            {
-                Calls.Add("start");
-                return WhyNot;
-            }
-
-            public void Stop()
-            {
-                Calls.Add("stop");
-            }
-
-            public string? Press(int systemKeyCode)
-            {
-                Calls.Add($"press {systemKeyCode}");
-                return TextByKey.GetValueOrDefault(systemKeyCode);
-            }
-
-            public void Release(int systemKeyCode)
-            {
-                Calls.Add($"release {systemKeyCode}");
-            }
-
-            public void Click()
-            {
-                Calls.Add("click");
             }
         }
     }

@@ -6,6 +6,7 @@ using Platform.Linux.Tests.Windowing;
 using Platform.Linux.Windowing;
 using Platform.Linux.Windowing.Enums;
 using Platform.Linux.Windowing.Models;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.SystemPermission
 {
@@ -74,7 +75,7 @@ namespace Platform.Linux.Tests.SystemPermission
             await using TestBus bus = await TestBus.StartAsync();
             _files.Install();
             using FakeGnomeShell shell = await FakeGnomeShell.StartAsync(bus.Address, _account);
-            shell.LoadsAfter = Task.Delay(1_000, TestContext.Current.CancellationToken);
+            shell.LoadsAfter = Task.Delay(1_000, Ct);
             using WindowPermission permission = PermissionOn(bus);
 
             permission.StartAtLaunch();
@@ -130,7 +131,7 @@ namespace Platform.Linux.Tests.SystemPermission
             await using TestBus bus = await TestBus.StartAsync();
             using FakeGnomeShell shell = await FakeGnomeShell.StartAsync(bus.Address, _account);
             using WindowPermission permission = PermissionOn(bus);
-            await File.WriteAllTextAsync(Folder, "a file where its folder goes", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Folder, "a file where its folder goes", Ct);
 
             permission.Request();
 
@@ -231,7 +232,7 @@ namespace Platform.Linux.Tests.SystemPermission
 
             await shell.LockAsync(isLocked: true);
 
-            await Task.Delay(400, TestContext.Current.CancellationToken);
+            await Task.Delay(400, Ct);
             permission.GetStatus().State.ShouldBe(PermissionStateEnum.GRANTED);
             timesSaid.ShouldBe(1);
         }
@@ -247,14 +248,14 @@ namespace Platform.Linux.Tests.SystemPermission
             await using TestBus bus = await TestBus.StartAsync();
             using FakeGnomeShell shell = await SignInWithItAsync(bus);
             string script = Path.Combine(Folder, "extension.js");
-            string shipped = await File.ReadAllTextAsync(script, TestContext.Current.CancellationToken);
-            await File.WriteAllTextAsync(script, "// An older one", TestContext.Current.CancellationToken);
+            string shipped = await File.ReadAllTextAsync(script, Ct);
+            await File.WriteAllTextAsync(script, "// An older one", Ct);
 
             using WindowPermission permission = PermissionOn(bus);
             permission.StartAtLaunch();
 
             (await SettledAsync(permission, PermissionStateEnum.GRANTED)).Message.ShouldContain("newer version of the extension");
-            (await File.ReadAllTextAsync(script, TestContext.Current.CancellationToken)).ShouldBe(shipped);
+            (await File.ReadAllTextAsync(script, Ct)).ShouldBe(shipped);
         }
 
         // Its metadata.json has to name each GNOME.
@@ -264,7 +265,7 @@ namespace Platform.Linux.Tests.SystemPermission
             await using TestBus bus = await TestBus.StartAsync();
             _files.Install();
             _account.TurnedOn.Add(GnomeExtensionFiles.UUID);
-            await File.WriteAllTextAsync(Path.Combine(Folder, "metadata.json"), $$"""{ "uuid": "{{GnomeExtensionFiles.UUID}}", "shell-version": ["46"] }""", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(Folder, "metadata.json"), $$"""{ "uuid": "{{GnomeExtensionFiles.UUID}}", "shell-version": ["46"] }""", Ct);
 
             using (FakeGnomeShell shell = await FakeGnomeShell.StartAsync(bus.Address, _account))
             using (WindowPermission permission = PermissionOn(bus))
@@ -348,7 +349,7 @@ namespace Platform.Linux.Tests.SystemPermission
 
             permission.StartAtLaunch();
 
-            await Task.Delay(400, TestContext.Current.CancellationToken);
+            await Task.Delay(400, Ct);
             permission.GetStatus().State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
         }
 
@@ -386,10 +387,10 @@ namespace Platform.Linux.Tests.SystemPermission
         private static async Task<PermissionStatusDto> SettledAsync(WindowPermission permission, PermissionStateEnum state)
         {
             if (state == PermissionStateEnum.NOT_GRANTED)
-                await Task.Delay(400, TestContext.Current.CancellationToken);
+                await Task.Delay(400, Ct);
 
             for (int i = 0; i < 100 && permission.GetStatus().State != state; i++)
-                await Task.Delay(50, TestContext.Current.CancellationToken);
+                await Task.Delay(50, Ct);
 
             PermissionStatusDto status = permission.GetStatus();
             status.State.ShouldBe(state, status.Message);

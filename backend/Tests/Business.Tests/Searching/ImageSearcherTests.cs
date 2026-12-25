@@ -1,10 +1,10 @@
 using System.Drawing;
 
 using Business.Searching;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business.AreaPointResolution;
 using Core.Models.Business.ImageMatch;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Searching
 {

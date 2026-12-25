@@ -1,8 +1,8 @@
 using Business.Ai;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Dtos;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tests.Shared.Fakes;
 
 namespace Business.Tests.Ai
 {

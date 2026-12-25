@@ -4,6 +4,7 @@ using Platform.Linux.RemoteDesktop;
 using Platform.Linux.Tests.DBus;
 using System.Drawing;
 using Tmds.DBus.Protocol;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.RemoteDesktop
 {
@@ -14,11 +15,6 @@ namespace Platform.Linux.Tests.RemoteDesktop
 
         private readonly TaskCompletionSource<string> _failed = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         private DBusConnection? _connection;
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         [Fact]
         public async Task The_presses_reach_the_desktop_in_the_order_made()

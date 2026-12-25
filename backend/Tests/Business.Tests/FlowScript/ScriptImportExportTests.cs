@@ -8,7 +8,9 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
 using DataAccess;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.FlowScript
 {
@@ -318,26 +320,11 @@ namespace Business.Tests.FlowScript
         [Fact]
         public async Task A_break_out_of_a_window_step_leaves_that_step_after_an_export_and_an_import()
         {
-            int flowId;
-            using (AppDbContext db = _database.CreateDbContext())
-            {
-                Flow flow = new Flow { Name = "Two windows", PublicId = Guid.NewGuid() };
-                db.Flows.Add(flow);
-                db.SaveChanges();
-                flowId = flow.Id;
-
-                FlowStep first = new FlowStep { FlowStepType = FlowStepTypeEnum.WINDOW_FOCUS, Name = "Focus window 2", RootId = flowId, FlowId = flowId, OrderNumber = 0 };
-                FlowStep second = new FlowStep { FlowStepType = FlowStepTypeEnum.WINDOW_FOCUS, Name = "Focus window", RootId = flowId, FlowId = flowId, OrderNumber = 1 };
-                db.FlowSteps.AddRange(first, second);
-                db.SaveChanges();
-
-                FlowStep success = new FlowStep { FlowStepType = FlowStepTypeEnum.SUCCESS, Name = "Success", RootId = flowId, ParentFlowStepId = first.Id };
-                db.FlowSteps.Add(success);
-                db.SaveChanges();
-
-                db.FlowSteps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.BREAK, Name = "Break", RootId = flowId, ParentFlowStepId = success.Id, FlowStepReferenceId = first.Id });
-                db.SaveChanges();
-            }
+            FlowStep first = new FlowStep { FlowStepType = FlowStepTypeEnum.WINDOW_FOCUS, Name = "Focus window 2" };
+            FlowStep second = new FlowStep { FlowStepType = FlowStepTypeEnum.WINDOW_FOCUS, Name = "Focus window" };
+            FlowStep success = new FlowStep { FlowStepType = FlowStepTypeEnum.SUCCESS, Name = "Success", ParentFlowStep = first };
+            FlowStep breakOut = new FlowStep { FlowStepType = FlowStepTypeEnum.BREAK, Name = "Break", ParentFlowStep = success, FlowStepReference = first };
+            int flowId = _database.SaveFlow(new Flow { Name = "Two windows" }, first, second, success, breakOut);
 
             FlowScriptExportResultDto exported = await Service().ExportAsync(flowId, _folder, Ct);
             string script = await File.ReadAllTextAsync(exported.ScriptPath, Ct);
@@ -364,7 +351,8 @@ namespace Business.Tests.FlowScript
         [Fact]
         public async Task A_sub_flow_line_links_by_its_id_whatever_name_it_gives()
         {
-            Flow checkout = SeedSubFlow("Checkout", isSubFlow: true);
+            Flow checkout = new Flow { Name = "Checkout", IsSubFlow = true };
+            _database.SaveFlow(checkout);
 
             FlowScriptImportResultDto imported = await ImportCallerAsync($"Sub Flow  <[ Pay now ]>   <[ Pay ]>   id <[ {checkout.PublicId} ]>");
 
@@ -375,7 +363,8 @@ namespace Business.Tests.FlowScript
         [Fact]
         public async Task A_sub_flow_line_without_an_id_links_by_name()
         {
-            Flow checkout = SeedSubFlow("Checkout", isSubFlow: true);
+            Flow checkout = new Flow { Name = "Checkout", IsSubFlow = true };
+            _database.SaveFlow(checkout);
 
             FlowScriptImportResultDto imported = await ImportCallerAsync("Sub Flow  <[ Pay ]>   <[ checkout ]>");
 
@@ -398,7 +387,8 @@ namespace Business.Tests.FlowScript
         [Fact]
         public async Task A_flow_that_is_not_a_sub_flow_is_neither_linked_nor_made_one()
         {
-            Flow checkout = SeedSubFlow("Checkout", isSubFlow: false);
+            Flow checkout = new Flow { Name = "Checkout" };
+            _database.SaveFlow(checkout);
 
             FlowScriptImportResultDto imported = await ImportCallerAsync($"Sub Flow  <[ Pay ]>   <[ Checkout ]>   id <[ {checkout.PublicId} ]>");
 
@@ -410,8 +400,9 @@ namespace Business.Tests.FlowScript
         [Fact]
         public async Task A_caller_exported_and_imported_back_still_calls_its_sub_flow()
         {
-            Flow checkout = SeedSubFlow("Checkout", isSubFlow: true);
-            int shop = SeedCaller("Shop", checkout.Id);
+            Flow checkout = new Flow { Name = "Checkout", IsSubFlow = true };
+            _database.SaveFlow(checkout);
+            int shop = _database.SaveFlow(new Flow { Name = "Shop" }, new FlowStep { FlowStepType = FlowStepTypeEnum.SUB_FLOW, Name = "Pay up", SubFlowId = checkout.Id });
 
             FlowScriptExportResultDto exported = await Service().ExportAsync(shop, _folder, Ct);
             FlowScriptImportResultDto imported = await Service().ImportAsync(exported.ScriptPath, Ct);
@@ -588,7 +579,8 @@ namespace Business.Tests.FlowScript
         [Fact]
         public async Task A_flow_keeps_its_kind_without_a_kind_line_and_stays_a_sub_flow_with_one()
         {
-            Flow checkout = SeedSubFlow("Checkout", isSubFlow: true, isQaTest: true);
+            Flow checkout = new Flow { Name = "Checkout", IsSubFlow = true, IsQaTest = true };
+            _database.SaveFlow(checkout);
             string header = $"Flow:    Checkout\nId:      {checkout.PublicId}\n";
 
             await Service().ImportTextAsync(header + "\nSteps:\nWait 800ms\n", new Dictionary<string, byte[]>(), Ct);
@@ -610,31 +602,6 @@ namespace Business.Tests.FlowScript
                 subFlowLine + "\n";
 
             return Service().ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
-        }
-
-        private Flow SeedSubFlow(string name, bool isSubFlow, bool isQaTest = false)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid(), IsSubFlow = isSubFlow, IsQaTest = isQaTest };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            return flow;
-        }
-
-        private int SeedCaller(string name, int subFlowId)
-        {
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = name, PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            db.FlowSteps.Add(new FlowStep { FlowStepType = FlowStepTypeEnum.SUB_FLOW, Name = "Pay up", SubFlowId = subFlowId, RootId = flow.Id, FlowId = flow.Id });
-            db.SaveChanges();
-
-            return flow.Id;
         }
 
         private Flow FlowOf(int flowId)

@@ -10,7 +10,8 @@ using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using static Business.Tests.TestToken;
+using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Engine.History
 {
@@ -41,17 +42,11 @@ namespace Business.Tests.Engine.History
             return new ExecutionHistoryService(_database, _settings, _repository, flowScriptService, _time, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
         }
 
-        private async Task<int> StartAsync(ExecutionHistoryService history, ExecutionHistoryLevelEnum historyLevel)
+        private Task<int> StartAsync(ExecutionHistoryService history, ExecutionHistoryLevelEnum historyLevel)
         {
-            await using AppDbContext db = _database.CreateDbContext();
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
 
-            Flow flow = new Flow { Name = "Login", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            await db.SaveChangesAsync(Ct);
-
-            ExecutionStartDto dto = new ExecutionStartDto { FlowId = flow.Id, HistoryLevel = historyLevel };
-
-            return await history.StartAsync(dto, Ct);
+            return history.StartAsync(new ExecutionStartDto { FlowId = flowId, HistoryLevel = historyLevel }, Ct);
         }
 
         private async Task<Execution> StartAsync()

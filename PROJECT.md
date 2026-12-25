@@ -80,7 +80,8 @@ something that touches the machine. A command-line runner arrives in phase 12 as
 `Ipc/`, not as another project.
 
 Nine test projects sit beside them in `backend/Tests/`, one per production project, plus
-`Architecture.Tests`, which turns the arrows above into test failures - see §15.
+`Architecture.Tests`, which turns the arrows above into test failures, and `Tests.Shared`, a library
+of what they share - see §15.
 
 ### Inside Business
 
@@ -4117,10 +4118,10 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 2591 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
-tell what starts one, 220 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
+tell what starts one, 231 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
 en_US compose table and two a Wayland compositor, nine need gsettings or a stand-in for it on Linux,
 three need a GNOME or KDE session on Wayland, and others a machine without one, so Windows skips
-303. Those of windows also need Node, and KDE's `dbus-send` as well. Windows also skips one of the
+314. Those of windows also need Node, and KDE's `dbus-send` as well. Windows also skips one of the
 listener's, about a press with no known place, which only Linux has.
 
 | project | tests | what it holds |
@@ -4145,6 +4146,14 @@ three test projects on the Windows framework - `Platform.Windows.Tests`, `App.Te
 `Architecture.Tests` - for the release's Windows job. Linux's `Desktop` tests, once there are some,
 stay out of CI too, since Xvfb has no portals or compositor.
 
+### What they share
+
+`Tests.Shared` holds one fake for each of the 18 ports in `Core/Ports`, the database each test gets,
+and what saves a flow or an execution. It references `Core` and `DataAccess` alone: a fake is for
+what is outside StepinFlow, and one of its own services does not build there. The test projects
+still keep fakes of some services from before the rule, and each goes as its area gets its tests
+(`PLAN.md`, Tests).
+
 ### The stack
 
 **xUnit v3 and Shouldly**, on Microsoft.Testing.Platform - each test project is its own executable
@@ -4155,15 +4164,17 @@ FluentAssertions was ruled out because version 8 is a paid licence for commercia
 routine upgrade would put it into a GPL repository. **ArchUnitNET** for the layering;
 `FakeTimeProvider` for the clock.
 
-**Fakes are written by hand.** Each records what it was told as a readable line -
-`"move 200,80"`, `"press LeftCtrl+LeftShift+T"` - so an assertion reads like the flow, and throws on
-anything the test did not arrange, so an unplanned call fails loudly. A fake recording lines shows a
-reader what the ports bought; `Received()` shows them a mocking library.
+**Fakes are written by hand**, one for each port. Each keeps what it was told, an action as a
+readable line - `"move 200,80"`, `"press LeftCtrl+LeftShift+T"` - so an assertion reads like the
+flow. A fake recording lines shows a reader what the ports bought; `Received()` shows them a mocking
+library.
 
 **The database is real SQLite in memory, one per test**, built by the real migrations - not EF's
 in-memory provider, which is not relational, enforces no foreign key, and would leave every delete
-rule in §5 unverified. The one trick: an in-memory SQLite database lives inside its connection, so
-the test opens one, holds it, and hands EF the connection rather than a connection string.
+rule in §5 unverified. The migrations take a third of a second to build one, so a test program
+builds one, and each test gets a copy of it through SQLite's own backup, under a millisecond. The
+one trick: an in-memory SQLite database lives inside its connection, so the test opens one, holds
+it, and hands EF the connection rather than a connection string.
 
 **Names are sentences** - `A_missing_required_template_fails_the_search_even_when_others_match` -
 and the class names the subject. One class per subject, so
@@ -4182,7 +4193,8 @@ gap - which is how the last untested worker got its tests.
 - **One `Directory.Build.props`.** Test projects are recognised by the `.Tests` suffix and get their
   packages and settings there, and inherit everything else - analyzers, warnings as errors and the
   shared banned list. A test reaching for `DateTime.UtcNow` fails like anything else, and no rule has
-  needed relaxing for test code.
+  needed relaxing for test code. `Tests.Shared` has no tests to execute, so its name ends in
+  something else.
 - **xUnit's generated `Main` blocks on a task**, which the banned list refuses.
   `XUNIT_GENERATED_DISABLE_WARNINGS` silences warnings in that generated file and nowhere else.
 - **Exit code 8, "no tests ran", is not a failure**, so a project whose tests are all filtered out
@@ -4245,21 +4257,19 @@ listener used by `Business/Input`'s services alone; and native calls declared no
 from a plain `net10.0` project does not build at all, but `Platform.Shared` and `Platform.Linux` are
 plain `net10.0` too: `Business` reaching for either would build, and these rules are what stop it.
 
-### Coverage, and why it is not one number
+### Coverage
 
-**30.7% of lines overall.** Per project: DataAccess 82.5%, Business 50.9%, Core 38.6%, and App,
-Transport and Platform.Windows 0%. Measured over the six production assemblies only - libraries
-that ship debug information would otherwise be counted as ours - and without the generated
-migrations, which the tests run in full just by building a database and which alone took the total
-to 65%.
+**77.6% of the lines on 2026-12-25**, Windows and Linux put together: a line counts once a test on
+either reaches it. Core and Platform.Shared have 94%, DataAccess 89%, Business 87%, Platform.Linux
+74%, Platform.Windows 52%, Transport 30% and App 20%. Measured over the production assemblies only -
+libraries that ship debug information would otherwise be counted as ours - and without the generated
+migrations, which the tests execute in full just by building a database. `npm run coverage:backend`
+measures Windows alone, and leaves two of the projects out.
 
-The target is per project, and the table is the architecture diagram: `Core` near total, because
-it is pure decisions and has no excuse; `Business` decision code high - the walker, the script, the
-validators, the searcher; orchestration moderate and by integration test; `Platform.Windows` near
-zero **on purpose**, because it is the part that touches the machine, with the handful of tests that
-need a real screen labelled and kept out of CI. A blanket 100% buys tests for property getters and
-catches nothing. The number worth publishing is a mutation score over the walker and the script,
-because that is a claim about whether the tests detect defects rather than which lines ran.
+The aim is 90% at least, and 99 to 100% where that comes easily. What cannot be covered stays in
+the number and is listed with why. A line a test reaches is not yet a line it checks: of 600 bugs
+planted in the code that day, the tests met 576 and caught 480. So a mutation score comes last
+(`PLAN.md`, Tests).
 
 Not tested yet: the frontend. There is no Playwright and will not be: this product *is* a UI
 automation tool, and its end-to-end test is a flow script that tests StepinFlow.

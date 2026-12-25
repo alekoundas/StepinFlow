@@ -1,7 +1,7 @@
 using Core.Enums;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     public sealed class FakeIpcBroadcastService : IIpcBroadcastService
     {

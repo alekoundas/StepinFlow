@@ -1,8 +1,7 @@
 using Business.Ai.Tools;
-using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
-using DataAccess;
+using Tests.Shared;
 
 namespace Business.Tests.Ai
 {
@@ -23,24 +22,13 @@ namespace Business.Tests.Ai
         {
             _tools = new DbQueryTools(_database, canSendScreenData: false);
 
-            using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            Execution kept = new Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.COMPLETED };
-            Execution deleted = new Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.FAILED, IsDeleted = true };
-            db.Executions.AddRange(kept, deleted);
-            db.SaveChanges();
-
-            db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = kept.Id, Sequence = 1, Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
-            db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = deleted.Id, Sequence = 1, Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
-            db.SaveChanges();
-
-            _flowId = flow.Id;
-            _keptId = kept.Id;
-            _deletedId = deleted.Id;
+            _flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
+            _keptId = _database.SaveExecution(
+                new Execution { FlowId = _flowId, Status = ExecutionStatusEnum.COMPLETED },
+                new ExecutionStep { Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
+            _deletedId = _database.SaveExecution(
+                new Execution { FlowId = _flowId, Status = ExecutionStatusEnum.FAILED, IsDeleted = true },
+                new ExecutionStep { Name = "Claim", FlowStepType = FlowStepTypeEnum.WAIT });
         }
 
         public void Dispose()

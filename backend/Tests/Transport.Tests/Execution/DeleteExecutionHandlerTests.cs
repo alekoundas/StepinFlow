@@ -2,8 +2,10 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers;
 using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Execution
 {
@@ -18,11 +20,6 @@ namespace Transport.Tests.Execution
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private Task<ResultDto<bool>> DeleteAsync(int executionId)
         {
             return new DeleteExecutionHandler(TestDataService.For(_database), _engine).HandleAsync(executionId, Ct);
@@ -30,17 +27,9 @@ namespace Transport.Tests.Execution
 
         private int SeedExecution()
         {
-            using AppDbContext db = _database.CreateDbContext();
+            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
 
-            Flow flow = new Flow { Name = "Firestone", PublicId = Guid.NewGuid() };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            Core.Models.Database.Execution execution = new Core.Models.Database.Execution { FlowId = flow.Id, Status = ExecutionStatusEnum.RUNNING };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
-            return execution.Id;
+            return _database.SaveExecution(new Core.Models.Database.Execution { FlowId = flowId, Status = ExecutionStatusEnum.RUNNING });
         }
 
         private bool IsListed(int executionId)

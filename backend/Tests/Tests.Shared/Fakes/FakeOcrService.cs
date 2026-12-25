@@ -3,7 +3,7 @@ using Core.Models.Business;
 using Core.Models.Dtos;
 using Core.Ports;
 
-namespace Business.Tests.Fakes
+namespace Tests.Shared.Fakes
 {
     /// <summary>Reads the next text, or the next screen of words, in the queue each time, and the last one for ever after.</summary>
     public sealed class FakeOcrService : IOcrService

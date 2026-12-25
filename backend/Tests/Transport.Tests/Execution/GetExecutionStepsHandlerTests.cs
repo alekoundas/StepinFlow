@@ -2,8 +2,9 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
+using Tests.Shared;
 using Transport.Ipc.Handlers.Execution;
-using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Execution
 {
@@ -16,34 +17,24 @@ namespace Transport.Tests.Execution
             _database.Dispose();
         }
 
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
-
         private Task<ResultDto<List<ExecutionStepDto>>> GetAsync(int executionId, int firstSequence, int lastSequence)
         {
             ExecutionStepRangeDto range = new ExecutionStepRangeDto { ExecutionId = executionId, FirstSequence = firstSequence, LastSequence = lastSequence };
             return new GetExecutionStepsHandler(_database).HandleAsync(range, Ct);
         }
 
+        // Its steps saved newest first, so the order they come back in is the handler's.
         private int SeedExecution(int stepCount)
         {
+            int flowId = _database.SaveFlow(new Flow { Name = "Looping" });
+            int executionId = _database.SaveExecution(new Core.Models.Database.Execution { FlowId = flowId });
+
             using AppDbContext db = _database.CreateDbContext();
-
-            Flow flow = new Flow { Name = "Looping" };
-            db.Flows.Add(flow);
-            db.SaveChanges();
-
-            Core.Models.Database.Execution execution = new Core.Models.Database.Execution { FlowId = flow.Id };
-            db.Executions.Add(execution);
-            db.SaveChanges();
-
             for (int sequence = stepCount - 1; sequence >= 0; sequence--)
-                db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = execution.Id, Sequence = sequence, Name = $"Step {sequence}", FlowStepType = FlowStepTypeEnum.WAIT });
+                db.ExecutionSteps.Add(new ExecutionStep { ExecutionId = executionId, Sequence = sequence, Name = $"Step {sequence}", FlowStepType = FlowStepTypeEnum.WAIT });
 
             db.SaveChanges();
-            return execution.Id;
+            return executionId;
         }
 
         [Fact]

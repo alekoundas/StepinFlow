@@ -5,6 +5,7 @@ using Core.Models.Business.AreaPointResolution;
 using Core.Models.Dtos;
 using Transport.Ipc.Handlers;
 using Transport.Tests.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.FlowSteps
 {
@@ -16,11 +17,6 @@ namespace Transport.Tests.FlowSteps
     {
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
         private readonly FakeMouseService _mouse = new FakeMouseService();
-
-        private static CancellationToken Ct
-        {
-            get { return TestContext.Current.CancellationToken; }
-        }
 
         private Task<ResultDto<bool>> TestAsync(FlowStepDto dto)
         {
