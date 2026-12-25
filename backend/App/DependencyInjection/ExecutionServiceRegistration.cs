@@ -3,7 +3,6 @@ using Business.Engine.Debugging;
 using Business.Engine.History;
 using Business.Engine.Memory;
 using Business.Engine.Workers;
-using Core.Helpers;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,7 +31,7 @@ namespace App.DependencyInjection
             services.AddSingleton<IStepWorkerFactory, StepWorkerFactory>();
 
             services.AddSingleton<IEngineMemory, EngineMemory>();
-            services.AddSingleton<IExecutionHistoryService>(x => ActivatorUtilities.CreateInstance<ExecutionHistoryService>(x, PathHelper.GetExecutionHistoryDataPath()));
+            services.AddSingleton<IExecutionHistoryService, ExecutionHistoryService>();
             services.AddSingleton<IExecutionEngine, ExecutionEngine>();
             services.AddSingleton<IDebuggerHotkeyService, DebuggerHotkeyService>();
         }

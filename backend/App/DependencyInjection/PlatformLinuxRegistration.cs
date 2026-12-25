@@ -24,6 +24,7 @@ namespace App.DependencyInjection
         {
             // The one RemoteDesktop session the screenshots and the presses share; SystemPermissionService opens it for desktop control.
             services.AddSingleton<RemoteDesktopSession>();
+            services.AddSingleton<DesktopPermissionToken>();
 
             services.AddSingleton<ProcessTable>();
 
