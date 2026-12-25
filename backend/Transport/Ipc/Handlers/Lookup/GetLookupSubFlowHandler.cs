@@ -1,3 +1,4 @@
+using Core.Enums;
 using Core.Models.Dtos;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
@@ -26,22 +27,24 @@ namespace Transport.Ipc.Handlers
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
 
-            IQueryable<Core.Models.Database.Flow> query = dbContext.Flows
+            List<LookupItemDto> items = await dbContext.Flows
                 .AsNoTracking()
-                .Where(x => x.IsSubFlow && !x.IsHidden);
-
-            if (!string.IsNullOrWhiteSpace(dto.SearchText))
-                query = query.Where(x => x.Name.Contains(dto.SearchText));
-
-            List<LookupItemDto> items = await query
+                .Where(x => x.IsSubFlow && !x.IsHidden)
                 .OrderBy(x => x.Name)
                 .Select(x => new LookupItemDto
                 {
                     Value = x.Id.ToString(CultureInfo.InvariantCulture),
                     Label = x.Name,
-                    Description = $"{x.FlowSteps.Count(step => step.ParentFlowStepId == null)} step(s)",
+                    Description = dbContext.FlowSteps.Count(step =>
+                        step.RootId == x.Id &&
+                        step.FlowStepType != FlowStepTypeEnum.SUCCESS &&
+                        step.FlowStepType != FlowStepTypeEnum.FAILURE) + " step(s)",
                 })
                 .ToListAsync(ct);
+
+            // In memory: SQLite ignores the case of A to Z alone.
+            if (!string.IsNullOrWhiteSpace(dto.SearchText))
+                items = items.Where(x => x.Label.Contains(dto.SearchText, StringComparison.OrdinalIgnoreCase)).ToList();
 
             return ResultDto<LookupResponseDto>.Success(new LookupResponseDto
             {

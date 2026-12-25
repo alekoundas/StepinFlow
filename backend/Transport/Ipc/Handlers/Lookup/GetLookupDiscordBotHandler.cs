@@ -22,12 +22,7 @@ namespace Transport.Ipc.Handlers
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
 
-            IQueryable<Core.Models.Database.DiscordBot> query = dbContext.DiscordBots.AsNoTracking();
-
-            if (!string.IsNullOrWhiteSpace(dto.SearchText))
-                query = query.Where(x => x.Name.Contains(dto.SearchText));
-
-            List<LookupItemDto> items = await query
+            List<LookupItemDto> items = await dbContext.DiscordBots.AsNoTracking()
                 .OrderBy(x => x.Name)
                 .Select(x => new LookupItemDto
                 {
@@ -39,6 +34,10 @@ namespace Transport.Ipc.Handlers
                     Description = $"one message every {x.RateLimitSeconds}s at most",
                 })
                 .ToListAsync(ct);
+
+            // In memory: SQLite ignores the case of A to Z alone.
+            if (!string.IsNullOrWhiteSpace(dto.SearchText))
+                items = items.Where(x => x.Label.Contains(dto.SearchText, StringComparison.OrdinalIgnoreCase)).ToList();
 
             return ResultDto<LookupResponseDto>.Success(new LookupResponseDto
             {

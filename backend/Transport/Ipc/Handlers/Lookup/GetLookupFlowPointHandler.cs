@@ -27,7 +27,6 @@ namespace Transport.Ipc.Handlers
                 .AsNoTracking()
                 .Include(x => x.FlowArea)
                 .Where(x => x.FlowId == dto.FlowId)
-                .Where(x => dto.SearchText == null || x.Name.Contains(dto.SearchText))
                 .Where(x => !dto.ExcludedIds.Contains(x.Id))
                 .OrderBy(x => x.Name)
                 .ToListAsync(ct);
@@ -40,6 +39,10 @@ namespace Transport.Ipc.Handlers
                     Description = Describe(x),
                 })
                 .ToList();
+
+            // In memory: SQLite ignores the case of A to Z alone.
+            if (!string.IsNullOrWhiteSpace(dto.SearchText))
+                items = items.Where(x => x.Label.Contains(dto.SearchText, StringComparison.OrdinalIgnoreCase)).ToList();
 
             LookupResponseDto response = new LookupResponseDto { Data = items, TotalRecords = items.Count };
             return ResultDto<LookupResponseDto>.Success(response);
