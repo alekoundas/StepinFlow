@@ -62,6 +62,7 @@ namespace Business.Ai.Tools
             bool isListAll = tokens.Count == 0;
 
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
+            IQueryable<Core.Models.Database.FlowStep> steps = Steps(dbContext);
 
             return await dbContext.Flows
                 .AsNoTracking()
@@ -74,7 +75,7 @@ namespace Business.Ai.Tools
                     x.Name,
                     x.Description,
                     x.IsSubFlow,
-                    x.FlowSteps.Count(),
+                    steps.Count(step => step.RootId == x.Id),
                     x.FlowAreas.Count(),
                     x.FlowPoints.Count()))
                 .ToListAsync();
@@ -84,11 +85,12 @@ namespace Business.Ai.Tools
         public async Task<FlowDetail?> GetFlow([Description("The flow id, from SearchFlows.")] int flowId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
+            IQueryable<Core.Models.Database.FlowStep> steps = Steps(dbContext);
 
             FlowSummary? flow = await dbContext.Flows
                 .AsNoTracking()
                 .Where(x => x.Id == flowId)
-                .Select(x => new FlowSummary(x.Id, x.Name, x.Description, x.IsSubFlow, x.FlowSteps.Count(), 0, 0))
+                .Select(x => new FlowSummary(x.Id, x.Name, x.Description, x.IsSubFlow, steps.Count(step => step.RootId == x.Id), 0, 0))
                 .FirstOrDefaultAsync();
 
             if (flow == null)

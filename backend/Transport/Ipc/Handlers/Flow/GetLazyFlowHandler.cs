@@ -1,4 +1,3 @@
-using AutoMapper;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
@@ -9,12 +8,10 @@ namespace Transport.Ipc.Handlers
 {
     public class GetLazyFlowHandler
     {
-        private readonly IMapper _mapper;
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 
-        public GetLazyFlowHandler(IMapper mapper, IDbContextFactory<AppDbContext> dbContextFactory)
+        public GetLazyFlowHandler(IDbContextFactory<AppDbContext> dbContextFactory)
         {
-            _mapper = mapper;
             _dbContextFactory = dbContextFactory;
         }
 
@@ -45,7 +42,8 @@ namespace Transport.Ipc.Handlers
                     CreatedOn = x.CreatedOn,
                     UpdatedOn = x.UpdatedOn,
 
-                    StepCount = x.FlowSteps.Count(step =>
+                    StepCount = dbContext.FlowSteps.Count(step =>
+                        step.RootId == x.Id &&
                         step.FlowStepType != FlowStepTypeEnum.SUCCESS &&
                         step.FlowStepType != FlowStepTypeEnum.FAILURE),
                     AreaCount = x.FlowAreas.Count(),
