@@ -1,10 +1,13 @@
 using Core.Enums;
 using Core.Ports;
+using static Tests.Shared.TestToken;
 
 namespace Tests.Shared.Fakes
 {
     public sealed class FakeIpcBroadcastService : IIpcBroadcastService
     {
+        private static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(30);
+
         private readonly List<Waiter> _waiters = new List<Waiter>();
         private readonly TaskCompletionSource _released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         private Func<object?, bool>? _holdAt;
@@ -30,7 +33,7 @@ namespace Tests.Shared.Fakes
             return ValueTask.CompletedTask;
         }
 
-        /// <summary>Done once a payload that matches has been sent, counting one sent already.</summary>
+        /// <summary>Done once a payload that matches has been sent, counting one sent already. Fails after half a minute.</summary>
         public Task SentAsync(Func<object?, bool> match)
         {
             lock (Sent)
@@ -40,7 +43,7 @@ namespace Tests.Shared.Fakes
 
                 TaskCompletionSource seen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _waiters.Add(new Waiter(match, seen));
-                return seen.Task;
+                return seen.Task.WaitAsync(PATIENCE, Ct);
             }
         }
 

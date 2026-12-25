@@ -34,7 +34,7 @@ namespace Business.Tests.FlowScript
 
         private FlowScriptService Service()
         {
-            return new FlowScriptService(_database, TestDataService.For(_database));
+            return new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
         }
 
         private sealed record RoundTrip(int FlowId, FlowScriptImportResultDto Imported, string First, string Second, ScriptRows Before, ScriptRows After);

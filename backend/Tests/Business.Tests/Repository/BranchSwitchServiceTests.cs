@@ -36,7 +36,7 @@ namespace Business.Tests.Repository
         {
             Directory.CreateDirectory(_path);
 
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
             _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
         }
 
@@ -52,7 +52,7 @@ namespace Business.Tests.Repository
         private BranchSwitchService Service()
         {
             DataService data = TestDataService.For(_database);
-            FlowScriptService flowScriptService = new FlowScriptService(_database, data);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, data, Path.GetTempPath());
 
             return new BranchSwitchService(_database, data, flowScriptService, _repository, new FlowChangeQueue(), _engine, new FakeIpcBroadcastService());
         }

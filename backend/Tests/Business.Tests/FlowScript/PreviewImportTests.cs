@@ -26,7 +26,7 @@ namespace Business.Tests.FlowScript
 
         public PreviewImportTests()
         {
-            _service = new FlowScriptService(_database, TestDataService.For(_database));
+            _service = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
 
             Directory.CreateDirectory(_folder);
         }

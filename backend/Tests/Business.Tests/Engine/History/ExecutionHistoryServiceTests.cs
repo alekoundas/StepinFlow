@@ -37,7 +37,7 @@ namespace Business.Tests.Engine.History
 
         private ExecutionHistoryService History()
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
 
             return new ExecutionHistoryService(_database, _settings, _repository, flowScriptService, _time, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
         }

@@ -32,7 +32,7 @@ namespace Business.Tests.Ai
 
         public ScriptRevisionServiceTests()
         {
-            _service = new ScriptRevisionService(_factory, new FlowScriptService(_database, TestDataService.For(_database)), NullLogger<ScriptRevisionService>.Instance);
+            _service = new ScriptRevisionService(_factory, new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath()), NullLogger<ScriptRevisionService>.Instance);
         }
 
         public void Dispose()

@@ -13,10 +13,14 @@ namespace Tests.Shared.Fakes
         /// <summary>Null as on Windows, which has no switch for them.</summary>
         public PermissionStateEnum? BrowserTabsState { get; set; }
 
-        public bool WasDesktopStopped { get; private set; }
-        public bool WasInputStopped { get; private set; }
-        public bool WasWindowStopped { get; private set; }
-        public bool WasBrowserTabsStopped { get; private set; }
+        /// <summary>Each request and stop, as "request desktop".</summary>
+        public List<string> Calls { get; } = new List<string>();
+
+        /// <summary>True for a permission that is on already, or off, or not there to ask for.</summary>
+        public bool Refuses { get; set; }
+
+        /// <summary>What else happens as one is requested or stopped.</summary>
+        public Action? OnCall { get; set; }
 
         public SystemPermissionStatusDto GetStatus()
         {
@@ -39,46 +43,49 @@ namespace Tests.Shared.Fakes
 
         public bool RequestDesktop()
         {
-            return false;
+            return Answer("request desktop");
         }
 
         public bool StopDesktop()
         {
-            WasDesktopStopped = true;
-            return true;
+            return Answer("stop desktop");
         }
 
         public bool RequestInput()
         {
-            return false;
+            return Answer("request input");
         }
 
         public bool StopInput()
         {
-            WasInputStopped = true;
-            return true;
+            return Answer("stop input");
         }
 
         public bool RequestWindow()
         {
-            return false;
+            return Answer("request window");
         }
 
         public bool StopWindow()
         {
-            WasWindowStopped = true;
-            return true;
+            return Answer("stop window");
         }
 
         public bool RequestBrowserTabs()
         {
-            return false;
+            return Answer("request browser tabs");
         }
 
         public bool StopBrowserTabs()
         {
-            WasBrowserTabsStopped = true;
-            return true;
+            return Answer("stop browser tabs");
+        }
+
+        private bool Answer(string call)
+        {
+            Calls.Add(call);
+            OnCall?.Invoke();
+            return !Refuses;
         }
     }
 }

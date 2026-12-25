@@ -45,7 +45,7 @@ namespace Business.Tests.Engine
         {
             FakeAppSettingService settings = new FakeAppSettingService();
             EngineMemory memory = new EngineMemory(new FakeImageCodecService(), TimeProvider.System);
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
             ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
 
             return new ExecutionEngine(_database, _workers, memory, history, _broadcast, _mouse, _keyboard, TimeProvider.System, NullLogger<ExecutionEngine>.Instance);

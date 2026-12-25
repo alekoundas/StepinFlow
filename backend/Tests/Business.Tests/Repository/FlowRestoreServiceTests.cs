@@ -30,7 +30,7 @@ namespace Business.Tests.Repository
         {
             Directory.CreateDirectory(_path);
 
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
             _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
         }
 
@@ -45,7 +45,7 @@ namespace Business.Tests.Repository
 
         private FlowRestoreService Restore()
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
 
             return new FlowRestoreService(_repository, flowScriptService, new FakeIpcBroadcastService());
         }

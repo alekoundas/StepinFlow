@@ -8,22 +8,26 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Tests.Shared
 {
     /// <summary>
-    /// A real SQLite database in memory, one per test, built by the real migrations.
+    /// A real SQLite database, one per test, built by the real migrations.
     /// They build one for the whole test program, and each test gets a copy of it.
     /// </summary>
     public sealed class TestDatabase : IDbContextFactory<AppDbContext>, IDisposable
     {
         private static readonly Lazy<SqliteConnection> MIGRATED = new Lazy<SqliteConnection>(Migrate);
+        private static readonly Lazy<byte[]> MIGRATED_FILE = new Lazy<byte[]>(MigrateFile);
 
-        // The database lives inside its connection, so this one stays open and every context gets it.
-        private readonly SqliteConnection _connection = new SqliteConnection("Data Source=:memory:");
+        // A database in memory lives inside its connection, so this one stays open and every context gets it.
+        private readonly SqliteConnection _connection;
         private readonly DbContextOptions<AppDbContext> _options;
 
         public TestDatabase(TimeProvider? clock = null, params IInterceptor[] interceptors)
+            : this(CopyTo("Data Source=:memory:"), clock, interceptors)
         {
-            _connection.Open();
-            lock (MIGRATED)
-                MIGRATED.Value.BackupDatabase(_connection);
+        }
+
+        private TestDatabase(SqliteConnection connection, TimeProvider? clock, IInterceptor[] interceptors)
+        {
+            _connection = connection;
 
             DbContextOptionsBuilder<AppDbContext> builder = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection);
             if (clock != null)
@@ -37,6 +41,16 @@ namespace Tests.Shared
         // ================================================================
         // Public methods
         // ================================================================
+
+        /// <summary>In a file as the app has it once launched, for what opens connections of its own.</summary>
+        public static TestDatabase InFile(string path)
+        {
+            File.WriteAllBytes(path, MIGRATED_FILE.Value);
+            SqliteConnection connection = new SqliteConnection($"Data Source={path}");
+            connection.Open();
+
+            return new TestDatabase(connection, null, []);
+        }
 
         public AppDbContext CreateDbContext()
         {
@@ -86,6 +100,7 @@ namespace Tests.Shared
 
         public void Dispose()
         {
+            SqliteConnection.ClearPool(_connection);
             _connection.Dispose();
         }
 
@@ -101,6 +116,33 @@ namespace Tests.Shared
 
             using AppDbContext db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
             db.Database.Migrate();
+
+            return connection;
+        }
+
+        // As bytes: SQLite waits for the disk with every file it copies.
+        private static byte[] MigrateFile()
+        {
+            string path = Path.GetTempFileName();
+            using (SqliteConnection connection = CopyTo($"Data Source={path};Pooling=False"))
+            {
+                using AppDbContext db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+                AppDbContextInitialize.SetWALMode(db);
+                AppDbContextInitialize.SetVacuumMode(db);
+            }
+
+            byte[] file = File.ReadAllBytes(path);
+            File.Delete(path);
+
+            return file;
+        }
+
+        private static SqliteConnection CopyTo(string connectionString)
+        {
+            SqliteConnection connection = new SqliteConnection(connectionString);
+            connection.Open();
+            lock (MIGRATED)
+                MIGRATED.Value.BackupDatabase(connection);
 
             return connection;
         }

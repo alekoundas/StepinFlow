@@ -85,7 +85,7 @@ namespace Business.Tests.Flows
         private Task<FlowScriptImportResultDto> ImportAsync(string steps)
         {
             string script = "Flow:    Imported\nId:      8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b121\n\nSteps:\n" + steps;
-            return new FlowScriptService(_database, _dataService).ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
+            return new FlowScriptService(_database, _dataService, Path.GetTempPath()).ImportTextAsync(script, new Dictionary<string, byte[]>(), Ct);
         }
 
         // ================================================================
@@ -345,7 +345,7 @@ namespace Business.Tests.Flows
         public async Task An_import_over_a_flow_keeps_a_secrets_saved_value()
         {
             const string SCRIPT = "Flow:    Imported\nId:      8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b121\n\nInputs:\n  <[ password ]>    secret\n\nSteps:\nType  <[ {{password}} ]>\n";
-            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService, Path.GetTempPath());
             int flowId = (await flowScriptService.ImportTextAsync(SCRIPT, new Dictionary<string, byte[]>(), Ct)).FlowId;
             int inputId;
             using (AppDbContext db = _database.CreateDbContext())

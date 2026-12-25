@@ -754,7 +754,7 @@ namespace Business.Tests.Recording
                 .ToDictionary(x => x.Name, x => x.TemplateImage ?? [1]);
 
             using TestDatabase database = new TestDatabase();
-            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database)).ImportTextAsync(script, pictures, Ct);
+            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database), Path.GetTempPath()).ImportTextAsync(script, pictures, Ct);
 
             imported.IsSuccess.ShouldBeTrue(script);
             imported.Validation.ShouldNotBeNull().Issues

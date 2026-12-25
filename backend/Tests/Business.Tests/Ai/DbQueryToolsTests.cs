@@ -60,5 +60,20 @@ namespace Business.Tests.Ai
 
             outcomes.ShouldBe([new DbQueryTools.ExecutionOutcomeCount(ExecutionStatusEnum.COMPLETED.ToString(), 1)]);
         }
+
+        // As many as GetFlowSteps lists.
+        [Fact]
+        public async Task A_flows_steps_are_counted_however_deep_they_are()
+        {
+            FlowStep find = new FlowStep { FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, Name = "Find" };
+            FlowStep found = new FlowStep { FlowStepType = FlowStepTypeEnum.SUCCESS, Name = "Success", ParentFlowStep = find };
+            FlowStep notFound = new FlowStep { FlowStepType = FlowStepTypeEnum.FAILURE, Name = "Failure", ParentFlowStep = find };
+            FlowStep click = new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_CLICK, Name = "Click", ParentFlowStep = found };
+            int flowId = _database.SaveFlow(new Flow { Name = "Claim rewards" }, find, found, notFound, click);
+
+            (await _tools.SearchFlows("")).Select(x => (x.Name, x.StepCount)).ShouldBe([("Claim rewards", 2), ("Firestone", 0)]);
+            (await _tools.GetFlow(flowId))?.StepCount.ShouldBe(2);
+            (await _tools.GetFlowSteps(flowId, "")).Count.ShouldBe(2);
+        }
     }
 }

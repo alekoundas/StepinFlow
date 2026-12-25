@@ -16,7 +16,12 @@ namespace Tests.Shared.Fakes
 
         public void Raise(RecordedInputTypeEnum type)
         {
-            InputHeard?.Invoke(new RecordedInput { Type = type });
+            Raise(new RecordedInput { Type = type });
+        }
+
+        public void Raise(RecordedInput input)
+        {
+            InputHeard?.Invoke(input);
         }
 
         public void RaiseKey(string name, bool isSimulated = false)

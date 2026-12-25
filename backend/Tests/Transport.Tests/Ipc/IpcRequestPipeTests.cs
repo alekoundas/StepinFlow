@@ -1,34 +1,36 @@
 using System.Buffers.Binary;
-using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO.Pipes;
-
+using System.Text;
+using System.Text.Json;
+using Core.Models.Database;
 using Microsoft.Extensions.Logging.Abstractions;
 using ProtoBuf;
 using Transport.Ipc;
-using Transport.Ipc.Models;
 using Transport.Ipc.Protobuf;
 using static Tests.Shared.TestToken;
 
 namespace Transport.Tests.Ipc
 {
     /// <summary>
-    /// The order requests are answered in, over a real named pipe of the test's own: one that waits
-    /// its turn holds back everything after it, the rest go side by side, and every answer arrives
-    /// whole.
+    /// Calls over a real named pipe of the test's own, answered by the app: one that changes state holds
+    /// back everything after it, the rest go side by side, and every answer arrives whole.
     /// </summary>
     public sealed class IpcRequestPipeTests : IAsyncDisposable
     {
+        private const string OLLAMA = $"{TestModels.OLLAMA}/api/tags";
+        private const string NO_MODELS = """{"models":[]}""";
+
         private static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(10);
 
+        private readonly TestApp _app = new TestApp();
         private readonly string _name = "stepinflow-test-" + Guid.NewGuid().ToString("N");
-        private readonly HeldDispatcher _dispatcher = new HeldDispatcher();
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
         private readonly NamedPipeServerStream _server;
         private readonly NamedPipeClientStream _client;
         private Task _handling = Task.CompletedTask;
 
-        // Buffered as the app's pipe is: with none, a request sent while one is held in its turn
-        // would wait for the read that the turn is holding back.
+        // Buffered as the app's pipe is.
         public IpcRequestPipeTests()
         {
             _server = new NamedPipeServerStream(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 64 * 1024, 64 * 1024);
@@ -37,11 +39,11 @@ namespace Transport.Tests.Ipc
 
         public async ValueTask DisposeAsync()
         {
-            _dispatcher.ReleaseAll();
             await _closing.CancelAsync();
             await _client.DisposeAsync();
             await StoppedAsync();
             await _server.DisposeAsync();
+            await _app.DisposeAsync();
             _closing.Dispose();
         }
 
@@ -51,22 +53,32 @@ namespace Transport.Tests.Ipc
             await _client.ConnectAsync(Ct);
             await waiting;
 
-            IpcRequestPipe pipe = new IpcRequestPipe(_dispatcher, NullLogger<IpcRequestPipe>.Instance);
+            IpcRequestPipe pipe = new IpcRequestPipe(_app.Service<IIpcDispatcher>(), NullLogger<IpcRequestPipe>.Instance);
             _handling = pipe.HandleRequestsAsync(_server, _closing.Token);
         }
 
-        private async Task SendAsync(string action, string id)
+        private static byte[] BytesOf(string action, string id, string payload)
         {
             using MemoryStream ms = new MemoryStream();
-            Serializer.Serialize(ms, new IpcRequest { Action = action, CorrelationId = id });
-            byte[] bytes = ms.ToArray();
+            Serializer.Serialize(ms, new IpcRequest { Action = action, CorrelationId = id, Payload = Encoding.UTF8.GetBytes(payload) });
 
-            byte[] prefix = new byte[4];
-            BinaryPrimitives.WriteInt32BigEndian(prefix, bytes.Length);
+            return ms.ToArray();
+        }
+
+        private async Task SendAsync(string action, string id, string payload = "{}")
+        {
+            byte[] bytes = BytesOf(action, id, payload);
 
             // No flush: on Windows it waits for the other end to have read everything.
+            await SendLengthAsync(bytes.Length);
+            await _client.WriteAsync(bytes, Ct).AsTask().WaitAsync(PATIENCE, Ct);
+        }
+
+        private async Task SendLengthAsync(int length)
+        {
+            byte[] prefix = new byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(prefix, length);
             await _client.WriteAsync(prefix, Ct);
-            await _client.WriteAsync(bytes, Ct);
         }
 
         private async Task<IpcResponse> ReceiveAsync()
@@ -78,6 +90,16 @@ namespace Transport.Tests.Ipc
             await _client.ReadExactlyAsync(bytes, Ct).AsTask().WaitAsync(PATIENCE, Ct);
 
             return Serializer.Deserialize<IpcResponse>(new ReadOnlyMemory<byte>(bytes));
+        }
+
+        private static JsonElement DataOf(IpcResponse response)
+        {
+            return JsonSerializer.Deserialize<JsonElement>(response.Payload).GetProperty("data");
+        }
+
+        private static int NumberOf(string? text)
+        {
+            return int.Parse(text ?? string.Empty, CultureInfo.InvariantCulture);
         }
 
         // Closing is how the loop ends; the cancellation it ends with is not a fault.
@@ -92,102 +114,109 @@ namespace Transport.Tests.Ipc
             }
         }
 
-
         [Fact]
-        public async Task Requests_that_change_nothing_are_answered_side_by_side()
+        public async Task One_that_takes_long_holds_back_neither_a_read_nor_a_save()
         {
+            TaskCompletionSource<string> models = new TaskCompletionSource<string>();
+            _app.Web.Answers(OLLAMA, _ => models.Task);
             await ConnectAsync();
-            _dispatcher.Release("page");
 
-            await SendAsync("Read.explain", "explain");
-            await SendAsync("Read.page", "page");
-
-            (await ReceiveAsync()).CorrelationId.ShouldBe("page");
-
-            _dispatcher.Release("explain");
-            (await ReceiveAsync()).CorrelationId.ShouldBe("explain");
-        }
-
-        // So nothing reads the state from before a change it was sent after.
-        [Fact]
-        public async Task A_request_that_changes_state_holds_back_every_request_after_it()
-        {
-            await ConnectAsync();
-            _dispatcher.Release("page");
-
-            await SendAsync("Write.save", "save");
-            await SendAsync("Read.page", "page");
-            await _dispatcher.StartedAsync("save");
-
-            Task<IpcResponse> first = ReceiveAsync();
-            await Task.Delay(200, Ct);
-            first.IsCompleted.ShouldBeFalse();
-            _dispatcher.HasStarted("page").ShouldBeFalse();
-
-            _dispatcher.Release("save");
-            (await first).CorrelationId.ShouldBe("save");
-            (await ReceiveAsync()).CorrelationId.ShouldBe("page");
-        }
-
-        // A read going already keeps the database's snapshot it started with.
-        [Fact]
-        public async Task A_request_that_changes_state_does_not_wait_for_the_ones_already_going()
-        {
-            await ConnectAsync();
-            _dispatcher.Release("save");
-
-            await SendAsync("Read.explain", "explain");
-            await _dispatcher.StartedAsync("explain");
-            await SendAsync("Write.save", "save");
-
+            await SendAsync("Lookup.aiModels", "models");
+            await SendAsync("Flow.search", "search", "\"\"");
+            (await ReceiveAsync()).CorrelationId.ShouldBe("search");
+            await SendAsync("Flow.create", "save", """{"name":"Buy"}""");
             (await ReceiveAsync()).CorrelationId.ShouldBe("save");
 
-            _dispatcher.Release("explain");
-            (await ReceiveAsync()).CorrelationId.ShouldBe("explain");
+            models.SetResult(NO_MODELS);
+            (await ReceiveAsync()).CorrelationId.ShouldBe("models");
         }
 
+        // A save after the read may be seen already, one before it always is.
         [Fact]
-        public async Task Answers_written_at_the_same_moment_arrive_whole()
+        public async Task A_read_sent_after_a_save_never_misses_it()
         {
+            int id = _app.Database.SaveFlow(new Flow { Name = "0" });
             await ConnectAsync();
-            List<string> ids = Enumerable.Range(0, 40).Select(x => "screenshot " + x).ToList();
 
-            foreach (string id in ids)
-                await SendAsync("Read.screenshot", id);
-
-            foreach (string id in ids)
-                await _dispatcher.StartedAsync(id);
-
-            // Each answer its own byte, so two interleaved would show.
-            for (int i = 0; i < ids.Count; i++)
-                _dispatcher.Release(ids[i], Enumerable.Repeat((byte)i, 200_000).ToArray());
-
-            List<IpcResponse> answers = new List<IpcResponse>();
-            for (int i = 0; i < ids.Count; i++)
-                answers.Add(await ReceiveAsync());
-
-            answers.Select(x => x.CorrelationId).ShouldBe(ids, ignoreOrder: true);
-            foreach (IpcResponse answer in answers)
+            for (int i = 1; i <= 20; i++)
             {
-                byte expected = (byte)ids.IndexOf(answer.CorrelationId);
-                answer.Payload.Length.ShouldBe(200_000);
-                answer.Payload.ShouldAllBe(x => x == expected);
+                await SendAsync("Flow.update", "save", $$"""{"id":{{id}},"name":"{{i}}"}""");
+                await SendAsync("Flow.get", $"{i}", $"{id}");
             }
+
+            for (int i = 0; i < 40; i++)
+            {
+                IpcResponse answer = await ReceiveAsync();
+                if (answer.CorrelationId != "save")
+                    NumberOf(DataOf(answer).GetProperty("name").GetString()).ShouldBeGreaterThanOrEqualTo(NumberOf(answer.CorrelationId));
+            }
+        }
+
+        // Each answer a letter of its own, so two interleaved would show.
+        [Fact]
+        public async Task Large_answers_written_at_the_same_moment_arrive_whole()
+        {
+            List<int> ids = Enumerable.Range(0, 40).Select(x => _app.Database.SaveFlow(new Flow { Name = $"{x}", Description = new string((char)('0' + x), 200_000) })).ToList();
+            await ConnectAsync();
+
+            foreach (int id in ids)
+                await SendAsync("Flow.get", $"{id}", $"{id}");
+
+            for (int i = 0; i < ids.Count; i++)
+            {
+                IpcResponse answer = await ReceiveAsync();
+                int asked = ids.IndexOf(NumberOf(answer.CorrelationId));
+                DataOf(answer).GetProperty("description").GetString().ShouldBe(new string((char)('0' + asked), 200_000));
+            }
+        }
+
+        // The buffer has 131,072 bytes, four of them for the length, and a larger one has twice as many or more.
+        [Theory]
+        [InlineData(131_068)]
+        [InlineData(131_069)]
+        [InlineData(131_072)]
+        [InlineData(131_073)]
+        [InlineData(1_048_577)]
+        public async Task A_request_as_long_as_the_buffer_or_longer_arrives_whole(int length)
+        {
+            int rest = BytesOf("Flow.create", "save", FormOf(new string('x', 100_000))).Length - 100_000;
+            string description = new string('x', length - rest);
+            BytesOf("Flow.create", "save", FormOf(description)).Length.ShouldBe(length);
+            await ConnectAsync();
+
+            await SendAsync("Flow.create", "save", FormOf(description));
+            string id = DataOf(await ReceiveAsync()).ToString();
+            await SendAsync("Flow.get", "get", id);
+
+            DataOf(await ReceiveAsync()).GetProperty("description").GetString().ShouldBe(description);
+        }
+
+        private static string FormOf(string description)
+        {
+            return $$"""{"name":"Buy","description":"{{description}}"}""";
         }
 
         // Before the services the answer uses are disposed.
         [Fact]
         public async Task Closing_waits_for_the_answers_still_going()
         {
+            using ManualResetEventSlim isThere = new ManualResetEventSlim();
+            TaskCompletionSource asked = new TaskCompletionSource();
+            _app.Web.Answers(OLLAMA, _ =>
+            {
+                asked.SetResult();
+                isThere.Wait(PATIENCE);
+                return Task.FromResult(NO_MODELS);
+            });
             await ConnectAsync();
-            await SendAsync("Read.explain", "explain");
-            await _dispatcher.StartedAsync("explain");
+            await SendAsync("Lookup.aiModels", "models");
+            await asked.Task;
 
             await _closing.CancelAsync();
             await Task.Delay(200, Ct);
             _handling.IsCompleted.ShouldBeFalse();
 
-            _dispatcher.Release("explain");
+            isThere.Set();
             await StoppedAsync();
             _handling.IsCompleted.ShouldBeTrue();
         }
@@ -200,71 +229,35 @@ namespace Transport.Tests.Ipc
         {
             await ConnectAsync();
 
-            byte[] prefix = new byte[4];
-            BinaryPrimitives.WriteInt32BigEndian(prefix, length);
-            await _client.WriteAsync(prefix, Ct);
+            await SendLengthAsync(length);
 
             await Should.NotThrowAsync(_handling.WaitAsync(PATIENCE, Ct));
         }
 
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        // An action starting Write. waits its turn, as a save does, and any other goes side by
-        // side. Each is answered once the test releases it, or at once when released before it came.
-        private sealed class HeldDispatcher : IIpcDispatcher
+        [Fact]
+        public async Task A_frontend_that_goes_away_in_the_middle_of_a_request_ends_the_connection()
         {
-            private readonly ConcurrentDictionary<string, Hold> _holds = new ConcurrentDictionary<string, Hold>();
+            await ConnectAsync();
+            await SendLengthAsync(100);
+            await _client.WriteAsync(new byte[10], Ct);
 
-            public IpcCall Prepare(IpcRequest request, CancellationToken ct)
-            {
-                Hold hold = HoldOf(request.CorrelationId);
-                bool waitsItsTurn = request.Action.StartsWith("Write.", StringComparison.Ordinal);
+            await _client.DisposeAsync();
 
-                return new IpcCall
-                {
-                    WaitsItsTurn = waitsItsTurn,
-                    Answer = async () =>
-                    {
-                        hold.Started.TrySetResult();
-                        byte[] payload = await hold.Released.Task;
-
-                        return new IpcResponse { Action = request.Action, CorrelationId = request.CorrelationId, Payload = payload };
-                    }
-                };
-            }
-
-            public Task StartedAsync(string id)
-            {
-                return HoldOf(id).Started.Task.WaitAsync(PATIENCE);
-            }
-
-            public bool HasStarted(string id)
-            {
-                return HoldOf(id).Started.Task.IsCompleted;
-            }
-
-            public void Release(string id, byte[]? payload = null)
-            {
-                HoldOf(id).Released.TrySetResult(payload ?? []);
-            }
-
-            public void ReleaseAll()
-            {
-                foreach (Hold hold in _holds.Values)
-                    hold.Released.TrySetResult([]);
-            }
-
-            private Hold HoldOf(string id)
-            {
-                return _holds.GetOrAdd(id, _ => new Hold(
-                    new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
-                    new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously)));
-            }
+            await Should.NotThrowAsync(_handling.WaitAsync(PATIENCE, Ct));
         }
 
-        private sealed record Hold(TaskCompletionSource Started, TaskCompletionSource<byte[]> Released);
+        [Fact]
+        public async Task An_answer_nobody_is_left_to_read_is_dropped()
+        {
+            TaskCompletionSource<string> models = new TaskCompletionSource<string>();
+            _app.Web.Answers(OLLAMA, _ => models.Task);
+            await ConnectAsync();
+            await SendAsync("Lookup.aiModels", "models");
+
+            await _client.DisposeAsync();
+            models.SetResult(NO_MODELS);
+
+            await Should.NotThrowAsync(_handling.WaitAsync(PATIENCE, Ct));
+        }
     }
 }

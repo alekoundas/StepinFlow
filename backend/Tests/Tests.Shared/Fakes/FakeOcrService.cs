@@ -15,6 +15,10 @@ namespace Tests.Shared.Fakes
         private readonly HashSet<string> _downloaded = new HashSet<string>();
 
         public int ReadCount { get; private set; }
+
+        /// <summary>Why no text can be read, as with a reader that is not downloaded.</summary>
+        public string? Fails { get; set; }
+
         public int WordReadCount { get; private set; }
 
         public FakeOcrService Reads(params string[] texts)
@@ -51,6 +55,9 @@ namespace Tests.Shared.Fakes
         {
             ReadCount++;
             LastDpi = dpi;
+
+            if (Fails != null)
+                throw new InvalidOperationException(Fails);
 
             if (_reads.Count > 0)
                 _last = _reads.Dequeue();

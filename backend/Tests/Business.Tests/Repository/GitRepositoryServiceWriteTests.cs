@@ -4,8 +4,10 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Business.Git;
 using Core.Models.Database;
+using Core.Models.Dtos.Repository;
 using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Tests.Shared;
 using Tests.Shared.Fakes;
 using static Tests.Shared.TestToken;
@@ -36,27 +38,11 @@ namespace Business.Tests.Repository
                 Directory.Delete(_path, recursive: true);
         }
 
-        private GitRepositoryService Service()
+        private GitRepositoryService Service(TimeProvider? clock = null)
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
 
-            return new GitRepositoryService(_database, flowScriptService, _changes, _git, new FakeAppSettingService(), _broadcast, TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
-        }
-
-        // Polls, since the service writes on a loop of its own. Fails after five seconds.
-        private static async Task EventuallyAsync(Func<bool> condition)
-        {
-            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(5));
-
-            while (!condition())
-                await Task.Delay(20, timeout.Token);
-        }
-
-        private bool HasBroadcast()
-        {
-            lock (_broadcast.Sent)
-                return _broadcast.Sent.Count > 0;
+            return new GitRepositoryService(_database, flowScriptService, _changes, _git, new FakeAppSettingService(), _broadcast, clock ?? TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
         }
 
         private string PathOf(params string[] parts)
@@ -278,21 +264,32 @@ namespace Business.Tests.Repository
         public async Task A_flow_a_save_says_changed_is_written_once_the_saves_go_quiet()
         {
             _git.MakesRepository = false;
-            using GitRepositoryService service = Service();
+            FakeTimeProvider clock = new FakeTimeProvider();
+            using GitRepositoryService service = Service(clock);
             using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
             // Started with no flows, so only the save can have written it.
-            Task running = service.StartBackgroundService(stop.Token);
-            await EventuallyAsync(HasBroadcast);
+            Task background = service.StartBackgroundService(stop.Token);
+            await _broadcast.SentAsync(x => x is RepositoryChangedDto);
 
             int flowId = SeedFlow("Login");
             _changes.Changed(flowId);
             _changes.Changed(flowId);
+            File.Exists(PathOf("Login.sflw")).ShouldBeFalse("the clock stands still");
 
-            await EventuallyAsync(() => File.Exists(PathOf("Login.sflw")));
+            Task written = _broadcast.SentAsync(x => x is RepositoryChangedDto changed && changed.FlowIds.Contains(flowId));
+            while (!written.IsCompleted)
+            {
+                clock.Advance(TimeSpan.FromSeconds(1));
+                await Task.Delay(1, Ct);
+            }
+
+            await written;
+            File.Exists(PathOf("Login.sflw")).ShouldBeTrue();
+            _broadcast.Sent.Count.ShouldBe(2, "ready, and both saves at once");
 
             await stop.CancelAsync();
-            await running;
+            await background;
         }
 
         // ================================================================

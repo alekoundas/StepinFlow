@@ -56,7 +56,7 @@ namespace Business.Tests.Recording
             _dataService = TestDataService.For(_database);
             _setup = new RecordingSetupService(_dataService, _resolver, _windows, _processes);
 
-            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService, Path.GetTempPath());
             RecordingDraftBuilder draftBuilder = new RecordingDraftBuilder(new FakeImageCodecService());
             ScriptRevisionService revision = new ScriptRevisionService(_models, flowScriptService, NullLogger<ScriptRevisionService>.Instance);
             RecordingWordsService words = new RecordingWordsService(_models, NullLogger<RecordingWordsService>.Instance);

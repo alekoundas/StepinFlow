@@ -68,7 +68,7 @@ namespace Business.Tests.Ai
                 .Distinct()
                 .ToDictionary(x => x, x => new byte[] { 1 });
 
-            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database)).ImportTextAsync(script, pictures, Ct);
+            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database), Path.GetTempPath()).ImportTextAsync(script, pictures, Ct);
 
             imported.IsSuccess.ShouldBeTrue();
             imported.Warnings.ShouldBeEmpty();

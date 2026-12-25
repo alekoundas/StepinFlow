@@ -40,7 +40,7 @@ namespace Business.Tests.Repository
 
         private GitRepositoryService Service()
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database));
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
 
             return new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, _settings, _broadcast, TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
         }

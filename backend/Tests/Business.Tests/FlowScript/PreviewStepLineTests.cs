@@ -22,7 +22,7 @@ namespace Business.Tests.FlowScript
         public PreviewStepLineTests()
         {
             _dataService = TestDataService.For(_database);
-            _service = new FlowScriptService(_database, _dataService);
+            _service = new FlowScriptService(_database, _dataService, Path.GetTempPath());
         }
 
         public void Dispose()
