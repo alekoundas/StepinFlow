@@ -9,6 +9,7 @@ import { Tag } from "primereact/tag";
 
 import { BroadcastTypeEnum } from "../../../../electron/shared/types";
 import { ChoiceCardComponent } from "@/shared/components/ChoiceCardComponent";
+import { ElementFoundByEnum } from "@/shared/enums/backend/element-found-by-enum";
 import { RecordingGestureEnum } from "@/shared/enums/backend/recording-gesture-enum";
 import { ReviewChoiceEnum } from "@/shared/enums/backend/review-choice-enum";
 import { SearchByEnum } from "@/shared/enums/backend/search-by-enum";
@@ -286,7 +287,7 @@ export default function RecordingGesturePage() {
                 <Message
                   severity="info"
                   className="w-full justify-content-start"
-                  text="The template is the element found under the cursor, cut from the screenshot taken just before. You set its exact edges in Review, after you stop."
+                  text={templateNote(gesture)}
                 />
               )}
 
@@ -416,6 +417,7 @@ export default function RecordingGesturePage() {
 // The main area just before the press, around where it was pressed, with the element once found.
 function PreviewComponent({ gesture, caption }: { gesture: RecordingGestureDto | null | undefined; caption: string }) {
   const element = gesture?.element ?? null;
+  const isFound = !!element && !element.note;
   const clickX = (gesture?.locationX ?? 0) - (gesture?.x ?? 0);
   const clickY = (gesture?.locationY ?? 0) - (gesture?.y ?? 0);
   const left = (x: number) => `calc(50% - ${clickX - x}px)`;
@@ -458,9 +460,9 @@ function PreviewComponent({ gesture, caption }: { gesture: RecordingGestureDto |
         <span className="absolute" style={{ top: 8, right: 8 }}>
           {gesture?.isElementFound ? (
             <Tag
-              value={element ? "Found what you marked" : "Nothing found: a box around the cursor"}
-              icon={element ? "pi pi-check" : "pi pi-info-circle"}
-              severity={element ? "success" : "info"}
+              value={foundText(gesture)}
+              icon={isFound ? "pi pi-check" : "pi pi-info-circle"}
+              severity={isFound ? "success" : "info"}
             />
           ) : (
             <Tag
@@ -525,6 +527,22 @@ function captionOf(screen: Screen, fields: GestureFields): string {
   if (fields.searchBy === SearchByEnum.TEXT || Gesture.isReadingChoice(fields)) return "Where it reads";
 
   return "The template, cut from the screenshot taken just before";
+}
+
+function foundText(gesture: RecordingGestureDto): string {
+  if (!gesture.image) return "Nothing found";
+  if (!gesture.element) return "Outside the window the flow works in";
+  if (gesture.element.foundBy === ElementFoundByEnum.NOTHING) return "Nothing found: the spot is empty";
+  if (gesture.element.note) return "Nothing found: a box around the cursor";
+
+  return "Found what you marked";
+}
+
+function templateNote(gesture: RecordingGestureDto | null | undefined): string {
+  if (gesture?.isElementFound && !gesture.element) return "There is nothing there to cut a template from, so this check is left out.";
+
+  const what = gesture?.element?.note ? "a box around the cursor" : "the element found under the cursor";
+  return `The template is ${what}, cut from the screenshot taken just before. You set its exact edges in Review, after you stop.`;
 }
 
 function readingNote(gesture: RecordingGestureDto | null | undefined, readText: string | null): string {

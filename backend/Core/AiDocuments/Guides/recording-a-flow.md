@@ -64,9 +64,10 @@ window you were in gets the keyboard back.
 - **A check** goes by its picture, or by its words and a rule they follow: contain, are exactly,
   match a pattern, are a number above, below or between, or are not empty. It waits until it is
   there or until it has gone. While the window is open, StepinFlow finds what you marked and reads
-  the words on it, a second or two, and says whether the rule passes on the screen as it is. It can
-  tell Discord when it succeeds, when it fails, or both, each with a message of its own, through
-  one of your bots or a new one made there; what the check found, or why it failed, goes with it.
+  the words on it, a second or two, and says whether the rule passes on the screen as it is. When it
+  finds nothing there, it says so and takes a box around the cursor. The check can tell Discord when
+  it succeeds, when it fails, or both, each with a message of its own, through one of your bots or a
+  new one made there; what the check found, or why it failed, goes with it.
 - **A step** is a command, an application opened, a notification through a bot, an input's value
   typed, a wait of a set time, or a stage begun and named there. Where the cursor was does not
   matter, except to a notification with "Read text from the screen" ticked: it reads the text

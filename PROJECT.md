@@ -1938,7 +1938,8 @@ and asks what it is for, in a window of its own over the application (below); wi
   the tester's while paused - and for a check `Recording.testGestureRule` tests the rule against the
   words read there with `ConditionEvaluatorHelper`, the code an execution tests it with. The
   detector stays loaded for the next gesture, and the stop's finding takes each press found already
-  as it was and lets the detector go.
+  as it was and lets the detector go. The preview says what came of it: what was marked, a box
+  around the cursor, an empty spot, or a cursor outside the main area: a check there is no step.
 - **Add and keep recording, or Decide in Review.** `Recording.decideGesture` keeps the answer by the
   press, or none, resumes, and gives the keyboard back to the window that had it
   (`IWindowService.FocusWindow`); a resume or a stop from the bar or a hotkey meanwhile leaves it for
