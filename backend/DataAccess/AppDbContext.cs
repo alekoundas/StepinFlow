@@ -1,5 +1,6 @@
 using Core.Models.Database;
 using DataAccess.Configurations;
+using DataAccess.Converters;
 using Microsoft.EntityFrameworkCore;
 
 namespace DataAccess
@@ -21,6 +22,11 @@ namespace DataAccess
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
+        }
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
