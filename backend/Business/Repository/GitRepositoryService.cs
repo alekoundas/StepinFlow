@@ -11,6 +11,7 @@ using Core.Models.Business.Git;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.Repository;
+using Core.Paths;
 using Core.Ports;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
@@ -65,9 +66,9 @@ namespace Business.Repository
             IGitService git,
             IAppSettingService appSettingService,
             IIpcBroadcastService broadcast,
+            IPathService pathService,
             TimeProvider timeProvider,
-            ILogger<GitRepositoryService> logger,
-            string folderPath)
+            ILogger<GitRepositoryService> logger)
         {
             _dbContextFactory = dbContextFactory;
             _flowScriptService = flowScriptService;
@@ -77,7 +78,7 @@ namespace Business.Repository
             _broadcast = broadcast;
             _timeProvider = timeProvider;
             _logger = logger;
-            _folderPath = folderPath;
+            _folderPath = pathService.GetRepositoryPath();
         }
 
         public void Dispose()

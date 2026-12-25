@@ -7,7 +7,7 @@ import { IS_DEVELOPING, OUT_DIR } from "../../app-paths.js";
 import { isBackendGone, setBackendStopped } from "./backend-status-service.js";
 
 // Windows names a pipe. Elsewhere it is a socket in the person's own runtime folder, where the
-// backend puts it too (PathHelper.GetPipePath, backend/Core/Helpers/PathHelper.cs).
+// backend puts it too (PathService, backend/Core/Paths/PathService.cs).
 function pipePath(name: string): string {
   if (process.platform === "win32") return `\\\\.\\pipe\\${name}`;
 

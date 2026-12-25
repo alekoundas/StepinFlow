@@ -1,5 +1,5 @@
 using System.Numerics.Tensors;
-using Core.Helpers;
+using Core.Paths;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
@@ -25,8 +25,8 @@ namespace Business.Ai.AiDocuments
         private const int _dimensions = 384;
         private const int _maxTokens = 512;
 
-        private readonly string _modelPath = Path.Combine(PathHelper.GetAiModelsPath(), "text-embedder.onnx");
-        private readonly string _vocabPath = Path.Combine(PathHelper.GetAiModelsPath(), "text-embedder-vocab.txt");
+        private readonly string _modelPath;
+        private readonly string _vocabPath;
 
         private readonly Lock _lockObj = new Lock();
 
@@ -34,7 +34,17 @@ namespace Business.Ai.AiDocuments
         private BertTokenizer? _tokenizer;
         private bool _isLoadAttempted;
 
-        public int Dimensions => _dimensions;
+        public OnnxEmbeddingService(IPathService pathService)
+        {
+            _modelPath = Path.Combine(pathService.GetAiModelsPath(), "text-embedder.onnx");
+            _vocabPath = Path.Combine(pathService.GetAiModelsPath(), "text-embedder-vocab.txt");
+        }
+
+        public int Dimensions
+        {
+            get { return _dimensions; }
+        }
+
 
         // ================================================================
         // Public methods

@@ -11,6 +11,7 @@ using Core.Models;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,11 +31,13 @@ namespace Business.FlowScript
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly DataService _dataService;
+        private readonly IPathService _pathService;
 
-        public FlowScriptService(IDbContextFactory<AppDbContext> dbContextFactory, DataService dataService)
+        public FlowScriptService(IDbContextFactory<AppDbContext> dbContextFactory, DataService dataService, IPathService pathService)
         {
             _dbContextFactory = dbContextFactory;
             _dataService = dataService;
+            _pathService = pathService;
         }
 
 
@@ -123,7 +126,7 @@ namespace Business.FlowScript
 
             string folder;
             if (string.IsNullOrWhiteSpace(folderPath))
-                folder = PathHelper.GetExportDataPath();
+                folder = _pathService.GetExportDataPath();
             else
                 folder = folderPath;
 

@@ -1,4 +1,5 @@
 using Core.Enums;
+using Core.Paths;
 using Platform.Linux.Input;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.Screen;
@@ -12,7 +13,7 @@ namespace Platform.Linux.Tests.RemoteDesktop
         private const string UNSUPPORTED_HERE = "Only where StepinFlow cannot drive the desktop, as on Windows and in CI.";
         private const string SUPPORTED_HERE = "Only on GNOME or KDE on Wayland.";
 
-        private readonly RemoteDesktopSession _session = new RemoteDesktopSession(TimeProvider.System);
+        private readonly RemoteDesktopSession _session = new RemoteDesktopSession(new DesktopPermissionToken(new PathService(Path.GetTempPath())), TimeProvider.System);
 
         [Fact]
         public void Where_it_is_unsupported_every_screenshot_and_press_says_why()

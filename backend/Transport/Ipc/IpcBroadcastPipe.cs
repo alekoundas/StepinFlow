@@ -1,5 +1,5 @@
 ﻿
-using Core.Helpers;
+using Core.Paths;
 using Transport.Ipc.Protobuf;
 using ProtoBuf;
 using System.Buffers.Binary;
@@ -24,10 +24,12 @@ namespace Transport.Ipc
                 SingleReader = true,
             });
 
+        private readonly IPathService _pathService;
         private readonly ILogger<IpcBroadcastPipe> _logger;
 
-        public IpcBroadcastPipe(ILogger<IpcBroadcastPipe> logger)
+        public IpcBroadcastPipe(IPathService pathService, ILogger<IpcBroadcastPipe> logger)
         {
+            _pathService = pathService;
             _logger = logger;
         }
 
@@ -37,7 +39,7 @@ namespace Transport.Ipc
         // ================================================================
         public async Task StartBackgroundService(CancellationToken stoppingToken = default)
         {
-            string pipePath = PathHelper.GetPipePath("stepinflow-broadcast");
+            string pipePath = _pathService.GetPipePathBroadcast();
 
             while (!stoppingToken.IsCancellationRequested)
             {

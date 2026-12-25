@@ -10,6 +10,7 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using Tests.Shared;
 using Tests.Shared.Fakes;
 using static Tests.Shared.TestToken;
@@ -754,7 +755,7 @@ namespace Business.Tests.Recording
                 .ToDictionary(x => x.Name, x => x.TemplateImage ?? [1]);
 
             using TestDatabase database = new TestDatabase();
-            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database), Path.GetTempPath()).ImportTextAsync(script, pictures, Ct);
+            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database), new PathService(Path.GetTempPath())).ImportTextAsync(script, pictures, Ct);
 
             imported.IsSuccess.ShouldBeTrue(script);
             imported.Validation.ShouldNotBeNull().Issues

@@ -3,10 +3,10 @@ using System.Text.Json.Serialization;
 using App.DependencyInjection;
 using Business.Engine;
 using Core.Enums;
-using Core.Helpers;
 using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using Core.Paths;
 using Core.Ports;
 using DataAccess;
 using Microsoft.Data.Sqlite;
@@ -39,16 +39,19 @@ namespace Transport.Tests
 
         public TestApp(TimeProvider? clock = null)
         {
-            string databaseFile = PathHelper.GetDatabaseFilePath(DataFolder);
-            Database = TestDatabase.InFile(databaseFile);
+            // Without the models: the first recorded press would load one, which takes seconds.
+            string folder = Directory.CreateTempSubdirectory("stepinflow-calls-").FullName;
+            Paths = new PathService(folder, folder, Path.Combine(folder, "AiModels"));
+            Database = TestDatabase.InFile(Paths.GetDatabaseFilePath());
 
             ServiceCollection services = new ServiceCollection();
             services.AddLogging();
             services.AddSingleton(clock ?? TimeProvider.System);
-            AppDbContextInitialize.AddCustomDbContextFactory(services, databaseFile);
-            PlatformSharedRegistration.Register(services, DataFolder);
-            BusinessRegistration.Register(services, DataFolder);
-            TransportRegistration.Register(services, DataFolder);
+            services.AddSingleton<IPathService>(Paths);
+            AppDbContextInitialize.AddCustomDbContextFactory(services, Paths.GetDatabaseFilePath());
+            PlatformSharedRegistration.Register(services);
+            BusinessRegistration.Register(services);
+            TransportRegistration.Register(services);
 
             // Of two registered for a port, the last one is given.
             services.AddSingleton<IAccessibleElementService>(Elements);
@@ -71,7 +74,7 @@ namespace Transport.Tests
             _services = services.BuildServiceProvider();
         }
 
-        public string DataFolder { get; } = Directory.CreateTempSubdirectory("stepinflow-calls-").FullName;
+        public PathService Paths { get; }
         public TestDatabase Database { get; }
 
         public FakeAccessibleElementService Elements { get; } = new FakeAccessibleElementService();
@@ -180,10 +183,10 @@ namespace Transport.Tests
             Database.Dispose();
 
             // git marks its objects read only, and Windows will not delete a read only file.
-            foreach (string file in Directory.EnumerateFiles(DataFolder, "*", SearchOption.AllDirectories))
+            foreach (string file in Directory.EnumerateFiles(Paths.GetAppDataPath(), "*", SearchOption.AllDirectories))
                 File.SetAttributes(file, FileAttributes.Normal);
 
-            Directory.Delete(DataFolder, recursive: true);
+            Directory.Delete(Paths.GetAppDataPath(), recursive: true);
         }
 
 

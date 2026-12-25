@@ -16,6 +16,7 @@ using Core.Models.Business.AreaPointResolution;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -56,7 +57,7 @@ namespace Business.Tests.Recording
             _dataService = TestDataService.For(_database);
             _setup = new RecordingSetupService(_dataService, _resolver, _windows, _processes);
 
-            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService, Path.GetTempPath());
+            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService, new PathService(Path.GetTempPath()));
             RecordingDraftBuilder draftBuilder = new RecordingDraftBuilder(new FakeImageCodecService());
             ScriptRevisionService revision = new ScriptRevisionService(_models, flowScriptService, NullLogger<ScriptRevisionService>.Instance);
             RecordingWordsService words = new RecordingWordsService(_models, NullLogger<RecordingWordsService>.Instance);

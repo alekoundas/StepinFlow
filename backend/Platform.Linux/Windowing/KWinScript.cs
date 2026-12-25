@@ -1,4 +1,4 @@
-using Core.Helpers;
+using Core.Paths;
 using Platform.Linux.DBus;
 using Platform.Linux.Models;
 using Platform.Linux.RemoteDesktop;
@@ -29,6 +29,7 @@ namespace Platform.Linux.Windowing
         // KWin gives up on a call after 25 seconds.
         private static readonly TimeSpan LONGEST_HOLD = TimeSpan.FromSeconds(20);
 
+        private readonly IPathService _pathService;
         private readonly TimeProvider _timeProvider;
         private readonly string? _sessionBus;
         private readonly string _unsupportedReason;
@@ -38,13 +39,14 @@ namespace Platform.Linux.Windowing
         private LoadedScript? _loaded;
         private bool _isDisposed;
 
-        public KWinScript(TimeProvider timeProvider) : this(timeProvider, DBusAddress.Session, DesktopEnvironment.UnsupportedReason())
+        public KWinScript(IPathService pathService, TimeProvider timeProvider) : this(pathService, timeProvider, DBusAddress.Session, DesktopEnvironment.UnsupportedReason())
         {
         }
 
         /// <summary>For a test, which brings a bus of its own, and KWin on it.</summary>
-        public KWinScript(TimeProvider timeProvider, string? sessionBus, string unsupportedReason)
+        public KWinScript(IPathService pathService, TimeProvider timeProvider, string? sessionBus, string unsupportedReason)
         {
+            _pathService = pathService;
             _timeProvider = timeProvider;
             _sessionBus = sessionBus;
             _unsupportedReason = unsupportedReason;
@@ -106,7 +108,7 @@ namespace Platform.Linux.Windowing
                 await script.Connection.ConnectAsync();
                 script.Connection.AddMethodHandler(script);
 
-                file = Path.Combine(PathHelper.GetTempDataPath(), script.Name + ".js");
+                file = Path.Combine(_pathService.GetTempDataPath(), script.Name + ".js");
                 await File.WriteAllTextAsync(file, $"const SERVICE = \"{script.Connection.UniqueName}\";\nconst SCRIPT = \"{script.Name}\";\n{await ReadScriptAsync()}");
 
                 if (!await DBusKWin.LoadScriptAsync(script.Connection, file, script.Name))

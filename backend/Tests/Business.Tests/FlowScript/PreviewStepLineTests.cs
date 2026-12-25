@@ -4,6 +4,7 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using DataAccess;
 using Tests.Shared;
 using static Tests.Shared.TestToken;
@@ -22,7 +23,7 @@ namespace Business.Tests.FlowScript
         public PreviewStepLineTests()
         {
             _dataService = TestDataService.For(_database);
-            _service = new FlowScriptService(_database, _dataService, Path.GetTempPath());
+            _service = new FlowScriptService(_database, _dataService, new PathService(Path.GetTempPath()));
         }
 
         public void Dispose()

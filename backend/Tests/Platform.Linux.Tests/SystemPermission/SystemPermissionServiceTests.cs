@@ -1,5 +1,6 @@
 using Core.Enums;
 using Core.Models.Dtos;
+using Core.Paths;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.SystemPermission;
 using Tests.Shared.Fakes;
@@ -13,12 +14,14 @@ namespace Platform.Linux.Tests.SystemPermission
         private const string SUPPORTED_HERE = "Only on GNOME or KDE on Wayland.";
 
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
-        private readonly RemoteDesktopSession _session = new RemoteDesktopSession(TimeProvider.System);
+        private readonly RemoteDesktopSession _session;
         private readonly SystemPermissionService _permissions;
 
         public SystemPermissionServiceTests()
         {
-            _permissions = new SystemPermissionService(_session, _broadcast, new FakeInputListenerPlatform(), TimeProvider.System);
+            DesktopPermissionToken token = new DesktopPermissionToken(new PathService(Path.GetTempPath()));
+            _session = new RemoteDesktopSession(token, TimeProvider.System);
+            _permissions = new SystemPermissionService(_session, token, _broadcast, new FakeInputListenerPlatform(), TimeProvider.System);
         }
 
         [Fact]

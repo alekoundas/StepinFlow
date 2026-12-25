@@ -9,6 +9,7 @@ using Core.Models.Business.Git;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.Repository;
+using Core.Paths;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,32 +28,28 @@ namespace Business.Tests.Repository
         private static readonly byte[] PICTURE = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1];
 
         private readonly TestDatabase _database = new TestDatabase();
-        private readonly string _path = Path.Combine(Path.GetTempPath(), "stepinflow-branch-" + Guid.NewGuid().ToString("N")[..8]);
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-branch-").FullName);
         private readonly FakeGitService _git = new FakeGitService { PendingChanges = [] };
         private readonly FakeExecutionEngine _engine = new FakeExecutionEngine();
         private readonly GitRepositoryService _repository;
 
         public BranchSwitchServiceTests()
         {
-            Directory.CreateDirectory(_path);
-
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
-            _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
+            _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), _paths, TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
         }
 
         public void Dispose()
         {
             _repository.Dispose();
             _database.Dispose();
-
-            if (Directory.Exists(_path))
-                Directory.Delete(_path, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         private BranchSwitchService Service()
         {
             DataService data = TestDataService.For(_database);
-            FlowScriptService flowScriptService = new FlowScriptService(_database, data, Path.GetTempPath());
+            FlowScriptService flowScriptService = new FlowScriptService(_database, data, _paths);
 
             return new BranchSwitchService(_database, data, flowScriptService, _repository, new FlowChangeQueue(), _engine, new FakeIpcBroadcastService());
         }
@@ -128,8 +125,8 @@ namespace Business.Tests.Repository
             Dictionary<string, byte[]> files = _git.BranchFiles(branch);
             files.Clear();
 
-            foreach (string path in Directory.EnumerateFiles(_path, "*", SearchOption.AllDirectories))
-                files[Path.GetRelativePath(_path, path).Replace('\\', '/')] = await File.ReadAllBytesAsync(path, Ct);
+            foreach (string path in Directory.EnumerateFiles(_paths.GetRepositoryPath(), "*", SearchOption.AllDirectories))
+                files[Path.GetRelativePath(_paths.GetRepositoryPath(), path).Replace('\\', '/')] = await File.ReadAllBytesAsync(path, Ct);
         }
 
         private static void Remove(Dictionary<string, byte[]> files, string flowFileName)
@@ -166,7 +163,7 @@ namespace Business.Tests.Repository
             _git.Current.ShouldBe("feature");
             StepNameOf(login).ShouldBe("Find the button");
             FlowOf(report).IsHidden.ShouldBeTrue();
-            File.Exists(Path.Combine(_path, "Report.sflw")).ShouldBeFalse();
+            File.Exists(Path.Combine(_paths.GetRepositoryPath(), "Report.sflw")).ShouldBeFalse();
 
             using AppDbContext db = _database.CreateDbContext();
             Flow added = db.Flows.Single(x => x.Name == "Checkout");
@@ -200,7 +197,7 @@ namespace Business.Tests.Repository
 
             back.IsSuccess.ShouldBeTrue(back.ErrorMessage);
             FlowOf(report).IsHidden.ShouldBeFalse();
-            File.Exists(Path.Combine(_path, "Report.sflw")).ShouldBeTrue();
+            File.Exists(Path.Combine(_paths.GetRepositoryPath(), "Report.sflw")).ShouldBeTrue();
 
             using AppDbContext context = _database.CreateDbContext();
             context.Executions.Count(x => x.FlowId == report).ShouldBe(1);
@@ -276,7 +273,7 @@ namespace Business.Tests.Repository
             switched.ErrorMessage.ShouldNotBeNull().ShouldContain("Report.sflw");
             _git.Switches.ShouldBe(["feature", "main"]);
             StepNameOf(login).ShouldBe("Find button");
-            (await File.ReadAllBytesAsync(Path.Combine(_path, "Login.sflw"), Ct)).ShouldBe(script);
+            (await File.ReadAllBytesAsync(Path.Combine(_paths.GetRepositoryPath(), "Login.sflw"), Ct)).ShouldBe(script);
         }
 
         [Fact]
@@ -284,7 +281,7 @@ namespace Business.Tests.Repository
         {
             AddFlow("Login");
             await KeepAsBranchAsync("main");
-            _git.CreateBranch(_path, "feature", _git.ShaOf("main"));
+            _git.CreateBranch(_paths.GetRepositoryPath(), "feature", _git.ShaOf("main"));
             _git.PendingChanges = [new GitFileChange { Path = "Login.sflw", Kind = GitChangeKindEnum.MODIFIED }];
 
             ResultDto<RepositoryBranchSwitchDto> switched = await SwitchAsync("feature");
@@ -335,8 +332,8 @@ namespace Business.Tests.Repository
 
             pulled.IsSuccess.ShouldBeFalse();
             _git.ShaOf("main").ShouldBe(before);
-            _git.Branches(_path).ShouldAllBe(x => !x.Name.StartsWith("backup/", StringComparison.Ordinal));
-            (await File.ReadAllBytesAsync(Path.Combine(_path, "Login.sflw"), Ct)).ShouldBe(script);
+            _git.Branches(_paths.GetRepositoryPath()).ShouldAllBe(x => !x.Name.StartsWith("backup/", StringComparison.Ordinal));
+            (await File.ReadAllBytesAsync(Path.Combine(_paths.GetRepositoryPath(), "Login.sflw"), Ct)).ShouldBe(script);
         }
 
         // What the person agreed to drop was read against the commit the dialog showed.
@@ -379,7 +376,7 @@ namespace Business.Tests.Repository
         [Fact]
         public async Task A_switch_is_refused_while_a_flow_executes()
         {
-            _git.CreateBranch(_path, "feature", _git.ShaOf("main"));
+            _git.CreateBranch(_paths.GetRepositoryPath(), "feature", _git.ShaOf("main"));
             _engine.IsExecuting = true;
 
             ResultDto<RepositoryBranchSwitchDto> switched = await SwitchAsync("feature");

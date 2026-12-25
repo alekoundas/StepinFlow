@@ -1,4 +1,4 @@
-using Core.Helpers;
+using Core.Paths;
 
 namespace Platform.Linux.RemoteDesktop
 {
@@ -7,18 +7,27 @@ namespace Platform.Linux.RemoteDesktop
     /// data folder. With it the desktop grants it again without its dialog; each works once, so the
     /// newest is the one to keep.
     /// </summary>
-    public static class DesktopPermissionToken
+    public sealed class DesktopPermissionToken
     {
-        private const string FILE_NAME = "remote-desktop-token";
+        private readonly string _path;
+
+        public DesktopPermissionToken(IPathService pathService)
+        {
+            _path = Path.Combine(pathService.GetAppDataPath(), "remote-desktop-token");
+        }
+
+
+        // ================================================================
+        // Public methods
+        // ================================================================
 
         /// <summary>Empty when none is saved or it cannot be read.</summary>
-        public static string Read()
+        public string Read()
         {
             try
             {
-                string path = PathOf();
-                if (File.Exists(path))
-                    return File.ReadAllText(path).Trim();
+                if (File.Exists(_path))
+                    return File.ReadAllText(_path).Trim();
             }
             catch (IOException ex)
             {
@@ -33,15 +42,14 @@ namespace Platform.Linux.RemoteDesktop
         }
 
         /// <summary>An empty token deletes the saved one.</summary>
-        public static void Save(string token)
+        public void Save(string token)
         {
             try
             {
-                string path = PathOf();
                 if (token.Length == 0)
-                    File.Delete(path);
+                    File.Delete(_path);
                 else
-                    File.WriteAllText(path, token);
+                    File.WriteAllText(_path, token);
             }
             catch (IOException ex)
             {
@@ -51,16 +59,6 @@ namespace Platform.Linux.RemoteDesktop
             {
                 Console.Error.WriteLine("[DesktopPermission] The restore token could not be saved: " + ex.Message);
             }
-        }
-
-
-        // ================================================================
-        // Private methods
-        // ================================================================
-
-        private static string PathOf()
-        {
-            return Path.Combine(PathHelper.GetAppDataPath(), FILE_NAME);
         }
     }
 }

@@ -7,6 +7,7 @@ using Core.Enums;
 using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using Tests.Shared;
 using static Tests.Shared.TestToken;
 
@@ -68,7 +69,7 @@ namespace Business.Tests.Ai
                 .Distinct()
                 .ToDictionary(x => x, x => new byte[] { 1 });
 
-            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database), Path.GetTempPath()).ImportTextAsync(script, pictures, Ct);
+            FlowScriptImportResultDto imported = await new FlowScriptService(database, TestDataService.For(database), new PathService(Path.GetTempPath())).ImportTextAsync(script, pictures, Ct);
 
             imported.IsSuccess.ShouldBeTrue();
             imported.Warnings.ShouldBeEmpty();

@@ -2,6 +2,7 @@ using Business.FlowScript;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using DataAccess;
 using Tests.Shared;
 using static Tests.Shared.TestToken;
@@ -26,7 +27,7 @@ namespace Business.Tests.FlowScript
 
         public PreviewImportTests()
         {
-            _service = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
+            _service = new FlowScriptService(_database, TestDataService.For(_database), new PathService(Path.GetTempPath()));
 
             Directory.CreateDirectory(_folder);
         }

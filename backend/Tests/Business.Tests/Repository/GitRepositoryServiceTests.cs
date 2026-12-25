@@ -7,6 +7,7 @@ using Core.Models.Business.Git;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.Repository;
+using Core.Paths;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tests.Shared;
 using Tests.Shared.Fakes;
@@ -20,29 +21,22 @@ namespace Business.Tests.Repository
     public sealed class GitRepositoryServiceTests : IDisposable
     {
         private readonly TestDatabase _database = new TestDatabase();
-        private readonly string _path = Path.Combine(Path.GetTempPath(), "stepinflow-repository-" + Guid.NewGuid().ToString("N")[..8]);
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-repository-").FullName);
         private readonly FakeGitService _git = new FakeGitService();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
         private readonly FakeAppSettingService _settings = new FakeAppSettingService();
 
-        public GitRepositoryServiceTests()
-        {
-            Directory.CreateDirectory(_path);
-        }
-
         public void Dispose()
         {
             _database.Dispose();
-
-            if (Directory.Exists(_path))
-                Directory.Delete(_path, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         private GitRepositoryService Service()
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
 
-            return new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, _settings, _broadcast, TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
+            return new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, _settings, _broadcast, _paths, TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
         }
 
         private async Task<GitSignature> CommitAuthorAsync()
@@ -101,7 +95,7 @@ namespace Business.Tests.Repository
         [Fact]
         public async Task Connecting_to_an_empty_remote_sends_it_every_branch_signed_in_with_the_token()
         {
-            _git.CreateBranch(_path, "login-fix", _git.ShaOf("main"));
+            _git.CreateBranch(_paths.GetRepositoryPath(), "login-fix", _git.ShaOf("main"));
 
             ResultDto<RepositoryConnectDto> connected = await ConnectAsync("https://github.com/you/flows.git", " secret ");
 
@@ -224,15 +218,15 @@ namespace Business.Tests.Repository
 
             created.IsSuccess.ShouldBeFalse();
             _git.Current.ShouldBe("main");
-            _git.Branches(_path).Count.ShouldBe(1);
+            _git.Branches(_paths.GetRepositoryPath()).Count.ShouldBe(1);
         }
 
         [Fact]
         public async Task Each_change_belongs_to_the_flow_its_path_names()
         {
             int login = _database.SaveFlow(new Flow { Name = "Login" });
-            Directory.CreateDirectory(Path.Combine(_path, "Login"));
-            await File.WriteAllBytesAsync(Path.Combine(_path, "Login", "template-a1b2c.png"), [7], Ct);
+            Directory.CreateDirectory(Path.Combine(_paths.GetRepositoryPath(), "Login"));
+            await File.WriteAllBytesAsync(Path.Combine(_paths.GetRepositoryPath(), "Login", "template-a1b2c.png"), [7], Ct);
 
             _git.PendingChanges =
             [
@@ -277,7 +271,7 @@ namespace Business.Tests.Repository
         public async Task A_flows_changes_hold_its_script_then_and_now()
         {
             int login = _database.SaveFlow(new Flow { Name = "Login" });
-            await File.WriteAllTextAsync(Path.Combine(_path, "Login.sflw"), "Flow: Login\nnow\n", Ct);
+            await File.WriteAllTextAsync(Path.Combine(_paths.GetRepositoryPath(), "Login.sflw"), "Flow: Login\nnow\n", Ct);
             _git.Committed["Login.sflw"] = "Flow: Login\nthen\n"u8.ToArray();
             _git.PendingChanges = [Change("Login.sflw", GitChangeKindEnum.MODIFIED)];
 

@@ -8,6 +8,7 @@ using Core.Models.Business;
 using Core.Models.Business.Git;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using Core.Paths;
 
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
@@ -39,9 +40,9 @@ namespace Business.Engine.History
         private readonly IAppSettingService _appSettingService;
         private readonly IGitRepositoryService _gitRepositoryService;
         private readonly IFlowScriptService _flowScriptService;
+        private readonly IPathService _pathService;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<ExecutionHistoryService> _logger;
-        private readonly string _historyFolder;
 
         private readonly List<ExecutionStep> _unwrittenExecutionSteps = new List<ExecutionStep>();// Every one executed and not written yet. A loop of fifty passes is fifty of these
 
@@ -60,17 +61,17 @@ namespace Business.Engine.History
             IAppSettingService appSettingService,
             IGitRepositoryService gitRepositoryService,
             IFlowScriptService flowScriptService,
+            IPathService pathService,
             TimeProvider timeProvider,
-            ILogger<ExecutionHistoryService> logger,
-            string historyFolder)
+            ILogger<ExecutionHistoryService> logger)
         {
             _dbContextFactory = dbContextFactory;
             _appSettingService = appSettingService;
             _gitRepositoryService = gitRepositoryService;
             _flowScriptService = flowScriptService;
+            _pathService = pathService;
             _timeProvider = timeProvider;
             _logger = logger;
-            _historyFolder = historyFolder;
         }
 
         public int ExecutionId { get; private set; }
@@ -297,8 +298,8 @@ namespace Business.Engine.History
             if (kept.Count == 0)
                 return null;
 
-            string folderName = PathHelper.GetExecutionFolderName(_flowName, _startedOn);
-            string folder = Path.Combine(_historyFolder, folderName);
+            string folderName = _pathService.GetExecutionFolderName(_flowName, _startedOn);
+            string folder = Path.Combine(_pathService.GetExecutionHistoryDataPath(), folderName);
             int written = 0;
 
             foreach (KeptScreenshot screenshot in kept)

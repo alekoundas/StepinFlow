@@ -1,5 +1,5 @@
-using Core.Helpers;
 using Core.Models.Dtos;
+using Core.Paths;
 
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +17,12 @@ namespace Transport.Ipc.Handlers.Execution
         private const int PAGE_SIZE = 50;
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
+        private readonly IPathService _pathService;
 
-        public GetExecutionFeedHandler(IDbContextFactory<AppDbContext> dbContextFactory)
+        public GetExecutionFeedHandler(IDbContextFactory<AppDbContext> dbContextFactory, IPathService pathService)
         {
             _dbContextFactory = dbContextFactory;
+            _pathService = pathService;
         }
 
         public async Task<ResultDto<List<ExecutionFeedItemDto>>> HandleAsync(ExecutionFeedRequestDto dto, CancellationToken ct)
@@ -48,8 +50,8 @@ namespace Transport.Ipc.Handlers.Execution
                     Id = x.Id,
                     FlowId = x.FlowId,
                     FlowName = x.Flow.Name,
-                    CreatedOn = AsUtc(x.CreatedOn),
-                    CompletedAt = x.CompletedAt == null ? null : AsUtc(x.CompletedAt.Value),
+                    CreatedOn = x.CreatedOn,
+                    CompletedAt = x.CompletedAt,
                     Status = x.Status,
                     HistoryLevel = x.HistoryLevel,
                     StepCount = x.StepCount,
@@ -64,17 +66,10 @@ namespace Transport.Ipc.Handlers.Execution
                 })
                 .ToListAsync(ct);
 
-            string historyFolder = PathHelper.GetExecutionHistoryDataPath();
             foreach (ExecutionFeedItemDto item in page)
-                item.ScreenshotFolderPath = PathHelper.GetExecutionFolderPath(historyFolder, item.ScreenshotFolderPath);
+                item.ScreenshotFolderPath = _pathService.GetExecutionFolderPath(item.ScreenshotFolderPath);
 
             return ResultDto<List<ExecutionFeedItemDto>>.Success(page);
-        }
-
-        // SQLite gives a time back with no zone, which goes out with none and is read as local time.
-        private static DateTime AsUtc(DateTime value)
-        {
-            return DateTime.SpecifyKind(value, DateTimeKind.Utc);
         }
     }
 }

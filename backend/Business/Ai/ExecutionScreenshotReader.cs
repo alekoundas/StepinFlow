@@ -1,8 +1,8 @@
 ﻿using Business.Ai.AiModels;
 using Business.Ai.Providers;
 using Core.Enums;
-using Core.Helpers;
 using Core.Models.Business;
+using Core.Paths;
 using Core.Ports;
 
 using DataAccess;
@@ -36,6 +36,7 @@ namespace Business.Ai
         private readonly IAiProviderService _providerService;
         private readonly IAiModelService _modelService;
         private readonly IImageCodecService _imageCodecService;
+        private readonly IPathService _pathService;
         private readonly ILogger<ExecutionScreenshotReader> _logger;
 
         public ExecutionScreenshotReader(
@@ -43,12 +44,14 @@ namespace Business.Ai
             IAiProviderService providerService,
             IAiModelService modelService,
             IImageCodecService imageCodecService,
+            IPathService pathService,
             ILogger<ExecutionScreenshotReader> logger)
         {
             _dbContextFactory = dbContextFactory;
             _providerService = providerService;
             _modelService = modelService;
             _imageCodecService = imageCodecService;
+            _pathService = pathService;
             _logger = logger;
         }
 
@@ -188,7 +191,7 @@ namespace Business.Ai
         {
             try
             {
-                string? path = PathHelper.GetExecutionScreenshotPath(PathHelper.GetExecutionHistoryDataPath(), folderName, fileName);
+                string? path = _pathService.GetExecutionScreenshotPath(folderName, fileName);
                 if (path == null || !File.Exists(path))
                     return null;
 

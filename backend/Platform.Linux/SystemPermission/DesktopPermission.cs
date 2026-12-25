@@ -16,15 +16,17 @@ namespace Platform.Linux.SystemPermission
         private const string WHILE_AWAY = "The desktop lets no program see the screen or press keys while it is locked or blank, or another account is using it.";
 
         private readonly RemoteDesktopSession _session;
+        private readonly DesktopPermissionToken _token;
         private readonly PersonPresence _person;
         private readonly PermissionState _state;
 
         // Ends the wait for the person to come back, from the last time the desktop ended the session.
         private CancellationTokenSource? _returning;
 
-        public DesktopPermission(RemoteDesktopSession session, PersonPresence person, Action onChanged)
+        public DesktopPermission(RemoteDesktopSession session, DesktopPermissionToken token, PersonPresence person, Action onChanged)
         {
             _session = session;
+            _token = token;
             _person = person;
             _state = new PermissionState(session.UnsupportedReason(), isGranted: false, onChanged);
         }
@@ -59,7 +61,7 @@ namespace Platform.Linux.SystemPermission
                 return false;
 
             // Forgotten, so the next request shows the desktop's dialog again.
-            DesktopPermissionToken.Save(string.Empty);
+            _token.Save(string.Empty);
             _session.Close();
             return true;
         }

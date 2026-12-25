@@ -7,6 +7,7 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using DataAccess;
 using Tests.Shared;
 using Tests.Shared.Fakes;
@@ -34,7 +35,7 @@ namespace Business.Tests.FlowScript
 
         private FlowScriptService Service()
         {
-            return new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
+            return new FlowScriptService(_database, TestDataService.For(_database), new PathService(Path.GetTempPath()));
         }
 
         private sealed record RoundTrip(int FlowId, FlowScriptImportResultDto Imported, string First, string Second, ScriptRows Before, ScriptRows After);

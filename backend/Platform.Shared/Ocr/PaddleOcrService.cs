@@ -2,6 +2,7 @@ using Core.Catalogs;
 using Core.Models.Business;
 using Core.Models.Business.Ocr;
 using Core.Models.Dtos;
+using Core.Paths;
 using Core.Ports;
 using Microsoft.ML.OnnxRuntime;
 using OpenCvSharp;
@@ -21,17 +22,15 @@ namespace Platform.Shared.Ocr
     {
         private const int DEFAULT_DPI = 96;
 
-        private readonly string _builtInFolder;
-        private readonly string _downloadFolder;
+        private readonly IPathService _pathService;
         private readonly object _lockObj = new object(); // two reads never load the same model twice.
         private readonly Dictionary<string, TextLineReader> _readers = new Dictionary<string, TextLineReader>(StringComparer.OrdinalIgnoreCase);
 
         private TextLineFinder? _lineFinder;
 
-        public PaddleOcrService(string builtInFolder, string downloadFolder)
+        public PaddleOcrService(IPathService pathService)
         {
-            _builtInFolder = builtInFolder;
-            _downloadFolder = downloadFolder;
+            _pathService = pathService;
         }
 
 
@@ -117,9 +116,9 @@ namespace Platform.Shared.Ocr
                 if (_lineFinder == null)
                 {
                     // Find the path of LineFinder model.
-                    string lineFinderPath = Path.Combine(_builtInFolder, OcrReaderCatalog.LINE_FINDER_FILE_NAME);
+                    string lineFinderPath = Path.Combine(_pathService.GetAiModelsPath(), OcrReaderCatalog.LINE_FINDER_FILE_NAME);
                     if (!File.Exists(lineFinderPath))
-                        throw new InvalidOperationException($"The text recognition model is missing from {_builtInFolder}. Reinstall the app; working on it, run npm run models.");
+                        throw new InvalidOperationException($"The text recognition model is missing from {_pathService.GetAiModelsPath()}. Reinstall the app; working on it, run npm run models.");
 
                     // Load model into memory
                     InferenceSession session = NewSession(lineFinderPath, keepsMemory: false);
@@ -156,7 +155,7 @@ namespace Platform.Shared.Ocr
         // Find the model path from the 2 store locations.
         private string? FolderOf(OcrReader reader)
         {
-            foreach (string folder in new[] { _builtInFolder, _downloadFolder })
+            foreach (string folder in new[] { _pathService.GetAiModelsPath(), _pathService.GetOcrReadersPath() })
             {
                 string modelPath = Path.Combine(folder, reader.ModelFileName);
                 string modelCharactersPath = Path.Combine(folder, reader.CharactersFileName);

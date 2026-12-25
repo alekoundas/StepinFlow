@@ -5,6 +5,7 @@ using Core.Enums;
 using Core.Models.Business.Git;
 using Core.Models.Database;
 using Core.Models.Dtos.Repository;
+using Core.Paths;
 using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -20,34 +21,27 @@ namespace Business.Tests.Repository
     public sealed class GitRepositoryServiceWriteTests : IDisposable
     {
         private readonly TestDatabase _database = new TestDatabase();
-        private readonly string _path = Path.Combine(Path.GetTempPath(), "stepinflow-repository-" + Guid.NewGuid().ToString("N")[..8]);
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-repository-").FullName);
         private readonly FakeGitService _git = new FakeGitService();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
         private readonly FlowChangeQueue _changes = new FlowChangeQueue();
 
-        public GitRepositoryServiceWriteTests()
-        {
-            Directory.CreateDirectory(_path);
-        }
-
         public void Dispose()
         {
             _database.Dispose();
-
-            if (Directory.Exists(_path))
-                Directory.Delete(_path, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         private GitRepositoryService Service(TimeProvider? clock = null)
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
 
-            return new GitRepositoryService(_database, flowScriptService, _changes, _git, new FakeAppSettingService(), _broadcast, clock ?? TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
+            return new GitRepositoryService(_database, flowScriptService, _changes, _git, new FakeAppSettingService(), _broadcast, _paths, clock ?? TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
         }
 
         private string PathOf(params string[] parts)
         {
-            return Path.Combine([_path, .. parts]);
+            return Path.Combine([_paths.GetRepositoryPath(), .. parts]);
         }
 
         // A flow with one image search, looking for each template given.
@@ -163,8 +157,8 @@ namespace Business.Tests.Repository
 
             await Service().WriteAsync([flowId], Ct);
 
-            Directory.GetFiles(_path, "*.sflw").Select(Path.GetFileName).ShouldBe(["login.sflw"]);
-            Directory.GetDirectories(_path).Select(Path.GetFileName).ShouldBe(["login"]);
+            Directory.GetFiles(_paths.GetRepositoryPath(), "*.sflw").Select(Path.GetFileName).ShouldBe(["login.sflw"]);
+            Directory.GetDirectories(_paths.GetRepositoryPath()).Select(Path.GetFileName).ShouldBe(["login"]);
         }
 
         // Whatever else was in it too: a folder kept for a README would keep its old casing.
@@ -178,7 +172,7 @@ namespace Business.Tests.Repository
 
             await Service().WriteAsync([flowId], Ct);
 
-            Directory.GetDirectories(_path).Select(Path.GetFileName).ShouldBe(["login"]);
+            Directory.GetDirectories(_paths.GetRepositoryPath()).Select(Path.GetFileName).ShouldBe(["login"]);
             Directory.GetFiles(PathOf("login")).Select(Path.GetFileName).ShouldBe(["template-a1b2c.png"]);
         }
 

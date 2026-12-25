@@ -1,4 +1,4 @@
-﻿using Core.Helpers;
+﻿using Core.Paths;
 using Microsoft.Extensions.Logging;
 using ProtoBuf;
 using System.Buffers;
@@ -18,12 +18,14 @@ namespace Transport.Ipc
         private const int MAX_REQUEST_LENGTH = 256 * 1024 * 1024;
 
         private readonly IIpcDispatcher _ipcDispatcher;
+        private readonly IPathService _pathService;
         private readonly ILogger<IpcRequestPipe> _logger;
 
-        public IpcRequestPipe(IIpcDispatcher ipcDispatcher, ILogger<IpcRequestPipe> logger)
+        public IpcRequestPipe(IIpcDispatcher ipcDispatcher, IPathService pathService, ILogger<IpcRequestPipe> logger)
         {
-            _logger = logger;
             _ipcDispatcher = ipcDispatcher;
+            _pathService = pathService;
+            _logger = logger;
         }
 
 
@@ -32,7 +34,7 @@ namespace Transport.Ipc
         // ================================================================
         public async Task StartBackgroundService(CancellationToken stoppingToken = default)
         {
-            string pipePath = PathHelper.GetPipePath("stepinflow-request");
+            string pipePath = _pathService.GetPipePathRequest();
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -74,10 +76,10 @@ namespace Transport.Ipc
 
 
         // ================================================================
-        // Internal methods
+        // Private methods
         // ================================================================
 
-        internal async Task HandleRequestsAsync(Stream pipe, CancellationToken ct)
+        private async Task HandleRequestsAsync(Stream pipe, CancellationToken ct)
         {
             // Use ArrayPool to reduce GC pressure on large images
             byte[] buffer = ArrayPool<byte>.Shared.Rent(128 * 1024);
@@ -139,11 +141,6 @@ namespace Transport.Ipc
                 ArrayPool<byte>.Shared.Return(buffer);
             }
         }
-
-
-        // ================================================================
-        // Private methods
-        // ================================================================
 
         private async Task AnswerAsync(Stream pipe, IpcCall ipcCall, SemaphoreSlim writing, CancellationToken ct)
         {

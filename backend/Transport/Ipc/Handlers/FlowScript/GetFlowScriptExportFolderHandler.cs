@@ -1,7 +1,7 @@
 using Business.FlowScript;
-using Core.Helpers;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 
 namespace Transport.Ipc.Handlers
 {
@@ -9,15 +9,17 @@ namespace Transport.Ipc.Handlers
     public class GetFlowScriptExportFolderHandler
     {
         private readonly IFlowScriptService _flowScriptService;
+        private readonly IPathService _pathService;
 
-        public GetFlowScriptExportFolderHandler(IFlowScriptService flowScriptService)
+        public GetFlowScriptExportFolderHandler(IFlowScriptService flowScriptService, IPathService pathService)
         {
             _flowScriptService = flowScriptService;
+            _pathService = pathService;
         }
 
         public Task<ResultDto<FlowScriptExportFolderDto>> HandleAsync(CancellationToken ct)
         {
-            string folderPath = PathHelper.GetExportDataPath();
+            string folderPath = _pathService.GetExportDataPath();
 
             FlowScriptExportFolderDto folder = new FlowScriptExportFolderDto
             {

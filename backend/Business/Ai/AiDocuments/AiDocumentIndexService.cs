@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Cloud.Unum.USearch;
-using Core.Helpers;
 using Core.Models.Business;
+using Core.Paths;
 
 namespace Business.Ai.AiDocuments
 {
@@ -22,16 +22,17 @@ namespace Business.Ai.AiDocuments
         // starts around 0.65. Below the floor, saying nothing beats handing over the least bad chunk.
         private const float _minimumScore = 0.55f;
         private readonly IEmbeddingService _embeddingService;
-        private readonly string _folder = PathHelper.GetAiDocumentsIndexDataPath();
+        private readonly IPathService _pathService;
         private readonly Lock _lockObj = new Lock();
         private bool _isBuildAttempted;
 
         private IReadOnlyList<AiDocumentChunk> _chunks = [];
         private USearchIndex? _index;
 
-        public AiDocumentIndexService(IEmbeddingService embeddingService)
+        public AiDocumentIndexService(IEmbeddingService embeddingService, IPathService pathService)
         {
             _embeddingService = embeddingService;
+            _pathService = pathService;
         }
 
 
@@ -103,7 +104,7 @@ namespace Business.Ai.AiDocuments
                     if (_chunks.Count == 0)
                         return;
 
-                    string path = Path.Combine(PathHelper.GetAiDocumentsIndexDataPath(), $"aidocuments-{Fingerprint()}.usearch");
+                    string path = Path.Combine(_pathService.GetAiDocumentsIndexDataPath(), $"aidocuments-{Fingerprint()}.usearch");
                     if (!IsFileValid(path))
                     {
                         _index = new USearchIndex(
@@ -155,7 +156,7 @@ namespace Business.Ai.AiDocuments
         // Indexes for docs or a model this build no longer has.
         private void Forget(string path)
         {
-            foreach (string file in Directory.EnumerateFiles(_folder, "aidocuments-*.usearch"))
+            foreach (string file in Directory.EnumerateFiles(_pathService.GetAiDocumentsIndexDataPath(), "aidocuments-*.usearch"))
             {
                 if (string.Equals(file, path, StringComparison.OrdinalIgnoreCase))
                     continue;

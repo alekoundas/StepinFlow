@@ -4,6 +4,7 @@ using System.Text;
 using Business.ScreenText;
 using Core.Catalogs;
 using Core.Models.Business.Ocr;
+using Core.Paths;
 using Microsoft.Extensions.Logging.Abstractions;
 using static Tests.Shared.TestToken;
 
@@ -22,24 +23,22 @@ namespace Business.Tests.ScreenText
         private static readonly byte[] MODEL = Encoding.ASCII.GetBytes("a reader's model");
         private static readonly byte[] CHARACTERS = Encoding.ASCII.GetBytes("character_dict:\n  - a\n");
 
-        private readonly string _folder = Path.Combine(Path.GetTempPath(), "StepinFlowTests", Guid.NewGuid().ToString("N"));
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-readers-").FullName);
         private readonly StubHandler _handler = new StubHandler();
         private readonly OcrReaderDownloadService _service;
 
         public OcrReaderDownloadServiceTests()
         {
-            Directory.CreateDirectory(_folder);
-
             OcrReader greek = new OcrReader { Id = "greek", Name = "Greek", ModelSha256 = Convert.ToHexStringLower(SHA256.HashData(MODEL)) };
             OcrReader latin = new OcrReader { Id = "latin", Name = "Latin", IsBuiltIn = true };
-            _service = new OcrReaderDownloadService(new StubFactory(_handler), NullLogger<OcrReaderDownloadService>.Instance, _folder, [latin, greek]);
+            _service = new OcrReaderDownloadService(new StubFactory(_handler), _paths, NullLogger<OcrReaderDownloadService>.Instance, [latin, greek]);
         }
 
         public void Dispose()
         {
             _service.Dispose();
             _handler.Dispose();
-            Directory.Delete(_folder, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         [Fact]
@@ -51,8 +50,8 @@ namespace Business.Tests.ScreenText
             string? error = await _service.DownloadAsync("greek", Ct);
 
             error.ShouldBeNull();
-            File.ReadAllBytes(Path.Combine(_folder, "ocr-reader-greek.onnx")).ShouldBe(MODEL);
-            File.ReadAllBytes(Path.Combine(_folder, "ocr-reader-greek.yml")).ShouldBe(CHARACTERS);
+            File.ReadAllBytes(Path.Combine(_paths.GetOcrReadersPath(), "ocr-reader-greek.onnx")).ShouldBe(MODEL);
+            File.ReadAllBytes(Path.Combine(_paths.GetOcrReadersPath(), "ocr-reader-greek.yml")).ShouldBe(CHARACTERS);
             _handler.Requested.ShouldContain($"{OcrReaderCatalog.RELEASE_URL}/ocr-reader-greek.onnx");
         }
 
@@ -65,7 +64,7 @@ namespace Business.Tests.ScreenText
             string? error = await _service.DownloadAsync("greek", Ct);
 
             error.ShouldNotBeNull().ShouldContain("not the one expected");
-            Directory.GetFiles(_folder).ShouldBeEmpty();
+            Directory.GetFiles(_paths.GetOcrReadersPath()).ShouldBeEmpty();
         }
 
         [Fact]
@@ -74,7 +73,7 @@ namespace Business.Tests.ScreenText
             string? error = await _service.DownloadAsync("greek", Ct);
 
             error.ShouldNotBeNull().ShouldContain(OcrReaderCatalog.RELEASE_URL);
-            Directory.GetFiles(_folder).ShouldBeEmpty();
+            Directory.GetFiles(_paths.GetOcrReadersPath()).ShouldBeEmpty();
         }
 
         [Fact]

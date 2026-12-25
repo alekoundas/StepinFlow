@@ -11,6 +11,7 @@ using Business.Tests.FlowScript;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Core.Enums;
+using Core.Paths;
 using Tests.Shared;
 using static Tests.Shared.TestToken;
 
@@ -32,7 +33,7 @@ namespace Business.Tests.Ai
 
         public ScriptRevisionServiceTests()
         {
-            _service = new ScriptRevisionService(_factory, new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath()), NullLogger<ScriptRevisionService>.Instance);
+            _service = new ScriptRevisionService(_factory, new FlowScriptService(_database, TestDataService.For(_database), new PathService(Path.GetTempPath())), NullLogger<ScriptRevisionService>.Instance);
         }
 
         public void Dispose()

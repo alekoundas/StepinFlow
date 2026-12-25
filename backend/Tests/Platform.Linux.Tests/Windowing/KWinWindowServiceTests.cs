@@ -1,4 +1,5 @@
 using Core.Models.Business;
+using Core.Paths;
 using Platform.Linux.Windowing;
 using System.Drawing;
 
@@ -7,6 +8,14 @@ namespace Platform.Linux.Tests.Windowing
     /// <summary>KDE's windows, with <see cref="FakeKWin"/> for KWin.</summary>
     public sealed class KWinWindowServiceTests : BaseWindowServiceTests
     {
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-kwin-").FullName);
+
+        public override void Dispose()
+        {
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
+            base.Dispose();
+        }
+
         protected override async Task<IDisposable> StartWindowManagerAsync(string busAddress, FakeDesktop desktop)
         {
             return await FakeKWin.StartAsync(busAddress, desktop);
@@ -14,7 +23,7 @@ namespace Platform.Linux.Tests.Windowing
 
         protected override IWindowScript ScriptOn(string busAddress)
         {
-            return new KWinScript(TimeProvider.System, busAddress, string.Empty);
+            return new KWinScript(_paths, TimeProvider.System, busAddress, string.Empty);
         }
 
         // It has no title without the number, does not say which windows are maximised, and lets go of

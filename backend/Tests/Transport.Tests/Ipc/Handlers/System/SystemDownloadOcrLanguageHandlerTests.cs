@@ -37,7 +37,7 @@ namespace Transport.Tests.Ipc.Handlers
 
             (await _app.RefusedAsync("System.downloadOcrLanguage", "greek")).ShouldBe("The Greek reader that arrived is not the one expected, so it was not kept.");
 
-            Directory.EnumerateFiles(_app.DataFolder, "ocr-reader-*", SearchOption.AllDirectories).ShouldBeEmpty();
+            Directory.EnumerateFiles(_app.Paths.GetAppDataPath(), "ocr-reader-*", SearchOption.AllDirectories).ShouldBeEmpty();
         }
 
         [Fact]

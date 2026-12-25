@@ -27,7 +27,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task It_goes_to_the_apps_own_folder_unless_told_otherwise()
         {
-            string elsewhere = Path.Combine(_app.DataFolder, "Elsewhere");
+            string elsewhere = Path.Combine(_app.Paths.GetAppDataPath(), "Elsewhere");
             FlowScriptExportFolderDto folder = await _app.CallAsync<FlowScriptExportFolderDto>("FlowScript.getExportFolder");
 
             FlowScriptExportResultDto usual = await _app.CallAsync<FlowScriptExportResultDto>("FlowScript.export", new FlowScriptExportRequestDto { FlowId = _flowId });
@@ -53,7 +53,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task A_flow_that_is_gone_and_a_folder_that_cannot_be_written_say_why()
         {
-            string file = Path.Combine(_app.DataFolder, "a file");
+            string file = Path.Combine(_app.Paths.GetAppDataPath(), "a file");
             await File.WriteAllTextAsync(file, string.Empty, TestToken.Ct);
 
             (await _app.RefusedAsync("FlowScript.export", new FlowScriptExportRequestDto { FlowId = 99 })).ShouldBe("There is no flow 99 to export.");

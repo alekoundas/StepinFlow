@@ -1,6 +1,6 @@
 using Core.Enums;
-using Core.Helpers;
 using Core.Models.Database;
+using Core.Paths;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -12,14 +12,14 @@ namespace Business.Cleanup.Cleaners
         private const int ROWS_A_CHUNK = 5000;
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
+        private readonly IPathService _pathService;
         private readonly ILogger<ExecutionCleaner> _logger;
-        private readonly string _historyFolder;
 
-        public ExecutionCleaner(IDbContextFactory<AppDbContext> dbContextFactory, ILogger<ExecutionCleaner> logger, string historyFolder)
+        public ExecutionCleaner(IDbContextFactory<AppDbContext> dbContextFactory, IPathService pathService, ILogger<ExecutionCleaner> logger)
         {
             _dbContextFactory = dbContextFactory;
+            _pathService = pathService;
             _logger = logger;
-            _historyFolder = historyFolder;
         }
 
 
@@ -67,7 +67,7 @@ namespace Business.Cleanup.Cleaners
         /// <summary> What an execution's screenshots take on disk. 0 when not exists. </summary>
         public long FolderBytes(string? folderName)
         {
-            string? folder = PathHelper.GetExecutionFolderPath(_historyFolder, folderName);
+            string? folder = _pathService.GetExecutionFolderPath(folderName);
             if (folder == null || !Directory.Exists(folder))
                 return 0;
 
@@ -88,7 +88,7 @@ namespace Business.Cleanup.Cleaners
 
         private void DeleteFolder(string? folderName)
         {
-            string? folder = PathHelper.GetExecutionFolderPath(_historyFolder, folderName);
+            string? folder = _pathService.GetExecutionFolderPath(folderName);
             if (folder == null || !Directory.Exists(folder))
                 return;
 

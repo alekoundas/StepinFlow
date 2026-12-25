@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using Core.Catalogs;
 using Core.Models.Business.Ocr;
+using Core.Paths;
 using Microsoft.Extensions.Logging;
 
 namespace Business.ScreenText
@@ -14,16 +15,16 @@ namespace Business.ScreenText
     public sealed class OcrReaderDownloadService : IOcrReaderDownloadService, IDisposable
     {
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IPathService _pathService;
         private readonly ILogger<OcrReaderDownloadService> _logger;
-        private readonly string _folder;
         private readonly IReadOnlyList<OcrReader> _readers;
         private readonly SemaphoreSlim _oneAtATime = new SemaphoreSlim(1, 1);
 
-        public OcrReaderDownloadService(IHttpClientFactory httpClientFactory, ILogger<OcrReaderDownloadService> logger, string folder, IReadOnlyList<OcrReader> readers)
+        public OcrReaderDownloadService(IHttpClientFactory httpClientFactory, IPathService pathService, ILogger<OcrReaderDownloadService> logger, IReadOnlyList<OcrReader> readers)
         {
             _httpClientFactory = httpClientFactory;
+            _pathService = pathService;
             _logger = logger;
-            _folder = folder;
             _readers = readers;
         }
 
@@ -89,7 +90,7 @@ namespace Business.ScreenText
         // Written aside and moved in, so a download cut short is never taken for the file.
         private async Task WriteAsync(string fileName, byte[] bytes, CancellationToken ct)
         {
-            string path = Path.Combine(_folder, fileName);
+            string path = Path.Combine(_pathService.GetOcrReadersPath(), fileName);
             string part = path + ".part";
 
             await File.WriteAllBytesAsync(part, bytes, ct);

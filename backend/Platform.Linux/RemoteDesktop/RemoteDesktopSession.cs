@@ -14,6 +14,7 @@ namespace Platform.Linux.RemoteDesktop
         private const string UNTIL_ALLOWED = " StepinFlow cannot see the screen or press keys until it is allowed on Home.";
         private const string OFF = "Desktop control is off." + UNTIL_ALLOWED;
 
+        private readonly DesktopPermissionToken _permissionToken;
         private readonly TimeProvider _timeProvider;
         private readonly string _unsupportedReason;
         private readonly CancellationTokenSource _disposing = new CancellationTokenSource();
@@ -28,8 +29,9 @@ namespace Platform.Linux.RemoteDesktop
         // How many follow the pointer. While any do, the streams stay awake, at the listening rate.
         private int _pointerFollowers;
 
-        public RemoteDesktopSession(TimeProvider timeProvider)
+        public RemoteDesktopSession(DesktopPermissionToken permissionToken, TimeProvider timeProvider)
         {
+            _permissionToken = permissionToken;
             _timeProvider = timeProvider;
             _unsupportedReason = DesktopEnvironment.UnsupportedReason();
         }
@@ -220,7 +222,7 @@ namespace Platform.Linux.RemoteDesktop
 
             // What to ask for: the keyboard and the mouse, kept until the person revokes them, and every monitor they pick.
             // The restore token from last time asks for the same answer again.
-            string restoreToken = DesktopPermissionToken.Read();
+            string restoreToken = _permissionToken.Read();
             await DBusRemoteDesktop.SelectDevicesAsync(connection, session.Handle, restoreToken, ct);
             await DBusScreenCast.SelectSourcesAsync(connection, session.Handle, cursorMode, ct);
 
@@ -236,7 +238,7 @@ namespace Platform.Linux.RemoteDesktop
                 // A token works once, and Start has used it whatever the answer: the file keeps
                 // only one that can still stand in for the dialog.
                 if (restoreToken.Length > 0)
-                    DesktopPermissionToken.Save(string.Empty);
+                    _permissionToken.Save(string.Empty);
 
                 throw;
             }
@@ -255,11 +257,11 @@ namespace Platform.Linux.RemoteDesktop
                 DesktopEnvironment.IsGnome());
             if (missing.Length > 0)
             {
-                DesktopPermissionToken.Save(string.Empty);
+                _permissionToken.Save(string.Empty);
                 throw new InvalidOperationException(missing);
             }
 
-            DesktopPermissionToken.Save(newRestoreToken);
+            _permissionToken.Save(newRestoreToken);
             return DBusReplies.ReadStreams(started);
         }
 

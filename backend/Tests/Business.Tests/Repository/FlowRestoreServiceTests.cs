@@ -5,6 +5,7 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tests.Shared;
@@ -22,37 +23,33 @@ namespace Business.Tests.Repository
         private static readonly byte[] PICTURE = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1];
 
         private readonly TestDatabase _database = new TestDatabase();
-        private readonly string _path = Path.Combine(Path.GetTempPath(), "stepinflow-restore-" + Guid.NewGuid().ToString("N")[..8]);
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-restore-").FullName);
         private readonly FakeGitService _git = new FakeGitService();
         private readonly GitRepositoryService _repository;
 
         public FlowRestoreServiceTests()
         {
-            Directory.CreateDirectory(_path);
-
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
-            _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), TimeProvider.System, NullLogger<GitRepositoryService>.Instance, _path);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
+            _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), _paths, TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
         }
 
         public void Dispose()
         {
             _repository.Dispose();
             _database.Dispose();
-
-            if (Directory.Exists(_path))
-                Directory.Delete(_path, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         private FlowRestoreService Restore()
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
 
             return new FlowRestoreService(_repository, flowScriptService, new FakeIpcBroadcastService());
         }
 
         private string PathOf(params string[] parts)
         {
-            return Path.Combine([_path, .. parts]);
+            return Path.Combine([_paths.GetRepositoryPath(), .. parts]);
         }
 
         // A flow with one image search, written to the folder and committed as it is.
@@ -71,8 +68,8 @@ namespace Business.Tests.Repository
 
             await _repository.WriteAsync([flowId], Ct);
 
-            foreach (string path in Directory.EnumerateFiles(_path, "*", SearchOption.AllDirectories))
-                _git.Committed[Path.GetRelativePath(_path, path).Replace('\\', '/')] = await File.ReadAllBytesAsync(path, Ct);
+            foreach (string path in Directory.EnumerateFiles(_paths.GetRepositoryPath(), "*", SearchOption.AllDirectories))
+                _git.Committed[Path.GetRelativePath(_paths.GetRepositoryPath(), path).Replace('\\', '/')] = await File.ReadAllBytesAsync(path, Ct);
 
             return flowId;
         }

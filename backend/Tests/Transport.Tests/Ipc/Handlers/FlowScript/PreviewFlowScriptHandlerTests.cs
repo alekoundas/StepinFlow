@@ -36,7 +36,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task A_file_another_program_holds_is_refused()
         {
-            string path = Path.Combine(_app.DataFolder, "held.sflw");
+            string path = Path.Combine(_app.Paths.GetAppDataPath(), "held.sflw");
             await using FileStream held = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
             (await _app.RefusedAsync("FlowScript.preview", new FlowScriptImportRequestDto { ScriptPath = path })).ShouldContain(path);

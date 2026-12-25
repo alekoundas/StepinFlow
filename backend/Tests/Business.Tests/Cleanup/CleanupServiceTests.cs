@@ -3,6 +3,7 @@ using Business.Cleanup.Cleaners;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using Core.Paths;
 using DataAccess;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -24,23 +25,14 @@ namespace Business.Tests.Cleanup
         private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
 
-        // The history folder sits inside one of the test's own, so a name reaching outside it
-        // reaches nothing else.
-        private readonly string _sandbox = Path.Combine(Path.GetTempPath(), "stepinflow-cleanup-" + Guid.NewGuid().ToString("N")[..8]);
-        private readonly string _historyFolder;
-
-        public CleanupServiceTests()
-        {
-            _historyFolder = Path.Combine(_sandbox, "Execution History");
-            Directory.CreateDirectory(_historyFolder);
-        }
+        // The history is inside a folder of the test's own, so a name reaching outside it reaches
+        // nothing else.
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-cleanup-").FullName);
 
         public void Dispose()
         {
             _database.Dispose();
-
-            if (Directory.Exists(_sandbox))
-                Directory.Delete(_sandbox, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         private CleanupService Cleanup(IDbContextFactory<AppDbContext>? database = null)
@@ -49,7 +41,7 @@ namespace Business.Tests.Cleanup
 
             return new CleanupService(
                 db,
-                new ExecutionCleaner(db, NullLogger<ExecutionCleaner>.Instance, _historyFolder),
+                new ExecutionCleaner(db, _paths, NullLogger<ExecutionCleaner>.Instance),
                 new FlowCleaner(db),
                 new DatabaseFileCleaner(db, NullLogger<DatabaseFileCleaner>.Instance),
                 _broadcast,
@@ -64,7 +56,7 @@ namespace Business.Tests.Cleanup
             ExecutionStep[] executed = Enumerable.Range(0, steps).Select(x => new ExecutionStep { Name = "Find the button", FlowStepId = flowStepId }).ToArray();
             int executionId = _database.SaveExecution(execution, executed);
 
-            string folder = Path.Combine(_historyFolder, folderName);
+            string folder = Path.Combine(_paths.GetExecutionHistoryDataPath(), folderName);
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, "0 Find the button.jpg"), [1, 2, 3]);
 
@@ -103,8 +95,8 @@ namespace Business.Tests.Cleanup
 
             AllExecutionIds().ShouldBe([kept]);
             AllStepExecutionIds().ShouldBe([kept]);
-            Directory.Exists(Path.Combine(_historyFolder, "Firestone - 1")).ShouldBeFalse();
-            Directory.Exists(Path.Combine(_historyFolder, "Firestone - 2")).ShouldBeTrue();
+            Directory.Exists(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 1")).ShouldBeFalse();
+            Directory.Exists(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 2")).ShouldBeTrue();
         }
 
         // A sub-flow's steps were executed by its callers' executions too, which stay.
@@ -145,7 +137,7 @@ namespace Business.Tests.Cleanup
             await CleanUpAsync(Cleanup());
 
             AllExecutionIds().ShouldBeEmpty();
-            Directory.Exists(Path.Combine(_historyFolder, "Firestone - 1")).ShouldBeTrue();
+            Directory.Exists(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 1")).ShouldBeTrue();
         }
 
         [Fact]
@@ -169,7 +161,7 @@ namespace Business.Tests.Cleanup
         public async Task Enough_to_win_back_is_worth_the_card_on_Home()
         {
             SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }), "Firestone - 1", isDeleted: true);
-            using (FileStream screenshot = File.Create(Path.Combine(_historyFolder, "Firestone - 1", "1 Big.jpg")))
+            using (FileStream screenshot = File.Create(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 1", "1 Big.jpg")))
                 screenshot.SetLength(60L * 1024 * 1024);
 
             CleanupStatusDto status = await Cleanup().GetStatusAsync(Ct);
@@ -235,7 +227,7 @@ namespace Business.Tests.Cleanup
         [Fact]
         public async Task Cleaning_up_hands_the_space_back_to_the_disk()
         {
-            string file = Path.Combine(_sandbox, "cleanup.db");
+            string file = Path.Combine(_paths.GetAppDataPath(), "cleanup.db");
             FileDatabase database = new FileDatabase(file);
 
             await using (AppDbContext db = database.CreateDbContext())

@@ -106,7 +106,7 @@ namespace Transport.Tests.Ipc.Handlers
 
             string? path = (await FeedAsync()).ShouldHaveSingleItem().ScreenshotFolderPath;
 
-            path.ShouldBe(isFound ? Path.Combine(_app.DataFolder, "Execution History", folder!) : null);
+            path.ShouldBe(isFound ? Path.Combine(_app.Paths.GetExecutionHistoryDataPath(), folder!) : null);
         }
 
         // Without a zone it goes out without one, and the page reads it as local time.

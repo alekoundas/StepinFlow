@@ -1,3 +1,4 @@
+using Core.Paths;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
@@ -8,11 +9,18 @@ using static Tests.Shared.TestToken;
 namespace Platform.Linux.Tests.Windowing
 {
     /// <summary>The talk between StepinFlow and its script, with <see cref="FakeKWin"/> for KWin.</summary>
-    public sealed class KWinScriptTests
+    public sealed class KWinScriptTests : IDisposable
     {
         private const string STUCK = "Windows cannot be found or changed: KDE's window manager does not answer.";
 
         private static readonly WindowRequest LIST = new WindowRequest { Type = WindowRequestTypeEnum.LIST };
+
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-kwin-").FullName);
+
+        public void Dispose()
+        {
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
+        }
 
         [Fact]
         public async Task KWin_is_given_the_script_once_and_its_file_goes()
@@ -25,6 +33,7 @@ namespace Platform.Linux.Tests.Windowing
                 script.Ask(LIST).ShouldHaveSingleItem().Title.ShouldBe("Firestone");
 
             string file = kwin.Files().ShouldHaveSingleItem();
+            Path.GetDirectoryName(file).ShouldBe(_paths.GetTempDataPath());
             (await IsTrueSoonAsync(() => !File.Exists(file))).ShouldBeTrue();
         }
 
@@ -130,7 +139,7 @@ namespace Platform.Linux.Tests.Windowing
             desktop.TimesFaster = 25;
             using FakeKWin kwin = await FakeKWin.StartAsync(bus.Address, desktop);
             FakeTimeProvider clock = new FakeTimeProvider();
-            using KWinScript script = new KWinScript(clock, bus.Address, string.Empty);
+            using KWinScript script = new KWinScript(_paths, clock, bus.Address, string.Empty);
 
             script.Ask(LIST).ShouldHaveSingleItem();
             for (int i = 0; i < 10; i++)
@@ -167,7 +176,7 @@ namespace Platform.Linux.Tests.Windowing
         [Fact]
         public void Where_the_desktop_cannot_be_driven_it_says_why()
         {
-            using KWinScript script = new KWinScript(TimeProvider.System, null, "This desktop is another one.");
+            using KWinScript script = new KWinScript(_paths, TimeProvider.System, null, "This desktop is another one.");
 
             Should.Throw<InvalidOperationException>(() => script.Ask(LIST)).Message.ShouldBe("This desktop is another one.");
         }
@@ -175,7 +184,7 @@ namespace Platform.Linux.Tests.Windowing
         [Fact]
         public void Without_a_session_bus_it_says_so()
         {
-            using KWinScript script = new KWinScript(TimeProvider.System, null, string.Empty);
+            using KWinScript script = new KWinScript(_paths, TimeProvider.System, null, string.Empty);
 
             Should.Throw<InvalidOperationException>(() => script.Ask(LIST)).Message.ShouldContain("no D-Bus session bus");
         }
@@ -185,9 +194,9 @@ namespace Platform.Linux.Tests.Windowing
         // Private methods
         // ================================================================
 
-        private static KWinScript ScriptOn(TestBus bus)
+        private KWinScript ScriptOn(TestBus bus)
         {
-            return new KWinScript(TimeProvider.System, bus.Address, string.Empty);
+            return new KWinScript(_paths, TimeProvider.System, bus.Address, string.Empty);
         }
 
         private static FakeDesktop DesktopOf(params FakeWindow[] windows)

@@ -1,6 +1,5 @@
 using Business.Repository;
 using Core.Enums;
-using Core.Helpers;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.Repository;
@@ -22,8 +21,8 @@ namespace Transport.Tests
         public TestRepository(TestApp app)
         {
             _app = app;
-            Folder = PathHelper.GetRepositoryPath(app.DataFolder);
-            RemoteFolder = Path.Combine(app.DataFolder, "remote.git");
+            Folder = app.Paths.GetRepositoryPath();
+            RemoteFolder = Path.Combine(app.Paths.GetAppDataPath(), "remote.git");
         }
 
         public string Folder { get; }

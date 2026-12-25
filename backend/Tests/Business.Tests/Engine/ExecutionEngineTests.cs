@@ -9,6 +9,7 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using Core.Paths;
 using DataAccess;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tests.Shared;
@@ -31,22 +32,20 @@ namespace Business.Tests.Engine
         private readonly ScriptedWorkers _workers = new ScriptedWorkers();
         private readonly FakeMouseService _mouse = new FakeMouseService();
         private readonly FakeKeyboardService _keyboard = new FakeKeyboardService();
-        private readonly string _historyFolder = Path.Combine(Path.GetTempPath(), "stepinflow-history-" + Guid.NewGuid().ToString("N")[..8]);
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-engine-").FullName);
 
         public void Dispose()
         {
             _database.Dispose();
-
-            if (Directory.Exists(_historyFolder))
-                Directory.Delete(_historyFolder, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         private ExecutionEngine Engine()
         {
             FakeAppSettingService settings = new FakeAppSettingService();
             EngineMemory memory = new EngineMemory(new FakeImageCodecService(), TimeProvider.System);
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
-            ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
+            ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, _paths, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance);
 
             return new ExecutionEngine(_database, _workers, memory, history, _broadcast, _mouse, _keyboard, TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
         }

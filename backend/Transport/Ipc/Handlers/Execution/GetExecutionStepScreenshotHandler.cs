@@ -1,6 +1,6 @@
 using Business.Engine.History;
-using Core.Helpers;
 using Core.Models.Dtos;
+using Core.Paths;
 
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
@@ -16,11 +16,13 @@ namespace Transport.Ipc.Handlers
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IExecutionHistoryService _history;
+        private readonly IPathService _pathService;
 
-        public GetExecutionStepScreenshotHandler(IDbContextFactory<AppDbContext> dbContextFactory, IExecutionHistoryService history)
+        public GetExecutionStepScreenshotHandler(IDbContextFactory<AppDbContext> dbContextFactory, IExecutionHistoryService history, IPathService pathService)
         {
             _dbContextFactory = dbContextFactory;
             _history = history;
+            _pathService = pathService;
         }
 
         public async Task<ResultDto<string?>> HandleAsync(int executionStepId, CancellationToken ct)
@@ -37,7 +39,7 @@ namespace Transport.Ipc.Handlers
                 .Select(x => new ScreenshotLocation(x.Execution.ScreenshotFolderName, x.ScreenshotFileName))
                 .FirstOrDefaultAsync(ct);
 
-            string? file = PathHelper.GetExecutionScreenshotPath(PathHelper.GetExecutionHistoryDataPath(), location?.FolderName, location?.FileName);
+            string? file = _pathService.GetExecutionScreenshotPath(location?.FolderName, location?.FileName);
 
             // An execution whose folder has been cleared out is not an error - the step still says it kept
             // one, and the page says it is gone.

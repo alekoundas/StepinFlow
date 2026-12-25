@@ -1,8 +1,8 @@
 using System.Drawing;
 using Business.Ai.Vision.Models;
 using Core.Enums;
-using Core.Helpers;
 using Core.Models.Business;
+using Core.Paths;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 
@@ -28,9 +28,14 @@ namespace Business.Ai.Vision
         private const int EDGE_MARGIN = 2;
         private const int FALLBACK_SIZE = 64;          // At 96 dpi; scaled with the screen's.
 
-        private readonly string _modelPath = Path.Combine(PathHelper.GetAiModelsPath(), "element-detector.onnx");
+        private readonly string _modelPath;
 
         private InferenceSession? _session;
+
+        public ElementLocator(IPathService pathService)
+        {
+            _modelPath = Path.Combine(pathService.GetAiModelsPath(), "element-detector.onnx");
+        }
 
 
         // ================================================================

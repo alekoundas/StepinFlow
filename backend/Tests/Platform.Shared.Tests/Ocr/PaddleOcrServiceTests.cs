@@ -1,7 +1,8 @@
 using Core.Catalogs;
-using Core.Helpers;
 using Core.Models.Business;
+using Core.Models.Business.Ocr;
 using Core.Models.Dtos;
+using Core.Paths;
 using OpenCvSharp;
 using Platform.Shared.Ocr;
 using static Tests.Shared.TestToken;
@@ -18,8 +19,6 @@ namespace Platform.Shared.Tests.Ocr
         private const int HEIGHT = 800;
         private const double TOLERANCE = 12;
 
-        private static readonly string BUILT_IN = PathHelper.GetAiModelsPath();
-
         // Each on a row of its own, away from the centre, where a turn moves a line furthest.
         private static readonly (string Text, Point2f Centre)[] LINES =
         [
@@ -31,19 +30,18 @@ namespace Platform.Shared.Tests.Ocr
             ("Fellowship party starts soon", new Point2f(1050, 700)),
         ];
 
-        private readonly string _downloads = Path.Combine(Path.GetTempPath(), "StepinFlowTests", Guid.NewGuid().ToString("N"));
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-ocr-").FullName);
         private readonly PaddleOcrService _ocr;
 
         public PaddleOcrServiceTests()
         {
-            Directory.CreateDirectory(_downloads);
-            _ocr = new PaddleOcrService(BUILT_IN, _downloads);
+            _ocr = new PaddleOcrService(_paths);
         }
 
         public void Dispose()
         {
             _ocr.Dispose();
-            Directory.Delete(_downloads, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         [Theory]
@@ -119,6 +117,30 @@ namespace Platform.Shared.Tests.Ocr
         }
 
         [Fact]
+        public async Task A_downloaded_reader_is_found_and_read_with()
+        {
+            SkipWithoutModels();
+            OcrReader greek = Download("greek");
+            (RawImage image, _) = Draw(0, 1);
+
+            string text = await _ocr.ReadAsync(image, greek.Id, 96, Ct);
+
+            text.ShouldContain(LINES[0].Text);
+            _ocr.GetLanguages().Where(x => x.IsInstalled).Select(x => x.Tag).ShouldBe([OcrReaderCatalog.DEFAULT_READER, greek.Id]);
+        }
+
+        [Fact]
+        public void A_reader_missing_one_of_its_two_files_is_not_there_yet()
+        {
+            SkipWithoutModels();
+            OcrReader greek = Download("greek");
+
+            File.Delete(Path.Combine(_paths.GetOcrReadersPath(), greek.CharactersFileName));
+
+            _ocr.GetLanguages().Single(x => x.Tag == greek.Id).IsInstalled.ShouldBeFalse();
+        }
+
+        [Fact]
         public async Task A_reader_the_app_does_not_know_is_refused()
         {
             (RawImage image, _) = Draw(0, 1);
@@ -144,9 +166,21 @@ namespace Platform.Shared.Tests.Ocr
         // Private methods
         // ================================================================
 
-        private static void SkipWithoutModels()
+        private void SkipWithoutModels()
         {
-            Assert.SkipUnless(File.Exists(Path.Combine(BUILT_IN, OcrReaderCatalog.LINE_FINDER_FILE_NAME)), "The text recognition models are not in AiModels. Run npm run models.");
+            Assert.SkipUnless(File.Exists(Path.Combine(_paths.GetAiModelsPath(), OcrReaderCatalog.LINE_FINDER_FILE_NAME)), "The text recognition models are not in AiModels. Run npm run models.");
+        }
+
+        // The Latin reader under another one's name: the real one would come from GitHub.
+        private OcrReader Download(string id)
+        {
+            OcrReader latin = OcrReaderCatalog.All.Single(x => x.IsBuiltIn);
+            OcrReader downloaded = OcrReaderCatalog.All.Single(x => x.Id == id);
+
+            File.Copy(Path.Combine(_paths.GetAiModelsPath(), latin.ModelFileName), Path.Combine(_paths.GetOcrReadersPath(), downloaded.ModelFileName));
+            File.Copy(Path.Combine(_paths.GetAiModelsPath(), latin.CharactersFileName), Path.Combine(_paths.GetOcrReadersPath(), downloaded.CharactersFileName));
+
+            return downloaded;
         }
 
         // Black on white, turned about the centre by the tilt, at a scale as a scaled screen draws it.

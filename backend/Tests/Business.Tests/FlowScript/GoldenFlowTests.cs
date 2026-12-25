@@ -15,6 +15,7 @@ using Core.Helpers;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Models.Dtos.FlowScript;
+using Core.Paths;
 using DataAccess;
 using Tests.Shared;
 using static Tests.Shared.TestToken;
@@ -457,7 +458,7 @@ namespace Business.Tests.FlowScript
 
         private FlowScriptService Service()
         {
-            return new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
+            return new FlowScriptService(_database, TestDataService.For(_database), new PathService(Path.GetTempPath()));
         }
 
         // Every picture but the one the file lets go without. They are only as much of a png as the importer reads.

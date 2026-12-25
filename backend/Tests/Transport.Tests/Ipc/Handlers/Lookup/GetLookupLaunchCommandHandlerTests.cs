@@ -13,7 +13,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task A_path_with_a_space_comes_in_quotes()
         {
-            string program = Path.Combine(_app.DataFolder, "My game", "game");
+            string program = Path.Combine(_app.Paths.GetAppDataPath(), "My game", "game");
             _app.Processes.Launchers[7] = program;
 
             (await _app.CallAsync<string>("Lookup.launchCommand", 7)).ShouldBe($"\"{program}\"");

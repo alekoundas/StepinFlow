@@ -22,10 +22,10 @@ namespace Platform.Linux.SystemPermission
 
         private readonly BrowserTabPermission _browserTabs;
 
-        public SystemPermissionService(RemoteDesktopSession session, IIpcBroadcastService broadcast, IInputListenerPlatform inputListenerPlatform, TimeProvider timeProvider)
+        public SystemPermissionService(RemoteDesktopSession session, DesktopPermissionToken desktopToken, IIpcBroadcastService broadcast, IInputListenerPlatform inputListenerPlatform, TimeProvider timeProvider)
         {
             _broadcast = broadcast;
-            _desktop = new DesktopPermission(session, new PersonPresence(timeProvider), Broadcast);
+            _desktop = new DesktopPermission(session, desktopToken, new PersonPresence(timeProvider), Broadcast);
             _input = new InputPermission(inputListenerPlatform, Broadcast);
 
             if (DesktopEnvironment.IsGnome())

@@ -6,6 +6,7 @@ using Core.Models.Business;
 using Core.Models.Business.Git;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using Core.Paths;
 using DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -25,21 +26,19 @@ namespace Business.Tests.Engine.History
         private readonly FakeGitRepositoryService _repository = new FakeGitRepositoryService();
         private readonly FakeAppSettingService _settings = new FakeAppSettingService();
         private readonly FakeTimeProvider _time = new FakeTimeProvider();
-        private readonly string _historyFolder = Path.Combine(Path.GetTempPath(), "stepinflow-history-" + Guid.NewGuid().ToString("N")[..8]);
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-history-").FullName);
 
         public void Dispose()
         {
             _database.Dispose();
-
-            if (Directory.Exists(_historyFolder))
-                Directory.Delete(_historyFolder, recursive: true);
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
         private ExecutionHistoryService History()
         {
-            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), Path.GetTempPath());
+            FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
 
-            return new ExecutionHistoryService(_database, _settings, _repository, flowScriptService, _time, NullLogger<ExecutionHistoryService>.Instance, _historyFolder);
+            return new ExecutionHistoryService(_database, _settings, _repository, flowScriptService, _paths, _time, NullLogger<ExecutionHistoryService>.Instance);
         }
 
         private Task<int> StartAsync(ExecutionHistoryService history, ExecutionHistoryLevelEnum historyLevel)
@@ -70,7 +69,7 @@ namespace Business.Tests.Engine.History
 
             string? folderName = await db.Executions.Where(x => x.Id == executionId).Select(x => x.ScreenshotFolderName).SingleAsync(Ct);
 
-            return Path.Combine(_historyFolder, folderName.ShouldNotBeNull());
+            return Path.Combine(_paths.GetExecutionHistoryDataPath(), folderName.ShouldNotBeNull());
         }
 
         private static ExecutionStep Search(int sequence, ExecutionScreenshot? screenshot, StepOutcomeEnum outcome = StepOutcomeEnum.FAILURE)
@@ -169,7 +168,7 @@ namespace Business.Tests.Engine.History
             for (int i = 0; i < 7; i++)
                 await history.RecordAsync(Search(i, Screenshot((byte)i)));
 
-            Directory.Exists(_historyFolder).ShouldBeFalse();
+            Directory.GetFileSystemEntries(_paths.GetExecutionHistoryDataPath()).ShouldBeEmpty();
 
             await history.CompleteAsync(ExecutionStatusEnum.STOPPED, string.Empty, null, 7);
 
@@ -238,7 +237,7 @@ namespace Business.Tests.Engine.History
 
             step.Screenshot.ShouldBeNull();
             (await StepsAsync(executionId)).Single().ScreenshotFileName.ShouldBeNull();
-            Directory.Exists(_historyFolder).ShouldBeFalse();
+            Directory.GetFileSystemEntries(_paths.GetExecutionHistoryDataPath()).ShouldBeEmpty();
         }
     }
 }

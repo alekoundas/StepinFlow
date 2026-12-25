@@ -4,7 +4,6 @@ using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 using Core.Models.Database;
-using Microsoft.Extensions.Logging.Abstractions;
 using ProtoBuf;
 using Transport.Ipc;
 using Transport.Ipc.Protobuf;
@@ -13,8 +12,9 @@ using static Tests.Shared.TestToken;
 namespace Transport.Tests.Ipc
 {
     /// <summary>
-    /// Calls over a real named pipe of the test's own, answered by the app: one that changes state holds
-    /// back everything after it, the rest go side by side, and every answer arrives whole.
+    /// Calls over the app's pipe, under a name of the test's own: one that changes state holds back
+    /// everything after it, the rest go side by side, every answer arrives whole, and a frontend that
+    /// comes back is answered again.
     /// </summary>
     public sealed class IpcRequestPipeTests : IAsyncDisposable
     {
@@ -24,37 +24,54 @@ namespace Transport.Tests.Ipc
         private static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(10);
 
         private readonly TestApp _app = new TestApp();
-        private readonly string _name = "stepinflow-test-" + Guid.NewGuid().ToString("N");
         private readonly CancellationTokenSource _closing = new CancellationTokenSource();
-        private readonly NamedPipeServerStream _server;
-        private readonly NamedPipeClientStream _client;
-        private Task _handling = Task.CompletedTask;
+        private readonly Task _listening;
+        private NamedPipeClientStream _client;
 
-        // Buffered as the app's pipe is.
         public IpcRequestPipeTests()
         {
-            _server = new NamedPipeServerStream(_name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 64 * 1024, 64 * 1024);
-            _client = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
+            _listening = _app.Service<IpcRequestPipe>().StartBackgroundService(_closing.Token);
+            _client = NewClient();
         }
 
         public async ValueTask DisposeAsync()
         {
             await _closing.CancelAsync();
             await _client.DisposeAsync();
-            await StoppedAsync();
-            await _server.DisposeAsync();
+            await _listening.WaitAsync(PATIENCE, Ct);
             await _app.DisposeAsync();
             _closing.Dispose();
         }
 
-        private async Task ConnectAsync()
+        private NamedPipeClientStream NewClient()
         {
-            Task waiting = _server.WaitForConnectionAsync(Ct);
-            await _client.ConnectAsync(Ct);
-            await waiting;
+            return new NamedPipeClientStream(".", _app.Paths.GetPipePathRequest(), PipeDirection.InOut, PipeOptions.Asynchronous);
+        }
 
-            IpcRequestPipe pipe = new IpcRequestPipe(_app.Service<IIpcDispatcher>(), NullLogger<IpcRequestPipe>.Instance);
-            _handling = pipe.HandleRequestsAsync(_server, _closing.Token);
+        private Task ConnectAsync()
+        {
+            return _client.ConnectAsync(PATIENCE, Ct);
+        }
+
+        // As Electron does: it connects again, also when the pipe it reached was the one closing.
+        private async Task ConnectAgainAsync()
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                await _client.DisposeAsync();
+                _client = NewClient();
+
+                try
+                {
+                    await ConnectAsync();
+                    await SendAsync("Flow.search", "again", "\"\"");
+                    (await ReceiveAsync()).CorrelationId.ShouldBe("again");
+                    return;
+                }
+                catch (IOException) when (attempt < 10)
+                {
+                }
+            }
         }
 
         private static byte[] BytesOf(string action, string id, string payload)
@@ -100,18 +117,6 @@ namespace Transport.Tests.Ipc
         private static int NumberOf(string? text)
         {
             return int.Parse(text ?? string.Empty, CultureInfo.InvariantCulture);
-        }
-
-        // Closing is how the loop ends; the cancellation it ends with is not a fault.
-        private async Task StoppedAsync()
-        {
-            try
-            {
-                await _handling.WaitAsync(PATIENCE, Ct);
-            }
-            catch (OperationCanceledException)
-            {
-            }
         }
 
         [Fact]
@@ -214,16 +219,16 @@ namespace Transport.Tests.Ipc
 
             await _closing.CancelAsync();
             await Task.Delay(200, Ct);
-            _handling.IsCompleted.ShouldBeFalse();
+            _listening.IsCompleted.ShouldBeFalse();
 
             isThere.Set();
-            await StoppedAsync();
-            _handling.IsCompleted.ShouldBeTrue();
+            await Should.NotThrowAsync(_listening.WaitAsync(PATIENCE, Ct));
         }
 
         // The pipe is out of step: every length read after it would be wrong too.
         [Theory]
         [InlineData(-1)]
+        [InlineData(256 * 1024 * 1024 + 1)]
         [InlineData(int.MaxValue)]
         public async Task A_length_no_request_has_ends_the_connection(int length)
         {
@@ -231,19 +236,18 @@ namespace Transport.Tests.Ipc
 
             await SendLengthAsync(length);
 
-            await Should.NotThrowAsync(_handling.WaitAsync(PATIENCE, Ct));
+            (await _client.ReadAsync(new byte[1], Ct).AsTask().WaitAsync(PATIENCE, Ct)).ShouldBe(0);
+            await ConnectAgainAsync();
         }
 
         [Fact]
-        public async Task A_frontend_that_goes_away_in_the_middle_of_a_request_ends_the_connection()
+        public async Task A_frontend_that_went_away_in_the_middle_of_a_request_is_answered_once_it_is_back()
         {
             await ConnectAsync();
             await SendLengthAsync(100);
             await _client.WriteAsync(new byte[10], Ct);
 
-            await _client.DisposeAsync();
-
-            await Should.NotThrowAsync(_handling.WaitAsync(PATIENCE, Ct));
+            await ConnectAgainAsync();
         }
 
         [Fact]
@@ -257,7 +261,7 @@ namespace Transport.Tests.Ipc
             await _client.DisposeAsync();
             models.SetResult(NO_MODELS);
 
-            await Should.NotThrowAsync(_handling.WaitAsync(PATIENCE, Ct));
+            await ConnectAgainAsync();
         }
     }
 }
