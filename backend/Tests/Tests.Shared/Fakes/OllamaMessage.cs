@@ -8,5 +8,11 @@ namespace Tests.Shared.Fakes
 
         public string Text { get; init; } = string.Empty;
         public IReadOnlyList<byte[]> Images { get; init; } = [];
+
+        /// <summary>The tool a result is from. Empty in every other message.</summary>
+        public string ToolName { get; init; } = string.Empty;
+
+        /// <summary>The call a result answers. Empty in every other message.</summary>
+        public string ToolCallId { get; init; } = string.Empty;
     }
 }

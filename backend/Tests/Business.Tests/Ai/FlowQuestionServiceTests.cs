@@ -325,6 +325,19 @@ namespace Business.Tests.Ai
             given.Text.ShouldContain("Price - Crude Oil");
         }
 
+        // A model that used several has to know which one each result is from.
+        [Fact]
+        public async Task What_a_tool_gave_goes_back_under_the_call_it_answers()
+        {
+            _services.Ollama.UsesTool(nameof(DbQueryTools.CountStepsByType), new { flowId = 1 });
+            _services.Ollama.UsesTool(nameof(DbQueryTools.GetDiscordBots), new { });
+
+            await AskAsync();
+
+            _services.Ollama.Chats[^1].Messages.Where(x => x.Role == "tool").Select(x => (x.ToolCallId, x.ToolName))
+                .ShouldBe([("call_1", nameof(DbQueryTools.CountStepsByType)), ("call_2", nameof(DbQueryTools.GetDiscordBots))]);
+        }
+
         [Fact]
         public async Task A_step_read_from_an_execution_can_be_opened_under_the_name_it_executed_with()
         {

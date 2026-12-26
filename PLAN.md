@@ -762,8 +762,6 @@ an item is a guess at the total once it is done.
 
 - [ ] **4. AI, Discord and settings.** Tested, on stand-ins for Ollama and Discord, and what the
       tests found is fixed. Left, each changed only once agreed:
-      - **A model that crashes part way ends its answer as if it were finished**, and Stop waits for
-        the model's next word. Both are fixed in OllamaSharp 5.5.7, which brings eight packages.
       - **To decide: what a cloud model may be shown** while the screen setting is off. Screenshots
         and a step's typed text are kept back. Not kept back: the name made of that text, what an
         execution read off the screen (`DbQueryTools`), and the typed text in a recording's draft

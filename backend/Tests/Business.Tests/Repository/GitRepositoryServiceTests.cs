@@ -169,15 +169,18 @@ namespace Business.Tests.Repository
         }
 
         // Requests go side by side, and two at once would fight over libgit2's lock files.
+        // On the app's own services: there each request has a database connection of its own.
         [Fact]
         public async Task Two_calls_to_the_remote_never_overlap()
         {
-            _git.Remote = "https://github.com/you/flows.git";
-            _git.Between = (sha, except) => sha == _git.ShaOf("main") ? [CommitNamed("Mine")] : [];
+            await using TestServices services = new TestServices();
+            FakeGitService git = services.Git;
+            git.Remote = "https://github.com/you/flows.git";
+            git.Between = (sha, except) => sha == git.ShaOf("main") ? [CommitNamed("Mine")] : [];
 
             int inside = 0;
             bool overlapped = false;
-            _git.WhileOnTheNetwork = () =>
+            git.WhileOnTheNetwork = () =>
             {
                 if (Interlocked.Increment(ref inside) > 1)
                     overlapped = true;
@@ -186,14 +189,14 @@ namespace Business.Tests.Repository
                 Interlocked.Decrement(ref inside);
             };
 
-            GitRepositoryService service = Service();
+            IGitRepositoryService service = services.Service<IGitRepositoryService>();
             await Task.WhenAll(
                 Task.Run(() => service.PushAsync(Ct), Ct),
                 Task.Run(() => service.PreviewPullAsync(Ct), Ct),
                 Task.Run(() => service.PreviewPullAsync(Ct), Ct));
 
             overlapped.ShouldBeFalse();
-            _git.Pushed.ShouldBe(["main"]);
+            git.Pushed.ShouldBe(["main"]);
         }
 
         [Fact]

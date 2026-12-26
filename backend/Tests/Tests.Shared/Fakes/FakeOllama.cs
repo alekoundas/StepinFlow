@@ -23,6 +23,7 @@ namespace Tests.Shared.Fakes
         private readonly ConcurrentQueue<Func<OllamaChat, Task<HttpResponseMessage>>> _next = new ConcurrentQueue<Func<OllamaChat, Task<HttpResponseMessage>>>();
         private Func<OllamaChat, HttpResponseMessage> _always;
         private OllamaStream? _download;
+        private int _toolCalls;
 
         public FakeOllama(FakeWeb web)
         {
@@ -85,10 +86,15 @@ namespace Tests.Shared.Fakes
             Says(JsonSerializer.Serialize(answer));
         }
 
-        /// <summary>It uses a tool first, which asks it again with what the tool gave. What it says on the way comes at once.</summary>
+        /// <summary>
+        /// It uses a tool first, which asks it again with what the tool gave. What it says on the way comes at once.
+        /// The calls are call_1, call_2 and so on.
+        /// </summary>
         public void UsesTool(string tool, object arguments, params string[] saying)
         {
-            _next.Enqueue(x => Task.FromResult(Written(x, saying, new { function = new { name = tool, arguments } })));
+            _toolCalls++;
+            string id = $"call_{_toolCalls}";
+            _next.Enqueue(x => Task.FromResult(Written(x, saying, new { id, function = new { index = 0, name = tool, arguments } })));
         }
 
         /// <summary>The next question is answered as slowly as the test writes.</summary>
@@ -254,11 +260,23 @@ namespace Tests.Shared.Fakes
             if (message.TryGetProperty("images", out JsonElement sent) && sent.ValueKind == JsonValueKind.Array)
                 images = sent.EnumerateArray().Select(x => x.GetBytesFromBase64()).ToList();
 
-            string text = string.Empty;
-            if (message.TryGetProperty("content", out JsonElement content))
-                text = content.GetString() ?? string.Empty;
+            return new OllamaMessage
+            {
+                Role = TextOf(message, "role"),
+                Text = TextOf(message, "content"),
+                Images = images,
+                ToolName = TextOf(message, "tool_name"),
+                ToolCallId = TextOf(message, "tool_call_id"),
+            };
+        }
 
-            return new OllamaMessage { Role = message.GetProperty("role").GetString()!, Text = text, Images = images };
+        // Empty when it was left out.
+        private static string TextOf(JsonElement message, string name)
+        {
+            if (!message.TryGetProperty(name, out JsonElement text))
+                return string.Empty;
+
+            return text.GetString() ?? string.Empty;
         }
 
         // Asked to stream, it sends a line for each piece and one that ends it. Otherwise all of it in one.

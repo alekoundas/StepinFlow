@@ -3,6 +3,7 @@ using Business.Ai;
 using Core.Enums;
 using Core.Models.Dtos;
 using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Ai
 {
@@ -116,6 +117,24 @@ namespace Business.Tests.Ai
             Said("a").ShouldNotContain(x => x.Type == AiChatEventTypeEnum.DONE || x.Type == AiChatEventTypeEnum.FAILED);
         }
 
+        // It takes effect at once, not with the model's next word.
+        [Fact]
+        public async Task Stop_ends_an_answer_whose_model_has_gone_quiet_part_way()
+        {
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Start("a");
+            while (Said("a").All(x => x.Type != AiChatEventTypeEnum.TEXT))
+            {
+                await writing.WriteTextAsync("word ");
+                await Task.Delay(10, Ct);
+            }
+
+            _sessions.Stop("a");
+
+            await SaidAsync("a", AiChatEventTypeEnum.STOPPED);
+            Said("a").ShouldNotContain(x => x.Type == AiChatEventTypeEnum.DONE || x.Type == AiChatEventTypeEnum.FAILED);
+        }
+
         [Fact]
         public void Stopping_an_answer_that_never_started_does_nothing()
         {
@@ -147,6 +166,23 @@ namespace Business.Tests.Ai
             await SaidAsync("a", AiChatEventTypeEnum.FAILED);
 
             Said("a")[^1].ErrorDetail.ShouldBe(TOO_BIG);
+        }
+
+        // Ollama can only say so in the answer itself by then. What was written is no answer.
+        [Fact]
+        public async Task A_model_that_crashes_part_way_says_so_in_Ollama_s_words()
+        {
+            const string CRASHED = "llama runner process has terminated: signal: killed";
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Start("a");
+
+            await writing.WriteTextAsync("The check read ");
+            await writing.WriteLineAsync(new { error = CRASHED });
+            writing.End();
+            await SaidAsync("a", AiChatEventTypeEnum.FAILED);
+
+            Said("a")[^1].ErrorDetail.ShouldBe(CRASHED);
+            Said("a").ShouldNotContain(x => x.Type == AiChatEventTypeEnum.DONE);
         }
     }
 }

@@ -925,11 +925,20 @@ the history.
       - **TypeScript 7.** `typescript-eslint` 8.72 supports below 6.1. On 6.0.3.
       - **@hookform/resolvers 6 and 7.** Only other validators' adapters changed, and 6.0.0's own
         optional peers do not resolve in npm. On 5.9.2.
+- [ ] **NuGet packages held back on 2026-12-26, when the others went to their newest version.**
+      - **OpenCvSharp 4.14.** The whole image search rests on it, so it goes alone, with the match
+        scores of the same pictures compared before and after. On 4.13.
+      - **ONNX Runtime 1.32.** It has nothing StepinFlow needs, and a newer library for its usage
+        reports, so that none is sent would have to be shown again (`PROJECT.md` §2, Building and
+        releasing). On 1.31.
+      - **AutoMapper 17.** It only drops .NET 8 and 9, and its licence comes first (below). On 16.3.
+      - **ReportGenerator 5.6.4.** It was four days old. On 5.5.11.
+      - **EF Core 11 and the rest of .NET 11.** .NET 10 is supported as long, until November 2028.
 - [ ] **Releases under a week old on 2026-10-31 were not taken.** The update installed the newest
       release at least a week old, with `npm install --before=2026-10-24` and the same rule for
       NuGet. Two of the skipped ones fix high advisories: follow-redirects 1.16.2 and joi 18.3.1,
       both under `wait-on`, which only polls `localhost:5173`. Run `npm audit fix` at the root once
-      they are a week old. The .NET packages have 10.0.14 waiting, Electron 45.2.
+      they are a week old. Electron 45.2 is waiting too.
 
 - [ ] **AutoMapper 16.3.0 is not free, and this repository is GPL-3.0.** It ships a Lucky Penny
       Software `LICENSE.md` offering **RPL-1.5 or a paid commercial licence**. The app is
