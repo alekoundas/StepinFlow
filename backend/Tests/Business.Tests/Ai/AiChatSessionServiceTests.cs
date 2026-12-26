@@ -1,147 +1,139 @@
 using Business.Ai;
 using Core.Enums;
 using Core.Models.Dtos;
-using Microsoft.Extensions.Logging.Abstractions;
 using Tests.Shared.Fakes;
 
 namespace Business.Tests.Ai
 {
-    /// <summary>An answer goes on in the background and says how it went by broadcast. The test plays the model.</summary>
-    public sealed class AiChatSessionServiceTests
+    /// <summary>An answer goes on in the background and says how it goes by broadcast.</summary>
+    public sealed class AiChatSessionServiceTests : IAsyncDisposable
     {
-        private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
-        private readonly ControlledQuestions _questions = new ControlledQuestions();
-        private readonly AiChatSessionService _session;
+        private readonly TestServices _services = new TestServices();
+        private readonly IAiChatSessionService _sessions;
 
         public AiChatSessionServiceTests()
         {
-            _session = new AiChatSessionService(_questions, _broadcast, NullLogger<AiChatSessionService>.Instance);
+            _services.ChooseLocalModel("completion", "tools");
+            _sessions = _services.Service<IAiChatSessionService>();
         }
 
-        private static AiChatRequestDto Request(string answerId)
+        public ValueTask DisposeAsync()
         {
-            return new AiChatRequestDto { AnswerId = answerId };
+            return _services.DisposeAsync();
+        }
+
+        private bool Start(string answerId)
+        {
+            return _sessions.Start(new AiChatRequestDto { AnswerId = answerId, Messages = [new AiChatMessageDto { Role = "user", Text = "Why did it fail?" }] });
         }
 
         private Task SaidAsync(string answerId, AiChatEventTypeEnum type)
         {
-            return _broadcast.SentAsync(x => x is AiChatEventDto chatEvent && chatEvent.AnswerId == answerId && chatEvent.Type == type)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            return _services.Broadcasts.SentAsync(x => x is AiChatEventDto said && said.AnswerId == answerId && said.Type == type);
         }
 
-        private List<AiChatEventDto> Said()
+        private List<AiChatEventDto> Said(string answerId)
         {
-            lock (_broadcast.Sent)
-                return _broadcast.Sent.Where(x => x.Type == BroadcastTypeEnum.AI_CHAT_EVENT).Select(x => (AiChatEventDto)x.Payload!).ToList();
+            lock (_services.Broadcasts.Sent)
+                return _services.Broadcasts.Sent.Where(x => x.Type == BroadcastTypeEnum.AI_CHAT_EVENT).Select(x => (AiChatEventDto)x.Payload!).Where(x => x.AnswerId == answerId).ToList();
         }
 
         [Fact]
         public async Task Starting_comes_straight_back_and_the_answer_arrives_by_broadcast()
         {
-            _session.Start(Request("a")).ShouldBeTrue();
-            Said().ShouldNotContain(x => x.Type == AiChatEventTypeEnum.DONE);
+            OllamaStream writing = _services.Ollama.StartsWriting();
 
-            _questions.Finish("a");
+            Start("a").ShouldBeTrue();
+            await SaidAsync("a", AiChatEventTypeEnum.STARTED);
+
+            await writing.WriteTextAsync("It failed.");
+            writing.End();
 
             await SaidAsync("a", AiChatEventTypeEnum.DONE);
+            Said("a")[^1].Text.ShouldBe("It failed.");
         }
 
         [Fact]
-        public void The_same_answer_cannot_start_twice()
+        public async Task The_same_answer_cannot_start_twice_while_it_is_going()
         {
-            _session.Start(Request("a")).ShouldBeTrue();
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Start("a").ShouldBeTrue();
 
-            _session.Start(Request("a")).ShouldBeFalse();
+            Start("a").ShouldBeFalse();
+
+            await writing.WriteTextAsync("It failed.");
+            writing.End();
+            await SaidAsync("a", AiChatEventTypeEnum.DONE);
+        }
+
+        // It is let go of right after its last word was told.
+        [Fact]
+        public async Task Once_it_is_over_the_same_answer_can_start_again()
+        {
+            Start("a").ShouldBeTrue();
+            await SaidAsync("a", AiChatEventTypeEnum.DONE);
+            _services.Broadcasts.Sent.Clear();
+
+            SpinWait.SpinUntil(() => Start("a"), TimeSpan.FromSeconds(30)).ShouldBeTrue();
+            await SaidAsync("a", AiChatEventTypeEnum.DONE);
         }
 
         [Fact]
         public async Task Two_conversations_can_be_answering_at_once()
         {
-            _session.Start(Request("a")).ShouldBeTrue();
-            _session.Start(Request("b")).ShouldBeTrue();
+            OllamaStream first = _services.Ollama.StartsWriting();
+            Start("a").ShouldBeTrue();
+            await first.AskedAsync();
 
-            _questions.Finish("b");
-
+            Start("b").ShouldBeTrue();
             await SaidAsync("b", AiChatEventTypeEnum.DONE);
-            Said().ShouldNotContain(x => x.AnswerId == "a" && x.Type == AiChatEventTypeEnum.DONE);
+            Said("a").ShouldNotContain(x => x.Type == AiChatEventTypeEnum.DONE);
+
+            await first.WriteTextAsync("It failed.");
+            first.End();
+            await SaidAsync("a", AiChatEventTypeEnum.DONE);
         }
 
         [Fact]
-        public async Task Stop_ends_that_answer_and_says_so()
+        public async Task Stop_ends_that_answer_and_no_other()
         {
-            _session.Start(Request("a"));
-            _session.Start(Request("b"));
+            OllamaStream first = _services.Ollama.StartsWriting();
+            Start("a");
+            await first.AskedAsync();
 
-            _session.Stop("a");
+            OllamaStream second = _services.Ollama.StartsWriting();
+            Start("b");
+            await second.AskedAsync();
 
+            _sessions.Stop("a");
             await SaidAsync("a", AiChatEventTypeEnum.STOPPED);
-            Said().ShouldNotContain(x => x.AnswerId == "b" && x.Type == AiChatEventTypeEnum.STOPPED);
+            _services.Web.GivenUp.ShouldBe([$"POST {FakeOllama.ADDRESS}/api/chat"]);
+
+            await second.WriteTextAsync("It failed.");
+            second.End();
+            await SaidAsync("b", AiChatEventTypeEnum.DONE);
+            Said("a").ShouldNotContain(x => x.Type == AiChatEventTypeEnum.DONE || x.Type == AiChatEventTypeEnum.FAILED);
         }
 
         [Fact]
-        public void Stopping_an_answer_that_has_ended_does_nothing()
+        public void Stopping_an_answer_that_never_started_does_nothing()
         {
-            Should.NotThrow(() => _session.Stop("never-started"));
+            Should.NotThrow(() => _sessions.Stop("never-started"));
         }
 
         [Fact]
         public async Task A_model_that_cannot_be_reached_says_why()
         {
-            _session.Start(Request("a"));
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Start("a");
+            await writing.AskedAsync();
 
-            _questions.Fail("a", new HttpRequestException("Connection refused."));
-
+            writing.Break();
             await SaidAsync("a", AiChatEventTypeEnum.FAILED);
 
-            AiChatEventDto failed = Said().Single(x => x.Type == AiChatEventTypeEnum.FAILED);
-            failed.Error.ShouldBe("The model could not be reached.");
-            failed.ErrorDetail.ShouldBe("Connection refused.");
-        }
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        // Each question goes on until the test ends it, or until it is stopped.
-        private sealed class ControlledQuestions : IFlowQuestionService
-        {
-            private readonly Dictionary<string, TaskCompletionSource> _going = new Dictionary<string, TaskCompletionSource>();
-
-            public Task<AiChatAvailabilityDto> GetAvailabilityAsync(CancellationToken ct = default)
-            {
-                return Task.FromResult(new AiChatAvailabilityDto { IsAvailable = true });
-            }
-
-            public async Task AskAsync(AiChatRequestDto request, Action<AiChatEventDto> report, CancellationToken ct = default)
-            {
-                await Going(request.AnswerId).Task.WaitAsync(ct);
-
-                report(new AiChatEventDto { AnswerId = request.AnswerId, Type = AiChatEventTypeEnum.DONE });
-            }
-
-            public void Finish(string answerId)
-            {
-                Going(answerId).TrySetResult();
-            }
-
-            public void Fail(string answerId, Exception failure)
-            {
-                Going(answerId).TrySetException(failure);
-            }
-
-            private TaskCompletionSource Going(string answerId)
-            {
-                lock (_going)
-                {
-                    if (!_going.TryGetValue(answerId, out TaskCompletionSource? going))
-                    {
-                        going = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                        _going[answerId] = going;
-                    }
-
-                    return going;
-                }
-            }
+            AiChatEventDto failed = Said("a")[^1];
+            (failed.Error, failed.ErrorDetail).ShouldBe(("The model could not be reached.", "The connection was lost."));
+            _services.Log.Entries.ShouldHaveSingleItem().ShouldBe("Warning: The model could not be reached. The connection was lost.");
         }
     }
 }

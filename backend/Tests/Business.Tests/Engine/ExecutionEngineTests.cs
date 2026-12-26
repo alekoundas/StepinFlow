@@ -1,5 +1,6 @@
 using System.Drawing;
 
+using Business.AppSettings;
 using Business.Engine;
 using Business.Engine.History;
 using Business.Engine.Memory;
@@ -42,10 +43,9 @@ namespace Business.Tests.Engine
 
         private ExecutionEngine Engine()
         {
-            FakeAppSettingService settings = new FakeAppSettingService();
             EngineMemory memory = new EngineMemory(new FakeImageCodecService(), TimeProvider.System);
             FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
-            ExecutionHistoryService history = new ExecutionHistoryService(_database, settings, new FakeGitRepositoryService(), flowScriptService, _paths, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance);
+            ExecutionHistoryService history = new ExecutionHistoryService(_database, new AppSettingService(_database), new FakeGitRepositoryService(), flowScriptService, _paths, TimeProvider.System, NullLogger<ExecutionHistoryService>.Instance);
 
             return new ExecutionEngine(_database, _workers, memory, history, _broadcast, _mouse, _keyboard, TimeProvider.System, NullLogger<ExecutionEngine>.Instance);
         }

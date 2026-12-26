@@ -1,3 +1,4 @@
+using Business.AppSettings;
 using Business.FlowScript;
 using Business.Repository;
 using Business.Tests.Fakes;
@@ -36,7 +37,7 @@ namespace Business.Tests.Repository
         {
             FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
 
-            return new GitRepositoryService(_database, flowScriptService, _changes, _git, new FakeAppSettingService(), _broadcast, _paths, clock ?? TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
+            return new GitRepositoryService(_database, flowScriptService, _changes, _git, new AppSettingService(_database), _broadcast, _paths, clock ?? TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
         }
 
         private string PathOf(params string[] parts)

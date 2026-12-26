@@ -1,6 +1,7 @@
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
+using Tests.Shared.Fakes;
 
 namespace Transport.Tests.Ipc.Handlers
 {
@@ -34,17 +35,13 @@ namespace Transport.Tests.Ipc.Handlers
                 return _app.Broadcasts.Sent.Select(x => x.Payload).OfType<AiChatEventDto>().ToList();
         }
 
-        private string LastSent()
-        {
-            return _app.Web.Requests.Last(x => x.Contains("/api/chat", StringComparison.Ordinal));
-        }
-
         [Fact]
         public async Task The_model_looks_in_the_flows_and_answers()
         {
             _app.Database.SaveFlow(new Flow { Name = "Claim chest rewards" });
             await _models.StartOllamaAsync("completion", "tools");
-            _models.UsesAToolThenSays("SearchFlows", new { text = "chest" }, "One of them does.");
+            _app.Ollama.UsesTool("SearchFlows", new { text = "chest" });
+            _app.Ollama.Says("One of them does.");
 
             await _app.DoAsync("Ai.ask", Question("Which flows open a chest?"));
             List<AiChatEventDto> told = await ToldUntilAsync(AiChatEventTypeEnum.DONE);
@@ -54,7 +51,7 @@ namespace Transport.Tests.Ipc.Handlers
             told[0].Model.ShouldBe(TestModels.LOCAL);
             told[1].Activity.ShouldBe("Searched your flows for \"chest\"");
             told[^1].Text.ShouldBe("One of them does.");
-            LastSent().ShouldContain("Claim chest rewards");
+            _app.Ollama.Chats[^1].Messages[^1].Text.ShouldContain("Claim chest rewards");
         }
 
         [Fact]
@@ -62,7 +59,7 @@ namespace Transport.Tests.Ipc.Handlers
         {
             int flowId = _app.Database.SaveFlow(new Flow { Name = "Claim chest rewards" });
             await _models.StartOllamaAsync("completion", "tools");
-            _models.Says("Every morning.");
+            _app.Ollama.Says("Every morning.");
             AiChatRequestDto request = Question("And how often?");
             request.Messages.Insert(0, new AiChatMessageDto { Role = "assistant", Text = "It opens chests." });
             request.FlowId = flowId;
@@ -70,9 +67,9 @@ namespace Transport.Tests.Ipc.Handlers
             await _app.DoAsync("Ai.ask", request);
             await ToldUntilAsync(AiChatEventTypeEnum.DONE);
 
-            LastSent().ShouldContain("Claim chest rewards");
-            LastSent().ShouldContain("It opens chests.");
-            LastSent().ShouldContain("And how often?");
+            OllamaChat asked = _app.Ollama.Chats.ShouldHaveSingleItem();
+            asked.Instructions.ShouldContain("Claim chest rewards");
+            asked.Messages.Select(x => (x.Role, x.Text)).ShouldBe([("assistant", "It opens chests."), ("user", "And how often?")]);
         }
 
         [Fact]
@@ -83,12 +80,13 @@ namespace Transport.Tests.Ipc.Handlers
 
             _app.Broadcasts.Sent.Clear();
             await _models.StartOllamaAsync("completion", "tools");
+            _app.Ollama.StartsWriting().Break();
             await _app.DoAsync("Ai.ask", new AiChatRequestDto { AnswerId = "a2", Messages = Question("Hello?").Messages });
             AiChatEventDto unreached = (await ToldUntilAsync(AiChatEventTypeEnum.FAILED))[^1];
-            (unreached.Error, unreached.ErrorDetail).ShouldBe(("The model could not be reached.", $"Nothing is at {TestModels.OLLAMA}/api/chat."));
+            (unreached.Error, unreached.ErrorDetail).ShouldBe(("The model could not be reached.", "The connection was lost."));
 
             _app.Broadcasts.Sent.Clear();
-            _models.Says(" ");
+            _app.Ollama.Says(" ");
             await _app.DoAsync("Ai.ask", new AiChatRequestDto { AnswerId = "a3", Messages = Question("Hello?").Messages });
             (await ToldUntilAsync(AiChatEventTypeEnum.FAILED))[^1].Error.ShouldBe("The model finished without writing an answer.");
         }
@@ -97,9 +95,9 @@ namespace Transport.Tests.Ipc.Handlers
         public async Task One_still_being_written_is_not_started_twice_and_can_be_stopped()
         {
             await _models.StartOllamaAsync("completion", "tools");
-            _app.Web.Answers($"{TestModels.OLLAMA}/api/chat", _ => new TaskCompletionSource<string>().Task);
+            OllamaStream answer = _app.Ollama.StartsWriting();
             await _app.DoAsync("Ai.ask", Question("Hello?"));
-            await ToldUntilAsync(AiChatEventTypeEnum.STARTED);
+            await answer.AskedAsync();
 
             (await _app.RefusedAsync("Ai.ask", Question("Hello?"))).ShouldBe("This answer has already started.");
             await _app.DoAsync("Ai.stopAnswer", "a1");

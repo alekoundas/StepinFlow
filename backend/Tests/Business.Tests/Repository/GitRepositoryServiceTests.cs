@@ -1,7 +1,9 @@
+using Business.AppSettings;
 using Business.FlowScript;
 using Business.Flows.DataService;
 using Business.Repository;
 using Business.Tests.Fakes;
+using Core.Catalogs;
 using Core.Enums;
 using Core.Models.Business.Git;
 using Core.Models.Database;
@@ -24,7 +26,6 @@ namespace Business.Tests.Repository
         private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-repository-").FullName);
         private readonly FakeGitService _git = new FakeGitService();
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
-        private readonly FakeAppSettingService _settings = new FakeAppSettingService();
 
         public void Dispose()
         {
@@ -36,7 +37,7 @@ namespace Business.Tests.Repository
         {
             FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
 
-            return new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, _settings, _broadcast, _paths, TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
+            return new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new AppSettingService(_database), _broadcast, _paths, TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
         }
 
         private async Task<GitSignature> CommitAuthorAsync()
@@ -104,7 +105,7 @@ namespace Business.Tests.Repository
             connected.Data.Pull.ShouldBeNull();
             _git.Remote.ShouldBe("https://github.com/you/flows.git");
             _git.Tokens.ShouldAllBe(x => x == "secret");
-            _settings.Stored[AppSettingKeyEnum.GIT_REMOTE_TOKEN].ShouldBe("secret");
+            (await new AppSettingService(_database).GetTextAsync(AppSettingCatalog.GitRemoteToken, Ct)).ShouldBe("secret");
         }
 
         [Fact]

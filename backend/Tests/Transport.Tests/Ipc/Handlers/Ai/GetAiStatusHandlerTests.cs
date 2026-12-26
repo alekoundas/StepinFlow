@@ -27,7 +27,8 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task Without_a_choice_without_Ollama_or_without_the_download_it_is_off()
         {
-            _models.OllamaHas(TestModels.LOCAL);
+            _app.Ollama.IsRunning = true;
+            _app.Ollama.Has(TestModels.LOCAL);
             (await _app.CallAsync<bool>("Ai.getStatus")).ShouldBeFalse();
 
             await _models.ChooseLocalAsync("gemma3:4b");

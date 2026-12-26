@@ -1,15 +1,21 @@
 using System.Net;
 using Core.Models.Dtos;
 using Tests.Shared;
+using Tests.Shared.Fakes;
 
 namespace Transport.Tests.Ipc.Handlers
 {
     /// <summary>A model downloaded from Settings: started, watched, and its error dismissed.</summary>
     public sealed class DownloadAiModelHandlerTests : IAsyncDisposable
     {
-        private const string PULL = $"{TestModels.OLLAMA}/api/pull";
+        private const string PULL = $"{FakeOllama.ADDRESS}/api/pull";
 
         private readonly TestApp _app = new TestApp();
+
+        public DownloadAiModelHandlerTests()
+        {
+            _app.Ollama.IsRunning = true;
+        }
 
         public ValueTask DisposeAsync()
         {
@@ -36,13 +42,13 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task How_far_it_is_is_told_and_once_it_has_worked_there_is_nothing_left_to_say()
         {
-            _app.Web.Answers(PULL, HttpStatusCode.OK, """
-                {"status":"pulling manifest"}
-                {"status":"pulling 8f14e45f","completed":50,"total":200}
-                {"status":"success"}
-                """);
-
+            OllamaStream download = _app.Ollama.StartsDownloading();
             await _app.DoAsync("Ai.downloadModel", "gemma3:4b");
+
+            await download.WriteLineAsync(new { status = "pulling manifest" });
+            await download.WriteLineAsync(new { status = "pulling 8f14e45f", completed = 50, total = 200 });
+            await download.WriteLineAsync(new { status = "success" });
+            download.End();
             await EndedAsync();
 
             _app.Broadcasts.Sent.Select(x => x.Payload).Cast<AiModelDownloadEventDto>().Select(x => (x.Model, x.Status, x.Completed, x.Total, x.IsDone)).ShouldBe(
@@ -58,8 +64,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task One_at_a_time_and_one_under_way_cannot_be_dismissed()
         {
-            TaskCompletionSource<string> pulled = new TaskCompletionSource<string>();
-            _app.Web.Answers(PULL, _ => pulled.Task);
+            OllamaStream download = _app.Ollama.StartsDownloading();
             await _app.DoAsync("Ai.downloadModel", "gemma3:4b");
 
             (await _app.RefusedAsync("Ai.downloadModel", TestModels.LOCAL)).ShouldBe("A model is already downloading. Wait for it to finish, then download the next.");
@@ -67,7 +72,8 @@ namespace Transport.Tests.Ipc.Handlers
             AiModelDownloadEventDto? state = await StateAsync();
             (state?.Model, state?.Status, state?.IsDone).ShouldBe(("gemma3:4b", "starting", false));
 
-            pulled.SetResult("""{"status":"success"}""");
+            await download.WriteLineAsync(new { status = "success" });
+            download.End();
             await EndedAsync();
             await _app.DoAsync("Ai.downloadModel", TestModels.LOCAL);
         }

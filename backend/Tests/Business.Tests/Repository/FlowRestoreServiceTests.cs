@@ -1,3 +1,4 @@
+using Business.AppSettings;
 using Business.FlowScript;
 using Business.Repository;
 using Business.Tests.Fakes;
@@ -30,7 +31,7 @@ namespace Business.Tests.Repository
         public FlowRestoreServiceTests()
         {
             FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
-            _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new FakeAppSettingService(), new FakeIpcBroadcastService(), _paths, TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
+            _repository = new GitRepositoryService(_database, flowScriptService, new FlowChangeQueue(), _git, new AppSettingService(_database), new FakeIpcBroadcastService(), _paths, TimeProvider.System, NullLogger<GitRepositoryService>.Instance);
         }
 
         public void Dispose()

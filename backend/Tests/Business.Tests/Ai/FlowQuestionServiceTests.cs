@@ -1,87 +1,165 @@
+using System.Net;
+using System.Text.Json;
 using Business.Ai;
-using Business.Ai.AiDocuments;
-using Business.Ai.AiModels;
 using Business.Ai.Tools;
-using Business.Tests.Fakes;
 using Core.Enums;
-using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
-using Microsoft.Extensions.AI;
-using Tests.Shared;
+using Tests.Shared.Fakes;
 using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Ai
 {
     /// <summary>An answer as it comes: what it looked at in plain words, then only the words that answer.</summary>
-    public sealed class FlowQuestionServiceTests : IDisposable
+    public sealed class FlowQuestionServiceTests : IAsyncDisposable
     {
         private const string ANSWER_ID = "answer-1";
+        private const string MODEL = TestServices.LOCAL_MODEL;
 
-        private readonly TestDatabase _database = new TestDatabase();
-        private readonly FakeAiProviderService _provider = new FakeAiProviderService();
-        private readonly FakeAiClientFactory _clients = new FakeAiClientFactory();
-        private readonly FakeModelService _models = new FakeModelService();
-        private readonly FakeScreenshotReader _screenshots = new FakeScreenshotReader();
+        // Longer than the app holds words back to show several at once.
+        private static readonly TimeSpan A_MOMENT = TimeSpan.FromMilliseconds(60);
+
+        private readonly TestServices _services = new TestServices();
         private readonly List<AiChatEventDto> _events = new List<AiChatEventDto>();
-        private readonly FlowQuestionService _service;
+        private readonly IFlowQuestionService _questions;
 
         public FlowQuestionServiceTests()
         {
-            _service = new FlowQuestionService(_provider, _clients, _models, _database, new NoDocuments(), _screenshots);
+            _services.ChooseLocalModel("completion", "tools", "vision");
+            _questions = _services.Service<IFlowQuestionService>();
         }
 
-        public void Dispose()
+        public ValueTask DisposeAsync()
         {
-            _database.Dispose();
+            return _services.DisposeAsync();
         }
 
-        private FakeStreamingChatClient UseModel(params IReadOnlyList<AIContent>[] rounds)
+        private static AiChatRequestDto Question()
         {
-            FakeStreamingChatClient model = new FakeStreamingChatClient(rounds);
-            _clients.Client = model;
-
-            return model;
+            return new AiChatRequestDto { AnswerId = ANSWER_ID, Messages = [new AiChatMessageDto { Role = "user", Text = "Why did it fail?" }] };
         }
 
-        private Task AskAsync(int? executionId = null, bool sendScreenshots = false, int? flowId = null, CancellationToken? ct = null)
+        private Task AskAsync(AiChatRequestDto? request = null, CancellationToken? ct = null)
         {
-            AiChatRequestDto request = new AiChatRequestDto
-            {
-                AnswerId = ANSWER_ID,
-                Messages = [new AiChatMessageDto { Role = "user", Text = "Why did it fail?" }],
-                ExecutionId = executionId,
-                FlowId = flowId,
-                SendScreenshots = sendScreenshots,
-            };
+            return _questions.AskAsync(request ?? Question(), Add, ct ?? Ct);
+        }
 
-            return _service.AskAsync(request, x => _events.Add(x), ct ?? Ct);
+        // Some tests read them while more come.
+        private void Add(AiChatEventDto chatEvent)
+        {
+            lock (_events)
+                _events.Add(chatEvent);
         }
 
         private List<AiChatEventDto> EventsOf(AiChatEventTypeEnum type)
         {
-            return _events.Where(x => x.Type == type).ToList();
+            lock (_events)
+                return _events.Where(x => x.Type == type).ToList();
         }
 
-        private string WrittenText()
+        private string Answer()
         {
-            return string.Concat(EventsOf(AiChatEventTypeEnum.TEXT).Select(x => x.Text));
+            return EventsOf(AiChatEventTypeEnum.DONE).ShouldHaveSingleItem().Text;
         }
 
-        private int AddFlowWithExecution(string flowName, string stepName)
+        // One failed step, whose screenshot was kept.
+        private Execution SaveExecution(bool isDeleted = false)
         {
-            FlowStep step = new FlowStep { Name = stepName, FlowStepType = FlowStepTypeEnum.WAIT };
-            int flowId = _database.SaveFlow(new Flow { Name = flowName }, step);
+            FlowStep step = new FlowStep { Name = "Check number", FlowStepType = FlowStepTypeEnum.WAIT };
+            int flowId = _services.Database.SaveFlow(new Flow { Name = "Price - Crude Oil" }, step);
 
-            return _database.SaveExecution(
-                new Execution { FlowId = flowId, Status = ExecutionStatusEnum.FAILED },
-                new ExecutionStep { Name = stepName, FlowStepId = step.Id, FlowStepType = FlowStepTypeEnum.WAIT, Outcome = StepOutcomeEnum.FAILURE });
+            Execution execution = new Execution { FlowId = flowId, Status = ExecutionStatusEnum.FAILED, ScreenshotFolderName = "Price 1", IsDeleted = isDeleted };
+            _services.Database.SaveExecution(execution, new ExecutionStep { Name = "Check number", FlowStepId = step.Id, FlowStepType = FlowStepTypeEnum.WAIT, Outcome = StepOutcomeEnum.FAILURE, ScreenshotFileName = "1.jpg" });
+
+            string screenshot = _services.Paths.GetExecutionScreenshotPath("Price 1", "1.jpg").ShouldNotBeNull();
+            Directory.CreateDirectory(Path.GetDirectoryName(screenshot)!);
+            File.WriteAllBytes(screenshot, [42]);
+
+            return execution;
         }
 
-        private static FunctionCallContent ToolCall(string callId, string name, params (string Name, object? Value)[] arguments)
+        // ================================================================
+        // Whether it can be asked
+        // ================================================================
+
+        [Fact]
+        public async Task A_local_model_that_calls_tools_can_be_asked()
         {
-            return new FunctionCallContent(callId, name, arguments.ToDictionary(x => x.Name, x => x.Value));
+            AiChatAvailabilityDto availability = await _questions.GetAvailabilityAsync(Ct);
+
+            (availability.IsAvailable, availability.Model, availability.IsCloud, availability.CanSendScreenData, availability.Reason).ShouldBe((true, MODEL, false, true, ""));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task A_cloud_model_is_said_to_be_one_and_whether_it_may_see_the_screen(bool canSeeTheScreen)
+        {
+            _services.ChooseCloudModel(canSeeTheScreen);
+
+            AiChatAvailabilityDto availability = await _questions.GetAvailabilityAsync(Ct);
+
+            (availability.IsAvailable, availability.Model, availability.IsCloud, availability.CanSendScreenData).ShouldBe((true, TestServices.CLOUD_MODEL, true, canSeeTheScreen));
+        }
+
+        [Fact]
+        public async Task A_model_that_calls_no_tools_cannot_be_asked()
+        {
+            _services.ChooseLocalModel("completion", "vision");
+
+            AiChatAvailabilityDto availability = await _questions.GetAvailabilityAsync(Ct);
+
+            (availability.IsAvailable, availability.Model).ShouldBe((false, MODEL));
+            availability.Reason.ShouldBe($"{MODEL} cannot call tools, so it cannot read your flows to answer. Choose one that can under Settings, AI, such as qwen3.5:4b.");
+        }
+
+        [Fact]
+        public async Task Nothing_is_asked_while_AI_is_off()
+        {
+            _services.Ollama.IsRunning = false;
+
+            await AskAsync();
+
+            AiChatEventDto failed = _events.ShouldHaveSingleItem();
+            (failed.AnswerId, failed.Type).ShouldBe((ANSWER_ID, AiChatEventTypeEnum.FAILED));
+            failed.Error.ShouldBe("AI is off until Ollama is running on this machine with a model downloaded. Choose the model in Settings.");
+        }
+
+        [Fact]
+        public async Task Ollama_stopped_right_after_it_was_checked_is_said_the_same()
+        {
+            _services.Web.Answers($"{FakeOllama.ADDRESS}/api/show", _ =>
+            {
+                _services.Ollama.IsRunning = false;
+                return Task.FromResult("""{"capabilities":["tools"]}""");
+            });
+
+            await AskAsync();
+
+            _events.ShouldHaveSingleItem().Error.ShouldStartWith("AI is off until Ollama is running");
+            _services.Ollama.Chats.ShouldBeEmpty();
+        }
+
+        // ================================================================
+        // What the model is given
+        // ================================================================
+
+        [Fact]
+        public async Task The_model_is_given_the_whole_conversation_and_every_tool()
+        {
+            AiChatRequestDto request = Question();
+            request.Messages.Add(new AiChatMessageDto { Role = "Assistant", Text = "The check read nothing." });
+            request.Messages.Add(new AiChatMessageDto { Role = "user", Text = "Since when?" });
+
+            await AskAsync(request);
+
+            OllamaChat chat = _services.Ollama.Chats.ShouldHaveSingleItem();
+            chat.Model.ShouldBe(MODEL);
+            chat.Instructions.ShouldStartWith("You answer questions about this GUI automation app");
+            chat.Messages.Select(x => (x.Role, x.Text)).ShouldBe([("user", "Why did it fail?"), ("assistant", "The check read nothing."), ("user", "Since when?")]);
+            chat.Tools.Count.ShouldBe(13);
+            chat.Request.GetProperty("options").GetProperty("num_predict").GetInt32().ShouldBe(4000);
         }
 
         // ================================================================
@@ -91,71 +169,136 @@ namespace Business.Tests.Ai
         [Fact]
         public async Task An_answer_is_started_written_and_ended()
         {
-            UseModel([new TextContent("The check "), new TextContent("read nothing.")]);
+            _services.Ollama.Says("The check ", "read nothing.");
 
             await AskAsync();
 
-            _events.First().Type.ShouldBe(AiChatEventTypeEnum.STARTED);
-            _events.First().Model.ShouldBe(_provider.Model);
             _events.ShouldAllBe(x => x.AnswerId == ANSWER_ID);
-            EventsOf(AiChatEventTypeEnum.DONE).Single().Text.ShouldBe("The check read nothing.");
+            (_events[0].Type, _events[0].Model).ShouldBe((AiChatEventTypeEnum.STARTED, MODEL));
+            _events[^1].Type.ShouldBe(AiChatEventTypeEnum.DONE);
+            Answer().ShouldBe("The check read nothing.");
+        }
+
+        [Fact]
+        public async Task It_is_shown_while_it_is_being_written()
+        {
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Task asking = AskAsync();
+
+            int words = 0;
+            while (EventsOf(AiChatEventTypeEnum.TEXT).Count < 3)
+            {
+                words++;
+                await writing.WriteTextAsync($"{words} ");
+                await Task.Delay(10, Ct);
+            }
+
+            EventsOf(AiChatEventTypeEnum.DONE).ShouldBeEmpty();
+            writing.End();
+            await asking;
+
+            // Those still held back at the end are in the whole answer.
+            Answer().ShouldBe(string.Join(' ', Enumerable.Range(1, words)));
+            Answer().ShouldStartWith(string.Concat(EventsOf(AiChatEventTypeEnum.TEXT).Select(x => x.Text)).Trim());
+        }
+
+        // Every window gets each of these messages.
+        [Fact]
+        public async Task Words_that_come_fast_are_shown_many_at_a_time()
+        {
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Task asking = AskAsync();
+            await writing.AskedAsync();
+            await Task.Delay(A_MOMENT, Ct);
+
+            for (int i = 1; i <= 500; i++)
+                await writing.WriteTextAsync($"{i} ");
+
+            writing.End();
+            await asking;
+
+            EventsOf(AiChatEventTypeEnum.TEXT).Count.ShouldBeInRange(1, 100);
+            Answer().ShouldBe(string.Join(' ', Enumerable.Range(1, 500)));
+        }
+
+        // Ollama ends every answer with a line that has no words in it.
+        [Fact]
+        public async Task A_line_without_words_shows_nothing()
+        {
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Task asking = AskAsync();
+            await writing.AskedAsync();
+            await Task.Delay(A_MOMENT, Ct);
+            await writing.WriteTextAsync("It failed.");
+            await Task.Delay(A_MOMENT, Ct);
+            await writing.WriteLineAsync(new { message = new { role = "assistant", content = "" }, done = true });
+            writing.End();
+            await asking;
+
+            EventsOf(AiChatEventTypeEnum.TEXT).ShouldHaveSingleItem().Text.ShouldBe("It failed.");
         }
 
         [Fact]
         public async Task What_it_wrote_on_the_way_to_a_tool_is_not_the_answer()
         {
-            UseModel(
-                [new TextContent("Let me check the executions. "), ToolCall("call-1", nameof(DbQueryTools.GetExecutions), ("flowId", 0))],
-                [new TextContent("It failed.")]);
+            _services.Ollama.UsesTool(nameof(DbQueryTools.GetExecutions), new { flowId = 0 }, "Let me check the executions. ");
+            _services.Ollama.Says("It failed.");
 
             await AskAsync();
 
-            EventsOf(AiChatEventTypeEnum.DONE).Single().Text.ShouldBe("It failed.");
+            Answer().ShouldBe("It failed.");
         }
 
         [Fact]
-        public async Task Words_held_back_for_the_next_batch_are_never_lost()
+        public async Task Nor_is_what_was_held_back_of_it_shown_with_the_answer()
         {
-            UseModel([new TextContent("One "), new TextContent("two "), new TextContent("three.")]);
+            _services.Ollama.UsesTool(nameof(DbQueryTools.GetExecutions), new { flowId = 0 }, "Let ", "me ", "check ", "the ", "executions. ");
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Task asking = AskAsync();
+            await writing.AskedAsync();
+            await Task.Delay(A_MOMENT, Ct);
+            await writing.WriteTextAsync("It failed.");
+            writing.End();
+            await asking;
 
-            await AskAsync();
-
-            EventsOf(AiChatEventTypeEnum.DONE).Single().Text.ShouldBe("One two three.");
-            "One two three.".ShouldStartWith(WrittenText());
+            int found = _events.FindIndex(x => x.Type == AiChatEventTypeEnum.TOOL_FINISHED);
+            _events.Skip(found).Where(x => x.Type == AiChatEventTypeEnum.TEXT).Select(x => x.Text).ShouldBe(["It failed."]);
         }
 
         [Fact]
         public async Task A_model_that_writes_nothing_is_a_failure_rather_than_an_empty_answer()
         {
-            UseModel([new TextContent("  ")]);
+            _services.Ollama.Says("  ");
 
             await AskAsync();
 
             EventsOf(AiChatEventTypeEnum.DONE).ShouldBeEmpty();
-            EventsOf(AiChatEventTypeEnum.FAILED).Single().Error.ShouldBe("The model finished without writing an answer.");
-        }
-
-        [Fact]
-        public async Task Nothing_is_asked_while_the_chat_is_not_available()
-        {
-            FakeStreamingChatClient model = UseModel([new TextContent("Hello.")]);
-            _provider.IsConfigured = false;
-
-            await AskAsync();
-
-            model.Requests.ShouldBeEmpty();
-            EventsOf(AiChatEventTypeEnum.FAILED).ShouldHaveSingleItem();
+            _events[^1].Error.ShouldBe("The model finished without writing an answer.");
         }
 
         [Fact]
         public async Task A_stopped_answer_is_never_reported_as_done()
         {
             using CancellationTokenSource stop = new CancellationTokenSource();
-            FakeStreamingChatClient model = UseModel([new TextContent("Half "), new TextContent("of it.")]);
-            model.OnContent = x => stop.Cancel();
+            OllamaStream writing = _services.Ollama.StartsWriting();
+            Task asking = AskAsync(ct: stop.Token);
+            await writing.WriteTextAsync("Half ");
 
-            await Should.ThrowAsync<OperationCanceledException>(() => AskAsync(ct: stop.Token));
+            await stop.CancelAsync();
+            await writing.WriteTextAsync("of it.");
 
+            await Should.ThrowAsync<OperationCanceledException>(asking);
+            EventsOf(AiChatEventTypeEnum.DONE).ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task A_question_Ollama_refuses_is_passed_on_with_what_it_said()
+        {
+            _services.Ollama.Refuses(HttpStatusCode.BadRequest, "invalid image input");
+
+            Exception refused = await Should.ThrowAsync<Exception>(() => AskAsync());
+
+            refused.Message.ShouldBe("invalid image input");
             EventsOf(AiChatEventTypeEnum.DONE).ShouldBeEmpty();
         }
 
@@ -166,202 +309,221 @@ namespace Business.Tests.Ai
         [Fact]
         public async Task A_tool_is_said_in_plain_words_with_the_flow_by_name()
         {
-            int executionId = AddFlowWithExecution("Price - Crude Oil", "Check number");
-            int flowId;
-            using (AppDbContext db = _database.CreateDbContext())
-                flowId = db.Executions.Single(x => x.Id == executionId).FlowId;
-
-            UseModel(
-                [ToolCall("call-1", nameof(DbQueryTools.GetExecutions), ("flowId", flowId))],
-                [new TextContent("Done.")]);
+            int flowId = SaveExecution().FlowId;
+            _services.Ollama.UsesTool(nameof(DbQueryTools.GetExecutions), new { flowId });
 
             await AskAsync();
 
-            AiChatEventDto started = EventsOf(AiChatEventTypeEnum.TOOL_STARTED).Single();
+            AiChatEventDto started = EventsOf(AiChatEventTypeEnum.TOOL_STARTED).ShouldHaveSingleItem();
             started.Activity.ShouldBe("Listed the executions of Price - Crude Oil");
-            EventsOf(AiChatEventTypeEnum.TOOL_FINISHED).Single().ActivityId.ShouldBe(started.ActivityId);
+            EventsOf(AiChatEventTypeEnum.TOOL_FINISHED).ShouldHaveSingleItem().ActivityId.ShouldBe(started.ActivityId);
+
+            // Asked again with what the tool gave.
+            OllamaMessage given = _services.Ollama.Chats[1].Messages[^1];
+            given.Role.ShouldBe("tool");
+            given.Text.ShouldContain("Price - Crude Oil");
         }
 
         [Fact]
         public async Task A_step_read_from_an_execution_can_be_opened_under_the_name_it_executed_with()
         {
-            int executionId = AddFlowWithExecution("Price - Crude Oil", "Check number");
-
-            using (AppDbContext db = _database.CreateDbContext())
+            Execution execution = SaveExecution();
+            using (AppDbContext db = _services.Database.CreateDbContext())
             {
-                FlowStep renamed = db.FlowSteps.Single();
-                renamed.Name = "Check number exists";
+                db.FlowSteps.Single().Name = "Check number exists";
                 db.SaveChanges();
             }
 
-            UseModel(
-                [ToolCall("call-1", nameof(DbQueryTools.GetExecutionSteps), ("executionId", executionId))],
-                [new TextContent("`Check number` failed.")]);
+            _services.Ollama.UsesTool(nameof(DbQueryTools.GetExecutionSteps), new { executionId = execution.Id });
 
             await AskAsync();
 
-            AiChatStepReferenceDto step = EventsOf(AiChatEventTypeEnum.TOOL_FINISHED).Single().Steps.Single();
-            step.Name.ShouldBe("Check number");
-
-            using AppDbContext read = _database.CreateDbContext();
-            step.FlowStepId.ShouldBe(read.FlowSteps.Single().Id);
-            step.FlowId.ShouldBe(read.Flows.Single().Id);
+            AiChatStepReferenceDto step = EventsOf(AiChatEventTypeEnum.TOOL_FINISHED).ShouldHaveSingleItem().Steps.ShouldHaveSingleItem();
+            (step.FlowId, step.FlowStepId, step.Name).ShouldBe((execution.FlowId, execution.ExecutionSteps.Single().FlowStepId!.Value, "Check number"));
         }
 
         [Fact]
         public async Task A_step_deleted_since_has_nothing_to_open()
         {
-            int executionId = AddFlowWithExecution("Price - Crude Oil", "Check number");
-
-            using (AppDbContext db = _database.CreateDbContext())
+            Execution execution = SaveExecution();
+            using (AppDbContext db = _services.Database.CreateDbContext())
             {
                 db.FlowSteps.Remove(db.FlowSteps.Single());
                 db.SaveChanges();
             }
 
-            UseModel(
-                [ToolCall("call-1", nameof(DbQueryTools.GetExecutionSteps), ("executionId", executionId))],
-                [new TextContent("It failed.")]);
+            _services.Ollama.UsesTool(nameof(DbQueryTools.GetExecutionSteps), new { executionId = execution.Id });
 
             await AskAsync();
 
-            EventsOf(AiChatEventTypeEnum.TOOL_FINISHED).Single().Steps.ShouldBeEmpty();
+            EventsOf(AiChatEventTypeEnum.TOOL_FINISHED).ShouldHaveSingleItem().Steps.ShouldBeEmpty();
         }
-
-        // ================================================================
-        // What is on screen
-        // ================================================================
 
         [Fact]
-        public async Task The_model_is_told_which_execution_the_user_is_looking_at()
+        public async Task The_user_guide_is_looked_into_as_the_flows_are()
         {
-            int executionId = AddFlowWithExecution("Price - Crude Oil", "Check number");
-            FakeStreamingChatClient model = UseModel([new TextContent("Done.")]);
+            TestModelFiles.WriteTextEmbedder(_services.Paths, "loop");
+            _services.Ollama.UsesTool(nameof(AiDocumentTools.SearchAiDocuments), new { question = "What does a loop do?" });
 
-            await AskAsync(executionId: executionId);
+            await AskAsync();
 
-            string instructions = model.Requests.Single().First(x => x.Role == ChatRole.System).Text;
-            instructions.ShouldContain($"execution {executionId} of the flow \"Price - Crude Oil\"");
+            EventsOf(AiChatEventTypeEnum.TOOL_STARTED).ShouldHaveSingleItem().Activity.ShouldBe("Searched the user guide");
+            _services.Ollama.Chats[1].Messages[^1].Text.ShouldContain("loop");
         }
+
+        // A small model gets a name or an argument wrong now and then.
+        [Theory]
+        [InlineData("GetEverything", "{}", "Looked something up")]
+        [InlineData(nameof(DbQueryTools.GetFlow), """{"flowId":"the oil one"}""", "Read ")]
+        public async Task A_tool_called_wrongly_is_told_so_and_the_answer_goes_on(string tool, string arguments, string activity)
+        {
+            _services.Ollama.UsesTool(tool, JsonSerializer.Deserialize<JsonElement>(arguments));
+            _services.Ollama.Says("I could not find it.");
+
+            await AskAsync();
+
+            EventsOf(AiChatEventTypeEnum.TOOL_STARTED).ShouldHaveSingleItem().Activity.ShouldBe(activity);
+            _services.Ollama.Chats[1].Messages[^1].Text.ShouldContain("Error: ");
+            Answer().ShouldBe("I could not find it.");
+        }
+
+        [Fact]
+        public async Task A_model_that_never_stops_looking_things_up_is_stopped()
+        {
+            for (int i = 0; i < 20; i++)
+                _services.Ollama.UsesTool(nameof(DbQueryTools.GetSettings), new { });
+
+            await AskAsync();
+
+            _services.Ollama.Chats.Count.ShouldBe(9);
+            _events[^1].Error.ShouldBe("The model finished without writing an answer.");
+        }
+
+        // ================================================================
+        // The page it is asked on
+        // ================================================================
 
         [Fact]
         public async Task A_question_from_no_page_says_nothing_about_a_page()
         {
-            FakeStreamingChatClient model = UseModel([new TextContent("Done.")]);
-
             await AskAsync();
 
-            model.Requests.Single().First(x => x.Role == ChatRole.System).Text.ShouldNotContain("The user is looking at");
+            _services.Ollama.Chats.ShouldHaveSingleItem().Instructions.ShouldNotContain("The user is looking at");
         }
 
         [Fact]
-        public async Task Screenshots_go_with_the_question_when_asked_for()
+        public async Task The_model_is_told_which_flow_the_person_is_looking_at()
         {
-            int executionId = AddFlowWithExecution("Price - Crude Oil", "Check number");
-            _screenshots.Images = [new AiImage { Label = "The screen.", Name = "Screen at \"Check number\"", Bytes = [1], MediaType = "image/jpeg" }];
-            FakeStreamingChatClient model = UseModel([new TextContent("Done.")]);
+            AiChatRequestDto request = Question();
+            request.FlowId = SaveExecution().FlowId;
 
-            await AskAsync(executionId: executionId, sendScreenshots: true);
+            await AskAsync(request);
 
-            EventsOf(AiChatEventTypeEnum.STARTED).Single().Images.ShouldBe(["Screen at \"Check number\""]);
-            model.Requests.Single().Last(x => x.Role == ChatRole.User).Contents.OfType<DataContent>().ShouldHaveSingleItem();
+            _services.Ollama.Chats.ShouldHaveSingleItem().Instructions.ShouldContain($"The user is looking at the flow \"Price - Crude Oil\" (flow id {request.FlowId})");
         }
 
         [Fact]
-        public async Task A_follow_up_about_the_same_execution_leaves_the_screenshots_out()
+        public async Task The_model_is_told_which_execution_and_step_the_person_is_looking_at()
         {
-            int executionId = AddFlowWithExecution("Price - Crude Oil", "Check number");
-            _screenshots.Images = [new AiImage { Label = "The screen.", Name = "Screen", Bytes = [1], MediaType = "image/jpeg" }];
-            FakeStreamingChatClient model = UseModel([new TextContent("Done.")]);
+            AiChatRequestDto request = Question();
+            request.ExecutionId = SaveExecution().Id;
+            request.FlowStepId = 12;
 
-            await AskAsync(executionId: executionId, sendScreenshots: false);
+            await AskAsync(request);
 
-            EventsOf(AiChatEventTypeEnum.STARTED).Single().Images.ShouldBeEmpty();
-            model.Requests.Single().Last(x => x.Role == ChatRole.User).Contents.OfType<DataContent>().ShouldBeEmpty();
+            string instructions = _services.Ollama.Chats.ShouldHaveSingleItem().Instructions;
+            instructions.ShouldContain($"execution {request.ExecutionId} of the flow \"Price - Crude Oil\"");
+            instructions.ShouldContain("The question is about step 12");
         }
 
-        [Fact]
-        public async Task A_cloud_model_not_allowed_the_screen_is_never_sent_screenshots()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task A_page_whose_execution_or_flow_is_gone_is_not_mentioned(bool isExecution)
         {
-            int executionId = AddFlowWithExecution("Price - Crude Oil", "Check number");
-            _screenshots.Images = [new AiImage { Label = "The screen.", Name = "Screen", Bytes = [1], MediaType = "image/jpeg" }];
-            _provider.CanSendScreenData = false;
-            FakeStreamingChatClient model = UseModel([new TextContent("Done.")]);
+            AiChatRequestDto request = Question();
+            if (isExecution)
+                request.ExecutionId = SaveExecution(isDeleted: true).Id;
+            else
+                request.FlowId = 999;
 
-            await AskAsync(executionId: executionId, sendScreenshots: true);
+            await AskAsync(request);
 
-            EventsOf(AiChatEventTypeEnum.STARTED).Single().Images.ShouldBeEmpty();
-            model.Requests.Single().Last(x => x.Role == ChatRole.User).Contents.OfType<DataContent>().ShouldBeEmpty();
+            _services.Ollama.Chats.ShouldHaveSingleItem().Instructions.ShouldNotContain("The user is looking at");
         }
 
         // ================================================================
-        // Private types
+        // The execution's screenshots
         // ================================================================
 
-        private sealed class FakeModelService : IAiModelService
+        [Fact]
+        public async Task Screenshots_go_with_the_newest_question_when_asked_for()
         {
-            public Task<AiModelsDto> GetModelsAsync(CancellationToken ct = default)
-            {
-                throw new NotSupportedException();
-            }
+            AiChatRequestDto request = Question();
+            request.ExecutionId = SaveExecution().Id;
+            request.SendScreenshots = true;
+            request.Messages.Add(new AiChatMessageDto { Role = "assistant", Text = "It read nothing." });
+            request.Messages.Add(new AiChatMessageDto { Role = "user", Text = "Look at the screen." });
 
-            public Task<IReadOnlyList<AiModelSuggestionDto>> GetModelSuggestionsAsync(CancellationToken ct = default)
-            {
-                throw new NotSupportedException();
-            }
+            await AskAsync(request);
 
-            public Task<bool> StartModelDownloadAsync(string model, CancellationToken ct = default)
-            {
-                throw new NotSupportedException();
-            }
+            _events[0].Images.ShouldBe(["Screen at \"Check number\""]);
 
-            public Task<bool> SupportsToolsAsync(CancellationToken ct = default)
-            {
-                return Task.FromResult(true);
-            }
-
-            public Task<bool> SupportsVisionAsync(CancellationToken ct = default)
-            {
-                return Task.FromResult(true);
-            }
-
-            public Task<AiLocalModelStatusDto> GetLocalModelStatusAsync(CancellationToken ct = default)
-            {
-                throw new NotSupportedException();
-            }
-
-            public Task<bool> FreeLocalModelAsync(CancellationToken ct = default)
-            {
-                throw new NotSupportedException();
-            }
+            // Each after a label that says what it is.
+            IReadOnlyList<OllamaMessage> messages = _services.Ollama.Chats.ShouldHaveSingleItem().Messages;
+            messages.SelectMany(x => x.Images).ShouldHaveSingleItem().ShouldBe([42]);
+            messages[^1].Images.ShouldHaveSingleItem();
+            string.Concat(messages.Select(x => x.Text)).ShouldContain("The screen AT the step that failed.");
         }
 
-        private sealed class FakeScreenshotReader : IExecutionScreenshotReader
+        [Theory]
+        [InlineData(false, true, "user")]
+        [InlineData(true, false, "user")]
+        [InlineData(true, true, "assistant")]
+        public async Task Screenshots_stay_here_when_not_asked_for_or_with_nothing_to_go_with(bool isAsked, bool isExecution, string role)
         {
-            public IReadOnlyList<AiImage> Images { get; set; } = [];
+            int executionId = SaveExecution().Id;
+            AiChatRequestDto request = Question();
+            request.Messages[0].Role = role;
+            request.SendScreenshots = isAsked;
+            if (isExecution)
+                request.ExecutionId = executionId;
 
-            public Task<IReadOnlyList<AiImage>> GetForExecutionAsync(int executionId, CancellationToken ct = default)
-            {
-                return Task.FromResult(Images);
-            }
+            await AskAsync(request);
 
-            public Task<bool> IsAllowedAsync(CancellationToken ct = default)
-            {
-                return Task.FromResult(true);
-            }
+            _events[0].Images.ShouldBeEmpty();
+            _services.Ollama.Chats.ShouldHaveSingleItem().Messages.ShouldAllBe(x => x.Images.Count == 0);
         }
 
-        private sealed class NoDocuments : IAiDocumentIndexService
+        [Fact]
+        public async Task An_execution_that_kept_none_is_asked_about_without()
         {
-            public bool IsAvailable()
-            {
-                return false;
-            }
+            Execution execution = SaveExecution();
+            File.Delete(_services.Paths.GetExecutionScreenshotPath("Price 1", "1.jpg")!);
+            AiChatRequestDto request = Question();
+            request.ExecutionId = execution.Id;
+            request.SendScreenshots = true;
 
-            public IReadOnlyList<AiDocumentSearchResult> Search(string question, int count)
-            {
-                return [];
-            }
+            await AskAsync(request);
+
+            _events[0].Images.ShouldBeEmpty();
+            Answer().ShouldBe("Done.");
+        }
+
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(true, 1)]
+        public async Task A_cloud_model_is_sent_screenshots_only_once_allowed(bool canSeeTheScreen, int sent)
+        {
+            _services.ChooseCloudModel(canSeeTheScreen);
+            AiChatRequestDto request = Question();
+            request.ExecutionId = SaveExecution().Id;
+            request.SendScreenshots = true;
+
+            await AskAsync(request);
+
+            _events[0].Images.Count.ShouldBe(sent);
+            _services.Ollama.Chats.ShouldHaveSingleItem().Messages.SelectMany(x => x.Images).Count().ShouldBe(sent);
         }
     }
 }

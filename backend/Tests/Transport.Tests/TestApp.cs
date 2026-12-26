@@ -44,6 +44,8 @@ namespace Transport.Tests
             string folder = Directory.CreateTempSubdirectory("stepinflow-calls-").FullName;
             Paths = new PathService(folder, folder, Path.Combine(folder, "AiModels"));
             Database = TestDatabase.InFile(Paths.GetDatabaseFilePath());
+            Ollama = new FakeOllama(Web) { IsRunning = false };
+            Discord = new FakeDiscord(Web);
 
             ServiceCollection services = new ServiceCollection();
             services.AddLogging();
@@ -80,12 +82,14 @@ namespace Transport.Tests
 
         public FakeAccessibleElementService Elements { get; } = new FakeAccessibleElementService();
         public FakeBrowserTabService BrowserTabs { get; } = new FakeBrowserTabService();
+        public FakeDiscord Discord { get; }
         public FakeInputListenerPlatform Input { get; } = new FakeInputListenerPlatform();
         public FakeIpcBroadcastService Broadcasts { get; } = new FakeIpcBroadcastService();
         public FakeKeyTextService KeyText { get; } = new FakeKeyTextService();
         public FakeKeyboardPlatform Keyboard { get; } = new FakeKeyboardPlatform();
         public FakeMousePlatform Mouse { get; } = new FakeMousePlatform();
         public FakeOcrService Ocr { get; } = new FakeOcrService();
+        public FakeOllama Ollama { get; }
         public FakeProcessService Processes { get; } = new FakeProcessService();
         public FakeScreenService Screens { get; } = new FakeScreenService();
         public FakeScreenshotService Screenshots { get; } = new FakeScreenshotService();

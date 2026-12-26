@@ -1,3 +1,4 @@
+using Core.Enums;
 using Core.Models.Database;
 using DataAccess;
 using DataAccess.Interceptors;
@@ -81,6 +82,17 @@ namespace Tests.Shared
 
             db.SaveChanges();
             return flow.Id;
+        }
+
+        /// <summary>Stores a setting, as the Settings page does.</summary>
+        public void SaveSetting(AppSettingKeyEnum key, string value)
+        {
+            using AppDbContext db = CreateDbContext();
+            db.AppSettings.RemoveRange(db.AppSettings.Where(x => x.Key == key));
+            db.SaveChanges();
+
+            db.AppSettings.Add(new AppSetting { Key = key, Value = value });
+            db.SaveChanges();
         }
 
         /// <summary>Saves an execution with its steps, numbered from zero, and gives its id.</summary>

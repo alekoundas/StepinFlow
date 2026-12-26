@@ -53,9 +53,13 @@ namespace Tests.Shared.Fakes
             return [.. png, 9];
         }
 
+        /// <summary>The picture with an 8 on the end. An empty one cannot be read.</summary>
         public byte[]? FlattenErasedPixels(byte[] png)
         {
-            throw new NotImplementedException();
+            if (png.Length == 0)
+                return null;
+
+            return [.. png, 8];
         }
     }
 }

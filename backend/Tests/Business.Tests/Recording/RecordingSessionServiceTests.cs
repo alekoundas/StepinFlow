@@ -1,4 +1,5 @@
 using System.Drawing;
+using Business.AppSettings;
 using Business.Recording.Elements;
 using Business.Recording.Models.Session;
 using Business.Recording.Screens;
@@ -40,7 +41,6 @@ namespace Business.Tests.Recording
         private readonly FakeWindowService _windows = new FakeWindowService();
         private readonly FakeAreaPointResolver _resolver = new FakeAreaPointResolver();
         private readonly FakeTimeProvider _clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 9, 12, 0, 0, TimeSpan.Zero));
-        private readonly FakeAppSettingService _settings = new FakeAppSettingService();
         private readonly FakeOcrService _ocr = new FakeOcrService();
         private readonly FakeAccessibleElementService _accessibility = new FakeAccessibleElementService();
         private readonly FakeElementLocator _locator = new FakeElementLocator();
@@ -51,7 +51,7 @@ namespace Business.Tests.Recording
             ClickedElementFinder finder = new ClickedElementFinder(_locator, new FakeOcrService().Reads("Checkout"), _codec, new FakeImageMatchService());
             ClickedElementGrouper grouper = new ClickedElementGrouper(new FakeImageMatchService(), _codec);
             RecordedScreenReader screens = new RecordedScreenReader(_ocr, _codec);
-            _session = new RecordingSessionService(_listener, _screenshots, _codec, _settings, _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
+            _session = new RecordingSessionService(_listener, _screenshots, _codec, new AppSettingService(_database), _broadcast, _windows, _resolver, finder, grouper, screens, _accessibility, _database, _clock);
 
             _resolver.AreasByName["Browser"] = AreaResolution.Ok(BOUNDS, BROWSER_WINDOW, dpi: 120);
             _windows.With(BROWSER_WINDOW, "chrome", "Swag Labs", BOUNDS, BROWSER);
@@ -329,8 +329,8 @@ namespace Business.Tests.Recording
         [Fact]
         public async Task The_gestures_are_held_back_while_recording_and_never_while_paused()
         {
-            _settings.Stored[AppSettingKeyEnum.RECORDING_HOTKEY_CHECK] = "VcLeftControl+LEFT_BUTTON";
-            _settings.Stored[AppSettingKeyEnum.RECORDING_HOTKEY_SUBSTITUTE] = "VcLeftAlt+VcF11";
+            _database.SaveSetting(AppSettingKeyEnum.RECORDING_HOTKEY_CHECK, "VcLeftControl+LEFT_BUTTON");
+            _database.SaveSetting(AppSettingKeyEnum.RECORDING_HOTKEY_SUBSTITUTE, "VcLeftAlt+VcF11");
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
             _listener.HeldBack.Select(x => (x.Gesture, x.Press)).ShouldBe(
@@ -352,7 +352,7 @@ namespace Business.Tests.Recording
         [Fact]
         public async Task A_gesture_cleared_in_settings_holds_nothing_back()
         {
-            _settings.Stored[AppSettingKeyEnum.RECORDING_HOTKEY_CHECK] = string.Empty;
+            _database.SaveSetting(AppSettingKeyEnum.RECORDING_HOTKEY_CHECK, string.Empty);
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
@@ -435,7 +435,7 @@ namespace Business.Tests.Recording
         [Fact]
         public async Task With_the_setting_off_a_gesture_is_only_marked_for_Review()
         {
-            _settings.Stored[AppSettingKeyEnum.RECORDING_GESTURE_ASK] = "false";
+            _database.SaveSetting(AppSettingKeyEnum.RECORDING_GESTURE_ASK, "false");
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
             Gesture(RecordingGestureEnum.CHECK);

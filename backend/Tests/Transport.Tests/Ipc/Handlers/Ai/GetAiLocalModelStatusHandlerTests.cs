@@ -1,4 +1,3 @@
-using System.Net;
 using Core.Enums;
 using Core.Models.Dtos;
 
@@ -30,17 +29,17 @@ namespace Transport.Tests.Ipc.Handlers
         {
             (await StateAsync()).ShouldBe(AiLocalModelStateEnum.NOT_ANSWERING);
 
-            _models.OllamaHas("gemma3:4b");
-            _app.Web.Answers($"{TestModels.OLLAMA}/api/ps", HttpStatusCode.OK, """{"models":[]}""");
+            _app.Ollama.IsRunning = true;
+            _app.Ollama.Has("gemma3:4b");
             (await StateAsync()).ShouldBe(AiLocalModelStateEnum.NOT_CHOSEN);
 
             await _models.ChooseLocalAsync(TestModels.LOCAL);
             (await StateAsync()).ShouldBe(AiLocalModelStateEnum.NOT_DOWNLOADED);
 
-            _models.OllamaHas("gemma3:4b", TestModels.LOCAL);
+            _app.Ollama.Has(TestModels.LOCAL);
             (await StateAsync()).ShouldBe(AiLocalModelStateEnum.NOT_IN_MEMORY);
 
-            _app.Web.Answers($"{TestModels.OLLAMA}/api/ps", HttpStatusCode.OK, $$"""{"models":[{"name":"{{TestModels.LOCAL}}","size":3221225472}]}""");
+            _app.Ollama.InMemory[TestModels.LOCAL] = 3_221_225_472;
             AiLocalModelStatusDto status = await _app.CallAsync<AiLocalModelStatusDto>("Ai.getLocalModelStatus");
             (status.State, status.Model, status.MemoryBytes, status.CloudModel).ShouldBe((AiLocalModelStateEnum.IN_MEMORY, TestModels.LOCAL, 3221225472, ""));
         }

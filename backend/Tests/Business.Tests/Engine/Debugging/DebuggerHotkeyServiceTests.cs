@@ -1,8 +1,9 @@
+using Business.AppSettings;
 using Business.Engine.Debugging;
 using Business.Tests.Fakes;
-using Core.Catalogs;
+using Core.Enums;
+using Tests.Shared;
 using static Tests.Shared.TestToken;
-
 
 namespace Business.Tests.Engine.Debugging
 {
@@ -11,20 +12,25 @@ namespace Business.Tests.Engine.Debugging
     /// the engine as its button does, and the engine refuses what does not apply. The defaults:
     /// Continue F5, Step into F11, Step over F10, Pause F9, Stop F8.
     /// </summary>
-    public sealed class DebuggerHotkeyServiceTests
+    public sealed class DebuggerHotkeyServiceTests : IDisposable
     {
+        private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeExecutionEngine _engine = new FakeExecutionEngine { IsExecuting = true };
         private readonly FakeInputListenerService _listener = new FakeInputListenerService();
-        private readonly FakeAppSettingService _settings = new FakeAppSettingService();
 
         // The execution being listened through, which a test ends when it wants.
         private readonly TaskCompletionSource _execution = new TaskCompletionSource();
         private DebuggerHotkeyService? _service;
         private Task _listening = Task.CompletedTask;
 
+        public void Dispose()
+        {
+            _database.Dispose();
+        }
+
         private async Task BindAsync()
         {
-            _service = new DebuggerHotkeyService(_engine, _listener, _settings);
+            _service = new DebuggerHotkeyService(_engine, _listener, new AppSettingService(_database));
             await _service.BindAsync(Ct);
             _listening = _service.ListenUntilAsync(_execution.Task);
         }
@@ -59,7 +65,7 @@ namespace Business.Tests.Engine.Debugging
         [Fact]
         public async Task Nothing_is_listened_for_before_an_execution_starts()
         {
-            DebuggerHotkeyService service = new DebuggerHotkeyService(_engine, _listener, _settings);
+            DebuggerHotkeyService service = new DebuggerHotkeyService(_engine, _listener, new AppSettingService(_database));
             await service.BindAsync(Ct);
 
             Tap("VcF8");
@@ -111,7 +117,7 @@ namespace Business.Tests.Engine.Debugging
         [Fact]
         public async Task A_combination_needs_exactly_its_keys_with_its_last_key_last()
         {
-            await _settings.SetAsync(AppSettingCatalog.HotkeyStop.Key, "VcLeftControl+VcF8", Ct);
+            _database.SaveSetting(AppSettingKeyEnum.HOTKEY_STOP, "VcLeftControl+VcF8");
             await BindAsync();
 
             Tap("VcF8");
@@ -127,7 +133,7 @@ namespace Business.Tests.Engine.Debugging
         [Fact]
         public async Task The_keys_are_the_ones_in_Settings_when_the_execution_started()
         {
-            await _settings.SetAsync(AppSettingCatalog.HotkeyPause.Key, "VcF6", Ct);
+            _database.SaveSetting(AppSettingKeyEnum.HOTKEY_PAUSE, "VcF6");
             await BindAsync();
 
             Tap("VcF9");
@@ -139,7 +145,7 @@ namespace Business.Tests.Engine.Debugging
         [Fact]
         public async Task A_key_cleared_in_Settings_is_unbound()
         {
-            await _settings.SetAsync(AppSettingCatalog.HotkeyPause.Key, string.Empty, Ct);
+            _database.SaveSetting(AppSettingKeyEnum.HOTKEY_PAUSE, string.Empty);
             await BindAsync();
 
             Tap("VcF9");

@@ -39,7 +39,7 @@ namespace Transport.Tests.Ipc.Handlers
 
         private void SayNames()
         {
-            _models.SaysJson(new { steps = new[] { new { id = "S1", name = "Press the checkout button", comment = "Opens the payment.", notFound = "" } }, questions = Array.Empty<string>(), notes = new[] { "Look at the amount." } });
+            _app.Ollama.SaysJson(new { steps = new[] { new { id = "S1", name = "Press the checkout button", comment = "Opens the payment.", notFound = "" } }, questions = Array.Empty<string>(), notes = new[] { "Look at the amount." } });
         }
 
         [Fact]
@@ -119,7 +119,7 @@ namespace Transport.Tests.Ipc.Handlers
             (await _app.CallNullableAsync<FlowGenerationResultDto>("Recording.getGeneratedDraft")).ShouldBeNull();
             (await _app.RefusedAsync("Recording.sendDraftRequest")).ShouldBe("No request is waiting to be sent.");
             (await _app.CallAsync<string>("FlowScript.render", flowId)).ShouldBe(before);
-            _app.Web.Requests.ShouldNotContain(x => x.Contains("/api/chat", StringComparison.Ordinal));
+            _app.Ollama.Chats.ShouldBeEmpty();
         }
     }
 }

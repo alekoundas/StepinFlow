@@ -24,9 +24,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task Without_the_internet_it_says_why()
         {
-            string address = $"{OcrReaderCatalog.RELEASE_URL}/ocr-reader-greek.onnx";
-
-            (await _app.RefusedAsync("System.downloadOcrLanguage", "greek")).ShouldBe($"Could not download the Greek reader. Nothing is at {address}.");
+            (await _app.RefusedAsync("System.downloadOcrLanguage", "greek")).ShouldBe($"Could not download the Greek reader. Nothing answered at {new Uri(OcrReaderCatalog.RELEASE_URL).Host}:443.");
         }
 
         // Its hash is not the one the catalog has.

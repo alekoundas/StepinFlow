@@ -1,3 +1,4 @@
+using Business.AppSettings;
 using Business.Engine.History;
 using Business.FlowScript;
 using Business.Tests.Fakes;
@@ -24,7 +25,6 @@ namespace Business.Tests.Engine.History
     {
         private readonly TestDatabase _database = new TestDatabase();
         private readonly FakeGitRepositoryService _repository = new FakeGitRepositoryService();
-        private readonly FakeAppSettingService _settings = new FakeAppSettingService();
         private readonly FakeTimeProvider _time = new FakeTimeProvider();
         private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-history-").FullName);
 
@@ -38,7 +38,7 @@ namespace Business.Tests.Engine.History
         {
             FlowScriptService flowScriptService = new FlowScriptService(_database, TestDataService.For(_database), _paths);
 
-            return new ExecutionHistoryService(_database, _settings, _repository, flowScriptService, _paths, _time, NullLogger<ExecutionHistoryService>.Instance);
+            return new ExecutionHistoryService(_database, new AppSettingService(_database), _repository, flowScriptService, _paths, _time, NullLogger<ExecutionHistoryService>.Instance);
         }
 
         private Task<int> StartAsync(ExecutionHistoryService history, ExecutionHistoryLevelEnum historyLevel)
@@ -161,7 +161,7 @@ namespace Business.Tests.Engine.History
         [Fact]
         public async Task An_execution_keeps_its_last_screenshots_and_writes_them_as_it_ends()
         {
-            _settings.Stored[AppSettingKeyEnum.EXECUTION_SCREENSHOT_LIMIT] = "5";
+            _database.SaveSetting(AppSettingKeyEnum.EXECUTION_SCREENSHOT_LIMIT, "5");
             ExecutionHistoryService history = History();
             int executionId = await StartAsync(history, ExecutionHistoryLevelEnum.STEPS_AND_IMAGES);
 
@@ -200,7 +200,7 @@ namespace Business.Tests.Engine.History
         [Fact]
         public async Task A_kept_screenshot_is_shown_from_memory_until_the_execution_ends()
         {
-            _settings.Stored[AppSettingKeyEnum.EXECUTION_SCREENSHOT_LIMIT] = "5";
+            _database.SaveSetting(AppSettingKeyEnum.EXECUTION_SCREENSHOT_LIMIT, "5");
             ExecutionHistoryService history = History();
             int executionId = await StartAsync(history, ExecutionHistoryLevelEnum.STEPS_AND_IMAGES);
 

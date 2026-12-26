@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace Transport.Tests.Ipc.Handlers
 {
     /// <summary>The button that takes the local model out of memory.</summary>
@@ -22,11 +20,12 @@ namespace Transport.Tests.Ipc.Handlers
         public async Task Ollama_is_told_to_keep_it_no_longer()
         {
             await _models.StartOllamaAsync();
-            _app.Web.Answers($"{TestModels.OLLAMA}/api/generate", HttpStatusCode.OK, "{}");
+            _app.Ollama.InMemory["gemma3:4b"] = 3_221_225_472;
+            _app.Ollama.InMemory[TestModels.LOCAL] = 3_221_225_472;
 
             (await _app.CallAsync<bool>("Ai.freeLocalModel")).ShouldBeTrue();
 
-            _app.Web.Requests[^1].ShouldBe($$"""POST {{TestModels.OLLAMA}}/api/generate {"model":"{{TestModels.LOCAL}}","keep_alive":0}""");
+            _app.Ollama.InMemory.Keys.ShouldBe(["gemma3:4b"]);
         }
 
         [Fact]

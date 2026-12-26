@@ -217,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**3056 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**3551 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -229,12 +229,14 @@ failed while loading.
   entity changes without one
 - **Every call the window can make**, all 151, from its JSON to its answer, through the app's own
   services, a real database and real git; only the PC and the network are faked
+- **Ask AI end to end**, against a stand-in that speaks Ollama's own API: answers arrive word by
+  word, tools are called, downloads report how far they are, and no test reaches the network
 - **The flow script** round-trips byte for byte and row for row, against an approved sample file a
   person has read
 - **Template matching on real PNGs** against the real OpenCV, so the table of match scores in
   PROJECT.md is a test rather than a claim
-- **89.8% of the lines covered** on 2026-12-26, counting Windows and Linux together, on the way to
-  90% at least
+- **91.5% of the lines covered** on 2026-12-26, counting Windows and Linux together; 90% is the
+  minimum
 
 ```bash
 npm run test:backend

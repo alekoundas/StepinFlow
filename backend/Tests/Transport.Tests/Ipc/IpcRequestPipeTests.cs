@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Core.Models.Database;
 using ProtoBuf;
+using Tests.Shared.Fakes;
 using Transport.Ipc;
 using Transport.Ipc.Protobuf;
 using static Tests.Shared.TestToken;
@@ -18,7 +19,7 @@ namespace Transport.Tests.Ipc
     /// </summary>
     public sealed class IpcRequestPipeTests : IAsyncDisposable
     {
-        private const string OLLAMA = $"{TestModels.OLLAMA}/api/tags";
+        private const string OLLAMA = $"{FakeOllama.ADDRESS}/api/tags";
         private const string NO_MODELS = """{"models":[]}""";
 
         private static readonly TimeSpan PATIENCE = TimeSpan.FromSeconds(10);

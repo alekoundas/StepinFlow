@@ -35,7 +35,7 @@ namespace Transport.Tests.Ipc.Handlers
         {
             string script = await _app.CallAsync<string>("FlowScript.render", _flowId);
             await _models.StartOllamaAsync("completion", "tools");
-            _models.SaysJson(new { script = script.Replace("100ms", "250ms", StringComparison.Ordinal), notes = new[] { "It waits longer." }, inputRenames = Array.Empty<object>() });
+            _app.Ollama.SaysJson(new { script = script.Replace("100ms", "250ms", StringComparison.Ordinal), notes = new[] { "It waits longer." }, inputRenames = Array.Empty<object>() });
 
             FlowGenerationResultDto revised = await RevisedAsync("Wait a little longer.");
 
@@ -43,14 +43,14 @@ namespace Transport.Tests.Ipc.Handlers
             revised.Notes.ShouldBe(["It waits longer."]);
             revised.Draft.ShouldBe(script);
             (await _app.CallAsync<string>("FlowScript.render", _flowId)).ShouldContain("250ms");
-            _app.Web.Requests.ShouldContain(x => x.Contains("Wait a little longer.", StringComparison.Ordinal));
+            _app.Ollama.Chats.ShouldHaveSingleItem().Messages.ShouldHaveSingleItem().Text.ShouldContain("Wait a little longer.");
         }
 
         [Fact]
         public async Task An_answer_that_is_no_script_leaves_the_flow_as_it_was()
         {
             await _models.StartOllamaAsync("completion", "tools");
-            _models.Says("I cannot do that.");
+            _app.Ollama.Says("I cannot do that.");
 
             FlowGenerationResultDto revised = await RevisedAsync("Sing.");
 
