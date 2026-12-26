@@ -3,55 +3,22 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.ML.OnnxRuntime;
-using Business.Notification;
 
-using App.DependencyInjection;
-using App.AutoMapper;
-
+using Transport;
 using Transport.Ipc;
-using Transport.Ipc.Handlers;
-using Transport.Ipc.Handlers.Ai;
-using Transport.Ipc.Handlers.Execution;
-using Transport.Ipc.Handlers.Lookup;
 
-using Business.Shell;
+using Business;
 using Business.Engine;
-using Business.Searching;
-using Business.AreaPoint;
-using Business.Input;
-using Business.Flows.DataService;
-using Business.Flows.DataService.DataHandlers;
-using Business.FlowScript;
-using Business.Flows.FlowValidationService;
-using Business.Ai;
-using Business.AppSettings;
-using Business.Recording.Draft;
-using Business.Recording.Elements;
-using Business.Recording.Generation;
-using Business.Recording.Screens;
-using Business.Recording.Session;
-using Business.Recording.Setup;
-using Business.Ai.Providers;
-using Business.Ai.Helpers;
 using Business.Ai.AiDocuments;
-using Business.Ai.AiModels;
-using Business.Ai.Vision;
-using Business.Ai.ScriptRevision;
 using Business.Repository;
-using Business.ScreenText;
-using Business.Cleanup;
-using Business.Cleanup.Cleaners;
 
 using DataAccess;
 
-using Core.Catalogs;
-using Core.Helpers;
+using Platform.Shared;
+
+using Core.Paths;
 using Core.Ports;
 
-using Platform.Shared.Git;
-using Platform.Shared.Images;
-using Platform.Shared.Input;
-using Platform.Shared.Ocr;
 
 namespace App
 {
@@ -59,6 +26,8 @@ namespace App
     {
         public static async Task Main(string[] args)
         {
+            PathService pathService = new PathService();
+
 #if WINDOWS
             // DPI aware! without it Windows virtualizes every rect to 96.
             Platform.Windows.Native.NativeScreenMetrics.EnablePerMonitorDpiAwareness();
@@ -81,289 +50,24 @@ namespace App
             builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
 
 
-            // DB context factory. 
-            AppDbContextInitialize.AddCustomDbContextFactory(builder.Services);
+            builder.Services.AddSingleton<IPathService>(pathService);
 
 
             // TimeProvider offers an abstraction over the DateTime.UtcNow. That means the methods are easy to unit test.
             builder.Services.AddSingleton(TimeProvider.System);
 
-            // Platform ports
-            builder.Services.AddSingleton<IImageMatchService, ImageMatchService>();
-            builder.Services.AddSingleton<IImageCodecService, ImageCodecService>();
-            builder.Services.AddSingleton<IInputListenerPlatform, InputListenerPlatform>();
-            builder.Services.AddSingleton<IOcrService>(x => new PaddleOcrService(PathHelper.GetAiModelsPath(), PathHelper.GetOcrReadersPath())); // The folders are given here, so a test can give folders of its own.
+            // What each project brings.
+            DataAccessRegistration.Register(builder.Services, pathService.GetDatabaseFilePath());
+            PlatformSharedRegistration.Register(builder.Services);
 
 #if WINDOWS
-            PlatformWindowsRegistration.Register(builder.Services);
+            Platform.Windows.PlatformWindowsRegistration.Register(builder.Services);
 #else
-            PlatformLinuxRegistration.Register(builder.Services);
+            Platform.Linux.PlatformLinuxRegistration.Register(builder.Services);
 #endif
 
-            // Services
-            builder.Services.AddSingleton<BrowserTabFinder>();
-            builder.Services.AddSingleton<IMouseService, MouseService>();
-            builder.Services.AddSingleton<IKeyboardService, KeyboardService>();
-            builder.Services.AddSingleton<IInputListenerService, InputListenerService>();
-            builder.Services.AddSingleton<IAreaPointResolver, AreaPointResolver>();
-            builder.Services.AddSingleton<IImageSearcher, ImageSearcher>();
-            builder.Services.AddSingleton<IShellCommandExecutor, ShellCommandExecutor>();
-            builder.Services.AddSingleton<IAppSettingService, AppSettingService>();
-            builder.Services.AddSingleton<IRecordingSessionService, RecordingSessionService>();
-            builder.Services.AddSingleton<IClickedElementFinder, ClickedElementFinder>();
-            builder.Services.AddSingleton<IClickedElementGrouper, ClickedElementGrouper>();
-            builder.Services.AddSingleton<IRecordedScreenReader, RecordedScreenReader>();
-            builder.Services.AddSingleton<IRecordingScreenDescriber, RecordingScreenDescriber>();
-            builder.Services.AddSingleton<IRecordingDraftBuilder, RecordingDraftBuilder>();
-            builder.Services.AddSingleton<IRecordingWordsService, RecordingWordsService>();
-            builder.Services.AddSingleton<IFlowGenerationService, FlowGenerationService>();
-            builder.Services.AddSingleton<IFlowGenerationSessionService, FlowGenerationSessionService>();
-            builder.Services.AddSingleton<IElementLocator, ElementLocator>();
-            builder.Services.AddSingleton<IRecordingSetupService, RecordingSetupService>();
-
-            // Validation
-            builder.Services.AddSingleton<IFlowValidationService, FlowValidationService>();
-
-            // Data services
-            builder.Services.AddSingleton<FlowDataService>();
-            builder.Services.AddSingleton<FlowStepDataService>();
-            builder.Services.AddSingleton<FlowAreaDataService>();
-            builder.Services.AddSingleton<FlowPointDataService>();
-            builder.Services.AddSingleton<FlowInputDataService>();
-            builder.Services.AddSingleton<FlowTemplateDataService>();
-            builder.Services.AddSingleton<DiscordBotDataService>();
-            builder.Services.AddSingleton<ExecutionDataService>();
-            builder.Services.AddSingleton<DataService>();
-
-            // Flow script
-            builder.Services.AddSingleton<IFlowScriptService, FlowScriptService>();
-
-            // Repository.
-            builder.Services.AddSingleton<IGitService, GitService>();
-            builder.Services.AddSingleton<FlowChangeQueue>();
-            builder.Services.AddSingleton<IGitRepositoryService>(x => ActivatorUtilities.CreateInstance<GitRepositoryService>(x, PathHelper.GetRepositoryPath()));
-            builder.Services.AddSingleton<IFlowRestoreService, FlowRestoreService>();
-            builder.Services.AddSingleton<IBranchSwitchService, BranchSwitchService>();
-
-            ExecutionServiceRegistration.AddExecutionEngine(builder.Services);
-
-            // What the deletes left, taken when the person presses Clean up on Home.
-            builder.Services.AddSingleton<ExecutionCleaner>(x => ActivatorUtilities.CreateInstance<ExecutionCleaner>(x, PathHelper.GetExecutionHistoryDataPath()));
-            builder.Services.AddSingleton<FlowCleaner>();
-            builder.Services.AddSingleton<DatabaseFileCleaner>();
-            builder.Services.AddSingleton<ICleanupService, CleanupService>();
-
-            // AI.
-            // Singletons: they hold nothing between calls, and the recording's generation and the chat's answers, both singletons, ask them.
-            // The client is rebuilt from settings each time, so changing provider or key in Settings takes effect on the next question.
-            builder.Services.AddSingleton<IOllamaService, OllamaService>();
-            builder.Services.AddSingleton<IAiProviderService, AiProviderService>();
-            builder.Services.AddSingleton<IAiClientFactory, AiClientFactory>();
-            builder.Services.AddSingleton<IScriptRevisionService, ScriptRevisionService>();
-            builder.Services.AddSingleton<IAiModelService, AiModelService>();
-            builder.Services.AddSingleton<IFlowQuestionService, FlowQuestionService>();
-            builder.Services.AddSingleton<IExecutionScreenshotReader, ExecutionScreenshotReader>();
-            builder.Services.AddSingleton<IAiChatSessionService, AiChatSessionService>();
-            builder.Services.AddSingleton<IAiModelDownloadService, AiModelDownloadService>();
-
-            // Singletons, unlike the rest of AI: these hold the loaded onnx model and the built index, which cost seconds to produce and nothing to keep.
-            builder.Services.AddSingleton<IEmbeddingService, OnnxEmbeddingService>();
-            builder.Services.AddSingleton<IAiDocumentIndexService, AiDocumentIndexService>();
-            builder.Services.AddSingleton<IFlowExampleIndex, FlowExampleIndex>();
-
-            // Ollama is on this machine, so a short timeout is right.
-            builder.Services.AddHttpClient(nameof(OllamaService), client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(5);
-            }).ConfigurePrimaryHttpMessageHandler(OllamaConnectionHelper.CreateHandler);
-
-            // Infinite for downloading 9 gigabytes.
-            builder.Services.AddHttpClient(nameof(AiModelDownloadService), client =>
-            {
-                client.Timeout = Timeout.InfiniteTimeSpan;
-            }).ConfigurePrimaryHttpMessageHandler(OllamaConnectionHelper.CreateHandler);
-
-            // What the model answers through. HttpClient's own 100 seconds, as when OllamaSharp made its own client.
-            builder.Services.AddHttpClient(nameof(AiClientFactory)).ConfigurePrimaryHttpMessageHandler(OllamaConnectionHelper.CreateHandler);
-
-            // A text reader is eight megabytes or so.
-            builder.Services.AddHttpClient(nameof(OcrReaderDownloadService), client =>
-            {
-                client.Timeout = TimeSpan.FromMinutes(5);
-            });
-            builder.Services.AddSingleton<IOcrReaderDownloadService>(x => ActivatorUtilities.CreateInstance<OcrReaderDownloadService>(x, PathHelper.GetOcrReadersPath(), OcrReaderCatalog.All));
-
-            // Notifications.
-            // The queue is a singleton because the throttle is per bot and has to be remembered between flows, not per request.
-            builder.Services.AddHttpClient(nameof(DiscordNotifier), client =>
-            {
-                client.Timeout = TimeSpan.FromSeconds(15);
-            });
-            builder.Services.AddSingleton<IDiscordNotifier, DiscordNotifier>();
-            builder.Services.AddSingleton<IDiscordSendQueue, DiscordSendQueue>();
-
-
-            // IPC
-            builder.Services.AddSingleton<IpcRequestPipe>();
-            builder.Services.AddSingleton<IpcBroadcastPipe>();
-            builder.Services.AddSingleton<IIpcDispatcher, IpcDispatcher>();
-            builder.Services.AddSingleton<IIpcBroadcastService, IpcBroadcastService>();
-
-            // IPC handlers.
-            builder.Services.AddTransient<CreateFlowHandler>();
-            builder.Services.AddTransient<CloneFlowHandler>();
-            builder.Services.AddTransient<UpdateFlowHandler>();
-            builder.Services.AddTransient<DeleteFlowHandler>();
-            builder.Services.AddTransient<GetFlowHandler>();
-            builder.Services.AddTransient<GetLazyFlowHandler>();
-            builder.Services.AddTransient<ValidateFlowHandler>();
-            builder.Services.AddTransient<GetFlowHealthHandler>();
-            builder.Services.AddTransient<GetFlowCallersHandler>();
-            builder.Services.AddTransient<PromoteFlowToSubFlowHandler>();
-            builder.Services.AddTransient<SearchFlowsHandler>();
-            builder.Services.AddTransient<ExtractSubFlowHandler>();
-            builder.Services.AddTransient<GetFlowTreeNodeHandler>();
-            builder.Services.AddTransient<GetFlowStepUsesHandler>();
-            builder.Services.AddTransient<ExportFlowScriptHandler>();
-            builder.Services.AddTransient<ImportFlowScriptHandler>();
-            builder.Services.AddTransient<PreviewFlowScriptHandler>();
-            builder.Services.AddTransient<GetFlowScriptExportFolderHandler>();
-            builder.Services.AddTransient<RenderFlowScriptHandler>();
-            builder.Services.AddTransient<GetRepositoryStatusHandler>();
-            builder.Services.AddTransient<GetRepositoryChangesHandler>();
-            builder.Services.AddTransient<GetFlowRepositoryChangesHandler>();
-            builder.Services.AddTransient<CommitRepositoryHandler>();
-            builder.Services.AddTransient<GetFlowRepositoryHistoryHandler>();
-            builder.Services.AddTransient<GetFlowRepositoryCommitHandler>();
-            builder.Services.AddTransient<DiscardFlowChangesHandler>();
-            builder.Services.AddTransient<RestoreFlowVersionHandler>();
-            builder.Services.AddTransient<GetRepositoryBranchesHandler>();
-            builder.Services.AddTransient<CreateRepositoryBranchHandler>();
-            builder.Services.AddTransient<SwitchRepositoryBranchHandler>();
-            builder.Services.AddTransient<ConnectRepositoryRemoteHandler>();
-            builder.Services.AddTransient<PreviewRepositoryPullHandler>();
-            builder.Services.AddTransient<PullRepositoryHandler>();
-            builder.Services.AddTransient<PushRepositoryHandler>();
-            builder.Services.AddTransient<CreateDiscordBotHandler>();
-            builder.Services.AddTransient<UpdateDiscordBotHandler>();
-            builder.Services.AddTransient<DeleteDiscordBotHandler>();
-            builder.Services.AddTransient<GetLazyDiscordBotHandler>();
-            builder.Services.AddTransient<TestDiscordBotHandler>();
-            builder.Services.AddTransient<CreateFlowStepHandler>();
-            builder.Services.AddTransient<UpdateFlowStepHandler>();
-            builder.Services.AddTransient<SetFlowStepDisabledHandler>();
-            builder.Services.AddTransient<DeleteFlowStepHandler>();
-            builder.Services.AddTransient<GetFlowStepHandler>();
-            builder.Services.AddTransient<GetFlowStepTreeNodeHandler>();
-            builder.Services.AddTransient<GetFlowStepTreeNodesRecursiveHandler>();
-            builder.Services.AddTransient<GetFlowStepDeleteImpactHandler>();
-            builder.Services.AddTransient<GetFlowStepMovePreviewHandler>();
-            builder.Services.AddTransient<MoveFlowStepHandler>();
-            builder.Services.AddTransient<PasteFlowStepHandler>();
-            builder.Services.AddTransient<GetFlowStepScriptLineHandler>();
-            builder.Services.AddTransient<TestImageSearchHandler>();
-            builder.Services.AddTransient<TestShellCommandHandler>();
-            builder.Services.AddTransient<TestCursorStepHandler>();
-            builder.Services.AddTransient<TestSearchTextHandler>();
-            builder.Services.AddTransient<CreateFlowAreaHandler>();
-            builder.Services.AddTransient<UpdateFlowAreaHandler>();
-            builder.Services.AddTransient<DeleteFlowAreaHandler>();
-            builder.Services.AddTransient<GetFlowAreaPreviewHandler>();
-            builder.Services.AddTransient<CreateFlowPointHandler>();
-            builder.Services.AddTransient<UpdateFlowPointHandler>();
-            builder.Services.AddTransient<DeleteFlowPointHandler>();
-            builder.Services.AddTransient<GetFlowPointPreviewHandler>();
-            builder.Services.AddTransient<ResolveFlowPointHandler>();
-            builder.Services.AddTransient<CreateFlowInputHandler>();
-            builder.Services.AddTransient<UpdateFlowInputHandler>();
-            builder.Services.AddTransient<DeleteFlowInputHandler>();
-            builder.Services.AddTransient<GetFlowTemplatesHandler>();
-            builder.Services.AddTransient<UpdateFlowTemplateHandler>();
-            builder.Services.AddTransient<GetLookupWindowHandler>();
-            builder.Services.AddTransient<GetLookupMonitorHandler>();
-            builder.Services.AddTransient<GetLookupFlowStepHandler>();
-            builder.Services.AddTransient<GetLookupFlowPointHandler>();
-            builder.Services.AddTransient<GetLookupSubFlowHandler>();
-            builder.Services.AddTransient<GetLookupDiscordBotHandler>();
-            builder.Services.AddTransient<GetLookupReportedStepHandler>();
-            builder.Services.AddTransient<GetLookupBreakHandler>();
-            builder.Services.AddTransient<TestWindowMatchHandler>();
-            builder.Services.AddTransient<GetLookupLaunchCommandHandler>();
-            builder.Services.AddTransient<GetLookupFlowAreaHandler>();
-            builder.Services.AddTransient<GetLookupOcrLanguagesHandler>();
-            builder.Services.AddTransient<GetLookupAiModelsHandler>();
-            builder.Services.AddTransient<GetLookupAiModelSuggestionsHandler>();
-            builder.Services.AddTransient<SetupRecordingHandler>();
-            builder.Services.AddTransient<StartRecordingHandler>();
-            builder.Services.AddTransient<PauseRecordingHandler>();
-            builder.Services.AddTransient<ResumeRecordingHandler>();
-            builder.Services.AddTransient<StopRecordingHandler>();
-            builder.Services.AddTransient<DiscardRecordingHandler>();
-            builder.Services.AddTransient<GetRecordingResultHandler>();
-            builder.Services.AddTransient<GetRecordingScreenHandler>();
-            builder.Services.AddTransient<ReviewRecordingHandler>();
-            builder.Services.AddTransient<GetRecordingGestureHandler>();
-            builder.Services.AddTransient<DecideRecordingGestureHandler>();
-            builder.Services.AddTransient<TestRecordingGestureRuleHandler>();
-            builder.Services.AddTransient<ImportRecordingDraftHandler>();
-            builder.Services.AddTransient<InsertRecordingDraftHandler>();
-            builder.Services.AddTransient<GenerateRecordingDraftHandler>();
-            builder.Services.AddTransient<ReviseRecordingDraftHandler>();
-            builder.Services.AddTransient<DropProposedCheckHandler>();
-            builder.Services.AddTransient<MarkRecordingStageHandler>();
-            builder.Services.AddTransient<GetGeneratedRecordingDraftHandler>();
-            builder.Services.AddTransient<SendRecordingDraftRequestHandler>();
-            builder.Services.AddTransient<CancelRecordingDraftGenerationHandler>();
-            builder.Services.AddTransient<GetAppSettingsHandler>();
-            builder.Services.AddTransient<SetAppSettingHandler>();
-            builder.Services.AddTransient<SystemCaptureForOverlayHandler>();
-            builder.Services.AddTransient<SystemCropScreenshotsHandler>();
-            builder.Services.AddTransient<SystemMoveCursorHandler>();
-            builder.Services.AddTransient<SystemDownloadOcrLanguageHandler>();
-            builder.Services.AddTransient<SystemStartInputCaptureHandler>();
-            builder.Services.AddTransient<SystemStopInputCaptureHandler>();
-            builder.Services.AddTransient<StartExecutionHandler>();
-            builder.Services.AddTransient<StopExecutionHandler>();
-            builder.Services.AddTransient<PauseExecutionHandler>();
-            builder.Services.AddTransient<ContinueExecutionHandler>();
-            builder.Services.AddTransient<StepIntoExecutionHandler>();
-            builder.Services.AddTransient<StepOverExecutionHandler>();
-            builder.Services.AddTransient<SetExecutionBreakpointsHandler>();
-            builder.Services.AddTransient<GetExecutionHandler>();
-            builder.Services.AddTransient<GetExecutionStepsHandler>();
-            builder.Services.AddTransient<GetExecutionListHandler>();
-            builder.Services.AddTransient<GetExecutionStateHandler>();
-            builder.Services.AddTransient<GetFlowExecutionSummariesHandler>();
-            builder.Services.AddTransient<GetExecutionFeedHandler>();
-            builder.Services.AddTransient<GetExecutionStatsHandler>();
-            builder.Services.AddTransient<GetExecutionStepScreenshotHandler>();
-            builder.Services.AddTransient<DeleteExecutionHandler>();
-            builder.Services.AddTransient<DeleteFlowExecutionsHandler>();
-            builder.Services.AddTransient<GetCleanupStatusHandler>();
-            builder.Services.AddTransient<StartCleanupHandler>();
-            builder.Services.AddTransient<GetSystemPermissionStatusHandler>();
-            builder.Services.AddTransient<RequestDesktopPermissionHandler>();
-            builder.Services.AddTransient<StopDesktopPermissionHandler>();
-            builder.Services.AddTransient<RequestInputPermissionHandler>();
-            builder.Services.AddTransient<StopInputPermissionHandler>();
-            builder.Services.AddTransient<RequestWindowPermissionHandler>();
-            builder.Services.AddTransient<StopWindowPermissionHandler>();
-            builder.Services.AddTransient<RequestBrowserTabsPermissionHandler>();
-            builder.Services.AddTransient<StopBrowserTabsPermissionHandler>();
-            builder.Services.AddTransient<GetAiStatusHandler>();
-            builder.Services.AddTransient<GetAiLocalModelStatusHandler>();
-            builder.Services.AddTransient<FreeAiLocalModelHandler>();
-            builder.Services.AddTransient<GetAiChatAvailabilityHandler>();
-            builder.Services.AddTransient<GetAiChatImagesHandler>();
-            builder.Services.AddTransient<AskAiHandler>();
-            builder.Services.AddTransient<StopAiAnswerHandler>();
-            builder.Services.AddTransient<DownloadAiModelHandler>();
-            builder.Services.AddTransient<GetAiDownloadStateHandler>();
-            builder.Services.AddTransient<ClearAiDownloadStateHandler>();
-
-
-            // AutoMapper
-            builder.Services.AddAutoMapper(config => config.AddProfile<AutoMapperProfile>());
+            BusinessRegistration.Register(builder.Services);
+            TransportRegistration.Register(builder.Services);
 
 
             // Localization (JSON)
@@ -415,7 +119,12 @@ namespace App
     internal sealed class HostedRequestPipeListener : BackgroundService
     {
         private readonly IpcRequestPipe _ipcRequestPipe;
-        public HostedRequestPipeListener(IpcRequestPipe ipcRequestPipe) => _ipcRequestPipe = ipcRequestPipe;
+
+        public HostedRequestPipeListener(IpcRequestPipe ipcRequestPipe)
+        {
+            _ipcRequestPipe = ipcRequestPipe;
+        }
+
         protected override Task ExecuteAsync(CancellationToken cancellationToken)
         {
             return _ipcRequestPipe.StartBackgroundService(cancellationToken);
@@ -426,7 +135,12 @@ namespace App
     internal sealed class HostedBroadcastPipeListener : BackgroundService
     {
         private readonly IpcBroadcastPipe _ipcBroadcastPipe;
-        public HostedBroadcastPipeListener(IpcBroadcastPipe ipcBroadcastPipe) => _ipcBroadcastPipe = ipcBroadcastPipe;
+
+        public HostedBroadcastPipeListener(IpcBroadcastPipe ipcBroadcastPipe)
+        {
+            _ipcBroadcastPipe = ipcBroadcastPipe;
+        }
+
         protected override Task ExecuteAsync(CancellationToken cancellationToken)
         {
             return _ipcBroadcastPipe.StartBackgroundService(cancellationToken);
