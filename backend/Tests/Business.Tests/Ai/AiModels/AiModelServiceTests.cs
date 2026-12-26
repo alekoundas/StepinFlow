@@ -151,6 +151,15 @@ namespace Business.Tests.Ai.AiModels
         }
 
         [Fact]
+        public async Task Nor_is_one_of_Ollamas_cloud_models_chosen_earlier()
+        {
+            _services.Database.SaveSetting(AppSettingKeyEnum.AI_OLLAMA_MODEL, "gpt-oss:120b-cloud");
+            _services.Ollama.HasFromItsCloud("gpt-oss:120b-cloud", "completion", "tools");
+
+            (await _models.GetLocalModelStatusAsync(Ct)).State.ShouldBe(AiLocalModelStateEnum.NOT_DOWNLOADED);
+        }
+
+        [Fact]
         public async Task A_downloaded_model_nothing_has_asked_is_not_in_memory()
         {
             _services.ChooseLocalModel();

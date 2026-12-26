@@ -83,8 +83,8 @@ namespace Transport.Tests.Ipc
 
         // What it was sent may be a password or a webhook's address, and a log is a file people share.
         [Theory]
-        [InlineData("FlowInput.create", """{"flowId":99,"name":"password","isSecret":true,"newSecretValue":"hunter2"}""", "An error occurred while saving the entity changes. See the inner exception for details.")]
-        [InlineData("DiscordBot.create", """{"webhookUrl":"https://discord.com/api/webhooks/1/hunter2","rateLimitSeconds":"often"}""", "The JSON value could not be converted to System.Int32. Path: $.rateLimitSeconds | LineNumber: 0 | BytePositionInLine: 85.")]
+        [InlineData("DiscordBot.create", """{"name":null,"webhookUrl":"https://discord.com/api/webhooks/1/hunter2"}""", "An error occurred while saving the entity changes. See the inner exception for details.")]
+        [InlineData("FlowInput.create", """{"name":"password","newSecretValue":"hunter2","flowId":"first"}""", "The JSON value could not be converted to System.Int32. Path: $.flowId | LineNumber: 0 | BytePositionInLine: 62.")]
         public async Task A_failed_call_is_logged_without_what_it_was_sent(string action, string payload, string error)
         {
             LogLines log = new LogLines();

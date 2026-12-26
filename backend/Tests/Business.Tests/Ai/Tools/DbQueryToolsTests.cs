@@ -373,7 +373,7 @@ namespace Business.Tests.Ai.Tools
 
             DbQueryTools.LastExecutionSteps read = await _tools.GetExecutionSteps(executionId);
 
-            read.EarlierStepsLeftOut.ShouldBe(0);
+            (read.EarlierStepsLeftOut, read.ErroredAtStep).ShouldBe((0, null));
             read.Steps.ShouldBe(
             [
                 new DbQueryTools.ExecutionStepSummary(0, 0, "Find the banner", "SEARCH_IMAGE", "FAILURE", false, true, 40, null, null, null, 0.55f, "banner", 0.9f),
@@ -381,6 +381,68 @@ namespace Business.Tests.Ai.Tools
                 new DbQueryTools.ExecutionStepSummary(2, 0, "Find what was deleted", "SEARCH_IMAGE", "FAILURE", false, true, 0, null, null, null, 0.1f, null, null),
                 new DbQueryTools.ExecutionStepSummary(3, 0, "Check the price", "CHECK_VALUE", "FAILURE", true, false, 0, null, "104 is not above 200.", null, null, null, null),
             ]);
+        }
+
+        [Fact]
+        public async Task Of_a_check_that_ended_it_only_the_last_failure_is_blamed()
+        {
+            FlowStep check = Step(FlowStepTypeEnum.CHECK_VALUE, "Check the price");
+            int flowId = _database.SaveFlow(new Flow { Name = "Oil price" }, check);
+
+            DbQueryTools.LastExecutionSteps read = await ExecutedAsync(flowId, ExecutionStatusEnum.FAILED, check,
+                StepOutcomeEnum.FAILURE, StepOutcomeEnum.SUCCESS, StepOutcomeEnum.FAILURE, StepOutcomeEnum.SUCCESS);
+
+            read.Steps.Select(x => (x.EndedExecution, x.WasHandled)).ShouldBe([(false, true), (false, false), (true, false), (false, false)]);
+        }
+
+        // It says that it failed, not why. A step deleted since has no more to do with it than any other.
+        [Fact]
+        public async Task An_execution_that_names_no_check_blames_none()
+        {
+            int flowId = _database.SaveFlow(new Flow { Name = "Oil price" });
+            int executionId = _database.SaveExecution(
+                new Execution { FlowId = flowId, Status = ExecutionStatusEnum.FAILED },
+                new ExecutionStep { Name = "Check the price", FlowStepType = FlowStepTypeEnum.CHECK_VALUE, Outcome = StepOutcomeEnum.FAILURE });
+
+            DbQueryTools.ExecutionStepSummary step = (await _tools.GetExecutionSteps(executionId)).Steps.ShouldHaveSingleItem();
+
+            (step.EndedExecution, step.WasHandled).ShouldBe((false, true));
+        }
+
+        // The pass that crashed left no step of its own, and the ones before it went on.
+        [Fact]
+        public async Task A_crash_blames_no_pass_and_names_the_step_beside_them()
+        {
+            FlowStep find = Step(FlowStepTypeEnum.SEARCH_IMAGE, "Find Login");
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, find);
+
+            DbQueryTools.LastExecutionSteps read = await ExecutedAsync(flowId, ExecutionStatusEnum.ERRORED, find, StepOutcomeEnum.SUCCESS, StepOutcomeEnum.FAILURE);
+
+            read.ErroredAtStep.ShouldBe("Find Login");
+            read.Steps.Select(x => (x.EndedExecution, x.WasHandled)).ShouldBe([(false, false), (false, true)]);
+
+            // At its first step nothing else names it, and the answer still links to it.
+            _tools.TakeSeenSteps();
+            (await ExecutedAsync(flowId, ExecutionStatusEnum.ERRORED, find)).ErroredAtStep.ShouldBe("Find Login");
+            ShouldKnowOnly(flowId, find.Id, "Find Login");
+        }
+
+        [Fact]
+        public async Task A_crash_at_a_step_deleted_since_has_no_name_to_give()
+        {
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" });
+            int executionId = _database.SaveExecution(new Execution { FlowId = flowId, Status = ExecutionStatusEnum.ERRORED, ErrorFlowStepId = 999 });
+
+            (await _tools.GetExecutionSteps(executionId)).ErroredAtStep.ShouldBeNull();
+        }
+
+        // An execution that ended at that step, after its earlier passes came to this.
+        private Task<DbQueryTools.LastExecutionSteps> ExecutedAsync(int flowId, ExecutionStatusEnum status, FlowStep endedAt, params StepOutcomeEnum[] outcomes)
+        {
+            Execution execution = new Execution { FlowId = flowId, Status = status, ErrorFlowStepId = endedAt.Id };
+            ExecutionStep[] steps = outcomes.Select(x => new ExecutionStep { Name = endedAt.Name, FlowStepId = endedAt.Id, FlowStepType = endedAt.FlowStepType, Outcome = x }).ToArray();
+
+            return _tools.GetExecutionSteps(_database.SaveExecution(execution, steps));
         }
 
         [Fact]

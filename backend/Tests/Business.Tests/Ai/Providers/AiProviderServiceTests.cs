@@ -58,6 +58,16 @@ namespace Business.Tests.Ai.Providers
             (await _provider.IsConfiguredAsync(Ct)).ShouldBeFalse();
         }
 
+        // It would count as the local model, which sees the screen whatever the setting says.
+        [Fact]
+        public async Task Nothing_is_on_with_one_of_Ollamas_cloud_models_chosen()
+        {
+            _services.Database.SaveSetting(AppSettingKeyEnum.AI_OLLAMA_MODEL, "gpt-oss:120b-cloud");
+            _services.Ollama.HasFromItsCloud("gpt-oss:120b-cloud", "completion", "tools", "vision");
+
+            (await _provider.IsConfiguredAsync(Ct)).ShouldBeFalse();
+        }
+
         [Fact]
         public async Task A_cloud_model_does_not_stand_in_for_a_local_one_Ollama_cannot_run()
         {

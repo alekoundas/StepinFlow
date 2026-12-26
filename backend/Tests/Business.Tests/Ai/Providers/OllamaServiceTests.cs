@@ -39,6 +39,16 @@ namespace Business.Tests.Ai.Providers
             (await _ollama.ListModelsAsync(ADDRESS, Ct)).ShouldBe(["gemma4:12b", "mistral:latest", "qwen3.5:4b"]);
         }
 
+        // Asked at this machine's address, Ollama passes the question on to its own servers.
+        [Fact]
+        public async Task One_of_Ollamas_cloud_models_is_not_among_them()
+        {
+            _services.Ollama.HasFromItsCloud("gpt-oss:120b-cloud").Has(MODEL);
+
+            (await _ollama.ListModelsAsync(ADDRESS, Ct)).ShouldBe([MODEL]);
+            (await _ollama.HasModelAsync(ADDRESS, "gpt-oss:120b-cloud", Ct)).ShouldBeFalse();
+        }
+
         [Theory]
         [InlineData("qwen3.5:4b", true)]
         [InlineData(" QWEN3.5:4B ", true)]

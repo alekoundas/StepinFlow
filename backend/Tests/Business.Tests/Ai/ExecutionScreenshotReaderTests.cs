@@ -143,6 +143,22 @@ namespace Business.Tests.Ai
             images.Select(x => x.Bytes[0]).ShouldBe([(byte)2, (byte)3]);
         }
 
+        // The cleanup looks for things too, and they can be missing for the same reason.
+        [Fact]
+        public async Task Of_a_failed_test_the_check_that_ended_it_is_shown_and_not_its_cleanup()
+        {
+            FlowStep find = AddStep("Find the welcome");
+            FlowStep close = AddStep("Find the close button");
+            SaveFlow();
+            ExecutionStep[] steps = [Executed(find, 1), Executed(find, 2, StepOutcomeEnum.FAILURE), Executed(close, 3, StepOutcomeEnum.FAILURE)];
+            Execution failed = new Execution { FlowId = _flow.Id, Status = ExecutionStatusEnum.FAILED, ScreenshotFolderName = FOLDER, ErrorFlowStepId = find.Id };
+
+            IReadOnlyList<AiImage> images = await _reader.GetForExecutionAsync(_services.Database.SaveExecution(failed, steps), Ct);
+
+            images.Select(x => x.Bytes[0]).ShouldBe([(byte)1, (byte)2]);
+            images[1].Label.ShouldStartWith("The screen AT the step that failed, \"Find the welcome\".");
+        }
+
         // A step that raises an error has no row, only the execution says which one it was. Its
         // earlier passes went well, and a failure further back was caught.
         [Fact]

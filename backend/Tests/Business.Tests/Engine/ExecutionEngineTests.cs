@@ -133,9 +133,24 @@ namespace Business.Tests.Engine
             return new FlowStep { Name = name, FlowStepType = FlowStepTypeEnum.SEARCH_IMAGE, SearchMode = SearchModeEnum.FIND_ALL };
         }
 
+        private static FlowStep Find(string name)
+        {
+            return new FlowStep { Name = name, FlowStepType = FlowStepTypeEnum.SEARCH_TEXT };
+        }
+
+        private static FlowStep End(bool isSuccess)
+        {
+            return new FlowStep { Name = "End", FlowStepType = FlowStepTypeEnum.END_EXECUTION, EndExecutionAsSuccess = isSuccess };
+        }
+
         private static FlowStep SuccessOf(FlowStep step)
         {
             return Under(step, new FlowStep { Name = step.Name + " succeeded", FlowStepType = FlowStepTypeEnum.SUCCESS });
+        }
+
+        private static FlowStep FailureOf(FlowStep step)
+        {
+            return Under(step, new FlowStep { Name = step.Name + " failed", FlowStepType = FlowStepTypeEnum.FAILURE });
         }
 
         // An engine whose step named Slow executes until it is cancelled.
@@ -225,31 +240,25 @@ namespace Business.Tests.Engine
             return string.Join('\n', left);
         }
 
-        // With the app's own workers, history and Discord: a password could stay behind in any of them.
+        private static FlowStep Command(string line)
+        {
+            return new FlowStep { Name = "Sign in", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandValue = line };
+        }
+
+        // With the app's own workers and history: a password could stay behind in any of them.
         [Fact]
-        public async Task A_secret_reaches_the_program_and_the_steps_below_and_stays_behind_nowhere()
+        public async Task A_secret_reaches_the_program_and_stays_behind_nowhere()
         {
             await using TestServices services = new TestServices();
-            services.Shell.Answer = new ShellOutput(0, "Signed in with hunter2", "hunter2 is a weak one");
-
-            FlowStep signIn = new FlowStep { Name = "Sign in", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandValue = "login --user {{user}} --password {{password}}" };
-            FlowStep signedIn = SuccessOf(signIn);
-            FlowStep check = Under(signedIn, new FlowStep { Name = "Check it", FlowStepType = FlowStepTypeEnum.CHECK_VALUE, FlowStepReference = signIn, ConditionType = ConditionTypeEnum.EQUALS, ConditionText = "Signed in with {{password}}" });
-            FlowStep passed = SuccessOf(check);
-            FlowStep type = Under(passed, new FlowStep { Name = "Type it", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{Sign in}}" });
-            FlowStep tell = Under(passed, new FlowStep { Name = "Tell", FlowStepType = FlowStepTypeEnum.NOTIFY, FlowStepReference = signIn, DiscordBot = new DiscordBot { Name = "Alerts", WebhookUrl = FakeDiscord.WEBHOOK } });
-            int flowId = services.Database.SaveFlow(Login(new FlowInput { Name = "user", DefaultValue = "anna" }, Password()), signIn, signedIn, check, passed, type, tell);
+            services.Shell.Answer = new ShellOutput(0, "Signed in", "hunter2 is a weak one");
+            int flowId = services.Database.SaveFlow(Login(new FlowInput { Name = "user", DefaultValue = "anna" }, Password()), Command("login --user {{user}} --password {{password}}"));
 
             string left = await LeftBehindByAsync(services, flowId);
 
             services.Shell.Executed.ShouldBe(["login --user anna --password hunter2 | "]);
-            services.Keyboard.Actions.ShouldBe(["type Signed in with hunter2"]);
-
             left.ShouldNotContain("hunter2");
-            left.ShouldContain("login --user anna --password {{password}}");
-            left.ShouldContain("Signed in with {{password}}");
-            left.ShouldContain("{{password}} is a weak one");
-            (await services.Discord.TakenAsync()).Content.ShouldContain("Signed in with {{password}}");
+            left.ShouldContain("login --user anna --password ***");
+            left.ShouldContain("*** is a weak one");
         }
 
         [Fact]
@@ -260,14 +269,77 @@ namespace Business.Tests.Engine
 
             // The whole line is the program, since its quote is never closed.
             FlowStep launch = new FlowStep { Name = "Open", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandMode = ShellCommandModeEnum.LAUNCH_APP, ShellCommandValue = "\"login --password {{password}}" };
+            FlowStep notOpened = FailureOf(launch);
+            FlowStep tell = Under(notOpened, new FlowStep { Name = "Tell", FlowStepType = FlowStepTypeEnum.NOTIFY, FlowStepReference = launch, DiscordBot = new DiscordBot { Name = "Alerts", WebhookUrl = FakeDiscord.WEBHOOK } });
             FlowStep press = new FlowStep { Name = "Press", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "{{password}}" };
-            int flowId = services.Database.SaveFlow(Login(Password()), launch, press);
+            int flowId = services.Database.SaveFlow(Login(Password()), launch, notOpened, tell, press);
 
             string left = await LeftBehindByAsync(services, flowId);
 
             left.ShouldNotContain("hunter2");
-            left.ShouldContain("login --password {{password}}: The system cannot find the file specified.");
-            left.ShouldContain("\"{{password}}\" is not a key combination this can press.");
+            left.ShouldContain("login --password ***: The system cannot find the file specified.");
+            left.ShouldContain("\"***\" is not a key combination this can press.");
+            (await services.Discord.TakenAsync()).Content.ShouldContain("login --password ***: The system cannot find the file specified.");
+        }
+
+        // Hidden there too, a step below could no longer check it or type it.
+        [Fact]
+        public async Task What_a_program_prints_itself_stays_as_it_printed_it()
+        {
+            await using TestServices services = new TestServices();
+            services.Shell.Answer = new ShellOutput(0, "Signed in with hunter2", string.Empty);
+
+            FlowStep signIn = Command("login --password {{password}}");
+            FlowStep signedIn = SuccessOf(signIn);
+            FlowStep check = Under(signedIn, new FlowStep { Name = "Check it", FlowStepType = FlowStepTypeEnum.CHECK_VALUE, FlowStepReference = signIn, ConditionType = ConditionTypeEnum.EQUALS, ConditionText = "Signed in with {{password}}" });
+            FlowStep passed = SuccessOf(check);
+            FlowStep type = Under(passed, new FlowStep { Name = "Type it", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{Sign in}}" });
+            int flowId = services.Database.SaveFlow(Login(Password()), signIn, signedIn, check, passed, type);
+
+            string left = await LeftBehindByAsync(services, flowId);
+
+            services.Keyboard.Actions.ShouldBe(["type Signed in with hunter2"]);
+            left.ShouldContain("Signed in with hunter2");
+            left.ShouldNotContain("login --password hunter2");
+        }
+
+        [Fact]
+        public async Task One_secret_inside_another_leaves_nothing_of_the_longer_one()
+        {
+            await using TestServices services = new TestServices();
+            FlowInput old = new FlowInput { Name = "old password", IsSecret = true, SecretValue = "hunter2" };
+            FlowInput next = new FlowInput { Name = "new password", IsSecret = true, SecretValue = "hunter2-hunter22" };
+            int flowId = services.Database.SaveFlow(Login(old, next), Command("passwd {{old password}} {{new password}} --now"));
+
+            string left = await LeftBehindByAsync(services, flowId);
+
+            left.ShouldContain("passwd *** *** --now");
+        }
+
+        [Fact]
+        public async Task A_secret_with_no_value_saved_hides_nothing()
+        {
+            await using TestServices services = new TestServices();
+            FlowInput notSaved = new FlowInput { Name = "password", IsSecret = true };
+            int flowId = services.Database.SaveFlow(Login(notSaved), Command("login --user anna"));
+
+            string left = await LeftBehindByAsync(services, flowId);
+
+            left.ShouldContain("login --user anna");
+        }
+
+        [Fact]
+        public async Task A_sub_flows_own_secret_is_hidden_and_not_that_of_a_flow_it_never_calls()
+        {
+            await using TestServices services = new TestServices();
+            services.Database.SaveFlow(new Flow { Name = "Another", FlowInputs = [new FlowInput { Name = "user", IsSecret = true, SecretValue = "anna" }] });
+            int subFlowId = services.Database.SaveFlow(new Flow { Name = "Sign in", FlowInputs = [Password()] }, Command("login --user anna --password {{password}}"));
+            int flowId = services.Database.SaveFlow(Login(), new FlowStep { Name = "Sign in first", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId });
+
+            string left = await LeftBehindByAsync(services, flowId);
+
+            left.ShouldNotContain("hunter2");
+            left.ShouldContain("login --user anna --password ***");
         }
 
         // The started flow's input wins, and what it gives openly is no secret of the sub-flow's.
@@ -275,8 +347,7 @@ namespace Business.Tests.Engine
         public async Task An_open_input_is_not_hidden_because_a_sub_flow_calls_its_own_a_secret()
         {
             await using TestServices services = new TestServices();
-            FlowStep signIn = new FlowStep { Name = "Sign in", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandValue = "login --password {{password}}" };
-            int subFlowId = services.Database.SaveFlow(new Flow { Name = "Sign in", FlowInputs = [Password()] }, signIn);
+            int subFlowId = services.Database.SaveFlow(new Flow { Name = "Sign in", FlowInputs = [Password()] }, Command("login --password {{password}}"));
             FlowInput open = new FlowInput { Name = "password", DefaultValue = "everybody" };
             int flowId = services.Database.SaveFlow(Login(open), new FlowStep { Name = "Sign in as a guest", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId });
 
@@ -316,6 +387,58 @@ namespace Business.Tests.Engine
             int flowId = _database.SaveFlow(new Flow { Name = "Login", IsQaTest = isQaTest }, Wait(), end);
 
             (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.FAILED);
+            ExecutionRows().ShouldHaveSingleItem().ErrorFlowStepId.ShouldBeNull();
+        }
+
+        // The page marks it as the execution ends, from the event, and later from the row. What the
+        // cleanup comes to does not matter.
+        [Fact]
+        public async Task A_failed_test_says_which_check_failed_it()
+        {
+            FlowStep find = Find("Find the welcome");
+            FlowStep failed = FailureOf(find);
+            FlowStep end = Under(failed, End(isSuccess: false));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Open"), find, failed, end, Under(end, Find("Find the close button")), Wait("Never"));
+            _workers.Fails("Find the welcome");
+            _workers.Fails("Find the close button");
+
+            (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.FAILED);
+
+            Started().ShouldBe(["Open", "Find the welcome", "End", "Find the close button"]);
+            ExecutionRows().ShouldHaveSingleItem().ErrorFlowStepId.ShouldBe(find.Id);
+            Ended()!.FlowStepId.ShouldBe(find.Id);
+        }
+
+        // As when it looks for an error that should not be there.
+        [Fact]
+        public async Task A_test_that_passes_because_a_check_failed_has_none_to_say()
+        {
+            FlowStep find = Find("Find an error");
+            FlowStep failed = FailureOf(find);
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, find, failed, Under(failed, End(isSuccess: true)));
+            _workers.Fails("Find an error");
+
+            (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.COMPLETED);
+
+            ExecutionRows().ShouldHaveSingleItem().ErrorFlowStepId.ShouldBeNull();
+            Ended()!.FlowStepId.ShouldBeNull();
+        }
+
+        [Fact]
+        public async Task A_crash_in_the_cleanup_of_a_failed_test_is_what_is_said()
+        {
+            FlowStep find = Find("Find the welcome");
+            FlowStep failed = FailureOf(find);
+            FlowStep end = Under(failed, End(isSuccess: false));
+            FlowStep close = Under(end, Wait("Close"));
+            int flowId = _database.SaveFlow(new Flow { Name = "Login" }, find, failed, end, close);
+            _workers.Fails("Find the welcome");
+            _workers.Does("Close", ct => throw new InvalidOperationException("The window went away."));
+
+            (await ExecuteAsync(flowId)).ShouldBe(ExecutionStatusEnum.ERRORED);
+
+            ExecutionRows().ShouldHaveSingleItem().ErrorFlowStepId.ShouldBe(close.Id);
+            Ended()!.FlowStepId.ShouldBe(close.Id);
         }
 
         // Never broadcast, so it is on no execution's history either.
@@ -843,6 +966,11 @@ namespace Business.Tests.Engine
             public void Does(string stepName, Func<CancellationToken, Task<ExecutionStep>> work)
             {
                 _byName[stepName] = work;
+            }
+
+            public void Fails(string stepName)
+            {
+                Does(stepName, ct => Task.FromResult(ExecutionStep.Failure()));
             }
 
             /// <summary>Makes the FIND_ALL search of that name find these, all off one screenshot.</summary>

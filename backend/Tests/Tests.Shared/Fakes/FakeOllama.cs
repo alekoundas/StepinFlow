@@ -19,6 +19,7 @@ namespace Tests.Shared.Fakes
         private static readonly JsonSerializerOptions JSON = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
         private readonly ConcurrentDictionary<string, string[]> _models = new ConcurrentDictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, string> _remoteHosts = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentQueue<Func<OllamaChat, Task<HttpResponseMessage>>> _next = new ConcurrentQueue<Func<OllamaChat, Task<HttpResponseMessage>>>();
         private Func<OllamaChat, HttpResponseMessage> _always;
         private OllamaStream? _download;
@@ -57,6 +58,13 @@ namespace Tests.Shared.Fakes
         {
             _models[FullName(model)] = capabilities;
             return this;
+        }
+
+        /// <summary>Takes one of its cloud models, which its own servers answer for.</summary>
+        public FakeOllama HasFromItsCloud(string model, params string[] capabilities)
+        {
+            _remoteHosts[FullName(model)] = "https://ollama.com";
+            return Has(model, capabilities);
         }
 
         /// <summary>Whatever it is asked, it writes this, a piece at a time.</summary>
@@ -133,7 +141,7 @@ namespace Tests.Shared.Fakes
 
         private HttpResponseMessage List()
         {
-            return Json(new { models = _models.Keys.Select(x => new { name = x, model = x, size = 3_300_000_000 }) });
+            return Json(new { models = _models.Keys.Select(x => new { name = x, model = x, remote_host = _remoteHosts.GetValueOrDefault(x), size = 3_300_000_000 }) });
         }
 
         private HttpResponseMessage Describe(JsonElement request)

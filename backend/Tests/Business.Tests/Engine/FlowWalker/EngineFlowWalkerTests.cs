@@ -19,6 +19,7 @@ namespace Business.Tests.Engine.FlowWalker
         private readonly HashSet<string> _failing = new HashSet<string>();
         private readonly List<ExecutionStep> _placed = new List<ExecutionStep>();
         private EngineMemory _memory = null!;
+        private EngineFlowWalker _walker = null!;
 
         // What a step does when it executes, beyond passing or failing - a search recording its hits.
         private readonly Dictionary<string, Action<FlowStep>> _effects = new Dictionary<string, Action<FlowStep>>();
@@ -64,14 +65,14 @@ namespace Business.Tests.Engine.FlowWalker
         private List<string> Walk(int maxSteps = 100)
         {
             _memory = WorkerMemory.For([.. _steps]);
-            EngineFlowWalker walker = new EngineFlowWalker(_memory);
+            _walker = new EngineFlowWalker(_memory);
             List<string> walked = new List<string>();
 
-            FlowStep? step = walker.Start(1);
+            FlowStep? step = _walker.Start(1);
             while (step != null && walked.Count < maxSteps)
             {
                 ExecutionStep result;
-                if (walker.MatchIndex is int matchIndex)
+                if (_walker.MatchIndex is int matchIndex)
                 {
                     IReadOnlyList<Point> matches = _memory.GetMatchesFrom(step.Id)!;
                     result = ExecutionStep.Success(matches[matchIndex]);
@@ -91,11 +92,11 @@ namespace Business.Tests.Engine.FlowWalker
                     walked.Add(step.Name);
                 }
 
-                walker.PlaceInExecution(result, step);
+                _walker.PlaceInExecution(result, step);
                 _memory.RecordExecutionStep(step.Id, result);
                 _placed.Add(result);
 
-                step = walker.Next(step, result);
+                step = _walker.Next(step, result);
             }
 
             return walked;
@@ -340,6 +341,94 @@ namespace Business.Tests.Engine.FlowWalker
             InvalidOperationException error = Should.Throw<InvalidOperationException>(() => Walk(maxSteps: 1000));
 
             error.Message.ShouldContain("nested more than 50 deep");
+        }
+
+        // ================================================================
+        // The failed step above
+        // ================================================================
+
+        // The step the walker names as the one whose Failure branch led to "End".
+        private int? FailedAboveEnd()
+        {
+            int? failedStepId = null;
+            _effects["End"] = x => failedStepId = _walker.FailedStepAbove();
+
+            Walk().ShouldContain("End");
+
+            return failedStepId;
+        }
+
+        [Fact]
+        public void In_a_Failure_branch_it_is_the_step_that_failed()
+        {
+            FlowStep find = Search("Find");
+            FlowStep failed = Failure(find);
+            Add("Report", parent: failed);
+            Add("End", parent: failed);
+            _failing.Add("Find");
+
+            FailedAboveEnd().ShouldBe(find.Id);
+        }
+
+        [Fact]
+        public void A_failure_the_walk_has_left_is_not_above_it()
+        {
+            Add("Report", parent: Failure(Search("Find")));
+            Add("End");
+            _failing.Add("Find");
+
+            FailedAboveEnd().ShouldBeNull();
+        }
+
+        [Fact]
+        public void Of_a_failure_inside_another_it_is_the_nearest()
+        {
+            FlowStep find = Search("Find");
+            FlowStep retry = Search("Try again", Failure(find));
+            Add("End", parent: Failure(retry));
+            _failing.UnionWith(["Find", "Try again"]);
+
+            FailedAboveEnd().ShouldBe(retry.Id);
+        }
+
+        [Fact]
+        public void A_loop_and_a_check_that_passed_in_between_are_not_it()
+        {
+            FlowStep find = Search("Find");
+            FlowStep loop = Add("Loop", FlowStepTypeEnum.LOOP, Failure(find));
+            loop.LoopCount = 1;
+            Add("End", parent: Success(Search("Find the error", loop)));
+            _failing.Add("Find");
+
+            FailedAboveEnd().ShouldBe(find.Id);
+        }
+
+        // One flow that ends every test the same way, called where a check fails.
+        [Fact]
+        public void In_a_sub_flow_it_is_the_step_that_failed_in_the_flow_calling_it()
+        {
+            FlowStep find = Search("Find");
+            FlowStep call = Add("Report and end", FlowStepTypeEnum.SUB_FLOW, Failure(find));
+            call.SubFlowId = 2;
+            Add("End", flowId: 2);
+            _failing.Add("Find");
+
+            FailedAboveEnd().ShouldBe(find.Id);
+        }
+
+        [Fact]
+        public void In_a_flow_that_calls_itself_it_is_the_time_the_step_failed()
+        {
+            FlowStep find = Search("Find");
+            Add("End", parent: Success(find));
+            FlowStep call = Add("Start over", FlowStepTypeEnum.SUB_FLOW, Failure(find));
+            call.SubFlowId = 1;
+
+            // The second time it is there.
+            _failing.Add("Find");
+            _effects["Start over"] = x => _failing.Remove("Find");
+
+            FailedAboveEnd().ShouldBe(find.Id);
         }
 
         // ================================================================
