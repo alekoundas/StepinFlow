@@ -160,7 +160,17 @@ namespace Business.Tests.Ai.AiDocuments
             });
         }
 
-        // The app was closed while it was being written.
+        [Fact]
+        public void Closing_the_app_stops_it_from_being_made_and_the_next_launch_makes_it()
+        {
+            Launch(x => Should.Throw<OperationCanceledException>(() => x.IsAvailable(new CancellationToken(canceled: true))));
+            IndexFiles().ShouldBeEmpty();
+
+            ShouldFindLoops();
+            IndexFiles().ShouldHaveSingleItem();
+        }
+
+        // The app was killed while it was being written.
         [Fact]
         public void A_file_written_half_is_made_again()
         {

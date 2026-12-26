@@ -1,6 +1,8 @@
 ﻿using Core.Enums;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using System.Data.Common;
 using System.Globalization;
 
@@ -31,6 +33,47 @@ namespace DataAccess
         // ================================================================
         // Public methods
         // ================================================================
+
+        /// <summary>
+        /// Updates the database to this version, each migration saved whole or not at all.
+        /// EF's own Migrate saves some in parts and locks the database meanwhile, so one that was killed could never be finished.
+        /// </summary>
+        public static void Migrate(AppDbContext dbContext)
+        {
+            IMigrator migrator = dbContext.GetService<IMigrator>();
+            List<string> migrations = dbContext.Database.GetMigrations().ToList();
+            List<string> pending = dbContext.Database.GetPendingMigrations().ToList();
+
+            DbConnection connection = dbContext.Database.GetDbConnection();
+            dbContext.Database.OpenConnection();
+
+            try
+            {
+                foreach (string migration in pending)
+                {
+                    string? previous = migrations.TakeWhile(x => x != migration).LastOrDefault();
+                    string script = migrator.GenerateScript(previous, migration, MigrationsSqlGenerationOptions.NoTransactions);
+
+                    // Foreign keys have to go off before the transaction, inside it SQLite ignores the script's own switch.
+                    if (script.Contains("PRAGMA foreign_keys = 0", StringComparison.Ordinal))
+                        dbContext.Database.ExecuteSqlRaw("PRAGMA foreign_keys = 0;");
+
+                    using (DbTransaction transaction = connection.BeginTransaction())
+                    using (DbCommand command = connection.CreateCommand())
+                    {
+                        command.CommandText = script;
+                        command.ExecuteNonQuery();
+                        transaction.Commit();
+                    }
+
+                    dbContext.Database.ExecuteSqlRaw("PRAGMA foreign_keys = 1;");
+                }
+            }
+            finally
+            {
+                dbContext.Database.CloseConnection();
+            }
+        }
 
         /// <summary>
         /// Switches the SQLite database to Write-Ahead Logging mode (WAL), which makes concurrent reads and writes significantly faster.

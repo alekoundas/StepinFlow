@@ -772,17 +772,14 @@ next. The percentage beside an item is a guess at the total once it is done.
         (`AiClientFactory`), as Ollama's does.
 - [ ] **5. The program's start.** Tested, on Linux as a whole and in a host on both systems. Left,
       each changed only once agreed, are the bugs this found:
-      - **Killed while it updates its database, StepinFlow never starts again.** EF puts a row in
-        `__EFMigrationsLock` for as long as an update goes on, and the next start waits for that row
-        without end and without a word. What the kill cut in half would fail after it as well, since
-        an update is saved in several parts. Closing during an update of more than 10 seconds is
-        enough, as Electron then kills the backend.
       - **On Linux it watches every folder below the one it is started in**, for a settings file it
         does not have: the whole home folder when opened from the menu. Each folder takes one of
         the watches the kernel allows a person, which other programs need too.
-      - **Closing waits for the documentation index** (`TODO.md`).
       - **A background part that fails ends the backend with nothing on its stderr**, so Electron's
-        page says "The backend exited with code 0." and the reason stands in the log alone.
+        page says "The backend exited with code 0." and the reason stands in the log alone. Nothing
+        is known to make one fail on a PC that one person uses. Two signed in to the same Windows PC
+        should: its accounts share the names of pipes, so the second one's backend is refused them
+        (tried with a pipe of another account's, not with two people).
 - [ ] **6. Windows and Linux code** (96%), on windows and programs the tests open
       themselves, on Windows on a desktop nobody sees. The few that need the real mouse stay off
       unless asked for, as `Desktop` tests are today, and so are not in the number. Here each

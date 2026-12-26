@@ -42,9 +42,9 @@ namespace Business.Ai.AiDocuments
         /// <summary>
         /// Wakes up
         /// </summary>
-        public bool IsAvailable()
+        public bool IsAvailable(CancellationToken ct = default)
         {
-            Build();
+            Build(ct);
             return _index != null;
         }
 
@@ -84,7 +84,7 @@ namespace Business.Ai.AiDocuments
         // ================================================================
 
         // Embeds every chunk for the first ever run, then loads existing file.
-        private void Build()
+        private void Build(CancellationToken ct)
         {
             if (_isBuildAttempted)
                 return;
@@ -117,7 +117,10 @@ namespace Business.Ai.AiDocuments
                             multi: false);
 
                         for (int i = 0; i < _chunks.Count; i++)
+                        {
+                            ct.ThrowIfCancellationRequested();
                             _index.Add((ulong)i, _embeddingService.EmbedChunk(_chunks[i].Text)); // Embed and add to index.
+                        }
 
                         _index.Save(path);
                     }

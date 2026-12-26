@@ -1,6 +1,8 @@
 using System.Runtime.Versioning;
 using System.Text.Json;
 using Core.Enums;
+using DataAccess;
+using Microsoft.EntityFrameworkCore;
 using Tests.Shared;
 
 namespace App.Tests
@@ -19,6 +21,7 @@ namespace App.Tests
 
         private readonly string _home;
         private readonly string _data;
+        private readonly string _database;
 
         public ProgramTests()
         {
@@ -28,8 +31,8 @@ namespace App.Tests
             _data = Path.Combine(_home, ".local/share/StepinFlow");
 
             // As an earlier start left it: a new database takes the program seconds.
-            string database = Directory.CreateDirectory(Path.Combine(_data, "Database")).FullName;
-            TestDatabase.InFile(Path.Combine(database, "StepinFlowSQLite.db")).Dispose();
+            _database = Path.Combine(Directory.CreateDirectory(Path.Combine(_data, "Database")).FullName, "StepinFlowSQLite.db");
+            TestDatabase.InFile(_database).Dispose();
         }
 
         public void Dispose()
@@ -146,6 +149,24 @@ namespace App.Tests
 
             await using TestProgram next = new TestProgram(_home);
             (await next.AskAsync("Flow.search", "Buy")).GetArrayLength().ShouldBe(1);
+        }
+
+        // As Electron does to a start that is still going 10 seconds after StepinFlow is closed.
+        [Fact]
+        public async Task Killed_while_it_makes_its_database_the_next_start_finishes_it()
+        {
+            MakeTheAccountNew();
+            await using AppDbContext db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_database};Pooling=False").Options);
+
+            await using (TestProgram program = new TestProgram(_home))
+            {
+                SpinWait.SpinUntil(() => db.Database.GetAppliedMigrations().Any(), TimeSpan.FromSeconds(60)).ShouldBeTrue();
+                await program.KillAsync();
+            }
+            db.Database.GetPendingMigrations().ShouldNotBeEmpty();
+
+            await using TestProgram next = new TestProgram(_home);
+            await next.AskAsync("Flow.create", new { name = "Buy" });
         }
 
         [Fact]

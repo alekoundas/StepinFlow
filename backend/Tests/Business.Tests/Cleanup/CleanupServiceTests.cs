@@ -265,8 +265,8 @@ namespace Business.Tests.Cleanup
                 _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file};Pooling=False").Options;
 
                 using AppDbContext db = CreateDbContext();
-                db.Database.Migrate();
                 AppDbContextInitialize.SetWALMode(db);
+                AppDbContextInitialize.Migrate(db);
                 AppDbContextInitialize.SetVacuumMode(db);
             }
 

@@ -31,8 +31,8 @@ namespace DataAccess.Tests
         private void Prepare()
         {
             using AppDbContext db = new AppDbContext(_options);
-            db.Database.Migrate();
             AppDbContextInitialize.SetWALMode(db);
+            AppDbContextInitialize.Migrate(db);
         }
 
         private string JournalMode()

@@ -33,6 +33,18 @@ namespace App.Tests
         }
 
         [Fact]
+        public async Task Closing_the_app_does_not_wait_for_it()
+        {
+            TestModelFiles.WriteTextEmbedder(_host.Paths, "loop");
+
+            await _host.StartAsync();
+            await _host.StopAsync();
+
+            _host.Log.Entries.ShouldBeEmpty();
+            Directory.GetFiles(_host.Paths.GetAiDocumentsIndexDataPath()).ShouldBeEmpty();
+        }
+
+        [Fact]
         public async Task Without_its_model_there_is_none()
         {
             (await LoggedAsync()).ShouldStartWith("Warning: Ai document index is unavailable");

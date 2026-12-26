@@ -127,7 +127,7 @@ namespace Tests.Shared
             connection.Open();
 
             using AppDbContext db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
-            db.Database.Migrate();
+            AppDbContextInitialize.Migrate(db);
 
             return connection;
         }

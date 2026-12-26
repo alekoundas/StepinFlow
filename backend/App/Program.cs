@@ -215,12 +215,12 @@ namespace App
             {
                 try
                 {
-                    if (_aiDocumentIndexService.IsAvailable())
+                    if (_aiDocumentIndexService.IsAvailable(cancellationToken))
                         _logger.LogInformation("Ai document index is ready.");
                     else
                         _logger.LogWarning("Ai document index is unavailable, so help questions are answered without the docs. The embedding model in AiModels is missing or unreadable.");
                 }
-                catch (Exception exception)
+                catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     // A background service that throws stops the host by default, and an index for
                     // the help docs is not worth the app failing to start over.
@@ -263,8 +263,8 @@ namespace App
         {
             // Run migrations and seed data.
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-            dbContext.Database.Migrate();
             AppDbContextInitialize.SetWALMode(dbContext);
+            AppDbContextInitialize.Migrate(dbContext);
 
             if (!AppDbContextInitialize.SetVacuumMode(dbContext))
                 _logger.LogWarning("The database could not switch on incremental vacuum, so deleting keeps the file at its size.");

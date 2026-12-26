@@ -29,8 +29,8 @@ namespace DataAccess.Tests
         private bool Prepare()
         {
             using AppDbContext db = new AppDbContext(_options);
-            db.Database.Migrate();
             AppDbContextInitialize.SetWALMode(db);
+            AppDbContextInitialize.Migrate(db);
 
             return AppDbContextInitialize.SetVacuumMode(db);
         }
