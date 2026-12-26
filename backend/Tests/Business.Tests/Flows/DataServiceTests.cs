@@ -810,6 +810,28 @@ namespace Business.Tests.Flows
             Steps(flowId).ShouldHaveSingleItem().Name.ShouldBe("Loop");
         }
 
+        [Fact]
+        public async Task Nor_is_an_area_a_point_or_an_input()
+        {
+            int deleted = await NewFlowAsync();
+            (await _dataService.Flow.DeleteAsync(deleted, Ct)).IsSuccess.ShouldBeTrue();
+            const int NEVER_THERE = 999;
+
+            List<ResultDto<int>> refused =
+            [
+                await _dataService.FlowArea.CreateAsync(new FlowArea { FlowId = deleted, Name = "Browser" }, Ct),
+                await _dataService.FlowPoint.CreateAsync(new FlowPoint { FlowId = deleted, Name = "Corner" }, Ct),
+                await _dataService.FlowInput.CreateAsync(new FlowInput { FlowId = deleted, Name = "email" }, Ct),
+                await _dataService.FlowArea.CreateAsync(new FlowArea { FlowId = NEVER_THERE, Name = "Browser" }, Ct),
+                await _dataService.FlowPoint.CreateAsync(new FlowPoint { FlowId = NEVER_THERE, Name = "Corner" }, Ct),
+                await _dataService.FlowInput.CreateAsync(new FlowInput { FlowId = NEVER_THERE, Name = "email" }, Ct),
+            ];
+
+            refused.ShouldAllBe(x => !x.IsSuccess && x.ErrorMessage == "The flow to save into no longer exists.");
+            using AppDbContext db = _database.CreateDbContext();
+            (db.FlowAreas.Count(), db.FlowPoints.Count(), db.FlowInputs.Count()).ShouldBe((0, 0, 0));
+        }
+
         // The draft handler makes a branch row with no name.
         [Fact]
         public async Task A_tree_of_new_steps_names_its_branches()

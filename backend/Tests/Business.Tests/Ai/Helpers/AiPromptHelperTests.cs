@@ -85,6 +85,24 @@ namespace Business.Tests.Ai.Helpers
             named.ShouldBeSubsetOf(known);
         }
 
+        // EndedExecution, flowStepType: a capital inside the word.
+        [Fact]
+        public void Every_field_it_names_is_one_a_tool_takes_or_gives_back()
+        {
+            List<MethodInfo> tools = typeof(DbQueryTools).GetMethods().Concat(typeof(AiDocumentTools).GetMethods()).ToList();
+            List<string> known = tools.Select(x => x.Name)
+                .Concat(tools.SelectMany(x => x.GetParameters()).Select(x => x.Name!))
+                .Concat(typeof(DbQueryTools).GetNestedTypes().SelectMany(x => x.GetProperties()).Select(x => x.Name))
+                .ToList();
+
+            List<string> named = Words(AiPromptHelper.AskAboutFlows)
+                .Where(x => x.Any(char.IsLower) && x.Skip(1).Any(char.IsUpper))
+                .ToList();
+
+            named.ShouldContain("LeftOut");
+            named.ShouldBeSubsetOf(known);
+        }
+
         [Fact]
         public void The_page_a_question_is_asked_on_is_said_with_the_ids_to_look_up()
         {

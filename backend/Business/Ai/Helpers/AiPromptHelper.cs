@@ -37,6 +37,9 @@ namespace Business.Ai.Helpers
               return nothing that answers it.
 
             Reading what comes back:
+            - A list that can be long comes as Rows, its first ones, and LeftOut, how many more there
+              are. LeftOut above 0 -> never call the Rows all of them, and say how many you have not
+              seen. One flow, one step type or narrower words bring up others.
             - A flow with IsSubFlow is meant to be called by another flow rather than started alone.
             - A step's Type says what it does. SUCCESS and FAILURE branches are structural and are
               not returned: Depth and Branch say where a step stands instead.

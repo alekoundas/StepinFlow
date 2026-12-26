@@ -217,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**3551 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**3596 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -235,8 +235,7 @@ failed while loading.
   person has read
 - **Template matching on real PNGs** against the real OpenCV, so the table of match scores in
   PROJECT.md is a test rather than a claim
-- **91.5% of the lines covered** on 2026-12-26, counting Windows and Linux together; 90% is the
-  minimum
+- **91.6% of the lines covered** on 2026-12-26, counting Windows and Linux together
 
 ```bash
 npm run test:backend

@@ -321,6 +321,7 @@ namespace Business.Tests.Ai
             // Asked again with what the tool gave.
             OllamaMessage given = _services.Ollama.Chats[1].Messages[^1];
             given.Role.ShouldBe("tool");
+            given.Text.ShouldContain("\"leftOut\":0,\"rows\":[{", Case.Sensitive);
             given.Text.ShouldContain("Price - Crude Oil");
         }
 

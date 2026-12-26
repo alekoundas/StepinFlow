@@ -36,6 +36,9 @@ namespace Business.Flows.DataService.DataHandlers
 
             await using AppDbContext dbContext = await DbContextFactory.CreateDbContextAsync(ct);
 
+            if (!await dbContext.Flows.AnyAsync(x => x.Id == input.FlowId && !x.IsDeleted, ct))
+                return ResultDto<int>.Failure("The flow to save into no longer exists.");
+
             input.Id = 0;
             input.Name = FlowNameHelper.MakeUnique(input.Name, await TakenNamesAsync(dbContext, input.FlowId, ct));
             input.OrderNumber = await NextOrderNumberAsync(dbContext, input.FlowId, ct);

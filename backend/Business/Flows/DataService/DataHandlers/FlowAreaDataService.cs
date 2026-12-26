@@ -32,6 +32,9 @@ namespace Business.Flows.DataService.DataHandlers
         {
             await using AppDbContext dbContext = await DbContextFactory.CreateDbContextAsync(ct);
 
+            if (!await dbContext.Flows.AnyAsync(x => x.Id == area.FlowId && !x.IsDeleted, ct))
+                return ResultDto<int>.Failure("The flow to save into no longer exists.");
+
             string? tooDeep = await ValidateDepthAsync(dbContext, 0, area.ParentFlowAreaId, ct);
             if (tooDeep != null)
                 return ResultDto<int>.Failure(tooDeep);

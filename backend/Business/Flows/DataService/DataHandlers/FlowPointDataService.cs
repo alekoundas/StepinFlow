@@ -30,6 +30,9 @@ namespace Business.Flows.DataService.DataHandlers
         {
             await using AppDbContext dbContext = await DbContextFactory.CreateDbContextAsync(ct);
 
+            if (!await dbContext.Flows.AnyAsync(x => x.Id == point.FlowId && !x.IsDeleted, ct))
+                return ResultDto<int>.Failure("The flow to save into no longer exists.");
+
             point.Id = 0;
             point.Name = FlowNameHelper.MakeUnique(point.Name, await TakenNamesAsync(dbContext, point.FlowId, ct));
 

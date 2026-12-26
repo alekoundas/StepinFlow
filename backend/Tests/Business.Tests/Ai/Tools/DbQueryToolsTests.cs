@@ -49,7 +49,7 @@ namespace Business.Tests.Ai.Tools
             _database.SaveFlow(new Flow { Name = "Close the banner", IsSubFlow = true });
             _database.SaveFlow(new Flow { Name = "Deleted", IsHidden = true });
 
-            IReadOnlyList<DbQueryTools.FlowSummary> flows = await _tools.SearchFlows("");
+            IReadOnlyList<DbQueryTools.FlowSummary> flows = (await _tools.SearchFlows("")).Rows;
 
             flows.Select(x => (x.Name, x.Description, x.IsSubFlow)).ShouldBe([("Close the banner", "", true), ("Login", "Signs in.", false)]);
             (flows[1].Id, flows[1].StepCount, flows[1].AreaCount, flows[1].PointCount).ShouldBe((login.Id, 2, 1, 2));
@@ -72,7 +72,7 @@ namespace Business.Tests.Ai.Tools
             _database.SaveFlow(new Flow { Name = "Login", Description = "Signs in with Chrome." });
             _database.SaveFlow(new Flow { Name = "Oil price" });
 
-            string.Join(',', (await _tools.SearchFlows(text)).Select(x => x.Name)).ShouldBe(found);
+            string.Join(',', (await _tools.SearchFlows(text)).Rows.Select(x => x.Name)).ShouldBe(found);
         }
 
         [Fact]
@@ -140,7 +140,7 @@ namespace Business.Tests.Ai.Tools
             check.ConditionText = "Welcome";
             int flowId = _database.SaveFlow(new Flow { Name = "Login", FlowAreas = [page] }, find, found, Step(FlowStepTypeEnum.FAILURE, "Failure", find), call, command, program, check);
 
-            IReadOnlyList<DbQueryTools.FlowStepSummary> steps = await _tools.GetFlowSteps(flowId, "");
+            IReadOnlyList<DbQueryTools.FlowStepSummary> steps = (await _tools.GetFlowSteps(flowId, "")).Rows;
 
             steps.Select(x => x.Step).ShouldBe(
             [
@@ -150,8 +150,8 @@ namespace Business.Tests.Ai.Tools
                 new DbQueryTools.StepSummary(program.Id, flowId, "Start", "SYSTEM_COMMAND", null, "", "--fast", "", null, null, null),
                 new DbQueryTools.StepSummary(check.Id, flowId, "Check", "CHECK_VALUE", null, "", "", "Welcome", null, null, null),
             ]);
-            (await _tools.GetFlowSteps(flowId, "SYSTEM_COMMAND")).Select(x => x.Step.Name).ShouldBe(["Open", "Start"]);
-            (await _tools.GetFlowSteps(flowId, "SOMETHING_ELSE")).ShouldBeEmpty();
+            (await _tools.GetFlowSteps(flowId, "SYSTEM_COMMAND")).Rows.Select(x => x.Step.Name).ShouldBe(["Open", "Start"]);
+            (await _tools.GetFlowSteps(flowId, "SOMETHING_ELSE")).Rows.ShouldBeEmpty();
         }
 
         // A click in a Failure branch is not a click the flow always does.
@@ -173,7 +173,7 @@ namespace Business.Tests.Ai.Tools
                 Step(FlowStepTypeEnum.CURSOR_CLICK, "Close the banner", missed),
                 Step(FlowStepTypeEnum.WAIT, "Wait at the end"));
 
-            (await _tools.GetFlowSteps(flowId, "")).Select(x => (x.Depth, x.Branch, x.Step.Name)).ShouldBe(
+            (await _tools.GetFlowSteps(flowId, "")).Rows.Select(x => (x.Depth, x.Branch, x.Step.Name)).ShouldBe(
             [
                 (0, null, "Try again"),
                 (1, null, "Wait"),
@@ -184,7 +184,7 @@ namespace Business.Tests.Ai.Tools
                 (1, "FAILURE", "Close the banner"),
                 (0, null, "Wait at the end"),
             ]);
-            (await _tools.GetFlowSteps(flowId, "CURSOR_CLICK")).Select(x => (x.Depth, x.Branch, x.Step.Name)).ShouldBe([(2, "SUCCESS", "Click buy"), (1, "FAILURE", "Close the banner")]);
+            (await _tools.GetFlowSteps(flowId, "CURSOR_CLICK")).Rows.Select(x => (x.Depth, x.Branch, x.Step.Name)).ShouldBe([(2, "SUCCESS", "Click buy"), (1, "FAILURE", "Close the banner")]);
         }
 
         [Fact]
@@ -219,7 +219,7 @@ namespace Business.Tests.Ai.Tools
 
         private async Task<List<string>> NamesOfAsync(string text, string type = "")
         {
-            return (await _tools.SearchSteps(text, type)).Select(x => x.Name).ToList();
+            return (await _tools.SearchSteps(text, type)).Rows.Select(x => x.Name).ToList();
         }
 
         // "What do my flows type?" has a type of step and no text.
@@ -318,7 +318,7 @@ namespace Business.Tests.Ai.Tools
             off.IsDisabled = true;
             int flowId = _database.SaveFlow(new Flow { Name = "Login" }, stage, welcome, failure, end, banner, total, bannerFailure, offEnd, found, closing, off);
 
-            (await _tools.GetFlowChecks(flowId)).ShouldBe(
+            (await _tools.GetFlowChecks(flowId)).Rows.ShouldBe(
             [
                 new DbQueryTools.FlowCheckSummary(welcome.Id, "Find the welcome", "The page greets who signed in.", "SEARCH_TEXT", "Sign in", true, "Nobody was greeted."),
                 new DbQueryTools.FlowCheckSummary(banner.Id, "Find the banner", "", "SEARCH_IMAGE", "Sign in", false, null),
@@ -340,14 +340,14 @@ namespace Business.Tests.Ai.Tools
             _database.SaveExecution(new Execution { FlowId = login, Status = ExecutionStatusEnum.FAILED, IsDeleted = true });
             int last = _database.SaveExecution(new Execution { FlowId = price, Status = ExecutionStatusEnum.ERRORED, ErrorMessage = "No tab was found." });
 
-            IReadOnlyList<DbQueryTools.ExecutionSummary> executions = await _tools.GetExecutions(0);
+            IReadOnlyList<DbQueryTools.ExecutionSummary> executions = (await _tools.GetExecutions(0)).Rows;
 
             executions.Select(x => (x.Id, x.FlowId, x.FlowName, x.Status, x.StepCount, x.ErrorMessage)).ShouldBe(
             [
                 (last, price, "Oil price", "ERRORED", 0, "No tab was found."),
                 (first, login, "Login", "COMPLETED", 12, ""),
             ]);
-            (await _tools.GetExecutions(login)).ShouldHaveSingleItem().Id.ShouldBe(first);
+            (await _tools.GetExecutions(login)).Rows.ShouldHaveSingleItem().Id.ShouldBe(first);
         }
 
         [Fact]
@@ -437,7 +437,7 @@ namespace Business.Tests.Ai.Tools
                 db.SaveChanges();
             }
 
-            IReadOnlyList<DbQueryTools.BotSummary> bots = await _tools.GetDiscordBots();
+            IReadOnlyList<DbQueryTools.BotSummary> bots = (await _tools.GetDiscordBots()).Rows;
 
             bots.ShouldBe([new DbQueryTools.BotSummary(bot.Id, "Alerts", "StepinFlow", 30)]);
             JsonSerializer.Serialize(bots).ShouldNotContain("made-up");
@@ -455,12 +455,12 @@ namespace Business.Tests.Ai.Tools
             type.KeyboardInputType = KeyboardInputTypeEnum.TEXT;
             int flowId = _database.SaveFlow(new Flow { Name = "Login" }, type, Step(FlowStepTypeEnum.WAIT, "Wait"));
 
-            (await _withoutTheScreen.GetFlowSteps(flowId, "")).Select(x => (x.Step.Id, x.Step.Name, x.Step.TypedText)).ShouldBe([(type.Id, "Fill in the password", HIDDEN), (type.Id + 1, "Wait", "")]);
-            (await _withoutTheScreen.SearchSteps("password", "")).ShouldHaveSingleItem().TypedText.ShouldBe(HIDDEN);
+            (await _withoutTheScreen.GetFlowSteps(flowId, "")).Rows.Select(x => (x.Step.Id, x.Step.Name, x.Step.TypedText)).ShouldBe([(type.Id, "Fill in the password", HIDDEN), (type.Id + 1, "Wait", "")]);
+            (await _withoutTheScreen.SearchSteps("password", "")).Rows.ShouldHaveSingleItem().TypedText.ShouldBe(HIDDEN);
             DbQueryTools.StepDetail step = (await _withoutTheScreen.GetFlowStepDetail(type.Id)).ShouldNotBeNull();
             (step.Settings["KeyboardInputText"], step.Settings["KeyboardInputType"]).ShouldBe((HIDDEN, "TEXT"));
 
-            (await _tools.GetFlowSteps(flowId, "KEYBOARD_INPUT")).ShouldHaveSingleItem().Step.TypedText.ShouldBe("secret_sauce");
+            (await _tools.GetFlowSteps(flowId, "KEYBOARD_INPUT")).Rows.ShouldHaveSingleItem().Step.TypedText.ShouldBe("secret_sauce");
             (await _tools.GetFlowStepDetail(type.Id)).ShouldNotBeNull().Settings["KeyboardInputText"].ShouldBe("secret_sauce");
         }
 
@@ -472,8 +472,8 @@ namespace Business.Tests.Ai.Tools
             type.KeyboardInputText = "secret_sauce";
             _database.SaveFlow(new Flow { Name = "Login" }, type);
 
-            (await _withoutTheScreen.SearchSteps("secret_sauce", "")).ShouldBeEmpty();
-            (await _tools.SearchSteps("secret_sauce", "")).ShouldHaveSingleItem();
+            (await _withoutTheScreen.SearchSteps("secret_sauce", "")).Rows.ShouldBeEmpty();
+            (await _tools.SearchSteps("secret_sauce", "")).Rows.ShouldHaveSingleItem();
         }
 
         // ================================================================
@@ -485,27 +485,54 @@ namespace Business.Tests.Ai.Tools
         {
             (await _tools.GetFlow(999)).ShouldBeNull();
             (await _tools.GetFlowStepDetail(999)).ShouldBeNull();
-            (await _tools.GetFlowSteps(999, "")).ShouldBeEmpty();
-            (await _tools.GetFlowChecks(999)).ShouldBeEmpty();
+            (await _tools.GetFlowSteps(999, "")).Rows.ShouldBeEmpty();
+            (await _tools.GetFlowChecks(999)).Rows.ShouldBeEmpty();
             (await _tools.GetExecutionSteps(999)).Steps.ShouldBeEmpty();
             (await _tools.CountStepsByType(999)).ShouldBeEmpty();
-            (await _tools.GetDiscordBots()).ShouldBeEmpty();
+            (await _tools.GetDiscordBots()).Rows.ShouldBeEmpty();
         }
 
-        // A model has room for so much, and the newest executions are the ones asked about.
+        // A model has room for so much, and one that is not told of the rest calls fifty all there are.
         [Fact]
-        public async Task A_long_list_is_cut_at_fifty()
+        public async Task A_long_list_is_cut_at_fifty_and_says_how_many_it_left_out()
         {
-            for (int i = 0; i < 51; i++)
+            for (int i = 0; i < 52; i++)
             {
-                int flowId = _database.SaveFlow(new Flow { Name = $"Flow {i:00}" }, Step(FlowStepTypeEnum.WAIT, "Wait"));
+                int flowId = _database.SaveFlow(new Flow { Name = $"Flow {i:00}" }, Step(FlowStepTypeEnum.WAIT, "Wait"), Step(FlowStepTypeEnum.CURSOR_CLICK, "Click"));
                 _database.SaveExecution(new Execution { FlowId = flowId });
             }
+            int deleted = _database.SaveFlow(new Flow { Name = "Flow 99", IsHidden = true }, Step(FlowStepTypeEnum.CURSOR_CLICK, "Click"));
+            _database.SaveExecution(new Execution { FlowId = deleted, IsDeleted = true });
 
-            (await _tools.SearchFlows("")).Count.ShouldBe(50);
-            (await _tools.SearchSteps("wait", "")).Count.ShouldBe(50);
-            IReadOnlyList<DbQueryTools.ExecutionSummary> executions = await _tools.GetExecutions(0);
-            (executions.Count, executions[0].FlowName, executions[^1].FlowName).ShouldBe((50, "Flow 50", "Flow 01"));
+            DbQueryTools.FirstRows<DbQueryTools.FlowSummary> flows = await _tools.SearchFlows("flow");
+            (flows.LeftOut, flows.Rows.Count, flows.Rows[0].Name, flows.Rows[^1].Name).ShouldBe((2, 50, "Flow 00", "Flow 49"));
+
+            DbQueryTools.FirstRows<DbQueryTools.StepSummary> steps = await _tools.SearchSteps("", "CURSOR_CLICK");
+            (steps.LeftOut, steps.Rows.Count, _tools.TakeSeenSteps().Count).ShouldBe((2, 50, 50));
+
+            // The newest are the ones asked about.
+            DbQueryTools.FirstRows<DbQueryTools.ExecutionSummary> executions = await _tools.GetExecutions(0);
+            (executions.LeftOut, executions.Rows.Count, executions.Rows[0].FlowName, executions.Rows[^1].FlowName).ShouldBe((2, 50, "Flow 51", "Flow 02"));
+
+            DbQueryTools.FirstRows<DbQueryTools.FlowSummary> one = await _tools.SearchFlows("07");
+            (one.LeftOut, one.Rows.Count).ShouldBe((0, 1));
+        }
+
+        [Fact]
+        public async Task So_are_a_flow_s_checks_and_the_Discord_bots()
+        {
+            int flowId = _database.SaveFlow(new Flow { Name = "Long" }, Enumerable.Range(1, 53).Select(x => Step(FlowStepTypeEnum.SEARCH_TEXT, $"Check {x}")).ToArray());
+            using (DataAccess.AppDbContext db = _database.CreateDbContext())
+            {
+                db.DiscordBots.AddRange(Enumerable.Range(1, 51).Reverse().Select(x => new DiscordBot { Name = $"Bot {x:00}" }));
+                db.SaveChanges();
+            }
+
+            DbQueryTools.FirstRows<DbQueryTools.FlowCheckSummary> checks = await _tools.GetFlowChecks(flowId);
+            (checks.LeftOut, checks.Rows.Count, checks.Rows[^1].Name, _tools.TakeSeenSteps().Count).ShouldBe((3, 50, "Check 50", 50));
+
+            DbQueryTools.FirstRows<DbQueryTools.BotSummary> bots = await _tools.GetDiscordBots();
+            (bots.LeftOut, bots.Rows.Count, bots.Rows[0].Name, bots.Rows[^1].Name).ShouldBe((1, 50, "Bot 01", "Bot 50"));
         }
 
         // An execution's end says how it went. One can be hundreds of thousands of steps long.
@@ -513,12 +540,16 @@ namespace Business.Tests.Ai.Tools
         public async Task A_flow_gives_its_first_two_hundred_steps_and_an_execution_its_last()
         {
             FlowStep[] steps = Enumerable.Range(1, 201).Select(x => Step(FlowStepTypeEnum.WAIT, $"Wait {x}")).ToArray();
-            int flowId = _database.SaveFlow(new Flow { Name = "Long" }, steps);
+            int flowId = _database.SaveFlow(new Flow { Name = "Long" }, [.. steps, Step(FlowStepTypeEnum.CURSOR_CLICK, "Click at the end")]);
             ExecutionStep[] executed = steps.Select(x => new ExecutionStep { Name = x.Name, FlowStepId = x.Id, FlowStepType = x.FlowStepType }).ToArray();
             int executionId = _database.SaveExecution(new Execution { FlowId = flowId }, executed);
 
-            IReadOnlyList<DbQueryTools.FlowStepSummary> first = await _tools.GetFlowSteps(flowId, "");
-            (first.Count, first[0].Step.Name, first[^1].Step.Name).ShouldBe((200, "Wait 1", "Wait 200"));
+            DbQueryTools.FirstRows<DbQueryTools.FlowStepSummary> first = await _tools.GetFlowSteps(flowId, "");
+            (first.LeftOut, first.Rows.Count, first.Rows[0].Step.Name, first.Rows[^1].Step.Name, _tools.TakeSeenSteps().Count).ShouldBe((2, 200, "Wait 1", "Wait 200", 200));
+
+            // One type brings up what was cut.
+            DbQueryTools.FirstRows<DbQueryTools.FlowStepSummary> clicks = await _tools.GetFlowSteps(flowId, "CURSOR_CLICK");
+            (clicks.LeftOut, clicks.Rows.ShouldHaveSingleItem().Step.Name).ShouldBe((0, "Click at the end"));
 
             DbQueryTools.LastExecutionSteps last = await _tools.GetExecutionSteps(executionId);
             (last.EarlierStepsLeftOut, last.Steps.Count, last.Steps[0].Name, last.Steps[^1].Name).ShouldBe((1, 200, "Wait 2", "Wait 201"));

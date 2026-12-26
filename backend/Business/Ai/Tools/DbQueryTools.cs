@@ -53,7 +53,7 @@ namespace Business.Ai.Tools
         }
 
         [Description("Lists flows whose name or description matches the text. Pass an empty string to list every flow. Use this first when the question names a flow.")]
-        public async Task<IReadOnlyList<FlowSummary>> SearchFlows([Description("Text to match in the name or description. Empty lists all.")] string text)
+        public async Task<FirstRows<FlowSummary>> SearchFlows([Description("Text to match in the name or description. Empty lists all.")] string text)
         {
             List<string> tokens = SearchPatterns(text);
 
@@ -64,12 +64,11 @@ namespace Business.Ai.Tools
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
             IQueryable<Core.Models.Database.FlowStep> steps = Steps(dbContext);
 
-            return await dbContext.Flows
+            IQueryable<FlowSummary> flows = dbContext.Flows
                 .AsNoTracking()
                 .Where(x => !x.IsHidden)
                 .Where(x => isListAll || tokens.Any(t => EF.Functions.Like(x.Name, t) || EF.Functions.Like(x.Description, t)))
                 .OrderBy(x => x.Name)
-                .Take(MAX_ROWS)
                 .Select(x => new FlowSummary(
                     x.Id,
                     x.Name,
@@ -77,8 +76,9 @@ namespace Business.Ai.Tools
                     x.IsSubFlow,
                     steps.Count(step => step.RootId == x.Id),
                     x.FlowAreas.Count(),
-                    x.FlowPoints.Count()))
-                .ToListAsync();
+                    x.FlowPoints.Count()));
+
+            return await FirstRowsAsync(flows);
         }
 
         [Description("One flow with the areas and points it defines. Areas say which application or monitor the flow works against and what their contents scale with; points say what they are measured from. An area or point with nothing around it is in screen coordinates, and will not survive another screen.")]
@@ -120,8 +120,8 @@ namespace Business.Ai.Tools
                 points.Select(PointSummaryOf).ToList());
         }
 
-        [Description("The steps of one flow, in the editor's order. A step is inside the nearest one above it with a smaller Depth: in its SUCCESS or FAILURE branch, as Branch says, or directly in it when there is no Branch, as in a loop. Optionally filtered to one step type, which leaves out the steps they are inside.")]
-        public async Task<IReadOnlyList<FlowStepSummary>> GetFlowSteps(
+        [Description("The steps of one flow, in the editor's order. A step is inside the nearest one above it with a smaller Depth: in its SUCCESS or FAILURE branch, as Branch says, or directly in it when there is no Branch, as in a loop. Optionally only those of one step type, without the steps they are inside.")]
+        public async Task<FirstRows<FlowStepSummary>> GetFlowSteps(
             [Description("The flow id.")] int flowId,
             [Description("Optional step type, for example SEARCH_IMAGE, SEARCH_TEXT, CURSOR_CLICK, KEYBOARD_INPUT, SYSTEM_COMMAND. Empty returns every step.")] string flowStepType)
         {
@@ -148,20 +148,21 @@ namespace Business.Ai.Tools
 
             Dictionary<int, StepSummary> wantedById = Redact(wanted).ToDictionary(x => x.Id);
 
-            List<FlowStepSummary> steps = InEditorOrder(tree)
+            List<FlowStepSummary> found = InEditorOrder(tree)
                 .Where(x => wantedById.ContainsKey(x.Step.Id))
-                .Take(MAX_ROWS * 4)
                 .Select(x => new FlowStepSummary(x.Depth, x.Branch, wantedById[x.Step.Id]))
                 .ToList();
+
+            List<FlowStepSummary> steps = found.Take(MAX_ROWS * 4).ToList();
 
             foreach (FlowStepSummary step in steps)
                 RememberStep(step.Step.Id, step.Step.FlowId, step.Step.Name);
 
-            return steps;
+            return new FirstRows<FlowStepSummary>(found.Count - steps.Count, steps);
         }
 
         [Description("Searches every flow's steps for text, across the area each step works in (its name, process and window title), typed text, commands, conditions and step names. Use this for questions like 'which flows use Chrome'. Pass an empty text to list every step of a type.")]
-        public async Task<IReadOnlyList<StepSummary>> SearchSteps(
+        public async Task<FirstRows<StepSummary>> SearchSteps(
             [Description("Text to look for, for example an application name. Empty lists all.")] string text,
             [Description("Optional step type to narrow to. Empty searches every type.")] string flowStepType)
         {
@@ -174,7 +175,7 @@ namespace Business.Ai.Tools
             // "does any flow type this" confirms a guess just as well as reading it would.
             bool canSearchTypedText = _canSendScreenData;
 
-            List<StepSummary> steps = await Steps(dbContext)
+            IQueryable<StepSummary> found = Steps(dbContext)
                 .Where(x => dbContext.Flows.Any(flow => flow.Id == x.RootId && !flow.IsHidden))
                 .Where(x => flowStepType == "" || x.FlowStepType.ToString() == flowStepType)
                 .Where(x => isListAll || tokens.Any(t =>
@@ -186,14 +187,14 @@ namespace Business.Ai.Tools
                     EF.Functions.Like(x.ConditionText, t)))
                 .OrderBy(x => x.RootId)
                 .ThenBy(x => x.Id)
-                .Take(MAX_ROWS)
-                .Select(Projection())
-                .ToListAsync();
+                .Select(Projection());
 
-            foreach (StepSummary step in steps)
+            FirstRows<StepSummary> steps = await FirstRowsAsync(found);
+
+            foreach (StepSummary step in steps.Rows)
                 RememberStep(step.Id, step.FlowId, step.Name);
 
-            return Redact(steps);
+            return new FirstRows<StepSummary>(steps.LeftOut, Redact(steps.Rows));
         }
 
         [Description("Everything one step is configured with - only the settings its type actually uses, plus its area and templates where it has them. Use this before suggesting why a step misbehaves.")]
@@ -258,15 +259,14 @@ namespace Business.Ai.Tools
         }
 
         [Description("Recent executions, newest first. Says whether each finished, was stopped, or ended with an error.")]
-        public async Task<IReadOnlyList<ExecutionSummary>> GetExecutions([Description("Optional flow id to narrow to. Zero returns executions of every flow.")] int flowId)
+        public async Task<FirstRows<ExecutionSummary>> GetExecutions([Description("Optional flow id to narrow to. Zero returns executions of every flow.")] int flowId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
-            return await dbContext.Executions
+            IQueryable<ExecutionSummary> executions = dbContext.Executions
                 .AsNoTracking()
                 .Where(x => !x.IsDeleted && (flowId == 0 || x.FlowId == flowId))
                 .OrderByDescending(x => x.Id)
-                .Take(MAX_ROWS)
                 .Select(x => new ExecutionSummary(
                     x.Id,
                     x.FlowId,
@@ -274,8 +274,9 @@ namespace Business.Ai.Tools
                     x.Status.ToString(),
                     x.CreatedOn,
                     x.StepCount,
-                    x.ErrorMessage))
-                .ToListAsync();
+                    x.ErrorMessage));
+
+            return await FirstRowsAsync(executions);
         }
 
         [Description("The steps of one execution, in the order they happened. Of a long one only the last 200, with how many came before them. Indent by depth to read it as a tree. Says of each failure whether it ended the execution or was caught by a Failure branch. An image search's BestScore comes with the template that scored it and that template's own accuracy - read one against the other.")]
@@ -365,7 +366,7 @@ namespace Business.Ai.Tools
         }
 
         [Description("What a flow verifies: every check it contains, the section it belongs to, whether failing it ends the execution, and what that failure means. Use this for \"what does this flow test\", and before proposing a fix, because a check nothing acts on is the usual reason a flow passes while the application is broken.")]
-        public async Task<IReadOnlyList<FlowCheckSummary>> GetFlowChecks([Description("The flow id, from SearchFlows.")] int flowId)
+        public async Task<FirstRows<FlowCheckSummary>> GetFlowChecks([Description("The flow id, from SearchFlows.")] int flowId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
@@ -408,8 +409,7 @@ namespace Business.Ai.Tools
                 })
                 .ToList();
 
-            List<FlowCheckSummary> checks = FlowCheckListHelper.Build(nodes)
-                .Take(MAX_ROWS)
+            List<FlowCheckSummary> found = FlowCheckListHelper.Build(nodes)
                 .Select(x => new FlowCheckSummary(
                     x.FlowStepId,
                     x.Name,
@@ -420,10 +420,12 @@ namespace Business.Ai.Tools
                     x.FailureMessage))
                 .ToList();
 
+            List<FlowCheckSummary> checks = found.Take(MAX_ROWS).ToList();
+
             foreach (FlowCheckSummary check in checks)
                 RememberStep(check.FlowStepId, flowId, check.Name);
 
-            return checks;
+            return new FirstRows<FlowCheckSummary>(found.Count - checks.Count, checks);
         }
 
         [Description("How many executions finished, were stopped, or ended with an error. Use this for \"how reliable is this flow\" instead of listing executions.")]
@@ -460,21 +462,31 @@ namespace Business.Ai.Tools
         }
 
         [Description("The Discord bots notifications can be sent through. Webhook urls are never included.")]
-        public async Task<IReadOnlyList<BotSummary>> GetDiscordBots()
+        public async Task<FirstRows<BotSummary>> GetDiscordBots()
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
-            return await dbContext.DiscordBots
+            IQueryable<BotSummary> bots = dbContext.DiscordBots
                 .AsNoTracking()
-                .Take(MAX_ROWS)
-                .Select(x => new BotSummary(x.Id, x.Name, x.BotName, x.RateLimitSeconds))
-                .ToListAsync();
+                .OrderBy(x => x.Name)
+                .Select(x => new BotSummary(x.Id, x.Name, x.BotName, x.RateLimitSeconds));
+
+            return await FirstRowsAsync(bots);
         }
 
 
         // ================================================================
         // Private methods
         // ================================================================
+
+        // The first rows, and how many come after them.
+        private static async Task<FirstRows<T>> FirstRowsAsync<T>(IQueryable<T> found)
+        {
+            List<T> rows = await found.Take(MAX_ROWS).ToListAsync();
+            int leftOut = await found.Skip(MAX_ROWS).CountAsync();
+
+            return new FirstRows<T>(leftOut, rows);
+        }
 
         private void RememberStep(int flowStepId, int flowId, string name)
         {
@@ -553,7 +565,7 @@ namespace Business.Ai.Tools
 
         // What a flow was recorded typing is what was on the screen at the time - a password into a
         // login form as readily as a search term. The recorder cannot tell which, so neither can this.
-        private IReadOnlyList<StepSummary> Redact(List<StepSummary> steps)
+        private IReadOnlyList<StepSummary> Redact(IReadOnlyList<StepSummary> steps)
         {
             if (_canSendScreenData)
                 return steps;
@@ -695,6 +707,9 @@ namespace Business.Ai.Tools
         // ================================================================
         // Public types
         // ================================================================
+
+        /// <summary><c>LeftOut</c> is how many more there are after the rows.</summary>
+        public record FirstRows<T>(int LeftOut, IReadOnlyList<T> Rows);
 
         public record FlowSummary(int Id, string Name, string Description, bool IsSubFlow, int StepCount, int AreaCount, int PointCount);
 
