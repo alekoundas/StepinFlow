@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 
 namespace Business.Recording.Elements
 {
-    public interface IClickedElementFinder
+    internal interface IClickedElementFinder
     {
         /// <summary>
         /// The element each click, drag and gesture of a stopped recording hit. Seconds per click on

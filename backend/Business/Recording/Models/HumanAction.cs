@@ -7,7 +7,7 @@ namespace Business.Recording.Models
     /// Something a person did, with every recorded input it was made of, in the order recorded. Its
     /// first input is where it stands in the recording and when it started; its last is when it ended.
     /// </summary>
-    public sealed class HumanAction
+    internal sealed class HumanAction
     {
         public RecordedActionDto Action { get; }
 

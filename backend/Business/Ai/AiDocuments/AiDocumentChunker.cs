@@ -12,7 +12,7 @@ namespace Business.Ai.AiDocuments
     /// Every chunk starts with its document title and heading. 
     /// A chunk is read alone, by a model that will not see the page it came from, so it has to say what it is about.
     /// </summary>
-    public static class AiDocumentChunker
+    internal static class AiDocumentChunker
     {
         private const int _maxCharacters = 2000; //The hard cap of bge-small-en-v1.5. Counts the heading, which is part of what gets embedded.
 

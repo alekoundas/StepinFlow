@@ -10,7 +10,7 @@ namespace Business.Flows.FlowValidationService.Rules
     /// <summary>
     /// Whether each step is configured well enough to run, judged on its own fields.
     /// </summary>
-    public static class FlowStepValidator
+    internal static class FlowStepValidator
     {
         private static readonly FlowStepTypeEnum[] WindowTypes =
         [

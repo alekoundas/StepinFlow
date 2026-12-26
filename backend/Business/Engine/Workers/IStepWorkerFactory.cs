@@ -2,7 +2,7 @@ using Core.Enums;
 
 namespace Business.Engine.Workers
 {
-    public interface IStepWorkerFactory
+    internal interface IStepWorkerFactory
     {
         IStepWorker GetWorker(FlowStepTypeEnum flowStepType);
     }

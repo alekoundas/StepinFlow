@@ -17,7 +17,7 @@ namespace Business.Engine.Workers
     /// The read is kept whether or not the check passes: a step below reads it, and a failure that
     /// says what was actually on screen is worth a great deal more than one that says it failed.
     /// </summary>
-    public class SearchTextStepWorker : IStepWorker
+    internal class SearchTextStepWorker : IStepWorker
     {
         private readonly IScreenshotService _screenshotService;
         private readonly IOcrService _ocrService;

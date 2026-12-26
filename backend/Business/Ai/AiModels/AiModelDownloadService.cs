@@ -12,7 +12,7 @@ namespace Business.Ai.AiModels
     /// Downloads a model, and remembers how it is going.
     /// One at a time.
     /// </summary>
-    public sealed class AiModelDownloadService : IAiModelDownloadService
+    internal sealed class AiModelDownloadService : IAiModelDownloadService
     {
         private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
         {

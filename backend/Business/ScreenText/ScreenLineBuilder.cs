@@ -10,7 +10,7 @@ namespace Business.ScreenText
     /// buttons - a line is cut wherever two words are further apart than one and a half times their
     /// height.
     /// </summary>
-    public static class ScreenLineBuilder
+    internal static class ScreenLineBuilder
     {
         private const float GAP_PER_HEIGHT = 1.5f;
 

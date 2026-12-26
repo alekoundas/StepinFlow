@@ -9,7 +9,7 @@ namespace Business.Engine.Workers
     /// Locks, sleeps or shuts down the PC. One the system refuses is a Failure saying why, and the
     /// flow carries on: the step has no branch to take.
     /// </summary>
-    public class SystemActionStepWorker : IStepWorker
+    internal class SystemActionStepWorker : IStepWorker
     {
         private readonly ISystemActionService _systemActionService;
 

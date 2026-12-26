@@ -22,7 +22,7 @@ namespace Business.Engine.Memory
     /// Nothing here is written anywhere. An execution with history off keeps all of it and saves
     /// none of it, which is why turning history off can never change what a flow does.
     /// </summary>
-    public sealed class EngineMemory : IEngineMemory
+    internal sealed class EngineMemory : IEngineMemory
     {
         private const int SCREENSHOT_QUALITY = 60;// Enough to see what was on screen
 

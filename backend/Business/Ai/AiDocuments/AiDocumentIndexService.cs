@@ -16,7 +16,7 @@ namespace Business.Ai.AiDocuments
     /// The file is named after what was indexed, so an index built from different docs or a
     /// different model is not found rather than found and quietly wrong.
     /// </summary>
-    public class AiDocumentIndexService : IAiDocumentIndexService, IDisposable
+    internal class AiDocumentIndexService : IAiDocumentIndexService, IDisposable
     {
         // Measured against these docs: an unrelated question tops out near 0.43 and a real one
         // starts around 0.65. Below the floor, saying nothing beats handing over the least bad chunk.

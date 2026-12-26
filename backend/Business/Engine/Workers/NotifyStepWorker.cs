@@ -10,7 +10,7 @@ namespace Business.Engine.Workers
     /// <summary>
     /// Always succeeds. A notification that could not be delivered is not a reason to stop execution.
     /// </summary>
-    public class NotifyStepWorker : IStepWorker
+    internal class NotifyStepWorker : IStepWorker
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IDiscordSendQueue _sendQueue;

@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Business.Recording.Draft.Actions
 {
     /// <summary>A scroll acts where the cursor is, like a click, so a move to where it was comes first.</summary>
-    public static class ScrollDraftBuilder
+    internal static class ScrollDraftBuilder
     {
         public static void Build(RecordedActionDto action, RecordingDraft draft)
         {

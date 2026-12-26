@@ -7,7 +7,7 @@ namespace Business.Input
     /// Key combinations made of the system's single presses: the order they go in, and which keys a step
     /// left held.
     /// </summary>
-    public sealed class KeyboardService : IKeyboardService
+    internal sealed class KeyboardService : IKeyboardService
     {
         private readonly IKeyboardPlatform _keyboardPlatform;
 

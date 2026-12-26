@@ -24,7 +24,7 @@ namespace Business.Recording.Screens
     /// One screenshot decoded at a time, as the clicked elements are. Read with the default
     /// reader, Latin, as the text under a click is.
     /// </summary>
-    public sealed class RecordedScreenReader : IRecordedScreenReader
+    internal sealed class RecordedScreenReader : IRecordedScreenReader
     {
         private const int SHARE_DECIMALS = 2;
 

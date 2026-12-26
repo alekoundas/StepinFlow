@@ -9,7 +9,7 @@ namespace Business.Cleanup.Cleaners
     /// First clear FlowStep relation to ExecutionStep because deleting a step that run for weeks
     /// could cause the "DeleteBehavior.SetNull" to update milions of rows.
     /// </summary>
-    public sealed class FlowCleaner
+    internal sealed class FlowCleaner
     {
         private const int ROWS_A_CHUNK = 5000;
 

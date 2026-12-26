@@ -10,7 +10,7 @@ namespace Business.Engine.Workers
     /// Workers are singletons because they hold no state. If one ever needs per-step state, that
     /// stops being true and this is where it breaks.
     /// </summary>
-    public sealed class StepWorkerFactory : IStepWorkerFactory
+    internal sealed class StepWorkerFactory : IStepWorkerFactory
     {
         private readonly PassThroughStepWorker _passThrough;
         private readonly WaitStepWorker _wait;

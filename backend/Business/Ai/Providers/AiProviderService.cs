@@ -15,7 +15,7 @@ namespace Business.Ai.Providers
     /// The local model is the base. Without Ollama answering with the model chosen here nothing is
     /// on, whatever cloud model is set; a cloud model only ever answers in its place.
     /// </summary>
-    public sealed class AiProviderService : IAiProviderService
+    internal sealed class AiProviderService : IAiProviderService
     {
         /// <summary>What every AI feature says when ReadAsync has nothing to give it.</summary>
         public const string NOT_SET_UP = "AI is off until Ollama is running on this machine with a model downloaded. Choose the model in Settings.";

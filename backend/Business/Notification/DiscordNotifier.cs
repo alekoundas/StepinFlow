@@ -13,7 +13,7 @@ namespace Business.Notification
     /// A webhook call is an ordinary POST whose only authentication is the URL itself, so the URL
     /// is never logged - the bot name goes into the log instead.
     /// </summary>
-    public class DiscordNotifier : IDiscordNotifier
+    internal class DiscordNotifier : IDiscordNotifier
     {
         public const int MaxContentLength = 2000; // Max content Discord allows.
 

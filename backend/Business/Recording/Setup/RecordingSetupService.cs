@@ -23,7 +23,7 @@ namespace Business.Recording.Setup
     /// The resize step sets the window's size, and the setup sets it there and then, so what is
     /// recorded next is at the size every execution sets.
     /// </summary>
-    public sealed class RecordingSetupService : IRecordingSetupService
+    internal sealed class RecordingSetupService : IRecordingSetupService
     {
         private const string MAIN_AREA_NAME = "Main window";
 

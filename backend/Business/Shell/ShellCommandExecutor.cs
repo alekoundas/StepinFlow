@@ -14,7 +14,7 @@ namespace Business.Shell
     /// Custom is executed in the system's shell. Every other mode is done here, through the port
     /// that does it on each system, and exits 0 when it did what it says and 1 when not.
     /// </summary>
-    public sealed class ShellCommandExecutor : IShellCommandExecutor
+    internal sealed class ShellCommandExecutor : IShellCommandExecutor
     {
         // Ping's own, for a step that waits for ever.
         private const int PING_TIMEOUT_MILLISECONDS = 5000;

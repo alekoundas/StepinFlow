@@ -9,7 +9,7 @@ namespace Business.Engine.Memory
     /// What an executing flow holds in memory, and nothing else. No database, no writing, no history -
     /// that is IExecutionHistoryService. Everything in here is dropped as the walk leaves it behind.
     /// </summary>
-    public interface IEngineMemory
+    internal interface IEngineMemory
     {
         IReadOnlyDictionary<int, FlowStep> StepsById { get; }
 

@@ -13,7 +13,7 @@ namespace Business.Ai.AiDocuments
     /// Picked by a rule rather than by meaning: with a handful to choose from, what the flow works
     /// in says which fits, and an example only teaches whole, never as a chunk.
     /// </summary>
-    public static class FlowExamples
+    internal static class FlowExamples
     {
         public const string GAME = "example-firestone.md";
         public const string WEBSITE = "example-crude-oil-price.md";

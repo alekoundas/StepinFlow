@@ -16,7 +16,7 @@ namespace Business.Recording.Session
     /// followed after: a page that goes on to a sign-in on another site is still the one being
     /// recorded. Found again by the address only once that window is closed or minimised.
     /// </summary>
-    public sealed class RecordingScreenCapture
+    internal sealed class RecordingScreenCapture
     {
         // Often enough that the newest screenshot is from just before a press, and no more often:
         // a capture is real work beside the application being recorded.

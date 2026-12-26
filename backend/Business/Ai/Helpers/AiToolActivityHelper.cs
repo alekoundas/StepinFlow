@@ -3,7 +3,7 @@ using Business.Ai.Tools;
 namespace Business.Ai.Helpers
 {
     /// <summary>A tool call as the user reads it: what it looked at, never a method name.</summary>
-    public static class AiToolActivityHelper
+    internal static class AiToolActivityHelper
     {
         public static string Describe(string toolName, IDictionary<string, object?>? arguments, IReadOnlyDictionary<int, string> flowNames)
         {

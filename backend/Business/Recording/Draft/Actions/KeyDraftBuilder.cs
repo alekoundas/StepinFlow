@@ -8,7 +8,7 @@ namespace Business.Recording.Draft.Actions
     /// A key pressed is a Press line. A key held over a click is its own line before and after it,
     /// hold and release, as it was recorded.
     /// </summary>
-    public static class KeyDraftBuilder
+    internal static class KeyDraftBuilder
     {
         public static void Build(RecordedActionDto action, RecordingDraft draft)
         {

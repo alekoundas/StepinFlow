@@ -21,7 +21,7 @@ namespace Business.Notification
     ///
     /// The result is read from what this execution recorded, not from how the step is set up.
     /// </summary>
-    public static class NotifyMessageBuilder
+    internal static class NotifyMessageBuilder
     {
         private const string ELLIPSIS = "\n(truncated)";
         private const int FENCE_OVERHEAD = 10;

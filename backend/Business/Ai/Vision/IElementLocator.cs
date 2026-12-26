@@ -8,7 +8,7 @@ namespace Business.Ai.Vision
     /// Finds the element under a click. Loaded for a batch of clicks and let go after: the model
     /// is hundreds of megabytes the app has no use for between recordings.
     /// </summary>
-    public interface IElementLocator
+    internal interface IElementLocator
     {
         /// <summary>Loads the detection model. False when it is not installed, and every element is then a box around the click.</summary>
         bool Load();

@@ -10,7 +10,7 @@ namespace Business.Recording.Elements
     /// only a box around the click and cuts the words; what the local model called it; and last
     /// what it sits in.
     /// </summary>
-    public static class PressName
+    internal static class PressName
     {
         // What a press sits in rather than what was pressed: its name says where, not what.
         private static readonly HashSet<string> SURROUNDING_ROLES = ["", "dialog", "window", "document", "group", "list", "tool bar", "data grid", "table", "tree", "pane", "menu bar", "status bar", "title bar", "custom"];

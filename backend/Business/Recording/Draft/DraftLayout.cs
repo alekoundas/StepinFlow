@@ -23,7 +23,7 @@ namespace Business.Recording.Draft
     /// searches of that page. A stage marker is at the top of the flow, and what follows it starts
     /// there again, so a page a stage begins on is never nested under the click before it.
     /// </summary>
-    public sealed class DraftLayout
+    internal sealed class DraftLayout
     {
         private readonly FlowScriptSchema _schema;
         private readonly FlowStep? _start;

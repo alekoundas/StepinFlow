@@ -7,7 +7,7 @@ using Core.Models.Business;
 namespace Business.Tests.Fakes
 {
     /// <summary>Finds a 40 by 20 element centred on every click, and remembers where it was asked.</summary>
-    public sealed class FakeElementLocator : IElementLocator
+    internal sealed class FakeElementLocator : IElementLocator
     {
         public List<Point> Located { get; } = new List<Point>();
         public bool IsLoaded { get; private set; }

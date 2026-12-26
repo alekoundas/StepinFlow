@@ -4,7 +4,7 @@ namespace Business.Ai.Helpers
     /// Ollama serves two things off one address: an OpenAI compatible api under /v1, and its own
     /// api under /api. The setting holds the base so neither path is baked into what the user typed.
     /// </summary>
-    public static class OllamaUrlHelper
+    internal static class OllamaUrlHelper
     {
         public static string ToOpenAiEndpoint(string baseUrl)
         {

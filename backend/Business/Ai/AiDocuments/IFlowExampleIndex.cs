@@ -2,7 +2,7 @@ using Core.Models.Database;
 
 namespace Business.Ai.AiDocuments
 {
-    public interface IFlowExampleIndex
+    internal interface IFlowExampleIndex
     {
         /// <summary>
         /// The example document nearest the flow by what it is for and where it works, by meaning.

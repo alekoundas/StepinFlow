@@ -31,7 +31,7 @@ namespace Business.Engine.History
     /// Screenshots stay in memory, the last ones only, and are written once, as the execution ends.
     /// Written as they came, a search in a loop would write one on every pass.
     /// </summary>
-    public sealed class ExecutionHistoryService : IExecutionHistoryService
+    internal sealed class ExecutionHistoryService : IExecutionHistoryService
     {
         private const int FLUSH_BATCH_SIZE = 200;// One transaction beats two hundred round trips
         private static readonly TimeSpan FLUSH_INTERVAL = TimeSpan.FromSeconds(1);

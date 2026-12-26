@@ -8,7 +8,7 @@ namespace Business.Recording.Draft.Actions
     /// A drag is one line, one gesture with both its ends on it: from the element waited for, or
     /// from where it started, to where it was let go.
     /// </summary>
-    public static class DragDraftBuilder
+    internal static class DragDraftBuilder
     {
         public static void Build(RecordedActionDto action, ReviewedActionDto review, RecordingDraft draft)
         {

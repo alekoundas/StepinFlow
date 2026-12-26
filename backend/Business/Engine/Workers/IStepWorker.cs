@@ -3,7 +3,7 @@ using Core.Models.Database;
 
 namespace Business.Engine.Workers
 {
-    public interface IStepWorker
+    internal interface IStepWorker
     {
         Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct);
     }

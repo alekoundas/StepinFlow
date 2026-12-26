@@ -11,7 +11,7 @@ namespace Business.Tests.Engine.Workers
     /// The real execution memory, with the flow's steps in it and nothing executed yet. Screenshots
     /// are not kept, so it never encodes one.
     /// </summary>
-    public static class WorkerMemory
+    internal static class WorkerMemory
     {
         public static EngineMemory For(params FlowStep[] steps)
         {

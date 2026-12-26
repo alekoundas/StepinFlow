@@ -10,7 +10,7 @@ namespace Business.Recording.Session
     /// rather than every key-down and key-up. A pause is not something the tester did, so it is
     /// neither listed nor counted. Once stopped, the stage it is being worked through.
     /// </summary>
-    public static class RecordingProgressBuilder
+    internal static class RecordingProgressBuilder
     {
         private const int RECENT_ACTIONS = 8;
 

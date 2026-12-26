@@ -22,7 +22,7 @@ namespace Business.Recording.ActionBuilder.Actions
     /// Stops being uninterrupted when: a click, a modifier key, another window stole focus, a resume. 
     /// Time does not!.
     /// </summary>
-    public static class TypingActionBuilder
+    internal static class TypingActionBuilder
     {
         // ================================================================
         // Public methods

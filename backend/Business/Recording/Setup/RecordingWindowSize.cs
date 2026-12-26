@@ -10,7 +10,7 @@ namespace Business.Recording.Setup
     /// The main window set to the size the flow gives it, before anything is recorded, so the
     /// template images and points are taken at the size every execution sets.
     /// </summary>
-    public static class RecordingWindowSize
+    internal static class RecordingWindowSize
     {
         /// <summary>
         /// Resizes the window as the Resize Window step does, its inside when the area leaves out the

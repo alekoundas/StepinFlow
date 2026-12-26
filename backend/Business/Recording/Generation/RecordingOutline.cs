@@ -15,7 +15,7 @@ namespace Business.Recording.Generation
     /// step, a point or an area, because it never writes one. It answers by the ids, and the code
     /// puts what it said on the steps.
     /// </summary>
-    public sealed class RecordingOutline
+    internal sealed class RecordingOutline
     {
         // Long enough to tell one typed value from another, short enough for a line.
         private const int TYPED_LENGTH = 40;

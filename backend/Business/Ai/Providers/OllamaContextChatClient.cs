@@ -15,7 +15,7 @@ namespace Business.Ai.Providers
     /// with room to finish it took 10.3 seconds against 2.9 with thinking off, for the same answer.
     /// Harmless on a model that cannot think - it just ignores it.
     /// </summary>
-    public sealed class OllamaContextChatClient : DelegatingChatClient
+    internal sealed class OllamaContextChatClient : DelegatingChatClient
     {
         private readonly int _contextLength;
 

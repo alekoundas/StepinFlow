@@ -7,7 +7,7 @@ namespace Business.Recording.Draft.Models
     /// and nothing yet of where it sits in the flow. The layout gives it its place, and can give it
     /// another once a stage or a check has been added among the entries.
     /// </summary>
-    public sealed class DraftItem
+    internal sealed class DraftItem
     {
         public DraftItemKindEnum Kind { get; init; }
 

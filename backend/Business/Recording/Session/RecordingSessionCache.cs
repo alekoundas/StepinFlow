@@ -23,7 +23,7 @@ namespace Business.Recording.Session
     /// The inputs and the screenshots per press outlive the recording, so the review can still ask
     /// for them, until the next recording starts or the review discards it.
     /// </summary>
-    public sealed class RecordingSessionCache
+    internal sealed class RecordingSessionCache
     {
         private const int RECENT_SCREENSHOTS = 3;
 

@@ -6,7 +6,7 @@ namespace Business.FlowScript.Diagnostics
     /// <summary>
     /// Diagnostics as the pages get them.
     /// </summary>
-    public static class DiagnosticMapper
+    internal static class DiagnosticMapper
     {
         /// <summary>The diagnostics of one severity, in the order they were found.</summary>
         public static List<FlowScriptErrorDto> ToDtos(IReadOnlyList<Diagnostic> diagnostics, DiagnosticSeverityEnum severity)

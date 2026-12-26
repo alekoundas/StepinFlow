@@ -1,7 +1,7 @@
 namespace Business.Recording.Generation.Models
 {
     /// <summary>What the code took from a model's words, and what it left out and why.</summary>
-    public sealed class AppliedWords
+    internal sealed class AppliedWords
     {
         public List<string> Notes { get; } = [];
         public List<string> Questions { get; } = [];

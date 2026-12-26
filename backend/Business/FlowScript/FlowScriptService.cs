@@ -27,7 +27,7 @@ namespace Business.FlowScript
     /// A preview goes the way its operation goes - an import's read, an export's printer - so what it
     /// shows is what then happens.
     /// </summary>
-    public sealed class FlowScriptService : IFlowScriptService
+    internal sealed class FlowScriptService : IFlowScriptService
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly DataService _dataService;

@@ -16,7 +16,7 @@ namespace Business.Engine.Workers
     /// The two are not the same thing said differently: "Ctrl+V" typed as text puts the six
     /// characters into whatever has focus, where pressed as keys it pastes.
     /// </summary>
-    public class KeyboardStepWorker : IStepWorker
+    internal class KeyboardStepWorker : IStepWorker
     {
         private readonly IKeyboardService _keyboardService;
 

@@ -1,7 +1,7 @@
 namespace Business.Recording.Draft.Models
 {
     // What one entry of a recording's draft is, which says where the layout puts it.
-    public enum DraftItemKindEnum
+    internal enum DraftItemKindEnum
     {
         STEP,       // A move, a click, typed text, a key: done where steps go now
         SEARCH,     // A wait for what was pressed, or a check: what follows goes in its Success branch

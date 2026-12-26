@@ -11,7 +11,7 @@ namespace Business.Searching
     /// <summary>
     /// Take a screenshot on the bounds and look for the templates in it.
     /// </summary>
-    public sealed class ImageSearcher : IImageSearcher
+    internal sealed class ImageSearcher : IImageSearcher
     {
         private readonly IScreenshotService _screenshotService;
         private readonly IImageMatchService _imageMatchService;

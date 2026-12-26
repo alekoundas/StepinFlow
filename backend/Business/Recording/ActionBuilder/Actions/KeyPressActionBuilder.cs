@@ -11,7 +11,7 @@ namespace Business.Recording.ActionBuilder.Actions
     /// <summary>
     /// Handle any leftover keys: Enter, Tab, an arrow, an F-key, etc.
     /// </summary>
-    public static class KeyPressActionBuilder
+    internal static class KeyPressActionBuilder
     {
         // From here a key is said to be held: about where a keyboard starts to repeat it. By time, as
         // Linux tells no repeats.

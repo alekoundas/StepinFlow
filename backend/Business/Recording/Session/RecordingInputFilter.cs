@@ -17,7 +17,7 @@ namespace Business.Recording.Session
     /// A key let go over StepinFlow or during a pause would otherwise stay held, and every letter
     /// after it would read as a shortcut.
     /// </summary>
-    public sealed class RecordingInputFilter
+    internal sealed class RecordingInputFilter
     {
         private readonly IWindowService _windowService;
 

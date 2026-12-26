@@ -19,7 +19,7 @@ namespace Business.Ai.Providers
     /// eleven tool schemas and a screenshot at the same time. So Ollama gets its own client, talking
     /// to its native api, and everything above this class still only ever sees an IChatClient.
     /// </summary>
-    public sealed class AiClientFactory : IAiClientFactory
+    internal sealed class AiClientFactory : IAiClientFactory
     {
         private readonly IAiProviderService _providerService;
         private readonly IHttpClientFactory _httpClientFactory;

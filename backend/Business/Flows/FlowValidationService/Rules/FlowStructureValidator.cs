@@ -12,7 +12,7 @@ namespace Business.Flows.FlowValidationService.Rules
     /// Whether the steps still agree with each other 
     /// ex. the search a cursor step reads, the branch it now sits in. What a drag and drop quietly breaks.
     /// </summary>
-    public static class FlowStructureValidator
+    internal static class FlowStructureValidator
     {
         // Click and scroll act where the cursor already is, so only these carry a position.
         private static readonly FlowStepTypeEnum[] PositionedCursorTypes =

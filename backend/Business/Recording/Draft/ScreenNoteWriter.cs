@@ -14,7 +14,7 @@ namespace Business.Recording.Draft
     /// Only lines of four letters or more, and a handful of those: a game's counters and a misread
     /// icon are not words. A long line is cut short with an ellipsis.
     /// </summary>
-    public static class ScreenNoteWriter
+    internal static class ScreenNoteWriter
     {
         public const string PREFIX = "screen:";
 

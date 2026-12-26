@@ -12,7 +12,7 @@ namespace Business.Engine.Workers
     /// flag so that the cleanup under it - log out, empty the basket, notify - is visible in the
     /// flow, in the order it happens.
     /// </summary>
-    public class EndExecutionStepWorker : IStepWorker
+    internal class EndExecutionStepWorker : IStepWorker
     {
         public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {

@@ -10,7 +10,7 @@ using Core.Models.Business.AreaPointResolution;
 
 namespace Business.AreaPoint
 {
-    public sealed class AreaPointResolver : IAreaPointResolver
+    internal sealed class AreaPointResolver : IAreaPointResolver
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IWindowService _windowService;

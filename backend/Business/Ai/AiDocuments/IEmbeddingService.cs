@@ -1,6 +1,6 @@
 namespace Business.Ai.AiDocuments
 {
-    public interface IEmbeddingService
+    internal interface IEmbeddingService
     {
         int Dimensions { get; }
         bool IsAvailable();

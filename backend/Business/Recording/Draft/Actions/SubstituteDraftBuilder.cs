@@ -12,7 +12,7 @@ namespace Business.Recording.Draft.Actions
     /// left with nothing to execute, open, type, send through or wait for is no step. A stage begun
     /// there is none either: its name begins the stage at the next search, as any action's does.
     /// </summary>
-    public static class SubstituteDraftBuilder
+    internal static class SubstituteDraftBuilder
     {
         public static void Build(RecordedActionDto action, ReviewedActionDto review, RecordingDraft draft)
         {

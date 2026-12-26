@@ -5,7 +5,7 @@ namespace Business.Ai.ScriptRevision.Models
     /// <summary>
     /// What came of asking a model to revise a script: the revised script, or why there is none.
     /// </summary>
-    public sealed class ScriptRevisionResult
+    internal sealed class ScriptRevisionResult
     {
         /// <summary>
         /// The answer that read cleanly and kept to the rules, with what the code owns put back in

@@ -3,7 +3,7 @@ using Core.Enums.Business;
 namespace Business.Input
 {
     /// <summary>The keyboard, for every step that uses it.</summary>
-    public interface IKeyboardService
+    internal interface IKeyboardService
     {
         /// <summary>
         /// Types the text: Windows any character, Linux those the active keyboard layout has.

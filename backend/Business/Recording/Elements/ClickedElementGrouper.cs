@@ -23,7 +23,7 @@ namespace Business.Recording.Elements
     /// with a rectangle of their own are compared - a box around the click carries background, as a crop
     /// does - and two whose read text differs never group, however alike they look: "Save" and "Send".
     /// </summary>
-    public sealed class ClickedElementGrouper : IClickedElementGrouper
+    internal sealed class ClickedElementGrouper : IClickedElementGrouper
     {
         // Far enough apart that it is another place rather than an imprecise hand.
         private const int MOVED_PIXELS = 12;

@@ -11,7 +11,7 @@ namespace Business.Recording.Draft.Actions
     /// and so is a value typed wrong on purpose, which changing an input must never put right, with
     /// a comment saying so for the model.
     /// </summary>
-    public static class TypingDraftBuilder
+    internal static class TypingDraftBuilder
     {
         public const string WRONG_ON_PURPOSE_COMMENT = "wrong on purpose: the application should reject it";
 

@@ -8,7 +8,7 @@ namespace Business.Engine.Workers
     /// For the step types that only exist to shape the tree - Success, Failure, Loop, Break, Sub-Flow
     /// and the stage marker. The walker does the work; there is nothing to perform.
     /// </summary>
-    public class PassThroughStepWorker : IStepWorker
+    internal class PassThroughStepWorker : IStepWorker
     {
         public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {

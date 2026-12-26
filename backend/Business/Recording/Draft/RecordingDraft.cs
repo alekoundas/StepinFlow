@@ -24,7 +24,7 @@ namespace Business.Recording.Draft
     /// reorder what was recorded: it only ever changes words on entries that are already here, or
     /// adds one between two of them.
     /// </summary>
-    public sealed class RecordingDraft
+    internal sealed class RecordingDraft
     {
         // Three times what the tester waited, never under 10 s - the machine a flow executes on is
         // often slower than the one it was recorded on - and never over 60 s.

@@ -10,7 +10,7 @@ namespace Business.Ai.Helpers
     /// 2026-11-13. Every request turns thinking off, and Qwen3-VL's plain tags are its thinking
     /// models, so its instruct one is offered.
     /// </summary>
-    public static class AvailableAiModelsHelper
+    internal static class AvailableAiModelsHelper
     {
         public static IReadOnlyList<AiModelSuggestionDto> Suggestions { get; } =
         [

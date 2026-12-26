@@ -28,7 +28,7 @@ namespace Business.Ai.ScriptRevision
     /// sent, the description, the flow's kind, and what each template says about its picture are
     /// put back from the script the model was given.
     /// </summary>
-    public sealed class ScriptRevisionService : IScriptRevisionService
+    internal sealed class ScriptRevisionService : IScriptRevisionService
     {
         public const int ATTEMPT_COUNT = 3;
 

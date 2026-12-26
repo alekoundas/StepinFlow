@@ -8,7 +8,7 @@ namespace Business.Ai.Tools
     ///
     /// only the docs say how the app works, and a model guessing at that is the failure this is here to prevent.
     /// </summary>
-    public sealed class AiDocumentTools
+    internal sealed class AiDocumentTools
     {
         private const int _maxResults = 5; // Max cap on loops
 

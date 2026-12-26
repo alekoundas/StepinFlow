@@ -22,7 +22,7 @@ namespace Architecture.Tests
     /// 3) Other features reach the flow script through FlowScriptService, and its scanner and printer touch no database
     /// 4) Everything above the platform projects uses the mouse, the keyboard and the global hook through Business/Input
     /// 5) Native calls are declared only in the Native folders of the platform projects
-    /// 6) DataAccess, Transport and the platform projects expose only what another project uses
+    /// 6) Every project but Core exposes only what another project uses
     /// </summary>
     public sealed class LayerTests
     {
@@ -213,7 +213,7 @@ namespace Architecture.Tests
                 .Select(x => x.Target.FullName)
                 .ToHashSet();
 
-            List<string> unused = new[] { DataAccess, Transport, PlatformShared, PlatformWindows, PlatformLinux }
+            List<string> unused = new[] { DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App }
                 .SelectMany(x => x.GetExportedTypes())
                 .Where(x => x.Namespace != "DataAccess.Migrations") // EF writes each one as public.
                 .Select(x => x.FullName ?? string.Empty)
@@ -222,7 +222,15 @@ namespace Architecture.Tests
 
             unused.ShouldBe(
             [
-                // What the two pipes take and give.
+                // Taken or given by what another project uses, so the compiler wants them public.
+                "Business.FlowScript.Diagnostics.Diagnostic",
+                "Business.FlowScript.Models.DiscordBotReference",
+                "Business.FlowScript.Models.FlowScriptSchema",
+                "Business.FlowScript.Models.SubFlowReference",
+                "Business.Flows.DataService.BaseDataService",
+                "Business.Flows.DataService.DataHandlers.DiscordBotDataService",
+                "Business.Recording.Models.Session.RecordedPress",
+                "Business.Repository.FlowChangeQueue",
                 "Transport.Ipc.IIpcDispatcher",
                 "Transport.Ipc.Models.IpcCall",
                 "Transport.Ipc.Protobuf.IpcBroadcast",

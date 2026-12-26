@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace App.Localization
 {
-    public class JsonLocalizer : IStringLocalizer
+    internal class JsonLocalizer : IStringLocalizer
     {
         // ConcurrentDictionary ==> thread-safe cache for translations.
         private readonly ConcurrentDictionary<string, Dictionary<string, string>> _cache = new();

@@ -8,7 +8,7 @@ namespace Business.Notification
         Task<bool> SendAsync(DiscordMessage message, CancellationToken ct);
     }
 
-    public interface IDiscordSendQueue
+    internal interface IDiscordSendQueue
     {
         /// <summary>
         /// Hands the message to a background sender and returns immediately. Returns false when the

@@ -15,7 +15,7 @@ namespace Business.Ai.Vision
     /// cell, for an element centred there, and four distances from the cell's centre to the
     /// element's left, top, right and bottom, counted in cells.
     /// </summary>
-    public static class ElementDetector
+    internal static class ElementDetector
     {
         public const int INPUT_SIZE = 640;
 

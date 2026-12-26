@@ -15,7 +15,7 @@ namespace Business.Ai.AiDocuments
     /// changes nothing here. A handful of examples is held in memory; a store's worth would want
     /// the file the document index keeps.
     /// </summary>
-    public sealed class FlowExampleIndex : IFlowExampleIndex
+    internal sealed class FlowExampleIndex : IFlowExampleIndex
     {
         // A description of a word or two says nothing to match by.
         private const int MINIMUM_WORDS = 3;

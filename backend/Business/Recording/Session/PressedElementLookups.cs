@@ -14,7 +14,7 @@ namespace Business.Recording.Session
     /// its elements can take its time. The stop waits a moment for the last answer, and so does a
     /// gesture that asks.
     /// </summary>
-    public sealed class PressedElementLookups
+    internal sealed class PressedElementLookups
     {
         // Long enough for the last press's question to an application to come back, and no longer:
         // a busy application costs the review what it would have said, never the review.

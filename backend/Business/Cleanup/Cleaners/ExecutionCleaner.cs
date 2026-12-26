@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Business.Cleanup.Cleaners
 {
-    public sealed class ExecutionCleaner
+    internal sealed class ExecutionCleaner
     {
         private const int ROWS_A_CHUNK = 5000;
 

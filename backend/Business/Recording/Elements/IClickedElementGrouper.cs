@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Business.Recording.Elements
 {
-    public interface IClickedElementGrouper
+    internal interface IClickedElementGrouper
     {
         /// <summary>
         /// The clicks that hit the same picture, from the elements the model found. A group is what

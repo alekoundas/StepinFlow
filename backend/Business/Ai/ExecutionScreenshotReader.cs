@@ -21,7 +21,7 @@ namespace Business.Ai
     /// ever there to find. A score of 0.38 tells you it is not a threshold problem - only the
     /// template image beside the screen says why.
     /// </summary>
-    public class ExecutionScreenshotReader : IExecutionScreenshotReader
+    internal class ExecutionScreenshotReader : IExecutionScreenshotReader
     {
         // What a vision model is given, not what was captured. OpenClaw settled on the same number
         // for the same reason: past this the extra pixels cost tokens and time without being read.

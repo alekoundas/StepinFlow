@@ -10,7 +10,7 @@ namespace Business.Flows.FlowValidationService.Rules
     /// Said on the input rather than on each step, since the input's row is where it is fixed: a
     /// secret's value is typed there once and never shown again.
     /// </summary>
-    public static class FlowInputValidator
+    internal static class FlowInputValidator
     {
         public static void Validate(IReadOnlyList<FlowStep> steps, IReadOnlyList<FlowInput> inputs, FlowValidationResultDto result)
         {

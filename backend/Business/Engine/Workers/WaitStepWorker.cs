@@ -3,7 +3,7 @@ using Core.Models.Database;
 
 namespace Business.Engine.Workers
 {
-    public class WaitStepWorker : IStepWorker
+    internal class WaitStepWorker : IStepWorker
     {
         private readonly TimeProvider _timeProvider;
 

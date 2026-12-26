@@ -14,7 +14,7 @@ namespace Business.Recording.Generation
     /// the import or touch what was recorded: the words only ever land on steps that are already
     /// there, and a stage or a check only ever goes between two of them.
     /// </summary>
-    public static class RecordingWordsApplier
+    internal static class RecordingWordsApplier
     {
         private const int MINIMUM_NAME = 3;
         private const int MAXIMUM_NAME = 60;

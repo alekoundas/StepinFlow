@@ -8,7 +8,7 @@ namespace Business.Recording.Draft.Actions
     /// A click is three lines, because a click acts where the cursor is: a wait for the element, a
     /// move onto wherever it was found, the click. At its exact spot, a move to a point and the click.
     /// </summary>
-    public static class ClickDraftBuilder
+    internal static class ClickDraftBuilder
     {
         public static void Build(RecordedActionDto action, ReviewedActionDto review, RecordingDraft draft)
         {

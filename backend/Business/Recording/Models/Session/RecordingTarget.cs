@@ -7,7 +7,7 @@ namespace Business.Recording.Models.Session
     /// Where the main area was at one moment, and which window it is. The window is None for a
     /// main area that is a monitor or a region, which sorts presses by its bounds instead.
     /// </summary>
-    public sealed class RecordingTarget
+    internal sealed class RecordingTarget
     {
         public RecordingTarget(Rectangle bounds, int dpi, WindowHandle window, int processId)
         {

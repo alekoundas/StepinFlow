@@ -8,7 +8,7 @@ namespace Business.Cleanup.Cleaners
     /// <summary>
     /// Hands the space the delete operations freed back to the disk, a chunk of pages at a time, then empties the -wal file into the database file.
     /// </summary>
-    public sealed class DatabaseFileCleaner
+    internal sealed class DatabaseFileCleaner
     {
         private const int PAGES_A_CHUNK = 2000;
 

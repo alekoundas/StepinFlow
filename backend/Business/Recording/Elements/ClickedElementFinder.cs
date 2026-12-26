@@ -25,7 +25,7 @@ namespace Business.Recording.Elements
     /// A gesture's press is found while the recording is paused to ask about it, and the stop's
     /// finding takes it as it was. One at a time, since the detector reads one image at once.
     /// </summary>
-    public sealed class ClickedElementFinder : IClickedElementFinder, IDisposable
+    internal sealed class ClickedElementFinder : IClickedElementFinder, IDisposable
     {
         private const string NOTHING_THERE = "There is nothing to see there, so a search for it would find the wrong place.";
 

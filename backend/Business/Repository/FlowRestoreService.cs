@@ -12,7 +12,7 @@ namespace Business.Repository
     /// Discard and Restore. It reads the commit through <see cref="GitRepositoryService"/>, so the folder
     /// still has the one owner, and imports it through the flow script.
     /// </summary>
-    public sealed class FlowRestoreService : IFlowRestoreService
+    internal sealed class FlowRestoreService : IFlowRestoreService
     {
         private readonly IGitRepositoryService _gitRepositoryService;
         private readonly IFlowScriptService _flowScriptService;

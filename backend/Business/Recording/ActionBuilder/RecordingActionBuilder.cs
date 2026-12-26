@@ -24,7 +24,7 @@ namespace Business.Recording.ActionBuilder
     /// Each action is read from its first input, and takes the rest of its own so the loop never reads them again. Nothing is skipped!
     /// What came between them is read as what it was, so the actions come out in the order they happened.
     /// </summary>
-    public static class RecordingActionBuilder
+    internal static class RecordingActionBuilder
     {
         // ================================================================
         // Public methods

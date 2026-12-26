@@ -13,7 +13,7 @@ namespace Business.Flows.FlowValidationService
     /// <summary>
     /// Per flow validate tree structre, flow step field validity and flow portability.
     /// </summary>
-    public sealed class FlowValidationService : IFlowValidationService
+    internal sealed class FlowValidationService : IFlowValidationService
     {
         private const string SECRET_SET = "set";
 

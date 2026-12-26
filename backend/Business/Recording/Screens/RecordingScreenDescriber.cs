@@ -21,7 +21,7 @@ namespace Business.Recording.Screens
     /// never leave the machine, and only what it says goes on, through the screen data gate. About two
     /// seconds a look on a graphics card, so the looks are capped; a look that fails is passed over.
     /// </summary>
-    public sealed class RecordingScreenDescriber : IRecordingScreenDescriber
+    internal sealed class RecordingScreenDescriber : IRecordingScreenDescriber
     {
         private const string VISION = "vision";
 

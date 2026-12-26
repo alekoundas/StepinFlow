@@ -15,7 +15,7 @@ namespace Business.Recording.Session
     ///
     /// A stage that fails costs the review what it would have added, never the recording.
     /// </summary>
-    public sealed class RecordingProcessor
+    internal sealed class RecordingProcessor
     {
         // What a stopped recording is worked through, in order.
         private static readonly RecordingStageEnum[] STAGES = [RecordingStageEnum.FINDING_ELEMENTS, RecordingStageEnum.GROUPING_CLICKS, RecordingStageEnum.READING_SCREENS];

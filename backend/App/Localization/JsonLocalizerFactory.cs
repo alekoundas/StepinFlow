@@ -3,7 +3,7 @@ using Microsoft.Extensions.Localization;
 
 namespace App.Localization
 {
-    public class JsonLocalizerFactory : IStringLocalizerFactory
+    internal class JsonLocalizerFactory : IStringLocalizerFactory
     {
         private readonly string _resourcesPath;
 

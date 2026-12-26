@@ -11,7 +11,7 @@ namespace Business.Recording.ActionBuilder
     /// The recorded inputs in order, each read once, and the actions they become in the order the builders add them. 
     /// What the builders need to know about the recording around an input is asked here.
     /// </summary>
-    public sealed class RecordingReader
+    internal sealed class RecordingReader
     {
         private readonly RecordedInput[] _recordedInputs;                                               // All the recorded inputs, in order.
         private readonly HashSet<RecordedInput> _handledRecordedInputs = new HashSet<RecordedInput>();  // Handled/Completed recorded inputs.

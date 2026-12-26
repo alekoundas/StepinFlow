@@ -21,7 +21,7 @@ namespace Business.Engine.FlowWalker
     /// pushes its children again. A FIND_ALL search comes back the same way, once for each hit after
     /// the first, and MatchIndex says which hit is due: the engine serves it instead of searching again.
     /// </summary>
-    public sealed class EngineFlowWalker
+    internal sealed class EngineFlowWalker
     {
         private const int MAX_SUB_FLOW_DEPTH = 50;// A flow calling a flow calling a flow - count
 

@@ -6,7 +6,7 @@ namespace Business.Ai.AiDocuments
     /// <summary>
     /// The shipped Ai documents.
     /// </summary>
-    public static class AiDocumentsReader
+    internal static class AiDocumentsReader
     {
         // Find  "Core" and get .md files.
         private static readonly string _prefix = $"{typeof(AiDocumentChunk).Assembly.GetName().Name}.AiDocuments.";

@@ -19,7 +19,7 @@ namespace Business.Notification
     /// inside a failure branch inside a retry loop, where the hundredth copy of an identical alert
     /// is worth less than keeping the webhook alive.
     /// </summary>
-    public class DiscordSendQueue : IDiscordSendQueue, IAsyncDisposable
+    internal class DiscordSendQueue : IDiscordSendQueue, IAsyncDisposable
     {
         private readonly Channel<DiscordMessage> _channel = Channel.CreateUnbounded<DiscordMessage>(
             new UnboundedChannelOptions { SingleReader = true });

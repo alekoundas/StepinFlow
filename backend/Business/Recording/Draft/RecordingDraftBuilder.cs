@@ -18,7 +18,7 @@ namespace Business.Recording.Draft
     /// The draft is a flow on its own, written in the same rows a script reads into, so it prints
     /// and reads back like any file.
     /// </summary>
-    public sealed class RecordingDraftBuilder : IRecordingDraftBuilder
+    internal sealed class RecordingDraftBuilder : IRecordingDraftBuilder
     {
         private readonly IImageCodecService _imageCodecService;
 

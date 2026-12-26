@@ -11,7 +11,7 @@ namespace Business.Ai.Helpers
     /// takes two seconds to give up on a refused connection. Connecting the usual way cost two seconds
     /// for each new connection, and four for every call when Ollama was not there.
     /// </summary>
-    public static class OllamaConnectionHelper
+    internal static class OllamaConnectionHelper
     {
         // A local port that is listening answers in well under a millisecond.
         private static readonly TimeSpan LOCAL_CONNECT_TIMEOUT = TimeSpan.FromMilliseconds(200);

@@ -25,7 +25,7 @@ namespace Business.Engine.Workers
     /// to the front when it is behind; when it is nowhere, its browser opens a new window at its
     /// address.
     /// </summary>
-    public class SystemCommandStepWorker : IStepWorker
+    internal class SystemCommandStepWorker : IStepWorker
     {
         // Long enough for an application that shows a splash screen first. A step's own timeout wins.
         private static readonly TimeSpan LAUNCH_TIMEOUT = TimeSpan.FromSeconds(30);

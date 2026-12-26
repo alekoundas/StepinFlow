@@ -8,7 +8,7 @@ namespace Business.Recording.ActionBuilder.Actions
     /// <summary>
     /// A recording gesture as what it marks at its spot: CHECK, or SUBSTITUTE for a step that is not a click.
     /// </summary>
-    public static class GestureActionBuilder
+    internal static class GestureActionBuilder
     {
         // ================================================================
         // Public methods

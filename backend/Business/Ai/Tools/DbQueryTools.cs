@@ -23,7 +23,7 @@ namespace Business.Ai.Tools
     /// time - a password into a login form as readily as a search term - so it is redacted unless
     /// this provider may be shown screen data, and not searched either.
     /// </summary>
-    public sealed class DbQueryTools
+    internal sealed class DbQueryTools
     {
         private const int MAX_ROWS = 50;
         private const string _redacted = "(hidden)";

@@ -20,7 +20,7 @@ namespace Business.Ai.Vision
     ///
     /// One batch at a time: the recording session never looks for clicked elements twice at once.
     /// </summary>
-    public sealed class ElementLocator : IElementLocator, IDisposable
+    internal sealed class ElementLocator : IElementLocator, IDisposable
     {
         private const float MINIMUM_SCORE = 0.25f;     // OmniParser's own defaults
         private const float MAXIMUM_OVERLAP = 0.7f;

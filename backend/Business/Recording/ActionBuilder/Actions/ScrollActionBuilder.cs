@@ -10,7 +10,7 @@ namespace Business.Recording.ActionBuilder.Actions
     /// 
     /// A scroll, with the notches be in the same direction is one cursor scroll step. 
     /// </summary>
-    public static class ScrollActionBuilder
+    internal static class ScrollActionBuilder
     {
         public static void Build(RecordedInput first, RecordingReader reader)
         {

@@ -1,7 +1,7 @@
 namespace Business.ScreenText.Models
 {
     /// <summary>What changed between two screenshots, by their text.</summary>
-    public sealed class ScreenTextChange
+    internal sealed class ScreenTextChange
     {
         // Most of the text changing is a new page or a dialog, rather than what a click did to one.
         private const double NEW_SCREEN_SHARE = 0.5;

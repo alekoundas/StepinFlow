@@ -13,7 +13,7 @@ namespace Business.Engine.Workers
     /// Move, click, drag and scroll. 
     /// Click and scroll carry no location of their own. 
     /// </summary>
-    public class CursorStepWorker : IStepWorker
+    internal class CursorStepWorker : IStepWorker
     {
         private readonly IMouseService _mouseService;
         private readonly IAreaPointResolver _areaPointResolver;

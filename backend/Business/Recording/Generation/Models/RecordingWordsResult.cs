@@ -1,7 +1,7 @@
 namespace Business.Recording.Generation.Models
 {
     /// <summary>What asking the model gave: its words, or why there are none.</summary>
-    public sealed class RecordingWordsResult
+    internal sealed class RecordingWordsResult
     {
         /// <summary>Null when no answer read as the JSON asked for, or the model could not be reached.</summary>
         public RecordingWords? Words { get; set; }

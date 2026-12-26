@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Business.AppSettings
 {
-    public sealed class AppSettingService : IAppSettingService
+    internal sealed class AppSettingService : IAppSettingService
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

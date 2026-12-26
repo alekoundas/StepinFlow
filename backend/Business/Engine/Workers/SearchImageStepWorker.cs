@@ -18,7 +18,7 @@ namespace Business.Engine.Workers
     /// One screenshot per attempt, and every template matched against it.
     /// FIND_ALL returns every hit from that one screenshot rather than searching again between them.
     /// </summary>
-    public class SearchImageStepWorker : IStepWorker
+    internal class SearchImageStepWorker : IStepWorker
     {
         private const int STILL_PAUSE_MILLISECONDS = 100;
         private const int STILL_TOLERANCE_PIXELS = 2;

@@ -19,7 +19,7 @@ namespace Business.ScreenText
     /// counts up numbers on every screenshot, and a word under four letters is as often a misread
     /// icon as a word.
     /// </summary>
-    public static class ScreenTextComparer
+    internal static class ScreenTextComparer
     {
         // Under four letters, one misread letter is another word.
         private const int MINIMUM_LETTERS = 4;

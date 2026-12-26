@@ -19,7 +19,7 @@ namespace Business.Recording.Generation
     /// The flow format is not sent: a model that writes no script needs none of it, and the
     /// request is a few thousand tokens rather than fifteen.
     /// </summary>
-    public sealed class RecordingWordsService : IRecordingWordsService
+    internal sealed class RecordingWordsService : IRecordingWordsService
     {
         public const int ATTEMPT_COUNT = 2;
 

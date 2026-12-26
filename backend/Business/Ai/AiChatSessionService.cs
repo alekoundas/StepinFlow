@@ -11,7 +11,7 @@ namespace Business.Ai
     /// Electron waits for a request, so the request starts it and AI_CHAT_EVENT says how it goes.
     /// Several conversations can be answering at once; Ollama queues them.
     /// </summary>
-    public sealed class AiChatSessionService : IAiChatSessionService
+    internal sealed class AiChatSessionService : IAiChatSessionService
     {
         private readonly IFlowQuestionService _flowQuestionService;
         private readonly IIpcBroadcastService _broadcastService;

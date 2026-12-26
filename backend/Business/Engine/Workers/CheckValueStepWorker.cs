@@ -8,7 +8,7 @@ namespace Business.Engine.Workers
     /// <summary>
     /// Tests what an earlier step produced.
     /// </summary>
-    public class CheckValueStepWorker : IStepWorker
+    internal class CheckValueStepWorker : IStepWorker
     {
         public Task<ExecutionStep> ExecuteAsync(FlowStep step, IEngineMemory memory, CancellationToken ct)
         {

@@ -15,7 +15,7 @@ namespace Business.AreaPoint
     /// behind the user's back. Focus and Launch do, because putting the tab in front is what they
     /// are for.
     /// </summary>
-    public sealed class BrowserTabFinder
+    internal sealed class BrowserTabFinder
     {
         // Long enough for the address bar to say the address of the tab just brought to the front.
         private static readonly TimeSpan TAB_SETTLE = TimeSpan.FromMilliseconds(150);

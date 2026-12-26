@@ -16,7 +16,7 @@ namespace Business.Recording.Generation
     /// Dropped, a check goes with its Failure branch and what its Success branch holds takes its
     /// place, so the recorded actions a model nested under it stay.
     /// </summary>
-    public static class ProposedChecks
+    internal static class ProposedChecks
     {
         /// <summary>
         /// The checks after has that before did not, in script order. The undecided ones, by name,

@@ -4,7 +4,7 @@ using Core.Enums;
 namespace Business.Ai.Vision.Models
 {
     /// <summary>The element under a click, in the pixels of the screenshot it was found in.</summary>
-    public sealed class LocatedElement
+    internal sealed class LocatedElement
     {
         public Rectangle Bounds { get; init; }
         public ElementFoundByEnum FoundBy { get; init; }

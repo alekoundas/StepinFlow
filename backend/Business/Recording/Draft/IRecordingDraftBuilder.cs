@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 
 namespace Business.Recording.Draft
 {
-    public interface IRecordingDraftBuilder
+    internal interface IRecordingDraftBuilder
     {
         /// <summary>
         /// The reviewed recording added to the flow's rows, with no model and no questions: child

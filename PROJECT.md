@@ -189,18 +189,20 @@ shows the others only this:
 | Project | Public |
 |---|---|
 | `DataAccess` | `AppDbContext`, `AppDbContextInitialize`, and the migrations, as EF writes them |
+| `Business` | the interfaces of the services that the handlers and `Program.cs` call, the data services, a few helpers and models the handlers use, and what all of these take and give |
 | `Transport` | the two pipes, which the hosted services in `Program.cs` start, and the five types they take and give |
 | `Platform.Windows` | `NativeScreenMetrics`, which `Program.cs` calls for the DPI awareness |
-| `Platform.Shared`, `Platform.Linux` | nothing |
+| `Platform.Shared`, `Platform.Linux`, `App` | nothing |
 
 - **The container creates an internal class like any other**, as long as its constructor is public.
   Only the line that registers it has to stand in the same project, which is why each project
   registers its own.
-- **Tests are let in by name**, with `InternalsVisibleTo`: a project's own, and `Tests.Shared` into
-  `DataAccess` for the test database.
+- **Tests are let in by name**, with `InternalsVisibleTo`: a project's own, `Tests.Shared` into
+  `DataAccess` for the test database, and `Architecture.Tests` into `Business`, where two of its
+  rules name classes.
 - **`LayerTests` holds it.** A public class that no other project uses fails a test, which names the
   few that have to be public all the same.
-- **`Core` is public**, being what all of them share. `Business` is the one still to follow.
+- **`Core` is public**, being what all of them share.
 
 ### Where StepinFlow keeps its things
 
@@ -4114,8 +4116,8 @@ the internal `TextLineFinder`. There is no `Constants/` folder, for the same rea
   close rather than report one. A walk up a parent chain is a loop bounded by the count, so a chain
   that circles back ends.
 - `<summary>` on public members only; `//` on private ones.
-- A member is public or private, never `internal`: an internal class already keeps its public
-  members inside the project.
+- A class is `internal` unless another project uses it (§2). Its members are public or private,
+  never `internal`: the class already keeps its public ones inside the project.
 - Constants are all capitals with underscores: `KEYWORD_GAP_UNTIL`, `WM_CLOSE`.
 - Comments explain *why*, not *what*. Names and logic carry the meaning.
 - A validate method opens with what it checks, the one place a comment says *what*:

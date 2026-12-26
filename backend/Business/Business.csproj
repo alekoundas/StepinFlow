@@ -19,6 +19,7 @@
     
     <!-- Expose "internal" objects to Tests-->
     <InternalsVisibleTo Include="Business.Tests" />
+    <InternalsVisibleTo Include="Architecture.Tests" />
   </ItemGroup>
 
   <ItemGroup>

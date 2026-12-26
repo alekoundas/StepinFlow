@@ -41,7 +41,7 @@ namespace Business.Recording.Generation
     /// changes: the flow as saved goes to the model as a script, with what they wrote, and an answer
     /// that never reads cleanly leaves the flow as it was.
     /// </summary>
-    public sealed class FlowGenerationService : IFlowGenerationService
+    internal sealed class FlowGenerationService : IFlowGenerationService
     {
         private readonly IFlowScriptService _flowScriptService;
         private readonly IRecordingDraftBuilder _draftBuilder;

@@ -36,7 +36,7 @@ namespace Business.Repository
     /// what the remote has, so the flows go on being written meanwhile. They take turns on a lock
     /// of their own, since two at once would fight over libgit2's lock files.
     /// </summary>
-    public sealed class GitRepositoryService : IGitRepositoryService, IDisposable
+    internal sealed class GitRepositoryService : IGitRepositoryService, IDisposable
     {
         private const int HISTORY_LIMIT = 200;
         private const int SHORT_SHA_LENGTH = 7;

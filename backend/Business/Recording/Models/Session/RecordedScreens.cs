@@ -6,7 +6,7 @@ namespace Business.Recording.Models.Session
     /// What OCR read on a recording's screenshots: what changed from each to the next, which page
     /// each press was on, the line under each click, and every line read.
     /// </summary>
-    public sealed class RecordedScreens
+    internal sealed class RecordedScreens
     {
         public List<ScreenChangeDto> Changes { get; } = [];
 

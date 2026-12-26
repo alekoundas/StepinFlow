@@ -14,7 +14,7 @@ namespace Business.Ai.AiDocuments
     /// <see cref="IsAvailable"/> rather than thrown, because the assistant still answers without it.
     /// </summary>
 
-    public class OnnxEmbeddingService : IEmbeddingService, IDisposable
+    internal class OnnxEmbeddingService : IEmbeddingService, IDisposable
     {
 
         // bge-small-en-v1.5 was trained with these on the query side only, and using them on both

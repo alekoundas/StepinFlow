@@ -3,7 +3,7 @@ using System.Drawing;
 namespace Business.Ai.Vision.Models
 {
     /// <summary>One element the detection model found, in the pixels of the image it was given.</summary>
-    public sealed class DetectedBox
+    internal sealed class DetectedBox
     {
         public RectangleF Bounds { get; init; }
 

@@ -13,7 +13,7 @@ namespace Business.Recording.ActionBuilder.Actions
     ///
     /// A Shift held over typed text and nothing else never comes here: it is part of the text.
     /// </summary>
-    public static class ModifierKeyActionBuilder
+    internal static class ModifierKeyActionBuilder
     {
         // ================================================================
         // Public methods

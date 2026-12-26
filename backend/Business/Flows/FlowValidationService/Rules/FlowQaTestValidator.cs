@@ -12,7 +12,7 @@ namespace Business.Flows.FlowValidationService.Rules
     /// A note rather than a warning, because a check that only decides which way the flow goes is
     /// fine, and the draft already ends every Failure branch with End Execution failed.
     /// </summary>
-    public static class FlowQaTestValidator
+    internal static class FlowQaTestValidator
     {
         public static void Validate(IReadOnlyList<FlowStep> steps, FlowValidationResultDto result)
         {

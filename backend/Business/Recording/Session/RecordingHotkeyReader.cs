@@ -16,7 +16,7 @@ namespace Business.Recording.Session
     /// A recording gesture's modifiers are held back the same way. The hook decides which press is
     /// a gesture, and it comes as an input of its own; the modifiers held for it are left out.
     /// </summary>
-    public sealed class RecordingHotkeyReader
+    internal sealed class RecordingHotkeyReader
     {
         private const char SEPARATOR = '+';
 

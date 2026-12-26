@@ -12,7 +12,7 @@ namespace Business.Recording.ActionBuilder.Actions
     /// 2 quick press and releases as DOUBLE_CLICK,
     /// press-drag-releases as CURSOR_DRAG
     /// </summary>
-    public static class ClickActionBuilder
+    internal static class ClickActionBuilder
     {
         // Constants
         private const int DRAG_THRESHOLD_PIXELS = 5;                // A press and release at different points is a drag above that threshold.

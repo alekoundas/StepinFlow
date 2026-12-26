@@ -24,7 +24,7 @@ namespace Business.Ai
     /// The loop itself is middleware. UseFunctionInvocation does the ask, run the tool, feed the
     /// result back, ask again - so there is nothing here for a framework to do.
     /// </summary>
-    public sealed class FlowQuestionService : IFlowQuestionService
+    internal sealed class FlowQuestionService : IFlowQuestionService
     {
         /// <summary>Enough for a broad search then a detail call or two, and a stop if it loops.</summary>
         private const int MAX_TOOL_ROUNDS = 8;

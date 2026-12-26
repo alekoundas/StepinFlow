@@ -9,7 +9,7 @@ namespace Business.Flows.FlowValidationService.Rules
     /// knows it will not execute the same way anywhere else; an error where the monitor an area is on
     /// is not connected.
     /// </summary>
-    public static class FlowPortabilityValidator
+    internal static class FlowPortabilityValidator
     {
         // Validate what will not survive another screen
         // 1. Check the step's area is not placed in screen coordinates

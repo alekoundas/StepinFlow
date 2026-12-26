@@ -10,7 +10,7 @@ namespace Business.Ai.AiModels
     /// Which models can be picked, what they can do, and getting one onto the machine.
     /// Nothing here asks a model anything - that is each feature's own business.
     /// </summary>
-    public sealed class AiModelService : IAiModelService
+    internal sealed class AiModelService : IAiModelService
     {
         private const string TOOLS = "tools";
         private const string VISION = "vision";

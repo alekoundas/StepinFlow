@@ -10,7 +10,7 @@ namespace Business.Recording.Draft.Actions
     /// branch moves onto each hit and clicks it. Every one on the screen is clicked, as many as
     /// there are then, which is what doing the same thing on every row means.
     /// </summary>
-    public static class EveryClickDraftBuilder
+    internal static class EveryClickDraftBuilder
     {
         public static void Build(IReadOnlyList<RecordedActionDto> clicks, ReviewedActionDto review, RecordingDraft draft)
         {

@@ -7,7 +7,7 @@ namespace Business.Cleanup
     /// <summary>
     /// Where the cleanup going now is: kept for Home's status, and broadcast as the cleaners move on.
     /// </summary>
-    public sealed class CleanupProgress
+    internal sealed class CleanupProgress
     {
         private static readonly TimeSpan REPORT_EVERY = TimeSpan.FromMilliseconds(250);
 

@@ -50,7 +50,7 @@ namespace Business.Recording.Session
     /// background and returns. RECORDING_PROGRESS says which stage and how far, then READY, and
     /// GetResult has it.
     /// </summary>
-    public sealed class RecordingSessionService : IRecordingSessionService, IDisposable
+    internal sealed class RecordingSessionService : IRecordingSessionService, IDisposable
     {
         // Long enough for the hook to hand over what it already queued, so the last real action
         // is not lost to the stop that follows it.

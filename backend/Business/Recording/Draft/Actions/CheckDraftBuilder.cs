@@ -14,7 +14,7 @@ namespace Business.Recording.Draft.Actions
     /// It can tell Discord, each way with a message of its own and the check's result: when it
     /// succeeds, first in its Success branch, and when it fails, before the execution ends.
     /// </summary>
-    public static class CheckDraftBuilder
+    internal static class CheckDraftBuilder
     {
         public static void Build(RecordedActionDto action, ReviewedActionDto review, RecordingDraft draft)
         {

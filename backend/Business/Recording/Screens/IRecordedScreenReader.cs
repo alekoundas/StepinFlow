@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Business.Recording.Screens
 {
-    public interface IRecordedScreenReader
+    internal interface IRecordedScreenReader
     {
         /// <summary>
         /// Reads every press's screenshot whole, and the screen the recording stopped on, and says

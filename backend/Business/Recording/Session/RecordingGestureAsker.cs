@@ -15,7 +15,7 @@ namespace Business.Recording.Session
     /// it as it was found. The answer is kept by the press, for Review to start from, and the window that
     /// had the keyboard gets it back.
     /// </summary>
-    public sealed class RecordingGestureAsker
+    internal sealed class RecordingGestureAsker
     {
         private readonly RecordingSessionCache _cache;
         private readonly RecordingInputFilter _filter;

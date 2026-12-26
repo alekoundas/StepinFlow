@@ -9,7 +9,7 @@ namespace Business.Recording.ActionBuilder
     /// Creates the timeline of HumanActions as:
     /// The actions in the order they happened, numbered, with a wait between them if needed.
     /// </summary>
-    public sealed class ActionTimeline
+    internal sealed class ActionTimeline
     {
         private static readonly TimeSpan PAUSE_THRESHOLD = TimeSpan.FromMilliseconds(550); // Shorter gaps are human latency, not a wait step.
 

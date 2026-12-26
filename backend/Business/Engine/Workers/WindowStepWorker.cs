@@ -21,7 +21,7 @@ namespace Business.Engine.Workers
     /// open after that has its program ended. A tab is closed the way Ctrl+W closes it, and never
     /// forced: its program is the whole browser.
     /// </summary>
-    public class WindowStepWorker : IStepWorker
+    internal class WindowStepWorker : IStepWorker
     {
         private static readonly TimeSpan CLOSE_TIMEOUT = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan FORCED_TIMEOUT = TimeSpan.FromSeconds(5);

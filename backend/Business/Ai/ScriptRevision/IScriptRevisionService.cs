@@ -4,7 +4,7 @@ using Business.FlowScript.Models;
 
 namespace Business.Ai.ScriptRevision
 {
-    public interface IScriptRevisionService
+    internal interface IScriptRevisionService
     {
         /// <summary>
         /// A script and an instruction in, a script that reads cleanly out. The model's answer is

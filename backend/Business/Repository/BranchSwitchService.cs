@@ -26,7 +26,7 @@ namespace Business.Repository
     /// were. Apart from <see cref="GitRepositoryService"/> because it asks the engine whether a flow is
     /// executing, and the engine's history asks that service for each execution's commit.
     /// </summary>
-    public sealed class BranchSwitchService : IBranchSwitchService
+    internal sealed class BranchSwitchService : IBranchSwitchService
     {
         // The executing flow reads its steps from the rows this replaces.
         private const string EXECUTING = "A flow is executing. Stop it, or let it finish, then try again.";

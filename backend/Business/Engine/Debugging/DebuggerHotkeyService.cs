@@ -17,7 +17,7 @@ namespace Business.Engine.Debugging
     /// its last key completes it, with exactly its keys down. A key held down repeats, and only its
     /// first press counts.
     /// </summary>
-    public sealed class DebuggerHotkeyService : IDebuggerHotkeyService
+    internal sealed class DebuggerHotkeyService : IDebuggerHotkeyService
     {
         private const char SEPARATOR = '+';
 

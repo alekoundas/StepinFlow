@@ -11,7 +11,7 @@ namespace Business.Recording.Generation
     /// has what was saved once it says DONE.
     /// A request shown before a cloud model is sent it waits here for Send, or for Cancel.
     /// </summary>
-    public sealed class FlowGenerationSessionService : IFlowGenerationSessionService, IDisposable
+    internal sealed class FlowGenerationSessionService : IFlowGenerationSessionService, IDisposable
     {
         private readonly IFlowGenerationService _generationService;
         private readonly IIpcBroadcastService _broadcastService;

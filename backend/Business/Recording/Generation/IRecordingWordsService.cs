@@ -2,7 +2,7 @@ using Business.Recording.Generation.Models;
 
 namespace Business.Recording.Generation
 {
-    public interface IRecordingWordsService
+    internal interface IRecordingWordsService
     {
         /// <summary>The message a model is sent for the words of a draft: its outline, then how a finished flow like it reads.</summary>
         string RequestOf(RecordingOutline outline, string example);

@@ -10,7 +10,7 @@ namespace Business.Recording.Generation
     /// searched by. Found by the words themselves, so a line the tester wrote with the same words is
     /// marked as well: marking too much is the side to err on.
     /// </summary>
-    public static class ScreenTextLines
+    internal static class ScreenTextLines
     {
         /// <summary>
         /// Their numbers, from 1. With isReadTextSent false the notes say only that a page began

@@ -6,7 +6,7 @@ namespace Business.Recording.Models.Session
     /// How far a stopped recording has got through one stage. Replaced whole on every change, so
     /// the progress sent never mixes two of them.
     /// </summary>
-    public sealed class RecordingStageProgress
+    internal sealed class RecordingStageProgress
     {
         public RecordingStageEnum Stage { get; init; }
 

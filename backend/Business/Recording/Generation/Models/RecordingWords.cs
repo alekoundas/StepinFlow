@@ -5,7 +5,7 @@ namespace Business.Recording.Generation.Models
     /// the stages and checks it proposes, with what only the tester can answer and what they should
     /// check. Read from JSON, so any of it may be missing.
     /// </summary>
-    public sealed class RecordingWords
+    internal sealed class RecordingWords
     {
         public List<StepWords>? Steps { get; set; }
         public List<StageWords>? Stages { get; set; }

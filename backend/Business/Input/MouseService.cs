@@ -7,7 +7,7 @@ namespace Business.Input
     /// <summary>
     /// Clicks, drags and scrolls made of the system's single presses
     /// </summary>
-    public sealed class MouseService : IMouseService
+    internal sealed class MouseService : IMouseService
     {
         // Programs take a move in their own time: a press sent at once can land where the cursor was before.
         private static readonly TimeSpan MOVE_SETTLE = TimeSpan.FromMilliseconds(16);

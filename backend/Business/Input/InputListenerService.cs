@@ -7,7 +7,7 @@ namespace Business.Input
     /// <summary>
     /// Passes every input on to whoever listens
     /// </summary>
-    public sealed class InputListenerService : IInputListenerService
+    internal sealed class InputListenerService : IInputListenerService
     {
         private const string CAPTURE_IS_ON = "Input is being captured for something else. Close it and start again.";
 

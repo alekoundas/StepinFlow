@@ -10,7 +10,7 @@ namespace Business.Ai.Providers
     /// Ollama's own api: what is downloaded, and what each model can do. Asked by the settings
     /// page, and by the check that decides whether the AI features are on at all.
     /// </summary>
-    public sealed class OllamaService : IOllamaService
+    internal sealed class OllamaService : IOllamaService
     {
         private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
         {

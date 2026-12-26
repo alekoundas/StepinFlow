@@ -4,7 +4,7 @@ namespace Business.Ai.Helpers
     /// The standing instructions. Kept apart from the data they are given so it is obvious which
     /// half is ours and which half is data - the model gets one channel and the two look alike in it.
     /// </summary>
-    public static class AiPromptHelper
+    internal static class AiPromptHelper
     {
         public const string AskAboutFlows =
             """

@@ -2,7 +2,7 @@ using Core.Models.Dtos;
 
 namespace Business.Recording.Screens
 {
-    public interface IRecordingScreenDescriber
+    internal interface IRecordingScreenDescriber
     {
         /// <summary>
         /// What the local model sees at the kept presses worth a look: a sentence for the first

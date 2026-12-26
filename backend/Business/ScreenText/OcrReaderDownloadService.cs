@@ -12,7 +12,7 @@ namespace Business.ScreenText
     /// holds before it is kept, and its character list. Eight megabytes or so, so the caller waits
     /// for it rather than watching progress. One at a time.
     /// </summary>
-    public sealed class OcrReaderDownloadService : IOcrReaderDownloadService, IDisposable
+    internal sealed class OcrReaderDownloadService : IOcrReaderDownloadService, IDisposable
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IPathService _pathService;

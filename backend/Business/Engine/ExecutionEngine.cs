@@ -26,7 +26,7 @@ namespace Business.Engine
     /// </summary>
     [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
         Justification = "The source is never timed and never holds a registration - the one token linked to it is disposed by the using that made it - and the semaphore never builds its wait handle, because nothing asks for AvailableWaitHandle, so there is nothing for Dispose to release. Owning a disposable field is not owning a resource. Making the engine IDisposable put Stop in a race with Reset over a source it could then cancel after disposal: 25 lines of guarding around a no-op.")]
-    public sealed class ExecutionEngine : IExecutionEngine
+    internal sealed class ExecutionEngine : IExecutionEngine
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IStepWorkerFactory _workerFactory;

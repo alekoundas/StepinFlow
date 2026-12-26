@@ -2,7 +2,7 @@ using Core.Models.Dtos;
 
 namespace Business.Ai.Providers
 {
-    public interface IOllamaService
+    internal interface IOllamaService
     {
         /// <summary>The models downloaded onto this machine, or null when Ollama does not answer.</summary>
         Task<IReadOnlyList<string>?> ListModelsAsync(string baseUrl, CancellationToken ct = default);

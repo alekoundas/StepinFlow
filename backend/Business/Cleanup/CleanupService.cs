@@ -14,7 +14,7 @@ namespace Business.Cleanup
     /// its history, waits for one chunk rather than for the whole cleanup, and reads never wait.
     /// Closing the app part way loses nothing, since what is done is done and Home shows the rest.
     /// </summary>
-    public sealed class CleanupService : ICleanupService, IAsyncDisposable
+    internal sealed class CleanupService : ICleanupService, IAsyncDisposable
     {
         private const long WORTH_CLEANING_BYTES = 50L * 1024 * 1024; // 50 Mb
 
