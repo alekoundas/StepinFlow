@@ -4351,9 +4351,9 @@ project does not build at all, but `Platform.Shared` and `Platform.Linux` are pl
 
 ### Coverage
 
-**89.7% of the lines on 2026-12-26**, Windows and Linux put together: a line counts once a test on
+**89.8% of the lines on 2026-12-26**, Windows and Linux put together: a line counts once a test on
 either reaches it. Transport and Core have 99%, DataAccess 96%, Business and Platform.Shared 95%,
-Platform.Linux 74%, App 21%, since no test starts `Program.cs` yet, and Platform.Windows 19%, or
+Platform.Linux 74%, App 28%, since no test starts `Program.cs` yet, and Platform.Windows 19%, or
 just over half with its `Desktop` tests. Measured over the production assemblies only - libraries
 that ship debug information would otherwise be counted as ours - and without the generated
 migrations, which the tests execute in full just by building a database.

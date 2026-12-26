@@ -233,7 +233,7 @@ failed while loading.
   person has read
 - **Template matching on real PNGs** against the real OpenCV, so the table of match scores in
   PROJECT.md is a test rather than a claim
-- **89.7% of the lines covered** on 2026-12-26, counting Windows and Linux together, on the way to
+- **89.8% of the lines covered** on 2026-12-26, counting Windows and Linux together, on the way to
   90% at least
 
 ```bash

@@ -71,11 +71,6 @@ namespace App
             TransportRegistration.Register(builder.Services);
 
 
-            // Localization (JSON)
-            //builder.Services.AddSingleton<IStringLocalizerFactory, JsonLocalizerFactory>();
-            //builder.Services.AddTransient(typeof(IStringLocalizer), typeof(JsonLocalizer));
-
-
             // On launch: the database first, then the rest side by side.
             builder.Services.AddHostedService(x => ActivatorUtilities.CreateInstance<HostedLifecycleService>(x, Console.OpenStandardInput())); // The database before anything starts; stops when Electron closes stdin, the engine first.
             builder.Services.AddHostedService<HostedRequestPipeListener>();    // Requests from Electron.

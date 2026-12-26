@@ -740,7 +740,7 @@ alike.
 `PROJECT.md` §15 has the tests there are, how they are wired and what they found. What follows is
 one piece of work, agreed 2026-12-25: every function of the backend tested with every scenario we
 can think of. At least 90% of the lines, and 99 to 100% where that comes easily. It began at 76.4%,
-with 480 caught of the 576 planted bugs the tests met, and with every call tested it is 89.7%. One
+with 480 caught of the 576 planted bugs the tests met, and with every call tested it is 89.8%. One
 item at a time, each reviewed and committed before the next. The percentage beside an item is a
 guess at the total once it is done.
 
