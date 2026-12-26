@@ -16,7 +16,7 @@ export interface ExecutionFeedItemDto {
 
   errorMessage: string;
 
-  /** The step that threw, when the execution errored. Null otherwise, or once that step is deleted. */
+  /** The step that threw when the execution errored, the one whose Failure branch ended it when it failed. Null otherwise, or once that step is deleted. */
   errorStepName?: string | null;
 
   /** Where its screenshots are. Null when it kept none. */

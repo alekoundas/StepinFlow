@@ -28,7 +28,10 @@ recording. The top of the panel says whether AI is on, and if not, what is in th
 images is greyed out with why, since every AI feature needs both. One can be downloaded from the
 list under it, which offers only models that can, from small to big: qwen3.5:4b, qwen3-vl:4b-instruct,
 qwen3.5:9b, gemma4:12b, ministral-3:14b, mistral-small3.2:24b and qwen3.5:27b. Any other model in
-Ollama's library that can do both works too. The Home page has the same choice, and says whether the model is in memory and how much it
+Ollama's library that can do both works too, but not its cloud models, the ones whose name ends in
+`cloud`: Ollama's own servers answer for those and not this machine, so they are never listed.
+
+The Home page has the same choice, and says whether the model is in memory and how much it
 takes. **Free memory** there tells Ollama to let the model go: a busy model finishes what it is doing
 first, and the next thing that asks loads it again. Ollama lets it go by itself some minutes after
 its last use, 5 by default.

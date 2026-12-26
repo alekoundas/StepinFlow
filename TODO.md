@@ -12,6 +12,11 @@ the history.
       the end is sent (2026-11-29). Made at Start, as the walker already is, two executions could
       share nothing at all. The screenshot handler reads the kept screenshots through the history,
       so it would ask the engine for the current one.
+- [ ] **A past execution opened while another executes takes its steps.** Seen 2026-12-26. The page
+      keeps one list for both (`execution-store.ts`), so every step of the one executing is added to
+      the one being read, and so can its "ended the execution" be. By reading, going back to the one
+      executing then shows the past one's steps before its own. The one opened wants a list of its
+      own.
 - [ ] **A past execution still loads every row.** Opening one from Executions reads all of it into
       the page and keeps a second copy in the query cache: a day of Firestone is about 340,000 rows.
       The overview would come from the backend, and the rows by sequence as the live page reads them.
@@ -352,11 +357,11 @@ the history.
       system prompt so it matches real ones; synonym and token normalisation, because `SearchSteps`
       is `LIKE '%text%'` and "Google Chrome" misses `chrome.exe`; conversational condensation, to
       collapse "and what about that one?" plus history into a standalone question.
-      *Answering* - return a count with the top N ("showing 50 of 320") so it narrows rather than
-      guesses; offset and paging so it can ask for more; more narrowing parameters so it filters
-      server side; aggregate tools such as `CountStepsByType(flowId)`, which answers "what does this
-      flow mostly do" in 18 rows instead of 500. Aggregates are the biggest lever, because a tool
-      result is re-sent on every later round of the loop.
+      *Answering* - offset and paging, so it can ask for the rows a list says it left out; more
+      narrowing parameters so it filters server side; aggregate tools such as
+      `CountStepsByType(flowId)`, which answers "what does this flow mostly do" in 18 rows instead
+      of 500. Aggregates are the biggest lever, because a tool result is re-sent on every later
+      round of the loop.
 - [ ] **Say it out loud when the docs index is unavailable.** If the embedding model is missing or
       ONNX will not load, help answers fall back to whatever the tools can reach and the assistant
       is quietly worse at questions about the app itself. The AI settings panel should say so, and
@@ -423,6 +428,10 @@ the history.
       secret the app holds, or there will be two half-solutions.
 - [ ] **Anthropic as a native provider.** Only OpenAI-compatible endpoints work today, which
       covers OpenAI, Ollama and gateways like OpenRouter, but not Anthropic directly.
+- [ ] **Ollama's own cloud models, with the user's key.** Raised 2026-12-26, when they were left out
+      of the models on this PC. They belong with the cloud providers: `https://ollama.com/api`
+      answers with an API key, without Ollama installed. Its docs say these models have no
+      structured output, which Check's "Ask for changes" asks for (`ScriptRevisionService`).
 - [ ] **Redact what tool results send to a cloud provider.** Typed text is covered:
       `DbQueryTools` hides `KeyboardInputText` from both its projections and its search unless
       `CanSendScreenDataAsync` allows it. Nothing else is. `ShellCommandValue`, `ConditionText` and
@@ -435,7 +444,8 @@ the history.
       typed text behind `CanSendScreenDataAsync`. A command line was left alone: it is authored
       rather than read off the screen, and "which flows use curl" is a fair question. But
       `curl -H "Authorization: Bearer ..."` is a credential sitting in a field the model reads
-      freely. Either gate it, or say plainly that command lines are not the place for secrets.
+      freely. Either gate it, or say plainly that command lines are not the place for secrets. A
+      secret input is: the history and the model get `***` in its place.
 - [ ] **No way to clear a stored API key.** A secret reads back as empty, so emptying the box
       compares equal to what is saved and nothing is written. Setting the cloud model to `NONE` is
       the only way to stop using a key, and the key stays in the table. Wants an explicit Clear next to the

@@ -30,7 +30,7 @@ namespace Business.Engine.FlowWalker
         private readonly Dictionary<int, int> _loopPasses = new Dictionary<int, int>();                   // How many times each loop has come round, keyed by the LOOP step
         private readonly Dictionary<int, PendingMatches> _pendingMatches = new Dictionary<int, PendingMatches>();// Which hit a FIND_ALL search is on, keyed by the search step
         private readonly Dictionary<int, int> _depthByStepId = new Dictionary<int, int>();                // Where each recorded result sits, so leaving a subtree can drop it
-        private readonly Dictionary<int, int> _sequenceByDepth = new Dictionary<int, int>();               // The step above on the path being walked, so a child can point at its parent
+        private readonly Dictionary<int, ExecutionStep> _stepByDepth = new Dictionary<int, ExecutionStep>();// The steps on the path being walked, so a child can point at its parent
 
         private int _subFlowDepth;
         private int _executionStepSequence;
@@ -70,10 +70,22 @@ namespace Business.Engine.FlowWalker
                 executionStep.LoopPass = _loopPasses.GetValueOrDefault(flowStep.Id);
 
             // The step above on this path. Not a foreign key, but it keeps the tree.
-            if (Depth > 0 && _sequenceByDepth.TryGetValue(Depth - 1, out int parentSequence))
-                executionStep.ParentSequence = parentSequence;
+            if (Depth > 0 && _stepByDepth.TryGetValue(Depth - 1, out ExecutionStep? parent))
+                executionStep.ParentSequence = parent.Sequence;
 
-            _sequenceByDepth[Depth] = executionStep.Sequence;
+            _stepByDepth[Depth] = executionStep;
+        }
+
+        /// <summary>The nearest step above that failed: the walk is in its Failure branch. Null when it is in none.</summary>
+        public int? FailedStepAbove()
+        {
+            for (int depth = Depth - 1; depth >= 0; depth--)
+            {
+                if (_stepByDepth[depth].Outcome == StepOutcomeEnum.FAILURE)
+                    return _stepByDepth[depth].FlowStepId;
+            }
+
+            return null;
         }
 
         public FlowStep? Start(int flowId)

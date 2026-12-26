@@ -12,7 +12,7 @@ export interface ExecutionDto {
   historyLevel: ExecutionHistoryLevelEnum;
   stepCount: number;
 
-  /** The failure that ended the run - a step that failed into a Failure branch is not this. */
+  /** The step it crashed at, or the failed one whose Failure branch ended it. */
   errorFlowStepId?: number | null;
   errorMessage: string;
 

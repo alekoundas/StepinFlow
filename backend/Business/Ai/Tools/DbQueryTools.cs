@@ -279,22 +279,25 @@ namespace Business.Ai.Tools
             return await FirstRowsAsync(executions);
         }
 
-        [Description("The steps of one execution, in the order they happened. Of a long one only the last 200, with how many came before them. Indent by depth to read it as a tree. Says of each failure whether it ended the execution or was caught by a Failure branch. An image search's BestScore comes with the template that scored it and that template's own accuracy - read one against the other.")]
+        [Description("The steps of one execution, in the order they happened. Of a long one only the last 200, with how many came before them. Indent by depth to read it as a tree. Says of each failure whether it ended the execution or was caught by a Failure branch. A step that crashed is not among them: ErroredAtStep names it. An image search's BestScore comes with the template that scored it and that template's own accuracy - read one against the other.")]
         public async Task<LastExecutionSteps> GetExecutionSteps([Description("The execution id, from GetExecutions.")] int executionId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
             // Which failure ended the execution is a fact about the execution, not about any step,
             // so it has to be read before the steps can say what kind of failure they were.
-            int? errorFlowStepId = await dbContext.Executions
+            ExecutionEnd? end = await dbContext.Executions
                 .AsNoTracking()
                 .Where(x => x.Id == executionId && !x.IsDeleted)
-                .Select(x => x.ErrorFlowStepId)
+                .Select(x => new ExecutionEnd(x.Status, x.ErrorFlowStepId))
                 .FirstOrDefaultAsync();
+
+            if (end == null)
+                return new LastExecutionSteps(0, null, []);
 
             List<ExecutedStep> steps = await dbContext.ExecutionSteps
                 .AsNoTracking()
-                .Where(x => x.ExecutionId == executionId && !x.Execution.IsDeleted)
+                .Where(x => x.ExecutionId == executionId)
                 .OrderByDescending(x => x.Sequence)
                 .Take(MAX_ROWS * 4)
                 .OrderBy(x => x.Sequence)
@@ -329,6 +332,12 @@ namespace Business.Ai.Tools
 
             await RememberExecutedStepsAsync(dbContext, steps);
 
+            string? erroredAtStep = null;
+            if (end.Status == ExecutionStatusEnum.ERRORED)
+                erroredAtStep = await ErroredAtStepAsync(dbContext, end.ErrorFlowStepId);
+
+            ExecutedStep? endedBy = EndedBy(steps, end);
+
             // Sequence counts from zero, so the first one says how many came before it.
             int leftOut = steps.FirstOrDefault()?.Sequence ?? 0;
 
@@ -339,8 +348,8 @@ namespace Business.Ai.Tools
                     x.Name,
                     x.Type,
                     x.Outcome.ToString(),
-                    EndedExecution(x.FlowStepId, errorFlowStepId),
-                    WasHandled(x.Outcome, x.FlowStepId, errorFlowStepId),
+                    x == endedBy,
+                    x.Outcome == StepOutcomeEnum.FAILURE && x != endedBy,
                     x.DurationMilliseconds,
                     x.Value,
                     x.Message,
@@ -350,7 +359,7 @@ namespace Business.Ai.Tools
                     closest.GetValueOrDefault(x.BestTemplateId ?? 0)?.Accuracy))
                 .ToList();
 
-            return new LastExecutionSteps(leftOut, summaries);
+            return new LastExecutionSteps(leftOut, erroredAtStep, summaries);
         }
 
         [Description("How many steps of each type a flow has. Use this for \"what does this flow mostly do\" instead of listing every step.")]
@@ -497,15 +506,27 @@ namespace Business.Ai.Tools
         // The one failure that stopped the execution, when one did. Outcome alone says a step failed,
         // not whether that mattered: every other failure was caught by a Failure branch the author
         // wrote on purpose, and an execution can read COMPLETED and still be full of them.
-        private static bool EndedExecution(int? flowStepId, int? errorFlowStepId)
+        private static ExecutedStep? EndedBy(List<ExecutedStep> steps, ExecutionEnd end)
         {
-            return errorFlowStepId != null && flowStepId == errorFlowStepId;
+            if (end.Status != ExecutionStatusEnum.FAILED || end.ErrorFlowStepId == null)
+                return null;
+
+            return steps.FindLast(x => x.FlowStepId == end.ErrorFlowStepId && x.Outcome == StepOutcomeEnum.FAILURE);
         }
 
-        // Failed, and a Failure branch carried the flow on from there.
-        private static bool WasHandled(StepOutcomeEnum outcome, int? flowStepId, int? errorFlowStepId)
+        // Null for a step deleted since.
+        private async Task<string?> ErroredAtStepAsync(AppDbContext dbContext, int? flowStepId)
         {
-            return outcome == StepOutcomeEnum.FAILURE && !EndedExecution(flowStepId, errorFlowStepId);
+            Core.Models.Database.FlowStep? step = await dbContext.FlowSteps
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == flowStepId);
+
+            if (step == null)
+                return null;
+
+            RememberStep(step.Id, step.RootId, step.Name);
+
+            return step.Name;
         }
 
         // Under the name it had when it executed, which is the one the model read. A step deleted
@@ -740,7 +761,9 @@ namespace Business.Ai.Tools
 
         public record ExecutionStepSummary(int Sequence, int Depth, string Name, string Type, string Outcome, bool EndedExecution, bool WasHandled, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, string? ClosestTemplate, float? ClosestTemplateAccuracy);
 
-        public record LastExecutionSteps(int EarlierStepsLeftOut, IReadOnlyList<ExecutionStepSummary> Steps);
+        public record LastExecutionSteps(int EarlierStepsLeftOut, string? ErroredAtStep, IReadOnlyList<ExecutionStepSummary> Steps);
+
+        private sealed record ExecutionEnd(ExecutionStatusEnum Status, int? ErrorFlowStepId);
 
         private sealed record ExecutedStep(int Sequence, int Depth, string Name, string Type, StepOutcomeEnum Outcome, int? FlowStepId, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, int? BestTemplateId);
 

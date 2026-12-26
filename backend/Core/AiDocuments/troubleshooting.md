@@ -100,8 +100,12 @@ The wrong one makes every template in the area the wrong size.
 
 ## An execution ended and I do not know why
 
-Open the execution. The step that ended it is red and says so. Failures that a Failure branch caught are
-amber and marked **handled** — those are the flow working, not the problem.
+Open the execution. The check that failed it is red and marked **ended the execution**. Failures
+that a Failure branch caught are amber and marked **handled** — those are the flow working, not the
+problem.
+
+An execution that says **Errored** broke at a step, which leaves no row of its own. The Executions
+list names the step and says what went wrong.
 
 If screenshots were kept, the last ones lead up to the step that ended it. Most of them belong to
 earlier steps, which is the point: the screenshot at the moment of failure usually shows a screen the

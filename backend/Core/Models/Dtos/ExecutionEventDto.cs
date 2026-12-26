@@ -85,12 +85,13 @@ namespace Core.Models.Dtos
             };
         }
 
-        public static ExecutionEventDto Ended(int executionId, ExecutionStatusEnum status, string error)
+        public static ExecutionEventDto Ended(int executionId, ExecutionStatusEnum status, string error, int? errorFlowStepId)
         {
             return new ExecutionEventDto
             {
                 Type = ExecutionEventTypeEnum.EXECUTION_ENDED,
                 ExecutionId = executionId,
+                FlowStepId = errorFlowStepId,
                 Status = status,
                 ErrorMessage = error,
             };

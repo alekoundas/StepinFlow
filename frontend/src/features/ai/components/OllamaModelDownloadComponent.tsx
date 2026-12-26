@@ -79,7 +79,7 @@ export default function OllamaModelDownloadComponent() {
       )}
 
       <LabelComponent
-        text="Each of these can call tools and see images, which every AI feature needs. Other models in Ollama's library that can do both work too: pull one with Ollama and it appears in the model list."
+        text="Each of these can call tools and see images, which every AI feature needs. Other models in Ollama's library that can do both work too, but not its cloud ones: pull one with Ollama and it appears in the model list."
         size="xs"
         color="secondary"
       />

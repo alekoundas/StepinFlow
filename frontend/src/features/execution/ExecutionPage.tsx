@@ -96,7 +96,7 @@ export default function ExecutionPage() {
 
   useEffect(() => {
     if (openedExecution)
-      setExecutionSteps(openedExecution.executionSteps ?? [], openedExecution.errorFlowStepId);
+      setExecutionSteps(openedExecution.executionSteps ?? [], openedExecution.status, openedExecution.errorFlowStepId);
   }, [openedExecution, setExecutionSteps]);
 
   const isLive = !isPastExecution && engineState !== EngineStateEnum.FINISHED;

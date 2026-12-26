@@ -56,10 +56,10 @@ interface Props {
 
   setEngineState: (state: EngineStateEnum) => void;
   setExecutionId: (id: number | undefined) => void;
-  setEndedStatus: (status: ExecutionStatusEnum | undefined) => void;
+  setEndedStatus: (status: ExecutionStatusEnum, errorFlowStepId?: number | null) => void;
 
   addExecutionSteps: (steps: ExecutionStepDto[]) => void;
-  setExecutionSteps: (steps: ExecutionStepDto[], errorFlowStepId?: number | null) => void;
+  setExecutionSteps: (steps: ExecutionStepDto[], status: ExecutionStatusEnum, errorFlowStepId?: number | null) => void;
   setSelectedSequence: (sequence: number | undefined) => void;
 
   toggleFold: (firstSequence: number) => void;
@@ -110,8 +110,12 @@ export const useExecutionStore = create<Props>()(
 
     setExecutionId: (id: number | undefined): void => set({ executionId: id }),
 
-    setEndedStatus: (status: ExecutionStatusEnum | undefined): void =>
-      set({ endedStatus: status }),
+    setEndedStatus: (status: ExecutionStatusEnum, errorFlowStepId?: number | null): void =>
+      set((state) => {
+        tally.markFatal(state.executionSteps, status, errorFlowStepId);
+
+        return { endedStatus: status, overview: tally.toOverview() };
+      }),
 
     // Appended a batch at a time, and a row never changes once it has arrived, so a memoised row
     // draws once.
@@ -136,10 +140,10 @@ export const useExecutionStore = create<Props>()(
         return { ...kept, foldRows, overview: tally.toOverview() };
       }),
 
-    setExecutionSteps: (steps: ExecutionStepDto[], errorFlowStepId?: number | null): void => {
+    setExecutionSteps: (steps: ExecutionStepDto[], status: ExecutionStatusEnum, errorFlowStepId?: number | null): void => {
       tally = new ExecutionTally();
       tally.add(steps);
-      tally.markFatal(steps, errorFlowStepId);
+      tally.markFatal(steps, status, errorFlowStepId);
       rowsAtLastRelease = steps.length;
 
       set({

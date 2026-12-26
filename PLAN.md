@@ -741,7 +741,7 @@ alike.
 one piece of work, agreed 2026-12-25: every function of the backend tested with every scenario we
 can think of. At least 90% of the lines, and 99 to 100% where that comes easily. It began at 76.4%,
 with 480 caught of the 576 planted bugs the tests met, and with every call and all of Ask AI tested
-it is 91.5%. One item at a time, each reviewed and committed before the next. The percentage beside
+it is 91.6%. One item at a time, each reviewed and committed before the next. The percentage beside
 an item is a guess at the total once it is done.
 
 **The rules**
@@ -760,32 +760,18 @@ an item is a guess at the total once it is done.
 
 **The items**
 
-- [ ] **4. AI, Discord and settings.** Tested, on stand-ins for Ollama and Discord. Left is what the
-      tests found, told 2026-12-26 and changed only once agreed:
+- [ ] **4. AI, Discord and settings.** Tested, on stand-ins for Ollama and Discord, and what the
+      tests found is fixed. Left, each changed only once agreed:
+      - **A model that crashes part way ends its answer as if it were finished**, and Stop waits for
+        the model's next word. Both are fixed in OllamaSharp 5.5.7, which brings eight packages.
       - **To decide: what a cloud model may be shown** while the screen setting is off. Screenshots
         and a step's typed text are kept back. Not kept back: the name made of that text, what an
         execution read off the screen (`DbQueryTools`), and the typed text in a recording's draft
-        and in Check's "Ask for changes". Settings has hidden the cloud model since 0.8.4.
+        and in Check's "Ask for changes". Settings has hidden the cloud model since 0.8.4. Being
+        talked over since 2026-12-26: typed text goes unless its input is secret, and the setting
+        stays for what is read off the screen.
       - **A stand-in for OpenAI** needs its client to take its connection from `IHttpClientFactory`
         (`AiClientFactory`), as Ollama's does.
-      - **A model that crashes part way ends its answer as if it were finished**, and Stop waits for
-        the model's next word. Both are fixed in OllamaSharp 5.5.7, which brings eight packages.
-      - **What Ollama says when it refuses is lost**: a status number is shown in its place, for an
-        answer and for a download.
-      - **A saved password used in a command** stands in the execution's history as it is
-        (`SystemCommandStepWorker`), and one used as a key combination in its message
-        (`KeyboardStepWorker`).
-      - **What Ask AI's tools read** (`DbQueryTools`): a search with no text finds nothing, though
-        its instructions ask for one; only an execution's first 200 steps are given, so not where a
-        longer one failed; and a flow's steps come without their nesting.
-      - **The screenshot called the failed step's** (`ExecutionScreenshotReader`) is its first pass
-        when it failed in a later one of a loop, and the last of an execution that went well.
-      - **Small**: an Ollama address ending in `/v1/` (`AiClientFactory`); the context length never
-        read (`OllamaShowResponse.ModelInfo`); a step name of one or two letters called too long
-        (`RecordingWordsApplier`); two Discord messages at one moment both let through
-        (`DiscordSendQueue`); a stopped question logged as a failure
-        (`OllamaService.DescribeAsync`); and code nothing uses: `OllamaUrlHelper.ToOpenAiEndpoint`
-        and `DiscordSendQueue`'s logger.
 - [ ] **5. The program's start** (92%), as a whole: an account without so much as
       `~/.local/share`, the data folder its owner's alone (700) whether it was there before or
       not, a request over the pipe, a clean close. On Linux, where `XDG_DATA_HOME` and
@@ -806,8 +792,9 @@ an item is a guess at the total once it is done.
         failing tree to the smallest that still fails; ask before downloading it.
       - Seen while testing the calls, and small: an area can be saved as its own parent, which no
         form offers (`FlowAreaDataService`); a proposed check that cannot be dropped gives no reason
-        (`DropCheckAsync`); steps saved into a flow deleted a moment before count as saved
-        (`FlowStepDataService`); and nobody fills `ResultDto.Errors`.
+        (`DropCheckAsync`); a change to a step, an area, a point or an input of a flow deleted a
+        moment before counts as saved, where a new one is refused; and nobody fills
+        `ResultDto.Errors`.
 - [ ] **8. Stryker.NET over the whole backend**, once the rest is done. It changes the code a little
       at a time and reports each change no test notices, two days of it by a guess; then tests for
       what it shows. Ask before downloading it. On 2026-12-25 its support for our test platform was

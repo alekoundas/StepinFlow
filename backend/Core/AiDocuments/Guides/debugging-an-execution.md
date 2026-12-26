@@ -5,7 +5,8 @@
 At the top: the flow, the execution's state and number, what it keeps and the commit it executed
 at, with the debugger beside it. Under that, tiles with the elapsed time, the steps and their rate,
 the loop's pass, the passes that found something and the failures handled, then an activity strip:
-steps a minute over the whole execution, marked where something was found and where it ended.
+steps a minute over the whole execution, marked where something was found and where a failed check
+ended it.
 
 Below, three panels: the flow's tree on the left with a gutter for breakpoints, the execution itself
 in the middle, and the selected step's detail on the right. The panel sizes are remembered.
@@ -47,8 +48,11 @@ and the execution reads like a stack trace. Scrolled down to read an older row, 
 as new rows arrive, and the panel says how many came since, with a way back to the latest.
 
 A row marked **handled** in amber failed and its Failure branch took over — the flow working as
-designed. The row in red is the one that ended the execution. Both being red would make a healthy retry
-loop look like a disaster.
+designed. The row in red is the check whose Failure branch ended the execution as failed. Both being
+red would make a healthy retry loop look like a disaster.
+
+A step that crashed leaves no row, so an execution that says **Errored** has none in red. The
+Executions list names the step and says what went wrong.
 
 `found 0.95` is a check that succeeded, with the best match its search scored.
 

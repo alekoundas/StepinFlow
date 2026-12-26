@@ -2896,6 +2896,12 @@ something rather than to prove it, so one that reaches its end did what it was w
 `COMPLETED`. It fails only where an `End Execution` says so, as a generated one's waits do when they
 time out.
 
+**A failed execution knows which check failed it**, since 2026-12-26 (`Execution.ErrorFlowStepId`).
+It is the nearest step above the `End Execution` whose Failure branch the walk was in
+(`EngineFlowWalker.FailedStepAbove`). That step's last failure is the one marked as having ended the
+execution, on its page and in what Ask AI reads. An errored execution holds the step that threw
+instead. It left no row to mark, so Ask AI is told its name.
+
 An **exception** is the one path with no cleanup, because there is no `End Execution` in scope and
 so nothing was authored to run. It ends the whole execution, the viewport matrix included — there
 is no next pass to protect, which is what the old flow-level close mode existed for. What that path
@@ -3118,6 +3124,11 @@ like a bug; one chosen before stays shown, with the reason under it. The list to
 a test holds every entry to both. Qwen3-VL's plain tags are its thinking models, so the list offers
 its instruct one.
 
+**Ollama's own cloud models are left out**, since 2026-12-26. Asked at this machine's address,
+Ollama passes a question for one on to its own servers, so it would count as the local model and be
+sent screenshots whatever the setting says. Ollama marks each with a `remote_host` in its list,
+which `OllamaService.ListModelsAsync` goes by, and one chosen before counts as not downloaded.
+
 **Free memory.** Home's Local model card is always the local model, whatever cloud model answers.
 `AiModelService.GetLocalModelStatusAsync` asks `/api/tags` and then `/api/ps` each time, stopping at the
 first that goes unanswered, and the card asks every 15 seconds, because Ollama says nothing when it
@@ -3140,7 +3151,8 @@ the result back, ask again - is `UseFunctionInvocation()` middleware with a cap 
 is no orchestration framework. A list that can get long stops at 50 rows, a flow's steps at 200,
 and says how many it left out, so the model does not take what it got for all there is. A flow's
 steps come in the editor's order, each with how deep it stands and in which branch. An execution
-gives its last 200 steps, where a long one's end is, with how many came before them.
+gives its last 200 steps, where a long one's end is, with how many came before them, and after a
+crash the name of the step that crashed, which left no row of its own.
 
 An answer takes longer than a request can wait, so `Ai.ask` starts it and returns, and
 `AiChatSessionService` says how it goes on `AI_CHAT_EVENT`: each tool in plain words
@@ -3162,9 +3174,10 @@ only guess. Conversations live in the page's store and go at a restart.
 
 **Explain** is a question in that chat, asked from a past execution's page. The model reads the
 execution's steps, the closest scores and the images when allowed, and says what went wrong and what
-to change. The images are what the last failed step looked for, its screenshot and the one before
-it. When no failure kept one, or a step crashed, which leaves none of its own, they are the last
-two. Each says what it shows (`ExecutionScreenshotReader`).
+to change. The images are what the failed step looked for, its screenshot and the one before it: the
+check that ended a failed test, or else the last step that failed. When no such step kept one, or a
+step crashed, which leaves none of its own, they are the last two. Each says what it shows
+(`ExecutionScreenshotReader`).
 
 **Generate flow** shapes a reviewed recording's plain draft into the flow its description asks for,
 as a script read back like any import, and Check's **Ask for changes** revises the saved flow the
@@ -3519,12 +3532,12 @@ it keeps the saved value of a secret still called the same - a branch switch, a 
 an import of the file again all go through it. A secret a step types with no value saved is an
 error on that input, and the flow does not start.
 
-**What an execution leaves behind has a secret's name, not its value.** `ExecutionEngine` writes
-each secret in a step's value, message, error and command as its `{{name}}` again
-(`EngineMemory.HideSecrets`) before the history, the page, Discord and Ask AI get them. A step below
-still reads the value as it was, so a check on it holds. Only the whole value is found: a part of
-one, as PowerShell leaves when it cuts a long command line in its error, stays as it is. A Notify
-whose own message has the `{{name}}` sends the value, as written.
+**What an execution leaves behind has `***` in a secret's place.** `ExecutionEngine` writes it over
+each secret's value in a step's command, message and error (`HideSecrets`) before the history, the
+page, Discord and Ask AI get them. Four things keep the value: what a program prints itself, its
+error output too when the step reads that as its result, since a step below may check it or type
+it; text read off the screen; a part of the value, as PowerShell leaves when it cuts a long command
+line in its error; and a Notify whose own message has the `{{name}}`, sent as written.
 
 **Not encrypted yet**: the value is plain text in the SQLite file, which only this account can read.
 On Linux that takes the data folder, `~/.local/share/StepinFlow`, made the person's alone (`700`) at
@@ -3947,7 +3960,7 @@ few passes that did:
 - **Tiles:** elapsed, steps and their rate, the loop's pass, the passes that found something, and
   the failures handled.
 - **Activity:** steps a minute over the whole execution - a second, or ten minutes, whatever keeps
-  it to 120 bars - marked where something was found and where it ended.
+  it to 120 bars - marked where something was found and where a failed check ended it.
 - **The tree:** how often each step executed, how often a check found, how often a branch was
   taken. Every branch is open but the ones you close, and the step being executed stays in view:
   the branch it is in opens and the panel scrolls it to the middle, though not while the pointer is
@@ -4199,7 +4212,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-3596 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+3610 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
 tell what starts one, 231 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
@@ -4213,7 +4226,7 @@ network, as Windows' firewall would ask about it.
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 349 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default; the settings, with what each is worth until it is changed and what it refuses; and where StepinFlow keeps its things - every folder where the last version left it, made as it is asked for, the pipes where Electron looks and named after the folder, and no execution's name leading out of its history |
-| `Business.Tests` | 1921 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger, a secret's value kept out of everything it leaves behind - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; Ask AI end to end - the words as they come, each tool with what it reads and what it keeps back, what the model is told of the page the person is on, the screenshots it is sent, a stop, a refusal and a lost connection; the local model described, downloaded, stopped and let go of its memory; that nothing AI is on without it, and when a cloud one answers in its place; the documentation and the example flows found by meaning, in an index made at the first launch and kept by the next; the element under a click; a flow changed by a model, and every answer refused with why; the settings saved, read back and never shown their secrets; Discord's messages with their limits, their pictures and their turn; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Business.Tests` | 1935 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger, a secret's value kept out of the command, the message and the error a step leaves behind - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; Ask AI end to end - the words as they come, each tool with what it reads and what it keeps back, what the model is told of the page the person is on, the screenshots it is sent, a stop, a refusal and a lost connection; the local model described, downloaded, stopped and let go of its memory; that nothing AI is on without it, and when a cloud one answers in its place; the documentation and the example flows found by meaning, in an index made at the first launch and kept by the next; the element under a click; a flow changed by a model, and every answer refused with why; the settings saved, read back and never shown their secrets; Discord's messages with their limits, their pictures and their turn; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
 | `DataAccess.Tests` | 105 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, every time read back as UTC, template thumbnails, every delete rule, a delete's space handed back to the disk, and the file made at the first launch and left as it is by the next |
 | `Architecture.Tests` | 20 | the layering in §2 as failing tests; that a project exposes only what another one uses; and what the projects register, put together as `Program.cs` does: every service finds what it asks for, on Windows and on Linux's two desktops |
 | `Transport.Tests` | 548 | every call the frontend makes, all 151, from its JSON to its answer, through the app's own services on a real database, real files and real git, with only the ports and the network faked: what it answers, every refusal in the words the person reads, and what changed in the database, the script, the folder or the repository; every field a form saves kept; executions started, paused, stepped, stopped and deleted; a recording made, reviewed, drafted and put in a flow; flows committed, restored, branched, pushed and pulled between two PCs; answers, drafts and downloads from a stand-in for Ollama; each handler built from the app's own list of services; and the two pipes themselves, at the app's own loops - a save holding back what comes after it and a slow read holding back nothing, every answer whole, a request as long as the buffer or longer, a length no request has, a frontend that goes away and comes back, a close that waits for the answers still going, and an event told while nobody was there not told later; and the AutoMapper profile: what a form's DTO may not set on an entity |
@@ -4417,7 +4430,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 3596 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 3610 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute and are recorded on GNOME and KDE
 Plasma. The recorder still reads the words on its own bar there, which comes next (`PLAN.md` phase

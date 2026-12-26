@@ -15,7 +15,7 @@ namespace Core.Models.Dtos
         public ExecutionHistoryLevelEnum HistoryLevel { get; set; }
         public int StepCount { get; set; }
 
-        public int? ErrorFlowStepId { get; set; } //The failure that ended the run - a step that failed into a Failure branch is not this
+        public int? ErrorFlowStepId { get; set; } //The step it crashed at, or the failed one whose Failure branch ended it
         public string ErrorMessage { get; set; } = string.Empty;
 
         public string? ScreenshotFolderName { get; set; } //The run folder under the history path, shared by everything this run wrote

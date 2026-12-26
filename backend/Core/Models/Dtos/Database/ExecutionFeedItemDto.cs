@@ -18,7 +18,7 @@ namespace Core.Models.Dtos
 
         public string ErrorMessage { get; set; } = string.Empty;
 
-        /// <summary>The step that threw, when the execution errored. Null otherwise, or once that step is deleted.</summary>
+        /// <summary>The step that threw when the execution errored, the one whose Failure branch ended it when it failed. Null otherwise, or once that step is deleted.</summary>
         public string? ErrorStepName { get; set; }
 
         /// <summary>Where its screenshots are. Null when it kept none.</summary>

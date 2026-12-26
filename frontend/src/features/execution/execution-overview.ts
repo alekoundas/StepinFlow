@@ -1,4 +1,5 @@
 import { FlowStepTypeEnum } from "@/shared/enums/backend/flow-step-types-enum";
+import { ExecutionStatusEnum } from "@/shared/enums/backend/execution/execution-status-enum";
 import { StepOutcomeEnum } from "@/shared/enums/backend/execution/step-outcome-enum";
 import type { ExecutionStepDto } from "@/shared/models/database/execution-step-dto";
 import { ExecutionStepKind } from "@/features/execution/execution-step-kind";
@@ -87,9 +88,13 @@ export class ExecutionTally {
     for (const step of executionSteps) this.addOne(step);
   }
 
-  /** The step that ended the execution fails last: the execution stopped there. */
-  markFatal(executionSteps: ExecutionStepDto[], errorFlowStepId: number | null | undefined): void {
-    if (!errorFlowStepId) return;
+  /** The last failure of the step that ended a failed execution. A crash leaves no row to mark. */
+  markFatal(
+    executionSteps: ExecutionStepDto[],
+    status: ExecutionStatusEnum,
+    errorFlowStepId: number | null | undefined,
+  ): void {
+    if (status !== ExecutionStatusEnum.FAILED || !errorFlowStepId) return;
 
     for (let i = executionSteps.length - 1; i >= 0; i--) {
       const step = executionSteps[i];

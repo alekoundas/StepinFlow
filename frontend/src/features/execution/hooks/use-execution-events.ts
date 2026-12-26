@@ -34,6 +34,7 @@ export function useExecutionEvents(flowId: number) {
     let engineState: EngineStateEnum | null = null;
     let endedExecutionId: number | null = null;
     let endedStatus: ExecutionStatusEnum | null = null;
+    let endedFlowStepId: number | null | undefined;
     let isStopping = false;
 
     for (const event of events) {
@@ -64,6 +65,7 @@ export function useExecutionEvents(flowId: number) {
         current = { flowStepId: undefined, name: undefined };
         endedExecutionId = event.executionId;
         endedStatus = event.status ?? null;
+        endedFlowStepId = event.flowStepId;
       }
     }
 
@@ -78,7 +80,7 @@ export function useExecutionEvents(flowId: number) {
     if (finished.length > 0) store.addExecutionSteps(finished);
     if (current) store.setCurrentStep(current.flowStepId, current.name);
     if (engineState) store.setEngineState(engineState);
-    if (endedStatus) store.setEndedStatus(endedStatus);
+    if (endedStatus) store.setEndedStatus(endedStatus, endedFlowStepId);
 
     // The execution is only in the history list once it has ended.
     if (endedExecutionId !== null) {

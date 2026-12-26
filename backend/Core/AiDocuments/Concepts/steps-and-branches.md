@@ -35,8 +35,8 @@ If the step has no branches, the flow carries on with what comes next all the sa
 and end the execution in that check's Failure.
 
 The execution view shows the difference. A failure that a Failure branch caught is amber and marked
-**Handled**, and one of a step without branches is amber and marked **Failed**. The step that ended
-the execution is red.
+**Handled**, and one of a step without branches is amber and marked **Failed**. The step whose
+Failure branch ended the execution as failed is red.
 
 ## Steps that hold other steps
 

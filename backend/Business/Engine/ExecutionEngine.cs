@@ -56,6 +56,7 @@ namespace Business.Engine
 
 
         private HashSet<int> _debuggerBreakpoints = new HashSet<int>();
+        private List<string> _secrets = new List<string>();// The longest first, since one can stand inside another
         private int _flowId;
         private int _executionId;
         private int _currentDepth;
@@ -107,11 +108,13 @@ namespace Business.Engine
             bool isQaTest;
             ReachedSteps reached;
             Dictionary<string, string> stepInputs;
+            List<string> secrets;
             await using (AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync(ct))
             {
                 isQaTest = await dbContext.Flows.Where(x => x.Id == dto.FlowId).Select(x => x.IsQaTest).FirstOrDefaultAsync(ct);
                 reached = await LoadExecutionStepsAsync(dbContext, dto.FlowId, ct);
                 stepInputs = await LoadStepInputsAsync(dbContext, reached.FlowIds, ct);
+                secrets = await LoadSecretsAsync(dbContext, reached.FlowIds, ct);
             }
 
             CancellationToken executionToken;
@@ -127,6 +130,7 @@ namespace Business.Engine
 
                 // After the checks, so a refused start never wipes the memory of the execution going.
                 Reset(dto);
+                _secrets = secrets;
                 _memory.Reset(reached.StepsById, stepInputs, dto.HistoryLevel == ExecutionHistoryLevelEnum.STEPS_AND_IMAGES);
                 executionToken = _cancellation.Token;
             }
@@ -163,6 +167,7 @@ namespace Business.Engine
 
                         status = outcome.Status;
                         error = outcome.Reason;
+                        errorStepId = outcome.FailedStepId;
                     }
                     catch (OperationCanceledException)  // Cancellation is how an execution is stopped, not a fault.
                     {
@@ -201,7 +206,7 @@ namespace Business.Engine
                     {
                         await _history.CompleteAsync(status, error, errorStepId, _stepCount);
                         LetGo();
-                        await BroadcastAsync(ExecutionEventDto.Ended(executionId, status, error));
+                        await BroadcastAsync(ExecutionEventDto.Ended(executionId, status, error, errorStepId));
                     }
                     catch (Exception ex)
                     {
@@ -426,6 +431,15 @@ namespace Business.Engine
             return values;
         }
 
+        private static async Task<List<string>> LoadSecretsAsync(AppDbContext dbContext, List<int> flowIds, CancellationToken ct)
+        {
+            return await dbContext.FlowInputs
+                .Where(x => flowIds.Contains(x.FlowId) && x.IsSecret && x.SecretValue != string.Empty)
+                .Select(x => x.SecretValue)
+                .OrderByDescending(x => x.Length)
+                .ToListAsync(ct);
+        }
+
 
         private async Task<WalkOutcome> WalkAsync(bool isQaTest, CancellationToken ct)
         {
@@ -451,9 +465,10 @@ namespace Business.Engine
                 // so the cleanup written under it still executes
                 if (step.FlowStepType == FlowStepTypeEnum.END_EXECUTION && verdict == null)
                 {
-                    verdict = new WalkOutcome(
-                        step.EndExecutionAsSuccess ? ExecutionStatusEnum.COMPLETED : ExecutionStatusEnum.FAILED,
-                        step.Message);
+                    if (step.EndExecutionAsSuccess)
+                        verdict = new WalkOutcome(ExecutionStatusEnum.COMPLETED, step.Message);
+                    else
+                        verdict = new WalkOutcome(ExecutionStatusEnum.FAILED, step.Message, _walker.FailedStepAbove());
                 }
 
                 // Get next step to be executed.
@@ -494,10 +509,24 @@ namespace Business.Engine
             _walker.PlaceInExecution(executionStep, step);
 
             _memory.RecordExecutionStep(step.Id, executionStep);
+
+            // Not in the value: a step below reads it as it is.
+            executionStep.Message = HideSecrets(executionStep.Message);
+            executionStep.Error = HideSecrets(executionStep.Error);
+            executionStep.Command = HideSecrets(executionStep.Command);
+
             await _history.RecordAsync(executionStep);
             await BroadcastAsync(ExecutionEventDto.Finished(_executionId, executionStep));
 
             return executionStep;
+        }
+
+        private string? HideSecrets(string? text)
+        {
+            foreach (string secret in _secrets)
+                text = text?.Replace(secret, "***", StringComparison.Ordinal);
+
+            return text;
         }
 
         // Every hit came off the one screenshot the search took, so they share it.
@@ -570,8 +599,8 @@ namespace Business.Engine
         // Private types
         // ================================================================
 
-        // How the walk ended, when it reached its end.
-        private sealed record WalkOutcome(ExecutionStatusEnum Status, string Reason);
+        // How the walk ended, when it reached its end, and the step whose Failure branch failed it.
+        private sealed record WalkOutcome(ExecutionStatusEnum Status, string Reason, int? FailedStepId = null);
 
         // The steps an execution can reach, and the flows they are in, the started one first.
         private sealed record ReachedSteps(Dictionary<int, FlowStep> StepsById, List<int> FlowIds);

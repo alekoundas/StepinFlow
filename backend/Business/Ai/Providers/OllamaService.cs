@@ -45,7 +45,11 @@ namespace Business.Ai.Providers
                 await using Stream stream = await response.Content.ReadAsStreamAsync(ct);
                 OllamaTagsResponse? tags = await JsonSerializer.DeserializeAsync<OllamaTagsResponse>(stream, _jsonOptions, ct);
 
-                return tags?.Models.Select(x => x.Name).OrderBy(x => x).ToList() ?? [];
+                return tags?.Models
+                    .Where(x => string.IsNullOrEmpty(x.RemoteHost))
+                    .Select(x => x.Name)
+                    .OrderBy(x => x)
+                    .ToList() ?? [];
             }
             catch (Exception) when (!ct.IsCancellationRequested)
             {
@@ -150,6 +154,10 @@ namespace Business.Ai.Providers
         private sealed class OllamaTag
         {
             public string Name { get; set; } = string.Empty;
+
+            // Only a cloud model has one: Ollama's own servers answer for it, not this machine.
+            [JsonPropertyName("remote_host")]
+            public string RemoteHost { get; set; } = string.Empty;
         }
 
         private sealed class OllamaRunningResponse

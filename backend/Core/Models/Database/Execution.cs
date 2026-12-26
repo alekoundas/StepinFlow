@@ -17,7 +17,7 @@ namespace Core.Models.Database
         public string ErrorMessage { get; set; } = string.Empty;
         public string? ScreenshotFolderName { get; set; }
 
-        /// <summary>Set only when Status is ERRORED: the step that threw, and what it said.</summary>
+        /// <summary>The step that threw when Status is ERRORED, the one whose Failure branch ended it when FAILED.</summary>
         public int? ErrorFlowStepId { get; set; }
 
         /// <summary>The repository's last commit as the execution started. Null when it had none or could not be read.</summary>

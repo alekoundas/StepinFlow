@@ -70,7 +70,7 @@ namespace Business.Ai
             ExecutionFolder? folder = await dbContext.Executions
                 .AsNoTracking()
                 .Where(x => x.Id == executionId && !x.IsDeleted)
-                .Select(x => new ExecutionFolder(x.ScreenshotFolderName, x.ErrorFlowStepId))
+                .Select(x => new ExecutionFolder(x.ScreenshotFolderName, x.Status, x.ErrorFlowStepId))
                 .FirstOrDefaultAsync(ct);
 
             if (string.IsNullOrEmpty(folder?.FolderName))
@@ -86,11 +86,13 @@ namespace Business.Ai
             if (screenshots.Count == 0)
                 return [];
 
-            // The last one that failed. An execution that went fine still kept screenshots worth
-            // looking at, so the last one stands in. It does for one that ended with an error too:
-            // the step that raised it left no screenshot, and the last one is the closest to it.
-            int index = screenshots.FindLastIndex(x => x.Outcome == StepOutcomeEnum.FAILURE);
-            if (index < 0 || folder.ErrorFlowStepId != null)
+            // The last one that failed, or of a failed test the check that ended it. An execution that
+            // went fine still kept screenshots worth looking at, so the last one stands in. It does
+            // for one that ended with an error too: the step that raised it left no screenshot, and
+            // the last one is the closest to it.
+            int index = screenshots.FindLastIndex(x => x.Outcome == StepOutcomeEnum.FAILURE
+                && (folder.ErrorFlowStepId == null || x.FlowStepId == folder.ErrorFlowStepId));
+            if (index < 0 || folder.Status == ExecutionStatusEnum.ERRORED)
                 index = screenshots.Count - 1;
 
             List<AiImage> images = new List<AiImage>();
@@ -217,7 +219,7 @@ namespace Business.Ai
         // Private types
         // ================================================================
 
-        private sealed record ExecutionFolder(string? FolderName, int? ErrorFlowStepId);
+        private sealed record ExecutionFolder(string? FolderName, ExecutionStatusEnum Status, int? ErrorFlowStepId);
         private sealed record StepScreenshot(int Sequence, string Name, int? FlowStepId, StepOutcomeEnum Outcome, string ScreenshotFileName);
         private sealed record StepTemplateImage(string Name, byte[] TemplateImage);
     }

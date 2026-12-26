@@ -49,7 +49,8 @@ namespace Business.Ai.Helpers
               INCONCLUSIVE -> a QA test reached the end and nothing ever said how it went. It did
               not pass and it did not fail, so never call it either.
               STOPPED -> somebody stopped it or closed the app.
-              ERRORED -> the harness broke, not the product.
+              ERRORED -> the harness broke, not the product. GetExecutionSteps names the step it
+              broke at in ErroredAtStep, since that one left nothing among the Steps.
               ABANDONED -> the app went away while it was going.
               RUNNING -> it has not ended yet.
               An automation whose first step failed into a Failure branch and then reached its end
