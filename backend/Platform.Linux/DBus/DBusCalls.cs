@@ -5,7 +5,7 @@ using Tmds.DBus.Protocol;
 namespace Platform.Linux.DBus
 {
     /// <summary>What calls have in common, whichever service they go to.</summary>
-    public static class DBusCalls
+    internal static class DBusCalls
     {
         // ================================================================
         // Public methods

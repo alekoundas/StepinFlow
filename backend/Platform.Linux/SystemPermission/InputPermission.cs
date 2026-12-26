@@ -13,7 +13,7 @@ namespace Platform.Linux.SystemPermission
     /// the desktop's own dialog. Granted while a full keyboard opens for reading. The hook runs while
     /// it is granted: Stop stops it, as a device already open stays readable after the rule is gone.
     /// </summary>
-    public sealed class InputPermission
+    internal sealed class InputPermission
     {
         private const string RULE_PATH = "/etc/udev/rules.d/70-stepinflow-input.rules";
 

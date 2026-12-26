@@ -17,7 +17,7 @@ namespace Platform.Windows.Browser
     /// Asking turns on the browser's accessibility tree if nothing had, so a first read can find
     /// less than the next. Each read walks the browser's own controls again, a few hundred at most.
     /// </summary>
-    public sealed class BrowserTabService : IBrowserTabService
+    internal sealed class BrowserTabService : IBrowserTabService
     {
         // Past this it is not a browser's own controls.
         private const int MAXIMUM_ELEMENTS = 3000;

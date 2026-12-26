@@ -3,7 +3,7 @@ using Platform.Linux.Windowing.Enums;
 namespace Platform.Linux.Windowing.Models
 {
     /// <summary>What StepinFlow asks its script in the window manager.</summary>
-    public class WindowRequest
+    internal class WindowRequest
     {
         public WindowRequestTypeEnum Type { get; set; }
 

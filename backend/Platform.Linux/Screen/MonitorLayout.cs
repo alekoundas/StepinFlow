@@ -8,7 +8,7 @@ namespace Platform.Linux.Screen
     /// A monitor's physical size is its stream image size, and its corner is its logical corner times the largest scale among the monitors
     /// So no two overlap whatever their scales.
     /// </summary>
-    public static class MonitorLayout
+    internal static class MonitorLayout
     {
         /// <summary>
         /// The shared monitors, each named by the Wayland output at the same logical place. 

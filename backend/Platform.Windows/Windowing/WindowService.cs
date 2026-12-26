@@ -6,7 +6,7 @@ using System.Drawing;
 
 namespace Platform.Windows.Windowing
 {
-    public sealed class WindowService : IWindowService
+    internal sealed class WindowService : IWindowService
     {
         // ================================================================
         // Public methods

@@ -4,7 +4,7 @@ using System.Drawing;
 namespace Platform.Linux.Models
 {
     /// <summary>A window as its program has it on the accessibility bus.</summary>
-    public sealed class AccessibleWindow
+    internal sealed class AccessibleWindow
     {
         public AccessibleNode Node { get; set; } = new AccessibleNode();
 

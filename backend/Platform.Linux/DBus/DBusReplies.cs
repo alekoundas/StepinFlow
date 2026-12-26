@@ -7,7 +7,7 @@ namespace Platform.Linux.DBus
     /// <summary>
     /// What a call answered or a signal said, read out of its message and its D-Bus variants.
     /// </summary>
-    public static class DBusReplies
+    internal static class DBusReplies
     {
         public static string ReadString(Message message)
         {

@@ -10,7 +10,7 @@ namespace Platform.Linux.Windowing
     /// StepinFlow's extension inside GNOME Shell, gnome-extension/extension.js, which finds, places and
     /// closes GNOME's windows. Window control, one of Home's permissions, puts it there.
     /// </summary>
-    public sealed class GnomeExtension : IWindowScript, IDisposable
+    internal sealed class GnomeExtension : IWindowScript, IDisposable
     {
         private const string NO_BUS = "this session has no D-Bus session bus, which GNOME Shell is asked over.";
         private const string NO_ANSWER = "GNOME Shell does not answer.";

@@ -9,7 +9,7 @@ namespace Platform.Linux.RemoteDesktop
     /// <summary>
     /// The one RemoteDesktop session that screenshots and presses share, with ScreenCast monitors, so one permission dialog covers both. 
     /// </summary>
-    public sealed class RemoteDesktopSession : IDisposable
+    internal sealed class RemoteDesktopSession : IDisposable
     {
         private const string UNTIL_ALLOWED = " StepinFlow cannot see the screen or press keys until it is allowed on Home.";
         private const string OFF = "Desktop control is off." + UNTIL_ALLOWED;

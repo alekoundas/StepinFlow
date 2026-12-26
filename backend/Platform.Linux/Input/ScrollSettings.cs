@@ -8,7 +8,7 @@ namespace Platform.Linux.Input
     /// Older Plasma kept it in kcminputrc's [Mouse] group (*unchecked*). 
     /// GNOME has no such setting, each application decides how far a notch goes.
     /// </summary>
-    public static class ScrollSettings
+    internal static class ScrollSettings
     {
         /// <summary>The lines a notch scrolls in the signed-in person's settings; null when the desktop has none.</summary>
         public static uint? LinesPerNotch()

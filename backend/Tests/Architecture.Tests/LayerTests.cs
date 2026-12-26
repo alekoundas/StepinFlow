@@ -22,6 +22,7 @@ namespace Architecture.Tests
     /// 3) Other features reach the flow script through FlowScriptService, and its scanner and printer touch no database
     /// 4) Everything above the platform projects uses the mouse, the keyboard and the global hook through Business/Input
     /// 5) Native calls are declared only in the Native folders of the platform projects
+    /// 6) A platform project exposes only what another project uses
     /// </summary>
     public sealed class LayerTests
     {
@@ -199,6 +200,27 @@ namespace Architecture.Tests
                 .ToList();
 
             namespaces.ShouldBe(["Platform.Windows.Native", "Platform.Linux.Native"]);
+        }
+
+
+        // 6) What a project exposes
+        [Fact]
+        public void A_class_is_public_only_if_another_project_uses_it()
+        {
+            HashSet<string> usedByOthers = Solution.Types
+                .SelectMany(x => x.Dependencies)
+                .Where(x => !x.Origin.Assembly.Equals(x.Target.Assembly))
+                .Select(x => x.Target.FullName)
+                .ToHashSet();
+
+            List<string> unused = new[] { PlatformShared, PlatformWindows, PlatformLinux }
+                .SelectMany(x => x.GetExportedTypes())
+                .Select(x => x.FullName ?? string.Empty)
+                .Where(x => !usedByOthers.Contains(x))
+                .ToList();
+
+            // Only App's Linux build uses it, and the App loaded here is Windows'.
+            unused.ShouldBe(["Platform.Linux.PlatformLinuxRegistration"]);
         }
     }
 }

@@ -9,7 +9,7 @@ namespace Platform.Linux.Input
     /// What the desktop's layouts type, read from its keymap. A keysym GNOME is sent, and a key KDE is
     /// sent, type on the active layout only, so a text is typed by what that layout has for each character.
     /// </summary>
-    public static class KeyboardLayouts
+    internal static class KeyboardLayouts
     {
         // dead_grave to dead_longsolidusoverlay: a key that types nothing itself, and changes the next.
         private const int DEAD_KEY_FIRST = 0xfe50;

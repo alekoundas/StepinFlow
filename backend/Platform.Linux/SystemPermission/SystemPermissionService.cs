@@ -11,7 +11,7 @@ namespace Platform.Linux.SystemPermission
     /// the desktop's accessibility, which launch turns on. Says all of them to Home's card and the
     /// banner after every change of one. The hook runs while input monitoring is on.
     /// </summary>
-    public sealed class SystemPermissionService : ISystemPermissionService, IDisposable
+    internal sealed class SystemPermissionService : ISystemPermissionService, IDisposable
     {
         private readonly IIpcBroadcastService _broadcast;
         private readonly DesktopPermission _desktop;

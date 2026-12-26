@@ -6,7 +6,7 @@ namespace Platform.Linux.Models
     /// A monitor as the compositor describes it over Wayland: wl_output, with xdg-output's place in
     /// the logical space.
     /// </summary>
-    public class WaylandOutput
+    internal class WaylandOutput
     {
         /// <summary>The connector, DP-1 or HDMI-A-1.</summary>
         public string Name { get; set; } = string.Empty;

@@ -8,7 +8,7 @@ namespace Platform.Linux.Processes
     /// The processes running, where the kernel lists them: a folder each under /proc, named by its
     /// id. A process is named by its program, without .exe or .x86_64.
     /// </summary>
-    public sealed class ProcessTable
+    internal sealed class ProcessTable
     {
         private const int CUT_BYTES = 15; // The kernel keeps no more of a program's name: Firestone.x86_6.
         private const byte EXITED = (byte)'Z'; // Its parent has not noticed yet, so it is still listed.

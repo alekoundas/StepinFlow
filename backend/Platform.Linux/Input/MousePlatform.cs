@@ -12,7 +12,7 @@ namespace Platform.Linux.Input
     /// metadata, a move is the session's absolute one, a button goes as its Linux evdev code, and a
     /// notch's lines come from the desktop's settings.
     /// </summary>
-    public sealed class MousePlatform : IMousePlatform
+    internal sealed class MousePlatform : IMousePlatform
     {
         private const string NOWHERE_KNOWN = "Where the pointer is is not known: no shared monitor shows it and no step has moved it. A Move step before this one puts it somewhere known.";
         private const uint LINES_PER_NOTCH = 3; // What GNOME and most toolkits scroll, and KDE's own default.

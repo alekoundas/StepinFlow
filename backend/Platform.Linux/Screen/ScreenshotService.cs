@@ -8,7 +8,7 @@ namespace Platform.Linux.Screen
     /// <summary>
     /// Screenshots from the shared monitors' streams, the newest image of each.
     /// </summary>
-    public sealed class ScreenshotService : IScreenshotService
+    internal sealed class ScreenshotService : IScreenshotService
     {
         private readonly RemoteDesktopSession _session;
 

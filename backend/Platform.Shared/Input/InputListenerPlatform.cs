@@ -13,7 +13,7 @@ namespace Platform.Shared.Input
     /// Listens through SharpHook's global hook.
     /// Handlers run on one thread of their own, one at a time, in the order the inputs came.
     /// </summary>
-    public sealed class InputListenerPlatform : IInputListenerPlatform, IDisposable
+    internal sealed class InputListenerPlatform : IInputListenerPlatform, IDisposable
     {
         private readonly IMousePlatform _mouse;
         private readonly TimeProvider _timeProvider;

@@ -14,7 +14,7 @@ namespace Platform.Shared.Images
     /// by the ratio between the area now and the area it was captured in. Shape and colour looks at
     /// colour only where the shape has already passed.
     /// </summary>
-    public sealed class ImageMatchService : IImageMatchService
+    internal sealed class ImageMatchService : IImageMatchService
     {
         // What a normalized correlation can legitimately produce. Anything outside is an artefact
         // of the division, not a measurement - give or take rounding, since a template matching

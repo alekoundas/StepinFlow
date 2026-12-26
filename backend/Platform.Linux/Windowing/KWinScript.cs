@@ -16,7 +16,7 @@ namespace Platform.Linux.Windowing
     /// Nothing can call a script in KWin, so the script calls StepinFlow. That call is held until
     /// there is a request, which is its answer, and the script's next call says what came of it.
     /// </summary>
-    public sealed class KWinScript : IWindowScript, IDisposable
+    internal sealed class KWinScript : IWindowScript, IDisposable
     {
         private const string RESOURCE = "kwin-windows.js";
 

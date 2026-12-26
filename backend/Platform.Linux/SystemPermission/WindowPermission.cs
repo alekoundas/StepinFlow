@@ -17,7 +17,7 @@ namespace Platform.Linux.SystemPermission
     /// Granted while the extension is turned on. Only a step that uses a window needs it, so launch does
     /// not ask for it.
     /// </summary>
-    public sealed class WindowPermission : IDisposable
+    internal sealed class WindowPermission : IDisposable
     {
         private const string SIGN_OUT = "The extension is in place. GNOME loads it as you sign in, so sign out and in again, from the power button in the menu at the top right, then start StepinFlow.";
         private const string NEWER_IN_PLACE = "A newer version of the extension is in place. GNOME uses it once you sign out and in again.";

@@ -8,7 +8,7 @@ namespace Platform.Windows.Screen
     /// Thin over <see cref="NativeScreenMetrics"/>, which stays static because enabling DPI awareness
     /// runs once at startup, before a container exists.
     /// </summary>
-    public sealed class ScreenService : IScreenService
+    internal sealed class ScreenService : IScreenService
     {
         public IReadOnlyList<MonitorInfo> GetAllMonitors()
         {

@@ -17,7 +17,7 @@ namespace Platform.Linux.Tests.Elements
     /// question before. Until it is asked for relations its window is empty.
     /// The two browsers are given the point in the screen's pixels.
     /// </summary>
-    public sealed class FakeProgram : IDisposable
+    internal sealed class FakeProgram : IDisposable
     {
         private const string NODE_PATH = "/org/a11y/atspi/accessible/";
         private const string NULL_PATH = "/org/a11y/atspi/null";

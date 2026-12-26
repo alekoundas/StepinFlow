@@ -9,7 +9,7 @@ namespace Platform.Linux.Input
     /// desktop's keymap and active layout, the keys held, the locks on, and the locale's compose rules
     /// for an accent key and the letter after it.
     /// </summary>
-    public sealed class KeyTextService : IKeyTextService, IDisposable
+    internal sealed class KeyTextService : IKeyTextService, IDisposable
     {
         private const string NOT_TOLD = "What you type cannot be recorded: ";
 

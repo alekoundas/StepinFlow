@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Platform.Linux.SystemPermission
 {
     /// <summary>Where a permission stands, and what Home's card says about it. Any thread may read and change it.</summary>
-    public sealed class PermissionState
+    internal sealed class PermissionState
     {
         private readonly Action _onChanged;
         private readonly Lock _lock = new Lock();

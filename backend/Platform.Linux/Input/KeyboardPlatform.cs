@@ -10,7 +10,7 @@ namespace Platform.Linux.Input
     /// typed text on the active layout, on GNOME by keysym, whose key GNOME finds there, and on KDE by
     /// the keys that type it there.
     /// </summary>
-    public sealed class KeyboardPlatform : IKeyboardPlatform
+    internal sealed class KeyboardPlatform : IKeyboardPlatform
     {
         private const string NOT_TYPED = "The text could not be typed: ";
 

@@ -26,6 +26,10 @@
     <ProjectReference Include="..\Core\Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Platform.Linux.Tests" />
+  </ItemGroup>
+
   <!-- Executed by the desktop's window manager, not here: KWinScript gives KDE's to it, and
        GnomeExtensionFiles puts GNOME's where it looks for extensions. -->
   <ItemGroup>

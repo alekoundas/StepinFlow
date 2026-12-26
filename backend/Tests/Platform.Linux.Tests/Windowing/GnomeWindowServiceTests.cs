@@ -22,7 +22,7 @@ namespace Platform.Linux.Tests.Windowing
             return await FakeGnomeShell.StartAsync(busAddress, _account, desktop);
         }
 
-        protected override IWindowScript ScriptOn(string busAddress)
+        private protected override IWindowScript ScriptOn(string busAddress)
         {
             return new GnomeExtension(busAddress, string.Empty);
         }

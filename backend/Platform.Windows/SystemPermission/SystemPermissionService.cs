@@ -8,7 +8,7 @@ namespace Platform.Windows.SystemPermission
     /// Windows lets every program see the screen, press keys, hear the keyboard and mouse through its
     /// hooks, change other programs' windows and read a browser's tabs, so there is nothing to ask for.
     /// </summary>
-    public sealed class SystemPermissionService : ISystemPermissionService
+    internal sealed class SystemPermissionService : ISystemPermissionService
     {
         public SystemPermissionStatusDto GetStatus()
         {

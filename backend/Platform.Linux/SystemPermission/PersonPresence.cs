@@ -7,7 +7,7 @@ namespace Platform.Linux.SystemPermission
     /// Whether the person is at their screen, asked of logind: not while it is locked or has gone
     /// idle, nor while another account has it.
     /// </summary>
-    public sealed class PersonPresence
+    internal sealed class PersonPresence
     {
         private const int LEAVING_WAIT_MS = 2000; // GNOME says the screen is locked a moment after it ended the session for it.
         private const int LEAVING_POLL_MS = 100;

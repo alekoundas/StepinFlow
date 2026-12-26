@@ -5,7 +5,7 @@ using Tmds.DBus.Protocol;
 namespace Platform.Linux.Tests.DBus
 {
     /// <summary>What a program on the accessibility bus answers with, in AT-SPI's shapes.</summary>
-    public static class AccessibilityReplies
+    internal static class AccessibilityReplies
     {
         public static void Text(MethodContext context, string value)
         {

@@ -7,7 +7,7 @@ using Platform.Linux.Windowing;
 namespace Platform.Linux.Tests.Windowing
 {
     /// <summary>A test's desktop: a bus, the window manager on it, and StepinFlow's end of both.</summary>
-    public sealed class StartedDesktop : IAsyncDisposable
+    internal sealed class StartedDesktop : IAsyncDisposable
     {
         private readonly TestBus _bus;
         private readonly IDisposable _windowManager;

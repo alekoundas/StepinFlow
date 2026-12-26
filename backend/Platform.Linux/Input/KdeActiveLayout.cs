@@ -4,7 +4,7 @@ using Tmds.DBus.Protocol;
 namespace Platform.Linux.Input
 {
     /// <summary>KDE's active layout, as KWin tells its panel's layout indicator. KWin answers only where the keymap has more than one.</summary>
-    public sealed class KdeActiveLayout : IActiveLayout, IDisposable
+    internal sealed class KdeActiveLayout : IActiveLayout, IDisposable
     {
         private const string NO_BUS = "this session has no D-Bus session bus, which KWin is asked over.";
         private const string NO_ANSWER = "KWin does not answer.";

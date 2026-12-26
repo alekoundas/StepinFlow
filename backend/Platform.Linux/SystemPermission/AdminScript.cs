@@ -7,7 +7,7 @@ namespace Platform.Linux.SystemPermission
     /// Executes a script that changes the udev rule, as root through pkexec, which asks for an admin
     /// password in the desktop's own dialog.
     /// </summary>
-    public static class AdminScript
+    internal static class AdminScript
     {
         // pkexec's exit codes for a password dialog the person closed, and for a refused or missing one.
         private const int PKEXEC_DISMISSED = 126;

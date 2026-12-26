@@ -1,7 +1,7 @@
 namespace Platform.Linux.Processes
 {
     /// <summary>Where a program's file is, looked for as exec does.</summary>
-    public static class ProgramFinder
+    internal static class ProgramFinder
     {
         /// <summary>A path as it is, and a name in each folder on the PATH. Null when nothing is there.</summary>
         public static string? Find(string program)

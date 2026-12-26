@@ -11,7 +11,7 @@ namespace Platform.Linux.Shell
     /// bash, as the person's own terminal has, read in UTF-8. Ubuntu's /bin/sh is dash, which
     /// refuses some of what bash takes, so sh only where there is no bash.
     /// </summary>
-    public sealed class ShellService : IShellService
+    internal sealed class ShellService : IShellService
     {
         // NixOS has bash only on the PATH.
         private readonly string _shellPath = ProgramFinder.Find("/bin/bash") ?? ProgramFinder.Find("bash") ?? "/bin/sh";

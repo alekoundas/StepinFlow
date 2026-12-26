@@ -13,7 +13,7 @@ namespace Platform.Linux.SystemPermission
     /// Request turns it on and Stop off, for every program, and the desktop keeps it as it was left.
     /// The card follows it as anyone turns it.
     /// </summary>
-    public sealed class BrowserTabPermission : IDisposable
+    internal sealed class BrowserTabPermission : IDisposable
     {
         private const string TURNED_ON = "Turned on while StepinFlow was open: a browser that was open before shows its tabs once it is started again.";
         private const string NO_BUS = "This session has no D-Bus session bus, which the desktop's accessibility is asked over.";

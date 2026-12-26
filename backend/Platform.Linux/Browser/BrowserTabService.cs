@@ -21,7 +21,7 @@ namespace Platform.Linux.Browser
     /// open from before shows nothing until it is started again. Each read walks the browser's own
     /// controls again, a few hundred at most.
     /// </summary>
-    public sealed class BrowserTabService : IBrowserTabService
+    internal sealed class BrowserTabService : IBrowserTabService
     {
         // AT-SPI's numbers for them.
         private const uint ROLE_COMBO_BOX = 11;

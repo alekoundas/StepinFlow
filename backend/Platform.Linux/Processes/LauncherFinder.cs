@@ -7,7 +7,7 @@ namespace Platform.Linux.Processes
     /// AppImage's program runs from a folder that goes when it quits, a Snap's from one named by its
     /// revision, and a Flatpak's path is the one inside its sandbox.
     /// </summary>
-    public static class LauncherFinder
+    internal static class LauncherFinder
     {
         // Steam's, in the environment of each game it starts.
         private const string STEAM_GAME = "SteamAppId";

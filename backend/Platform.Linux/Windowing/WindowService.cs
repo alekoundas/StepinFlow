@@ -16,7 +16,7 @@ namespace Platform.Linux.Windowing
     /// script in the window manager. Their places are in physical pixels only once desktop control has
     /// shared the monitors, so finding a window works without it and measuring one does not.
     /// </summary>
-    public sealed class WindowService : IWindowService
+    internal sealed class WindowService : IWindowService
     {
         // A Wayland window changes size once its program has drawn itself anew.
         private const int POLL_MS = 20;

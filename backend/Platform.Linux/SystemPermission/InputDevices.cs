@@ -6,7 +6,7 @@ namespace Platform.Linux.SystemPermission
     /// <summary>
     /// The input devices, as the kernel lists them in /dev/input and describes them in sysfs.
     /// </summary>
-    public static class InputDevices
+    internal static class InputDevices
     {
         private const string DEVICES_FOLDER = "/dev/input";
         private const string SYSFS_FOLDER = "/sys/class/input";

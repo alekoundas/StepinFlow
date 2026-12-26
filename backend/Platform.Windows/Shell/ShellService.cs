@@ -11,7 +11,7 @@ namespace Platform.Windows.Shell
     /// PowerShell 5.1, which every Windows has. It and every program it starts write in the
     /// console's code page, the system's OEM one, so that is what the output is read in.
     /// </summary>
-    public sealed class ShellService : IShellService
+    internal sealed class ShellService : IShellService
     {
         // -Command exits 0 or 1 whatever its last program returned, where cmd kept the program's code.
         private const string KEEP_EXIT_CODE = "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } exit 1 }";

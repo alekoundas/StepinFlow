@@ -5,7 +5,7 @@ namespace Platform.Linux.Models
     /// <summary>
     /// A monitor the person shared in the desktop's dialog: its stream, and where it is in both coordinate spaces.
     /// </summary>
-    public class SharedMonitor
+    internal class SharedMonitor
     {
         /// <summary>The connector, DP-1, as Wayland names it.</summary>
         public string DeviceId { get; set; } = string.Empty;

@@ -4,7 +4,7 @@ namespace Platform.Linux.Models
     /// A rule of the compose table applications type with: keysyms pressed one after another, as a
     /// dead key and a letter, and the text they make.
     /// </summary>
-    public class ComposeSequence
+    internal class ComposeSequence
     {
         public List<int> Keysyms { get; set; } = new List<int>();
 

@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Platform.Linux.Windowing
 {
     /// <summary>What StepinFlow and its script write to each other, the same on both desktops.</summary>
-    public static class WindowScriptMessages
+    internal static class WindowScriptMessages
     {
         private static readonly JsonSerializerOptions JSON = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 

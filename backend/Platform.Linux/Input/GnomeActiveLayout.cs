@@ -7,7 +7,7 @@ namespace Platform.Linux.Input
     /// GNOME's active layout, from the settings GNOME Shell keeps: the input sources the person added, and
     /// the order they last used them in, which GNOME Shell saves each time they switch.
     /// </summary>
-    public sealed class GnomeActiveLayout : IActiveLayout
+    internal sealed class GnomeActiveLayout : IActiveLayout
     {
         // gsettings reads a file, in a few milliseconds.
         private const int GSETTINGS_ANSWERS_WITHIN_MS = 2_000;

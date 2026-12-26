@@ -11,7 +11,7 @@ namespace Platform.Linux.RemoteDesktop
     /// An open session's presses: the pointer's moves, the buttons, the wheel and the keys, which go to
     /// the desktop one at a time in the order they were made.
     /// </summary>
-    public sealed class PressQueue
+    internal sealed class PressQueue
     {
         private const int ANSWER_WAIT_MS = 5000; // The portal answers a press in a millisecond or so; one with no answer by then is stuck.
         private const int CLOSED_CHECK_MS = 100; // How often a wait for the answers looks whether the queue has closed

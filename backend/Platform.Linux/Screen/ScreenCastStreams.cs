@@ -13,7 +13,7 @@ namespace Platform.Linux.Screen
     /// and the next screenshot resumes them. While the hook listens they follow the pointer: awake,
     /// at twice the rate, so a press is placed where it happened.
     /// </summary>
-    public sealed class ScreenCastStreams
+    internal sealed class ScreenCastStreams
     {
         private const int MAX_FPS = 10;
         private const int FOLLOWING_FPS = 20;

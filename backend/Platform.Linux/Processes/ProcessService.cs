@@ -7,7 +7,7 @@ namespace Platform.Linux.Processes
     /// <summary>
     /// Starts and ends programs. What StepinFlow starts outlives it, as on Windows.
     /// </summary>
-    public sealed class ProcessService : IProcessService
+    internal sealed class ProcessService : IProcessService
     {
         // The desktop itself, which has windows of its own among the programs' ones.
         private static readonly string[] DESKTOP_PROGRAMS = ["plasmashell", "kwin_wayland", "gnome-shell"];

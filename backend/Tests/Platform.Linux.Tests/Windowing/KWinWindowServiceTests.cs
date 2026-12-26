@@ -21,7 +21,7 @@ namespace Platform.Linux.Tests.Windowing
             return await FakeKWin.StartAsync(busAddress, desktop);
         }
 
-        protected override IWindowScript ScriptOn(string busAddress)
+        private protected override IWindowScript ScriptOn(string busAddress)
         {
             return new KWinScript(_paths, TimeProvider.System, busAddress, string.Empty);
         }

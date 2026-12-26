@@ -10,7 +10,7 @@ namespace Platform.Linux.DBus
     /// desktop's switch for accessibility as they start, so one started while it was off is not on the
     /// bus. The switch is browser tabs' permission, so nothing here turns it.
     /// </summary>
-    public sealed class AccessibilityBus : IDisposable
+    internal sealed class AccessibilityBus : IDisposable
     {
         // Null in a session without a bus.
         private readonly DBusConnection? _session;

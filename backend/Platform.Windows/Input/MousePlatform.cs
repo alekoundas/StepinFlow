@@ -11,7 +11,7 @@ namespace Platform.Windows.Input
     /// The cursor through SendInput and GetCursorPos, the buttons and the wheel through SharpHook, and the
     /// wheel settings from the Windows mouse options.
     /// </summary>
-    public sealed class MousePlatform : IMousePlatform, IDisposable
+    internal sealed class MousePlatform : IMousePlatform, IDisposable
     {
         private const string DID_NOT_MOVE = "The cursor did not move. The window in front is probably running as administrator.";
 

@@ -4,7 +4,7 @@ namespace Platform.Linux.Windowing.Enums
 {
     /// <summary>What KDE's kwin-windows.js and GNOME's extension.js can be asked, by these names.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<WindowRequestTypeEnum>))]
-    public enum WindowRequestTypeEnum
+    internal enum WindowRequestTypeEnum
     {
         /// <summary>Every application's windows, the one in front first.</summary>
         LIST,

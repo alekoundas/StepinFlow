@@ -4,7 +4,7 @@ namespace Platform.Linux.Input.Models
     /// One of the layouts in the desktop's keymap, as text is typed on it: on GNOME by keysym, at the
     /// first key and a level GNOME reaches, and on KDE by the keys StepinFlow presses itself.
     /// </summary>
-    public class KeyboardLayout
+    internal class KeyboardLayout
     {
         /// <summary>As the keymap names it: English (US), Greek.</summary>
         public string Name { get; set; } = string.Empty;

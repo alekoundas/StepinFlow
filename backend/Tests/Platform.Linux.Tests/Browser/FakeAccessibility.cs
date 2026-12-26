@@ -13,7 +13,7 @@ namespace Platform.Linux.Tests.Browser
     /// bus is its own accessibility bus too. Each window's pages come before its toolbar, each with a
     /// field of its own, so a read that went into a page would find that field before the address bar.
     /// </summary>
-    public sealed class FakeAccessibility : IAsyncDisposable
+    internal sealed class FakeAccessibility : IAsyncDisposable
     {
         private const string SWITCH_PATH = "/org/a11y/bus";
         private const string ROOT_PATH = "/org/a11y/atspi/accessible/root";

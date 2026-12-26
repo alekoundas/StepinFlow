@@ -8,7 +8,7 @@ namespace Platform.Linux.Processes
     /// snap.firefox.firefox-&lt;uuid&gt;.scope and Flatpak in app-flatpak-org.mozilla.firefox-1234.scope,
     /// and what an app starts stays in its scope.
     /// </summary>
-    public static class AppScope
+    internal static class AppScope
     {
         private const string SNAP = "snap.";
         private const string FLATPAK = "app-flatpak-";

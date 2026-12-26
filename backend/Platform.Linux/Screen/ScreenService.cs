@@ -8,7 +8,7 @@ namespace Platform.Linux.Screen
     /// <summary>
     /// The monitors the person shared, in physical pixels, named by their Wayland connectors.
     /// </summary>
-    public sealed class ScreenService : IScreenService
+    internal sealed class ScreenService : IScreenService
     {
         private readonly RemoteDesktopSession _session;
 

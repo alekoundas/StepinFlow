@@ -10,7 +10,7 @@ namespace Platform.Windows.Processes
     /// The process table, which .NET exposes the same way on every OS. It lives here rather than in
     /// Business because ending someone else's program is touching the machine, whoever asks.
     /// </summary>
-    public sealed class ProcessService : IProcessService
+    internal sealed class ProcessService : IProcessService
     {
         // Each owns the windows of programs other than itself: File Explorer's, and the store apps'.
         private static readonly string[] SharedHosts = ["explorer", "ApplicationFrameHost"];

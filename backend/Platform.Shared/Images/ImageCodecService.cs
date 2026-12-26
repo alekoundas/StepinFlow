@@ -9,7 +9,7 @@ namespace Platform.Shared.Images
     /// PNG and JPEG through OpenCV. PNG keeps OpenCV's fast default: about twice GDI+'s size, in
     /// two thirds of its time.
     /// </summary>
-    public sealed class ImageCodecService : IImageCodecService
+    internal sealed class ImageCodecService : IImageCodecService
     {
         private const int BYTES_PER_PIXEL = 4;
 

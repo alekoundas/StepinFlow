@@ -18,7 +18,7 @@ namespace Platform.Windows.Elements
     ///
     /// One automation object, free-threaded, asked from the thread pool: <see cref="NativeUiAutomation"/>.
     /// </summary>
-    public sealed class AccessibleElementService : IAccessibleElementService
+    internal sealed class AccessibleElementService : IAccessibleElementService
     {
         // Deep enough for a button in a card in a list in a page in a browser.
         private const int MAXIMUM_DEPTH = 24;

@@ -8,7 +8,7 @@ namespace Platform.Linux.Input
     /// codes, which name a key by its place and so work under any layout. Typed text goes by the
     /// keysyms the layouts have, which KeyboardLayouts reads.
     /// </summary>
-    public static class EvdevMap
+    internal static class EvdevMap
     {
         /// <summary>KEY_RESERVED: what nothing can press.</summary>
         public const int UNMAPPED = 0;

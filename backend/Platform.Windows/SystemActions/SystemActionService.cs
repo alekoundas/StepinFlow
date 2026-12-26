@@ -10,7 +10,7 @@ namespace Platform.Windows.SystemActions
     /// Locks and sleeps through an API call, and shuts down through shutdown.exe, which turns on the
     /// privilege a shutdown takes and shows Windows' own notice of it.
     /// </summary>
-    public sealed class SystemActionService : ISystemActionService
+    internal sealed class SystemActionService : ISystemActionService
     {
         private const int ERROR_NO_SHUTDOWN_IN_PROGRESS = 1116;
 

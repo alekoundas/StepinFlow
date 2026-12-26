@@ -18,7 +18,7 @@ namespace Platform.Shared.Ocr
     /// A model is loaded the first time it is needed and kept, about 40 MB for the line finder and
     /// Latin. What a read works in - hundreds of MB for a whole screen - goes back after each read.
     /// </summary>
-    public sealed class PaddleOcrService : IOcrService, IDisposable
+    internal sealed class PaddleOcrService : IOcrService, IDisposable
     {
         private const int DEFAULT_DPI = 96;
 

@@ -1,7 +1,7 @@
 namespace Platform.Linux.Input.Models
 {
     /// <summary>A key as a hand types it on one layout: the key, with the layout's own Shift, AltGr or both held around it.</summary>
-    public class KeyStroke
+    internal class KeyStroke
     {
         /// <summary>Its evdev code, the key's place whatever the layout.</summary>
         public int Key { get; set; }

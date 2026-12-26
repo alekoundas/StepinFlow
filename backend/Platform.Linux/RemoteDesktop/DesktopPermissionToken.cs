@@ -7,7 +7,7 @@ namespace Platform.Linux.RemoteDesktop
     /// data folder. With it the desktop grants it again without its dialog; each works once, so the
     /// newest is the one to keep.
     /// </summary>
-    public sealed class DesktopPermissionToken
+    internal sealed class DesktopPermissionToken
     {
         private readonly string _path;
 

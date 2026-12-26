@@ -8,7 +8,7 @@ namespace Platform.Linux.SystemActions
     /// <summary>
     /// Asks logind, over a connection to the system bus of its own for each action.
     /// </summary>
-    public sealed class SystemActionService : ISystemActionService
+    internal sealed class SystemActionService : ISystemActionService
     {
         private readonly TimeProvider _timeProvider;
         private readonly string? _systemBus;

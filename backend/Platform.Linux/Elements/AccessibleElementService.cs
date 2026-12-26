@@ -22,7 +22,7 @@ namespace Platform.Linux.Elements
     /// Asking has Chromium describe its pages if nothing had, so the first press of a recording can cost
     /// it a moment.
     /// </summary>
-    public sealed class AccessibleElementService : IAccessibleElementService
+    internal sealed class AccessibleElementService : IAccessibleElementService
     {
         // AT-SPI's numbers for them.
         private const uint ROLE_PAGE_TAB_LIST = 38;

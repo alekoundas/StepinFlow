@@ -7,7 +7,7 @@ namespace Platform.Linux.SystemPermission
     /// StepinFlow's extension for GNOME as files: the ones that came with StepinFlow, and their place
     /// among the person's own extensions, a folder GNOME Shell looks through as it starts.
     /// </summary>
-    public sealed class GnomeExtensionFiles
+    internal sealed class GnomeExtensionFiles
     {
         /// <summary>The extension's name to GNOME, which its folder has to have too.</summary>
         public const string UUID = "stepinflow@alekoundas.github.io";

@@ -6,7 +6,7 @@ using SharpHook.Simulation;
 namespace Platform.Windows.Input
 {
     /// <summary>The keyboard through SharpHook.</summary>
-    public sealed class KeyboardPlatform : IKeyboardPlatform, IDisposable
+    internal sealed class KeyboardPlatform : IKeyboardPlatform, IDisposable
     {
         private readonly IEventSimulator _simulator;
 

@@ -11,7 +11,7 @@ namespace Platform.Linux.SystemPermission
     /// desktop ending it. GNOME ends it every time the screen locks or goes blank, and KDE when
     /// another account takes the screen, so after those it is requested again once the person is back.
     /// </summary>
-    public sealed class DesktopPermission
+    internal sealed class DesktopPermission
     {
         private const string WHILE_AWAY = "The desktop lets no program see the screen or press keys while it is locked or blank, or another account is using it.";
 

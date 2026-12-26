@@ -1,7 +1,7 @@
 namespace Platform.Linux.Models
 {
     /// <summary>An extension as GNOME Shell has it.</summary>
-    public class GnomeExtensionInfo
+    internal class GnomeExtensionInfo
     {
         /// <summary>Turned on. It stays so while the screen is locked, when GNOME lets it do nothing.</summary>
         public bool IsEnabled { get; set; }

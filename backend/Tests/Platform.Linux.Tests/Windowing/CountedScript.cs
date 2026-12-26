@@ -6,7 +6,7 @@ using Platform.Linux.Windowing.Models;
 namespace Platform.Linux.Tests.Windowing
 {
     /// <summary>A desktop's real script, and how often it was asked for each thing.</summary>
-    public sealed class CountedScript : IWindowScript, IDisposable
+    internal sealed class CountedScript : IWindowScript, IDisposable
     {
         private readonly IWindowScript _script;
         private readonly List<WindowRequestTypeEnum> _asked = new List<WindowRequestTypeEnum>();

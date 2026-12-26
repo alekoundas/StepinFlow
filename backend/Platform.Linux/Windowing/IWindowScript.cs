@@ -8,7 +8,7 @@ namespace Platform.Linux.Windowing
     /// program's windows. Each desktop has a script of its own and its own way to reach it, and both
     /// scripts know the same requests.
     /// </summary>
-    public interface IWindowScript
+    internal interface IWindowScript
     {
         /// <summary>
         /// Has the script do one thing, and waits for the windows it was about, as they are after it.

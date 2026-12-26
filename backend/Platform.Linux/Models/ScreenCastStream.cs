@@ -5,7 +5,7 @@ namespace Platform.Linux.Models
     /// <summary>
     /// One of the streams a ScreenCast start hands over, one per shared monitor, as its answer described it.
     /// </summary>
-    public class ScreenCastStream
+    internal class ScreenCastStream
     {
         /// <summary>The PipeWire node to receive it from.</summary>
         public uint NodeId { get; set; }

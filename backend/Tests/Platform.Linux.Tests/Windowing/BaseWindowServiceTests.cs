@@ -19,7 +19,7 @@ namespace Platform.Linux.Tests.Windowing
     {
         protected static readonly WindowQuery FIRESTONE = new WindowQuery { ProcessName = "Firestone" };
 
-        protected static readonly List<SharedMonitor> MONITORS =
+        private protected static readonly List<SharedMonitor> MONITORS =
         [
             new SharedMonitor { DeviceId = "DP-1", IsPrimary = true, LogicalBounds = new Rectangle(0, 0, 1920, 1080), Bounds = new Rectangle(0, 0, 1920, 1080) },
             new SharedMonitor { DeviceId = "eDP-1", LogicalBounds = new Rectangle(1920, 0, 1280, 720), Bounds = new Rectangle(1920, 0, 2560, 1440) },
@@ -43,15 +43,15 @@ namespace Platform.Linux.Tests.Windowing
         protected abstract Task<IDisposable> StartWindowManagerAsync(string busAddress, FakeDesktop desktop);
 
         /// <summary>StepinFlow's script there, which nothing has asked yet.</summary>
-        protected abstract IWindowScript ScriptOn(string busAddress);
+        private protected abstract IWindowScript ScriptOn(string busAddress);
 
-        protected Task<StartedDesktop> StartAsync(params FakeWindow[] windows)
+        private protected Task<StartedDesktop> StartAsync(params FakeWindow[] windows)
         {
             return StartAsync(new FakeDesktop { Windows = windows.ToList() }, MONITORS);
         }
 
         // No monitors is desktop control being off.
-        protected async Task<StartedDesktop> StartAsync(FakeDesktop desktop, List<SharedMonitor>? monitors)
+        private protected async Task<StartedDesktop> StartAsync(FakeDesktop desktop, List<SharedMonitor>? monitors)
         {
             TestBus bus = await TestBus.StartAsync();
             IDisposable windowManager = await StartWindowManagerAsync(bus.Address, desktop);
@@ -60,7 +60,7 @@ namespace Platform.Linux.Tests.Windowing
             return new StartedDesktop(bus, windowManager, script, ServiceOver(script, monitors));
         }
 
-        protected WindowService ServiceOver(IWindowScript script, List<SharedMonitor>? monitors)
+        private protected WindowService ServiceOver(IWindowScript script, List<SharedMonitor>? monitors)
         {
             return new WindowService(script, new ProcessTable(_processes), () => monitors ?? throw new InvalidOperationException("Desktop control is off."), TimeProvider.System);
         }

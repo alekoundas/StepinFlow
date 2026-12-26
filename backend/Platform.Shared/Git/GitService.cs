@@ -12,7 +12,7 @@ namespace Platform.Shared.Git
     /// one at a time. The remote is reached over HTTPS only, with a token: LibGit2Sharp speaks
     /// neither SSH nor the Git Credential Manager's sign-in.
     /// </summary>
-    public sealed class GitService : IGitService
+    internal sealed class GitService : IGitService
     {
         private const string BRANCH = "main";
         private const string REMOTE = "origin";

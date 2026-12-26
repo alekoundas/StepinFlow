@@ -9,7 +9,7 @@ namespace Platform.Windows.Screen
     /// <summary>
     /// Screenshots through GDI, of the screen as it shows: a window comes with whatever covers it.
     /// </summary>
-    public sealed class ScreenshotService : IScreenshotService
+    internal sealed class ScreenshotService : IScreenshotService
     {
         public RawImage Capture(Rectangle bounds)
         {
