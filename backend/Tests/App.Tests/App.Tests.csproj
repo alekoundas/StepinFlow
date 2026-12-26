@@ -1,12 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- App as the system it is built on starts it. -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\App\App.csproj" />
     <ProjectReference Include="..\Tests.Shared\Tests.Shared.csproj" />
   </ItemGroup>
+
+  <!-- Without the models beside the app: hundreds of megabytes, which not every machine has downloaded. -->
+  <Target Name="LeaveTheModelsOut" AfterTargets="GetCopyToOutputDirectoryItems">
+    <ItemGroup>
+      <_SourceItemsToCopyToOutputDirectory Remove="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../../Core/AiModels'))**" />
+    </ItemGroup>
+  </Target>
 
 </Project>

@@ -1,6 +1,7 @@
 using System.Numerics.Tensors;
 using Business.Ai.AiDocuments;
 using Core.Paths;
+using Tests.Shared;
 
 namespace Business.Tests.Ai.AiDocuments
 {

@@ -4,6 +4,7 @@ using Business.Ai.AiDocuments;
 using Cloud.Unum.USearch;
 using Core.Models.Business;
 using Core.Paths;
+using Tests.Shared;
 
 namespace Business.Tests.Ai.AiDocuments
 {

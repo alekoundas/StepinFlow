@@ -1,12 +1,12 @@
 using Core.Paths;
 
-namespace Business.Tests.Ai
+namespace Tests.Shared
 {
     /// <summary>
     /// The models a download puts beside the app, made small enough for a test to know what they
     /// answer. The app loads and asks them as it does the real ones.
     /// </summary>
-    internal static class TestModelFiles
+    public static class TestModelFiles
     {
         /// <summary>
         /// An embedder that knows a few words: texts are as near as the words they share. A word

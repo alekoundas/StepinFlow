@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Business.Tests.Ai
+namespace Tests.Shared
 {
     /// <summary>
     /// Writes a model of a few steps in the real ones' file format. That is ONNX, a protobuf

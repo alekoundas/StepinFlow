@@ -2,6 +2,7 @@ using Business.Ai.AiDocuments;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Paths;
+using Tests.Shared;
 
 namespace Business.Tests.Ai.AiDocuments
 {

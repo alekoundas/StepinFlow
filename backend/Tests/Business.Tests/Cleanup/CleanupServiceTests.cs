@@ -5,7 +5,6 @@ using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Paths;
 using DataAccess;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tests.Shared;
@@ -249,7 +248,6 @@ namespace Business.Tests.Cleanup
             await using (AppDbContext db = database.CreateDbContext())
                 (await AppDbContextInitialize.FreePageCountAsync(db, Ct)).ShouldBe(0);
 
-            SqliteConnection.ClearAllPools();
             new FileInfo(file).Length.ShouldBeLessThan(full / 4);
         }
 

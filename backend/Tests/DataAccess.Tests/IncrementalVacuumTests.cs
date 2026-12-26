@@ -22,7 +22,6 @@ namespace DataAccess.Tests
 
         public void Dispose()
         {
-            SqliteConnection.ClearAllPools();
             foreach (string path in new[] { _file, _file + "-wal", _file + "-shm" })
                 File.Delete(path);
         }

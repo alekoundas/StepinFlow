@@ -111,6 +111,10 @@ dotnet_diagnostic.IDE0005.severity = none
 [Core/Helpers/RegexHelper.cs]
 dotnet_diagnostic.RS0030.severity = none
 
+# TestProgram starts the app itself, as Electron does, which no port is there for.
+[Tests/App.Tests/TestProgram.cs]
+dotnet_diagnostic.RS0030.severity = none
+
 
 
 

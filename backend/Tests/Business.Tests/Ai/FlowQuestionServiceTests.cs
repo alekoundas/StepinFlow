@@ -6,6 +6,7 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
+using Tests.Shared;
 using Tests.Shared.Fakes;
 using static Tests.Shared.TestToken;
 

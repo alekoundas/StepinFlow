@@ -68,7 +68,7 @@ namespace Business.Tests
 
         public PathService Paths { get; }
         public TestDatabase Database { get; }
-        public TestLog Log { get; } = new TestLog();
+        public TestLog Log { get; } = new TestLog("Business");
 
         public FakeWeb Web { get; } = new FakeWeb();
         public FakeOllama Ollama { get; }

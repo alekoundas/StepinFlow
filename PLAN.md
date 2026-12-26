@@ -740,9 +740,9 @@ alike.
 `PROJECT.md` §15 has the tests there are, how they are wired and what they found. What follows is
 one piece of work, agreed 2026-12-25: every function of the backend tested with every scenario we
 can think of. At least 90% of the lines, and 99 to 100% where that comes easily. It began at 76.4%,
-with 480 caught of the 576 planted bugs the tests met, and with every call and all of Ask AI tested
-it is 91.6%. One item at a time, each reviewed and committed before the next. The percentage beside
-an item is a guess at the total once it is done.
+with 480 caught of the 576 planted bugs the tests met, and with every call, all of Ask AI and the
+program's own start tested it is 92.3%. One item at a time, each reviewed and committed before the
+next. The percentage beside an item is a guess at the total once it is done.
 
 **The rules**
 
@@ -770,12 +770,19 @@ an item is a guess at the total once it is done.
         stays for what is read off the screen.
       - **A stand-in for OpenAI** needs its client to take its connection from `IHttpClientFactory`
         (`AiClientFactory`), as Ollama's does.
-- [ ] **5. The program's start** (92%), as a whole: an account without so much as
-      `~/.local/share`, the data folder its owner's alone (700) whether it was there before or
-      not, a request over the pipe, a clean close. On Linux, where `XDG_DATA_HOME` and
-      `XDG_RUNTIME_DIR` give it folders of its own; on Windows it would open the installed
-      StepinFlow's database.
-      - Bug to tell: closing waits for the documentation index (`TODO.md`).
+- [ ] **5. The program's start.** Tested, on Linux as a whole and in a host on both systems. Left,
+      each changed only once agreed, are the bugs this found:
+      - **Killed while it updates its database, StepinFlow never starts again.** EF puts a row in
+        `__EFMigrationsLock` for as long as an update goes on, and the next start waits for that row
+        without end and without a word. What the kill cut in half would fail after it as well, since
+        an update is saved in several parts. Closing during an update of more than 10 seconds is
+        enough, as Electron then kills the backend.
+      - **On Linux it watches every folder below the one it is started in**, for a settings file it
+        does not have: the whole home folder when opened from the menu. Each folder takes one of
+        the watches the kernel allows a person, which other programs need too.
+      - **Closing waits for the documentation index** (`TODO.md`).
+      - **A background part that fails ends the backend with nothing on its stderr**, so Electron's
+        page says "The backend exited with code 0." and the reason stands in the log alone.
 - [ ] **6. Windows and Linux code** (96%), on windows and programs the tests open
       themselves, on Windows on a desktop nobody sees. The few that need the real mouse stay off
       unless asked for, as `Desktop` tests are today, and so are not in the number. Here each

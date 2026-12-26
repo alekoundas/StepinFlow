@@ -4,6 +4,7 @@ using Business.Ai.Vision.Models;
 using Core.Enums;
 using Core.Models.Business;
 using Core.Paths;
+using Tests.Shared;
 
 namespace Business.Tests.Ai.Vision
 {

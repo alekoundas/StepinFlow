@@ -9,6 +9,7 @@
       "Platform.Linux/Platform.Linux.csproj",
       "Platform.Shared/Platform.Shared.csproj",
       "Transport/Transport.csproj",
+      "Tests/App.Tests/App.Tests.csproj",
       "Tests/Business.Tests/Business.Tests.csproj",
       "Tests/Core.Tests/Core.Tests.csproj",
       "Tests/DataAccess.Tests/DataAccess.Tests.csproj",

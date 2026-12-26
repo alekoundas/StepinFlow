@@ -2,17 +2,24 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Business.Tests
+namespace Tests.Shared
 {
-    /// <summary>What Business wrote into the log.</summary>
+    /// <summary>What one of the projects wrote into the log.</summary>
     public sealed class TestLog : ILoggerProvider, ILogger
     {
+        private readonly string _project;
+
+        public TestLog(string project)
+        {
+            _project = project;
+        }
+
         /// <summary>Each entry with the words of its exception, if it has one.</summary>
         public ConcurrentQueue<string> Entries { get; } = new ConcurrentQueue<string>();
 
         public ILogger CreateLogger(string categoryName)
         {
-            if (categoryName.StartsWith("Business.", StringComparison.Ordinal))
+            if (categoryName.StartsWith($"{_project}.", StringComparison.Ordinal))
                 return this;
 
             return NullLogger.Instance;

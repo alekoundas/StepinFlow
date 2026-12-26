@@ -1069,8 +1069,8 @@ with NETSDK1100, and it is listed first, so Visual Studio starts it.
 A build on Windows makes both, so a change that breaks the Linux build fails there and then, not
 first on the Linux runner, which runs only with a release. `dotnet run` and `dotnet publish` are
 told which one to build. `npm run test:backend` runs `backend.slnx` on Windows and
-`backend.linux.slnf` elsewhere, which leaves out `Platform.Windows` and the three test projects on
-the Windows framework.
+`backend.linux.slnf` elsewhere, which leaves out `Platform.Windows` and the two test projects that
+need the Windows framework on every system.
 
 ---
 
@@ -1199,7 +1199,7 @@ process on the spot.
 When Electron crashes, Windows ends the backend with it: Node ties what it starts to itself, and
 `dotnet run` does the same to its own child. An execution that was going is marked abandoned at the
 next start. macOS and Linux tie nothing together, so there the stdin that closes with Electron is
-what makes the backend leave. Not tried there.
+what makes the backend leave. On Linux the tests close it the same way (§15); macOS is not tried.
 
 **Only three protobuf messages exist.** The envelope is protobuf, the body is JSON bytes:
 
@@ -4213,7 +4213,7 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-3613 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+3625 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
 tell what starts one, 231 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
@@ -4221,8 +4221,8 @@ en_US compose table and two a Wayland compositor, nine need gsettings or a stand
 three need a GNOME or KDE session on Wayland, and others a machine without one, so Windows skips
 314. Those of windows also need Node, and KDE's `dbus-send` as well. Windows also skips one of the
 listener's, about a press with no known place, and two of the paths', about a missing runtime
-folder: only Linux has those. And it skips one of the connection to Ollama's, which listens on the
-network, as Windows' firewall would ask about it.
+folder: only Linux has those. It skips one of the connection to Ollama's, which listens on the
+network, as Windows' firewall would ask about it, and the ten that start the whole program.
 
 | project | tests | what it holds |
 | --- | --- | --- |
@@ -4234,7 +4234,7 @@ network, as Windows' firewall would ask about it.
 | `Platform.Windows.Tests` | 32 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; a process started again by its program; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
 | `Platform.Linux.Tests` | 478 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed, and its token kept for the next start, an older version's found and one that cannot be read or written passed over; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, Chromium woken and its page placed as well, and a browser from before showing nothing until it is started again, with the switch left as it was; what a press landed on, asked of made-up programs that answer as GTK 3, Qt, Firefox and Chromium do - a button and what it sits in, on a monitor at its own size and at twice that, how each kind of control stands, what is on a notebook's page, a page still on its way asked again, the window found by its process, title and size with its shadow left out, and nothing said of a title bar, a menu, a GTK 4 program or what is gone as it is asked about; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
 | `Platform.Shared.Tests` | 136 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, one found once both its files are there, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture made with a button or a key, one input where the cursor is, held back with its release and its repeats; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
-| `App.Tests` | 7 | the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
+| `App.Tests` | 19 | the program itself, on Linux, started as Electron starts it - on an account that has nothing yet and on one it knows, its data folder its owner's alone, a call answered, what happens told, the desktop's permission asked for, and neither a database command nor a web request in its log - and ended by its input closing, by signing out, in the middle of its start, by a kill and with a command still going, the next start finding what was saved; the host's start and stop on both systems - a new database ready before anything else starts, one that cannot give its space back used as it is, an execution left going abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and an execution still going stopped with its history written before anything else stops; and the documentation's index made beside the start, with nothing that goes wrong in it stopping the app |
 
 ```bash
 npm run test:backend
@@ -4242,18 +4242,19 @@ npm run coverage:backend
 ```
 
 Off Windows `test:backend` runs `backend.linux.slnf`, which leaves out `Platform.Windows` and the
-three test projects on the Windows framework - `Platform.Windows.Tests`, `App.Tests` and
-`Architecture.Tests` - for the release's Windows job. Linux's `Desktop` tests, once there are some,
-stay out of CI too, since Xvfb has no portals or compositor.
+two test projects that need the Windows framework - `Platform.Windows.Tests` and
+`Architecture.Tests` - for the release's Windows job. `App.Tests` is built as `App` is on each.
+Linux's `Desktop` tests, once there are some, stay out of CI too, since Xvfb has no portals or
+compositor.
 
 ### What they share
 
 `Tests.Shared` holds one fake for each of the 18 ports in `Core/Ports` and one for the network with
-Ollama and Discord on it, the database each test gets, pictures to put on the screen, and what
-saves a flow or an execution. It references `Core` and `DataAccess` alone: a fake is for what is
-outside StepinFlow, and one of its own services does not build there. `Business.Tests` and
-`App.Tests` still keep fakes of some services from before the rule, and each goes as its area gets
-its tests (`PLAN.md`, Tests).
+Ollama and Discord on it, the database each test gets, pictures to put on the screen, models small
+enough to know their answers, what a project wrote into the log, and what saves a flow or an
+execution. It references `Core` and `DataAccess` alone: a fake is for what is outside StepinFlow,
+and one of its own services does not build there. `Business.Tests` still keeps fakes of some
+services from before the rule, and each goes as its area gets its tests (`PLAN.md`, Tests).
 
 - **`FakeOllama` answers as Ollama does**, from its API's description and, where that says too
   little, its source: models listed, described, downloaded and unloaded, an answer written a word at
@@ -4290,6 +4291,21 @@ Core.
 - **A form is changed field by field** by `FormFields`, so a field added to a DTO and forgotten on
   its way to the database fails a test that was there before it.
 - **A call that does something goes through `DoAsync`**, which insists that it says so.
+
+### The program itself
+
+`App.Tests` starts `App` as Electron does, asks it over its pipes and closes its input
+(`TestProgram`). Each test has a home folder of its own, which on Linux is all it takes to keep the
+program away from the person's: it finds its data folder and its pipes from `HOME` and
+`XDG_RUNTIME_DIR`. Windows has no such way, and there the program would open the database of the
+StepinFlow installed on the PC, so these tests skip.
+
+- **It hears nothing of the desktop the tests are started from**, so it asks that one for no
+  permission and no dialog opens.
+- **What needs that permission is tested inside a host of the test's** (`TestHost`), on both
+  systems. It has the services `Program.cs` has, none of them faked, and executes a flow that only
+  waits.
+- **The models are left out here as well**, so no test waits for the documentation's index.
 
 ### The stack
 
@@ -4330,9 +4346,9 @@ gap - which is how the last untested worker got its tests.
   `--`.
 - **One `Directory.Build.props`.** Test projects are recognised by the `.Tests` suffix and get their
   packages and settings there, and inherit everything else - analyzers, warnings as errors and the
-  shared banned list. A test reaching for `DateTime.UtcNow` fails like anything else, and no rule has
-  needed relaxing for test code. `Tests.Shared` has no tests to execute, so its name ends in
-  something else.
+  shared banned list. A test reaching for `DateTime.UtcNow` fails like anything else. One file has
+  the list taken off it, `TestProgram.cs`, since starting a program is what it is for.
+  `Tests.Shared` has no tests to execute, so its name ends in something else.
 - **xUnit's generated `Main` blocks on a task**, which the banned list refuses.
   `XUNIT_GENERATED_DISABLE_WARNINGS` silences warnings in that generated file and nowhere else.
 - **Exit code 8, "no tests ran", is not a failure**, so a project whose tests are all filtered out
@@ -4397,26 +4413,28 @@ project does not build at all, but `Platform.Shared` and `Platform.Linux` are pl
 
 ### Coverage
 
-**91.6% of the lines on 2026-12-26**, Windows and Linux put together: a line counts once a test on
+**92.3% of the lines on 2026-12-26**, Windows and Linux put together: a line counts once a test on
 either reaches it. Transport and Core have 99%, Business 98%, DataAccess 96%, Platform.Shared 95%,
-Platform.Linux 74%, App 28%, since no test starts `Program.cs` yet, and Platform.Windows 19%, or
-just over half with its `Desktop` tests. Measured over the production assemblies only - libraries
-that ship debug information would otherwise be counted as ours - and without the generated
-migrations, which the tests execute in full just by building a database.
+App 90%, Platform.Linux 76%, and Platform.Windows 20%, or just over half with its `Desktop` tests.
+Measured over the production assemblies only - libraries that ship debug information would otherwise
+be counted as ours - and without the generated migrations, which the tests execute in full just by
+building a database.
 `npm run coverage:backend` shows less: it measures Windows alone, and leaves `Platform.Shared` and
 `Platform.Linux` out.
 
 The aim is 90% at least, and 99 to 100% where that comes easily. What no test can reach stays in
 the number. So far that is Windows' lock and sleep, 10 lines of `SystemActionService`: a test would
-lock the PC and put it to sleep. And in the AI code, five lines that answer for a page of the guide
-missing from the program itself.
+lock the PC and put it to sleep. In `Program.cs` it is what only Windows executes, since no test
+starts the program there, and the answer to ONNX Runtime's library being gone. And in the AI code,
+five lines that answer for a page of the guide missing from the program itself.
 
 A line a test reaches is not yet a line it checks. Before the calls had their tests, 600 bugs were
 planted across the code: the tests met 576 and caught 480. Since then one was planted at each of the
 927 places in `Transport` that had room for one, and 887 are caught. One is never reached, in the
 event pipe's watch for a frontend that has gone; the rest change nothing anyone would see, such as
 a buffer's size. The same was done to the code of Ask AI, Discord, the settings and a recording's
-draft: 1564 places, 1482 caught. A mutation score over everything comes last (`PLAN.md`, Tests).
+draft: 1564 places, 1482 caught. Of 25 planted in `Program.cs` by hand every one is caught. A
+mutation score over everything comes last (`PLAN.md`, Tests).
 
 Not tested yet: the frontend. There is no Playwright and will not be: this product *is* a UI
 automation tool, and its end-to-end test is a flow script that tests StepinFlow.
@@ -4431,7 +4449,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 3613 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 3625 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute and are recorded on GNOME and KDE
 Plasma. The recorder still reads the words on its own bar there, which comes next (`PLAN.md` phase

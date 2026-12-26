@@ -1,5 +1,6 @@
 using Business.Ai.AiDocuments;
 using Business.Ai.Tools;
+using Tests.Shared;
 
 namespace Business.Tests.Ai.Tools
 {
