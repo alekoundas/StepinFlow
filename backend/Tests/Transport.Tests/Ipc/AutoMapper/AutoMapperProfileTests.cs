@@ -1,10 +1,10 @@
-using App.AutoMapper;
 using AutoMapper;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Microsoft.Extensions.Logging.Abstractions;
+using Transport.Ipc.AutoMapper;
 
-namespace App.Tests.AutoMapper
+namespace Transport.Tests.Ipc.AutoMapper
 {
     /// <summary>What a form's DTO may and may not set on an entity when it is mapped back.</summary>
     public sealed class AutoMapperProfileTests

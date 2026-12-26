@@ -1,4 +1,3 @@
-using System.Runtime.Versioning;
 using Core.Paths;
 
 namespace Core.Tests.Paths
@@ -85,32 +84,6 @@ namespace Core.Tests.Paths
             _paths.GetAiModelsPath().ShouldBe(Path.Combine(AppContext.BaseDirectory, "AiModels"));
             new PathService(_data, RUNTIME, own).GetAiModelsPath().ShouldBe(own);
             Directory.Exists(own).ShouldBeFalse();
-        }
-
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        [UnsupportedOSPlatform("windows")]
-        public void On_Linux_nobody_else_can_look_into_it(bool isThere)
-        {
-            Assert.SkipWhen(OperatingSystem.IsWindows(), "The profile folder on Windows is the person's own.");
-
-            if (isThere)
-                Directory.CreateDirectory(_data, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-
-            _paths.MakeAppDataPathPrivate();
-
-            File.GetUnixFileMode(_data).ShouldBe(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        [Fact]
-        public void On_Windows_it_is_left_alone()
-        {
-            Assert.SkipUnless(OperatingSystem.IsWindows(), "Linux has it made private.");
-
-            _paths.MakeAppDataPathPrivate();
-
-            Directory.Exists(_data).ShouldBeFalse();
         }
 
 

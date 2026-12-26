@@ -18,6 +18,8 @@
 
     <!-- D-Bus, for desktop access: the screen and the input, with the person's permission. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13" />
   </ItemGroup>
 
   <ItemGroup>

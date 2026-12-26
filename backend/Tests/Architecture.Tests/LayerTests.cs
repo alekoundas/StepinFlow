@@ -130,14 +130,14 @@ namespace Architecture.Tests
         }
 
         [Fact]
-        public void Only_the_transport_and_the_composition_root_use_AutoMapper()
+        public void Only_the_transport_uses_AutoMapper()
         {
             List<string> users = new[] { Core, DataAccess, Business, Transport, PlatformShared, PlatformWindows, PlatformLinux, App }
                 .Where(x => x.GetReferencedAssemblies().Any(r => r.Name == "AutoMapper"))
                 .Select(x => x.GetName().Name ?? string.Empty)
                 .ToList();
 
-            users.ShouldBe(["Transport", "App"]);
+            users.ShouldBe(["Transport"]);
         }
 
         [Fact]

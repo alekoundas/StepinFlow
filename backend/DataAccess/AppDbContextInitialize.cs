@@ -1,9 +1,6 @@
 ﻿using Core.Enums;
-using Core.Helpers;
-using DataAccess.Interceptors;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using System.Data.Common;
 using System.Globalization;
 
@@ -34,31 +31,6 @@ namespace DataAccess
         // ================================================================
         // Public methods
         // ================================================================
-
-        /// <summary> Create the Database file on the disk if needed and set DbContextFactory along with the interceptors. </summary>
-        public static void AddCustomDbContextFactory(IServiceCollection services)
-        {
-
-            string dataSource = PathHelper.GetDatabaseFilePath();
-
-            // Create the database file if it doesn’t exist.
-            if (!File.Exists(dataSource))
-                File.Create(dataSource).Close();
-
-            services.AddSingleton<TimestampInterceptor>();
-            services.AddSingleton<TemplateThumbnailInterceptor>();
-
-            services.AddPooledDbContextFactory<AppDbContext>((serviceProvider, options) =>
-            {
-                options.UseSqlite($"Data Source={dataSource};");
-
-                // Intercept INSERT/UPDATE commands and fill the CreatedOn/UpdatedOn of the BaseDbModel.
-                options.AddInterceptors(serviceProvider.GetRequiredService<TimestampInterceptor>());
-
-                // A template thumbnail is made whenever its picture is saved.
-                options.AddInterceptors(serviceProvider.GetRequiredService<TemplateThumbnailInterceptor>());
-            });
-        }
 
         /// <summary>
         /// Switches the SQLite database to Write-Ahead Logging mode (WAL), which makes concurrent reads and writes significantly faster.

@@ -2,11 +2,11 @@
 //		Entity Framework		//
 //								//
 
-dotnet ef migrations script --project DataAccess
+dotnet ef migrations script --project DataAccess --startup-project App --framework net10.0
 
-dotnet ef migrations --project DataAccess --startup-project App add InitialMigration 
+dotnet ef migrations --project DataAccess --startup-project App --framework net10.0 add InitialMigration 
 
-dotnet ef database update --project DataAccess --startup-project App
+dotnet ef database update --project DataAccess --startup-project App --framework net10.0
 
 
 // update tool

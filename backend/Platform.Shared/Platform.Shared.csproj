@@ -8,17 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Carries libgit2 for each system, so no git install is needed. -->
     <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
-
-    <!-- The managed half only. OpenCV itself is per system, so its runtime package is in the platform project. -->
     <PackageReference Include="OpenCvSharp4" Version="4.13.0.20260627" />
-
-    <!-- Carries libuiohook for each system. -->
     <PackageReference Include="SharpHook" Version="8.0.3" />
-
-    <!-- Carries the runtime for each system; reads text with PaddleOCR's models. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13" />
   </ItemGroup>
 
   <ItemGroup>

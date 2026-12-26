@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using App.DependencyInjection;
+using Business;
 using Business.Engine;
 using Core.Enums;
 using Core.Models.Business;
@@ -13,6 +13,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using Platform.Shared;
 using Tests.Shared;
 using Tests.Shared.Fakes;
 using Transport.Ipc;
@@ -48,7 +49,7 @@ namespace Transport.Tests
             services.AddLogging();
             services.AddSingleton(clock ?? TimeProvider.System);
             services.AddSingleton<IPathService>(Paths);
-            AppDbContextInitialize.AddCustomDbContextFactory(services, Paths.GetDatabaseFilePath());
+            DataAccessRegistration.Register(services, Paths.GetDatabaseFilePath());
             PlatformSharedRegistration.Register(services);
             BusinessRegistration.Register(services);
             TransportRegistration.Register(services);

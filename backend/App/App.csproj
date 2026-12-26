@@ -40,13 +40,11 @@
   <!-- Windows -->
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
     <ProjectReference Include="..\Platform.Windows\Platform.Windows.csproj" />
-    <Compile Remove="DependencyInjection\PlatformLinuxRegistration.cs" />
   </ItemGroup>
 
   <!-- Linux -->
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">
     <ProjectReference Include="..\Platform.Linux\Platform.Linux.csproj" />
-    <Compile Remove="DependencyInjection\PlatformWindowsRegistration.cs" />
   </ItemGroup>
 
 </Project>
