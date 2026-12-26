@@ -788,13 +788,28 @@ namespace Business.Tests.Engine
         public async Task Stop_is_broadcast_at_once_and_ahead_of_the_end()
         {
             int flowId = _database.SaveFlow(new Flow { Name = "Login" }, Wait("Slow"));
-            ExecutionEngine engine = Slow(out TaskCompletionSource started);
+            TaskCompletionSource started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            List<ExecutionEventTypeEnum> saidByThen = new List<ExecutionEventTypeEnum>();
+            _workers.Does("Slow", async ct =>
+            {
+                Task waiting = Task.Delay(Timeout.InfiniteTimeSpan, ct);
+
+                // Registered last, so called first: nothing has ended yet.
+                ct.Register(() => saidByThen.AddRange(Events().Select(x => x.Type)));
+
+                started.TrySetResult();
+                await waiting;
+                return ExecutionStep.Success();
+            });
+
+            ExecutionEngine engine = Engine();
             await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
             await started.Task.WaitAsync(TIMEOUT, Ct);
 
             engine.Stop();
-            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+            saidByThen.ShouldBe([ExecutionEventTypeEnum.STEP_STARTED, ExecutionEventTypeEnum.STOPPING]);
 
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
             Events().Select(x => x.Type).ShouldBe([ExecutionEventTypeEnum.STEP_STARTED, ExecutionEventTypeEnum.STOPPING, ExecutionEventTypeEnum.EXECUTION_ENDED]);
         }
 

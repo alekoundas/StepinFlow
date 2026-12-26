@@ -258,7 +258,6 @@ namespace Business.Engine
         public bool Stop()
         {
             CancellationTokenSource cancellation;
-            int executionId;
             lock (_lockObj)
             {
                 if (_state == EngineStateEnum.FINISHED || _state == EngineStateEnum.STOPPING)
@@ -266,14 +265,12 @@ namespace Business.Engine
 
                 _state = EngineStateEnum.STOPPING;
                 cancellation = _cancellation;
-                executionId = _executionId;
+
+                _ = BroadcastAsync(ExecutionEventDto.Stopping(_executionId));
             }
 
             // A parked walk waits on the wake with this token, so cancelling is what ends the wait.
             cancellation.Cancel();
-
-            // Said now, from the key as from the button: writing the history can take a moment.
-            _ = BroadcastAsync(ExecutionEventDto.Stopping(executionId));
             return true;
         }
 
