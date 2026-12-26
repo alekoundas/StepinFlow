@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Ai
 {
     /// <summary>How the current or last download is going, for a page that has just opened.</summary>
-    public class GetAiDownloadStateHandler
+    internal class GetAiDownloadStateHandler
     {
         private readonly IAiModelDownloadService _downloadService;
 

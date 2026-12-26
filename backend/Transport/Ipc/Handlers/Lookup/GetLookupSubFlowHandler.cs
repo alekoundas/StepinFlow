@@ -14,7 +14,7 @@ namespace Transport.Ipc.Handlers
     /// refusing a cycle here would be the one rule out of step with that, and a self call with
     /// an exit condition is recursion rather than a mistake.
     /// </summary>
-    public class GetLookupSubFlowHandler
+    internal class GetLookupSubFlowHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

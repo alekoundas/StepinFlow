@@ -4,7 +4,7 @@ using Core.Models.Dtos.Repository;
 
 namespace Transport.Ipc.Handlers
 {
-    public class ConnectRepositoryRemoteHandler
+    internal class ConnectRepositoryRemoteHandler
     {
         private readonly IGitRepositoryService _gitRepositoryService;
 

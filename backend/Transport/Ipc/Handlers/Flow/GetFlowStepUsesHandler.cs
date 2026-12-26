@@ -11,7 +11,7 @@ namespace Transport.Ipc.Handlers
     /// What each step of a flow uses, so the Areas, Locations, Inputs and Templates tabs can say
     /// which steps a change to the part they show would reach.
     /// </summary>
-    public class GetFlowStepUsesHandler
+    internal class GetFlowStepUsesHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

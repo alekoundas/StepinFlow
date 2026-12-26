@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>The tester has read the request shown before a cloud model is sent it, and sends it.</summary>
-    public class SendRecordingDraftRequestHandler
+    internal class SendRecordingDraftRequestHandler
     {
         private readonly IFlowGenerationSessionService _generationSessionService;
 

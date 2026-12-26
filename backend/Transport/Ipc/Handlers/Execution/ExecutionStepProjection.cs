@@ -6,7 +6,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Execution
 {
     /// <summary>A saved step as the execution page reads it, whether the whole execution is asked for or a few of its steps.</summary>
-    public static class ExecutionStepProjection
+    internal static class ExecutionStepProjection
     {
         /// <summary>Projected rather than mapped: the page reads a flat list and indents it by Depth.</summary>
         public static Expression<Func<ExecutionStep, ExecutionStepDto>> Row { get; } = x => new ExecutionStepDto

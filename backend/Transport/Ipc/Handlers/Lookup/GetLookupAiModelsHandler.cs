@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Lookup
 {
     /// <summary>What the chosen provider offers, so the model setting is a list and not a guess.</summary>
-    public class GetLookupAiModelsHandler
+    internal class GetLookupAiModelsHandler
     {
         private readonly IAiModelService _modelService;
 

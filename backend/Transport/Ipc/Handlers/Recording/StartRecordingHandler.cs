@@ -6,7 +6,7 @@ using Core.Ports;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Starts recording, unless StepinFlow cannot see the screen, hear the keyboard and mouse, or read a browser's tabs.</summary>
-    public class StartRecordingHandler
+    internal class StartRecordingHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
         private readonly ISystemPermissionService _systemPermissionService;

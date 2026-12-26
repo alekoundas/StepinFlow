@@ -12,7 +12,7 @@ namespace Transport.Ipc.Handlers
     /// Walked in memory rather than asked of the database recursively: a flow is tens of steps, and
     /// three columns of all of them costs less than teaching sqlite to recurse through EF.
     /// </summary>
-    public class GetFlowStepDeleteImpactHandler
+    internal class GetFlowStepDeleteImpactHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

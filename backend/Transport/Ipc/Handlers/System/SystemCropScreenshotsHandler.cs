@@ -8,7 +8,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SystemCropScreenshotsHandler
+    internal class SystemCropScreenshotsHandler
     {
         private const int BYTES_PER_PIXEL = 4;
         private const string NOTHING_SELECTED = "Nothing was selected to cut.";

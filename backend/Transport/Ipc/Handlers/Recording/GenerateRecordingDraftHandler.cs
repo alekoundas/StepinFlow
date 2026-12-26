@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// After Review: the recording, as the tester reviewed it, shaped by the model into the flow the
     /// setup created. Starts it and returns; FLOW_GENERATION_PROGRESS says how far.
     /// </summary>
-    public class GenerateRecordingDraftHandler
+    internal class GenerateRecordingDraftHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
         private readonly IFlowGenerationSessionService _generationSessionService;

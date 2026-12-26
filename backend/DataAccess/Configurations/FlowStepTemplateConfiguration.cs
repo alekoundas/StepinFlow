@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DataAccess.Configurations
 {
-    public class FlowStepTemplateConfiguration : IEntityTypeConfiguration<FlowStepTemplate>
+    internal class FlowStepTemplateConfiguration : IEntityTypeConfiguration<FlowStepTemplate>
     {
         public void Configure(EntityTypeBuilder<FlowStepTemplate> builder)
         {

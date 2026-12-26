@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// The Check page's "Ask for changes": the flow as it is, revised by the model as the tester
     /// wrote. Starts it and returns; FLOW_GENERATION_PROGRESS says how far.
     /// </summary>
-    public class ReviseRecordingDraftHandler
+    internal class ReviseRecordingDraftHandler
     {
         private readonly IFlowGenerationSessionService _generationSessionService;
         private readonly IRecordingSessionService _recordingSessionService;

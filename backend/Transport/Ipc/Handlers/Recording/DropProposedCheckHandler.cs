@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// The Check page dropping a check the model added: out of the flow, with what was saved, and
     /// the checks still undecided as they read now.
     /// </summary>
-    public class DropProposedCheckHandler
+    internal class DropProposedCheckHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
         private readonly IFlowGenerationService _flowGenerationService;

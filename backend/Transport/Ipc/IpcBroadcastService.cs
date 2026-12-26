@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace Transport.Ipc
 {
-    public sealed class IpcBroadcastService : IIpcBroadcastService
+    internal sealed class IpcBroadcastService : IIpcBroadcastService
     {
         private readonly IpcBroadcastPipe _ipcBroadcastPipe;
         private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions

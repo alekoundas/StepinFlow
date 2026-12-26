@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class DeleteFlowInputHandler
+    internal class DeleteFlowInputHandler
     {
         private readonly DataService _dataService;
 

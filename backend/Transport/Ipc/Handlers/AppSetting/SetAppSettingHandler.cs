@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SetAppSettingHandler
+    internal class SetAppSettingHandler
     {
         private readonly IAppSettingService _appSettingService;
 

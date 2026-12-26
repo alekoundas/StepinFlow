@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Ai
 {
     /// <summary>Dismisses a finished download. A running one stays, because dismissing it would be a lie.</summary>
-    public class ClearAiDownloadStateHandler
+    internal class ClearAiDownloadStateHandler
     {
         private readonly IAiModelDownloadService _downloadService;
 

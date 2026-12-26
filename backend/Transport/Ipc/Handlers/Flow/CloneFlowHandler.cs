@@ -7,7 +7,7 @@ namespace Transport.Ipc.Handlers
     /// <summary>
     /// A new flow with a copy of everything the flow has, under the name the form gave it.
     /// </summary>
-    public class CloneFlowHandler
+    internal class CloneFlowHandler
     {
         private readonly DataService _dataService;
 

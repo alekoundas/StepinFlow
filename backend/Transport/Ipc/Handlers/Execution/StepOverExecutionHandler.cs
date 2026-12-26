@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class StepOverExecutionHandler
+    internal class StepOverExecutionHandler
     {
         private readonly IExecutionEngine _executionEngine;
 

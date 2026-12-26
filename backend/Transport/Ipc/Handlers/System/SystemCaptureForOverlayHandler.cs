@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SystemCaptureForOverlayHandler
+    internal class SystemCaptureForOverlayHandler
     {
         private readonly IScreenshotService _screenshotService;
         private readonly IScreenService _screenService;

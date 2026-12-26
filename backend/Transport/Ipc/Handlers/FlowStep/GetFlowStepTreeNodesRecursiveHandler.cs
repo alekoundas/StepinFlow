@@ -14,7 +14,7 @@ namespace Transport.Ipc.Handlers
     /// expanded to is a step you cannot break on. The editor's Expand all takes it too. RootId is
     /// what makes this one query rather than one per level.
     /// </summary>
-    public class GetFlowStepTreeNodesRecursiveHandler
+    internal class GetFlowStepTreeNodesRecursiveHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

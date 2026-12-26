@@ -6,7 +6,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class CreateFlowHandler
+    internal class CreateFlowHandler
     {
         private readonly IMapper _mapper;
         private readonly DataService _dataService;

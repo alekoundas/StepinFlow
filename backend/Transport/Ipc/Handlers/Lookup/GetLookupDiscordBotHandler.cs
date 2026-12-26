@@ -9,7 +9,7 @@ namespace Transport.Ipc.Handlers
     /// The bots a Notify step can send through. The webhook URL is deliberately not returned:
     /// a dropdown never needs the credential, and this response reaches the renderer.
     /// </summary>
-    public class GetLookupDiscordBotHandler
+    internal class GetLookupDiscordBotHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

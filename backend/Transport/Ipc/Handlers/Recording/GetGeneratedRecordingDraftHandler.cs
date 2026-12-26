@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Nothing generated yet is an answer, not a failure.</summary>
-    public class GetGeneratedRecordingDraftHandler
+    internal class GetGeneratedRecordingDraftHandler
     {
         private readonly IFlowGenerationSessionService _generationSessionService;
 

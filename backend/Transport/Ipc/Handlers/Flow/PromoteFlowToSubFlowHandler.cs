@@ -6,7 +6,7 @@ namespace Transport.Ipc.Handlers
     /// <summary>
     /// Converts a flow to SubFlow.
     /// </summary>
-    public class PromoteFlowToSubFlowHandler
+    internal class PromoteFlowToSubFlowHandler
     {
         private readonly DataService _dataService;
 

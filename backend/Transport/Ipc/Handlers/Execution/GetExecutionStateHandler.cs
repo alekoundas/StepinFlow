@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// Read on mount. The engine outlives the page, so an execution started before you navigated away is
     /// still going, and the page has to find that out rather than assume it is idle.
     /// </summary>
-    public class GetExecutionStateHandler
+    internal class GetExecutionStateHandler
     {
         private readonly IExecutionEngine _executionEngine;
 

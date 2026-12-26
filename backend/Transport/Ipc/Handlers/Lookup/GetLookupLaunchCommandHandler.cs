@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// What starts the app an open window belongs to, for an area's Started by. Empty when its
     /// program cannot be read, which an app running as administrator does to one that is not.
     /// </summary>
-    public class GetLookupLaunchCommandHandler
+    internal class GetLookupLaunchCommandHandler
     {
         private readonly IProcessService _processService;
 

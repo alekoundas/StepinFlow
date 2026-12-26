@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DataAccess.Configurations
 {
-    public class AppSettingConfiguration : IEntityTypeConfiguration<AppSetting>
+    internal class AppSettingConfiguration : IEntityTypeConfiguration<AppSetting>
     {
         public void Configure(EntityTypeBuilder<AppSetting> builder)
         {

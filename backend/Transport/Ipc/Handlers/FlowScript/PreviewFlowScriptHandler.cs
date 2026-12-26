@@ -5,7 +5,7 @@ using Core.Models.Dtos.FlowScript;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>What importing a file would do. A file that does not read cleanly says so in its errors.</summary>
-    public class PreviewFlowScriptHandler
+    internal class PreviewFlowScriptHandler
     {
         private readonly IFlowScriptService _flowScriptService;
 

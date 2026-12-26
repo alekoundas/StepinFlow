@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class PauseRecordingHandler
+    internal class PauseRecordingHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
 

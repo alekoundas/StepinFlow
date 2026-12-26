@@ -7,7 +7,7 @@ using Core.Models.Dtos.FlowScript;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>The line a step being edited will print as, comment included.</summary>
-    public class GetFlowStepScriptLineHandler
+    internal class GetFlowStepScriptLineHandler
     {
         private readonly IMapper _mapper;
         private readonly IFlowScriptService _flowScriptService;

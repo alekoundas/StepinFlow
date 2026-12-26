@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class PauseExecutionHandler
+    internal class PauseExecutionHandler
     {
         private readonly IExecutionEngine _executionEngine;
 

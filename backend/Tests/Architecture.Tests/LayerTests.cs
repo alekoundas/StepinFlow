@@ -22,7 +22,7 @@ namespace Architecture.Tests
     /// 3) Other features reach the flow script through FlowScriptService, and its scanner and printer touch no database
     /// 4) Everything above the platform projects uses the mouse, the keyboard and the global hook through Business/Input
     /// 5) Native calls are declared only in the Native folders of the platform projects
-    /// 6) A platform project exposes only what another project uses
+    /// 6) DataAccess, Transport and the platform projects expose only what another project uses
     /// </summary>
     public sealed class LayerTests
     {
@@ -213,14 +213,24 @@ namespace Architecture.Tests
                 .Select(x => x.Target.FullName)
                 .ToHashSet();
 
-            List<string> unused = new[] { PlatformShared, PlatformWindows, PlatformLinux }
+            List<string> unused = new[] { DataAccess, Transport, PlatformShared, PlatformWindows, PlatformLinux }
                 .SelectMany(x => x.GetExportedTypes())
+                .Where(x => x.Namespace != "DataAccess.Migrations") // EF writes each one as public.
                 .Select(x => x.FullName ?? string.Empty)
                 .Where(x => !usedByOthers.Contains(x))
                 .ToList();
 
-            // Only App's Linux build uses it, and the App loaded here is Windows'.
-            unused.ShouldBe(["Platform.Linux.PlatformLinuxRegistration"]);
+            unused.ShouldBe(
+            [
+                // What the two pipes take and give.
+                "Transport.Ipc.IIpcDispatcher",
+                "Transport.Ipc.Models.IpcCall",
+                "Transport.Ipc.Protobuf.IpcBroadcast",
+                "Transport.Ipc.Protobuf.IpcRequest",
+                "Transport.Ipc.Protobuf.IpcResponse",
+                // Only App's Linux build uses it, and the App loaded here is Windows'.
+                "Platform.Linux.PlatformLinuxRegistration",
+            ], ignoreOrder: true);
         }
     }
 }

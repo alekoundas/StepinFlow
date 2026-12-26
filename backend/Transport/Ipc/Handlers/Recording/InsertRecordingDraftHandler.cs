@@ -9,7 +9,7 @@ namespace Transport.Ipc.Handlers
     /// After Review, into a flow that already existed: the recording, as the tester reviewed it,
     /// written in at the position the editor was at, with no model. The editor's "Record steps here".
     /// </summary>
-    public class InsertRecordingDraftHandler
+    internal class InsertRecordingDraftHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
         private readonly IFlowGenerationService _flowGenerationService;

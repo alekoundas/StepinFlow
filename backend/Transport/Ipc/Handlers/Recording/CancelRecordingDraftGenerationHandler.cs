@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class CancelRecordingDraftGenerationHandler
+    internal class CancelRecordingDraftGenerationHandler
     {
         private readonly IFlowGenerationSessionService _generationSessionService;
 

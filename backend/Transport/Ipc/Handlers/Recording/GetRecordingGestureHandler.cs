@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>No gesture is an answer, not a failure: the question may have closed meanwhile.</summary>
-    public class GetRecordingGestureHandler
+    internal class GetRecordingGestureHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
 

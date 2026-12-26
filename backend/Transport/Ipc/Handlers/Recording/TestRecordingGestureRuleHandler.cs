@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class TestRecordingGestureRuleHandler
+    internal class TestRecordingGestureRuleHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
 

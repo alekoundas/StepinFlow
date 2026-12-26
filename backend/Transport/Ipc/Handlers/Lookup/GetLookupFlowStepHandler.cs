@@ -8,7 +8,7 @@ using System.Globalization;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetLookupFlowStepHandler
+    internal class GetLookupFlowStepHandler
     {
         private static readonly Dictionary<StepResultKindEnum, FlowStepTypeEnum[]> ProducingTypesByKind = new()
         {

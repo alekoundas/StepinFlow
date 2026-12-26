@@ -4,7 +4,7 @@ using Core.Models.Dtos.Repository;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetRepositoryChangesHandler
+    internal class GetRepositoryChangesHandler
     {
         private readonly IGitRepositoryService _gitRepositoryService;
 

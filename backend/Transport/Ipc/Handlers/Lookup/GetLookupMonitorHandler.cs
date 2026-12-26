@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetLookupMonitorHandler
+    internal class GetLookupMonitorHandler
     {
         private readonly IScreenService _screenService;
         private readonly ISystemPermissionService _systemPermissionService;

@@ -6,7 +6,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Ai
 {
     /// <summary>What a question about this execution could show the model, by name.</summary>
-    public class GetAiChatImagesHandler
+    internal class GetAiChatImagesHandler
     {
         private readonly IExecutionScreenshotReader _executionScreenshotReader;
 

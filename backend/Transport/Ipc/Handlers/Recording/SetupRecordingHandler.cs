@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SetupRecordingHandler
+    internal class SetupRecordingHandler
     {
         private readonly IRecordingSetupService _recordingSetupService;
 

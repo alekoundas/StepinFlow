@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// RECORDING_PROGRESS says how far, and Recording.getResult has it once READY. A recording
     /// already stopped, by the bar or its hotkey, is left as it is.
     /// </summary>
-    public class StopRecordingHandler
+    internal class StopRecordingHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
 

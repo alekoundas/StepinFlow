@@ -9,7 +9,7 @@ namespace DataAccess.Interceptors
     /// <summary>
     /// Stamps CreatedOn and UpdatedOn on the way to the database. 
     /// </summary>
-    public sealed class TimestampInterceptor : SaveChangesInterceptor
+    internal sealed class TimestampInterceptor : SaveChangesInterceptor
     {
         private readonly TimeProvider _timeProvider;
 

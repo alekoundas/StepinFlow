@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// Stops the flow executing, then ends desktop control and forgets the desktop's answer.
     /// SYSTEM_PERMISSION_CHANGED says so.
     /// </summary>
-    public class StopDesktopPermissionHandler
+    internal class StopDesktopPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
         private readonly IExecutionEngine _executionEngine;

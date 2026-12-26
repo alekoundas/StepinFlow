@@ -9,7 +9,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// Past executions of one flow, newest first. Capped, because executions are only deleted by
     /// hand and the history panel only ever shows the recent ones.
     /// </summary>
-    public class GetExecutionListHandler
+    internal class GetExecutionListHandler
     {
         private const int MAX_EXECUTIONS = 50;
 

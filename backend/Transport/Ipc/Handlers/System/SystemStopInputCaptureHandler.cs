@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SystemStopInputCaptureHandler
+    internal class SystemStopInputCaptureHandler
     {
         private readonly IInputListenerService _inputListenerService;
 

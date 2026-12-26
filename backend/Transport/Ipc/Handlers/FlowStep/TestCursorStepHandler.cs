@@ -11,7 +11,7 @@ namespace Transport.Ipc.Handlers
     /// execution does, so the test shows what the flow will do. A step result exists only while the
     /// flow executes, so a step that reads one is not tested.
     /// </summary>
-    public class TestCursorStepHandler
+    internal class TestCursorStepHandler
     {
         private readonly IAreaPointResolver _areaPointResolver;
         private readonly IMouseService _mouseService;

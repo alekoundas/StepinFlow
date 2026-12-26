@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SetExecutionBreakpointsHandler
+    internal class SetExecutionBreakpointsHandler
     {
         private readonly IExecutionEngine _executionEngine;
 

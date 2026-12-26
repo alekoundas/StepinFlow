@@ -12,7 +12,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// meanwhile cannot push a row into the next page a second time. A flow the branch hides is left
     /// out, as it is from the flow list beside it.
     /// </summary>
-    public class GetExecutionFeedHandler
+    internal class GetExecutionFeedHandler
     {
         private const int PAGE_SIZE = 50;
 

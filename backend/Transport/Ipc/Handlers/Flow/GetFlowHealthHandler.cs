@@ -24,7 +24,7 @@ namespace Transport.Ipc.Handlers
     ///
     /// Validated the way one flow is, in one batch, so a badge and a refused Start cannot disagree.
     /// </summary>
-    public class GetFlowHealthHandler
+    internal class GetFlowHealthHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IFlowValidationService _flowValidationService;

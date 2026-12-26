@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class UpdateFlowPointHandler
+    internal class UpdateFlowPointHandler
     {
         private readonly IMapper _mapper;
         private readonly DataService _dataService;

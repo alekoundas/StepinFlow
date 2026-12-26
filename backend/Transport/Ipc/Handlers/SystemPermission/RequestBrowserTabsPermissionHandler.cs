@@ -4,7 +4,7 @@ using Core.Ports;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Requests browser tabs and returns: the desktop's accessibility is turned on. SYSTEM_PERMISSION_CHANGED says how it went.</summary>
-    public class RequestBrowserTabsPermissionHandler
+    internal class RequestBrowserTabsPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
 

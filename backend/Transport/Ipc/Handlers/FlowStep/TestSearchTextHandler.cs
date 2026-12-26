@@ -11,7 +11,7 @@ namespace Transport.Ipc.Handlers
     /// Reads the step's area off the live screen. Takes the whole dto rather than an id so it
     /// works on unsaved form state, same as the image search test.
     /// </summary>
-    public class TestSearchTextHandler
+    internal class TestSearchTextHandler
     {
         private readonly IAreaPointResolver _areaPointResolver;
         private readonly IScreenshotService _screenshotService;

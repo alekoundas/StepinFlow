@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class ContinueExecutionHandler
+    internal class ContinueExecutionHandler
     {
         private readonly IExecutionEngine _executionEngine;
 

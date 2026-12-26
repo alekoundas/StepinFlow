@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// <summary>
     /// One execution and every step of it, in the order they happened.
     /// </summary>
-    public class GetExecutionHandler
+    internal class GetExecutionHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

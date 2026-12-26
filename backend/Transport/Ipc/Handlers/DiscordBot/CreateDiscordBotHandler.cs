@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Transport.Ipc.Handlers
 {
-    public class CreateDiscordBotHandler
+    internal class CreateDiscordBotHandler
     {
         private readonly IMapper _mapper;
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;

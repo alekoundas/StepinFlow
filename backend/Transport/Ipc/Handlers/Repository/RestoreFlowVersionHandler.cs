@@ -5,7 +5,7 @@ using Core.Models.Dtos.Repository;
 
 namespace Transport.Ipc.Handlers
 {
-    public class RestoreFlowVersionHandler
+    internal class RestoreFlowVersionHandler
     {
         private readonly IFlowRestoreService _flowRestoreService;
 

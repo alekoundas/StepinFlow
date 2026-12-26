@@ -13,7 +13,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// Flows never executed are included: "never executed" is an answer, and leaving them out would
     /// make the list disagree with the flows page about how many flows exist.
     /// </summary>
-    public class GetFlowExecutionSummariesHandler
+    internal class GetFlowExecutionSummariesHandler
     {
         // Read once and grouped in memory rather than a query per flow. Executions are only deleted
         // by hand, so this is also what stops a year of history being loaded to draw ten bars.

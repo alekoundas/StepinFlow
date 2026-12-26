@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers.Ai
 {
-    public class StopAiAnswerHandler
+    internal class StopAiAnswerHandler
     {
         private readonly IAiChatSessionService _chatSessionService;
 

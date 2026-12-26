@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class DeleteFlowStepHandler
+    internal class DeleteFlowStepHandler
     {
         private readonly DataService _dataService;
 

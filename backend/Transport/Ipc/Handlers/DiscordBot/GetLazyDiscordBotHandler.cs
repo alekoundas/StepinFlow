@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetLazyDiscordBotHandler
+    internal class GetLazyDiscordBotHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

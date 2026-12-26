@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SystemDownloadOcrLanguageHandler
+    internal class SystemDownloadOcrLanguageHandler
     {
         private readonly IOcrReaderDownloadService _downloadService;
 

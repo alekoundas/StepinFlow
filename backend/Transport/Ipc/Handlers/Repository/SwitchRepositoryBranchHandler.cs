@@ -4,7 +4,7 @@ using Core.Models.Dtos.Repository;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SwitchRepositoryBranchHandler
+    internal class SwitchRepositoryBranchHandler
     {
         private readonly IBranchSwitchService _branchSwitchService;
 

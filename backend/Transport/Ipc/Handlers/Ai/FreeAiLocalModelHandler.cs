@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Ai
 {
     /// <summary>Tells Ollama to let the local model go. Whether it has is the status's to say.</summary>
-    public class FreeAiLocalModelHandler
+    internal class FreeAiLocalModelHandler
     {
         private readonly IAiModelService _modelService;
 

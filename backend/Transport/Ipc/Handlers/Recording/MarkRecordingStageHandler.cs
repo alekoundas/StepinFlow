@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>The recording bar's Stage button: where a stage of the test begins, for Review to name.</summary>
-    public class MarkRecordingStageHandler
+    internal class MarkRecordingStageHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
 

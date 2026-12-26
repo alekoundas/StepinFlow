@@ -7,7 +7,7 @@ using System.Globalization;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetLookupFlowPointHandler
+    internal class GetLookupFlowPointHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

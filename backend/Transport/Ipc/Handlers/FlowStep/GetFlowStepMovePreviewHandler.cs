@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetFlowStepMovePreviewHandler
+    internal class GetFlowStepMovePreviewHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

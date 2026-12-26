@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Every execution of one flow, but one still going. Answers how many went.</summary>
-    public class DeleteFlowExecutionsHandler
+    internal class DeleteFlowExecutionsHandler
     {
         private readonly DataService _dataService;
         private readonly IExecutionEngine _executionEngine;

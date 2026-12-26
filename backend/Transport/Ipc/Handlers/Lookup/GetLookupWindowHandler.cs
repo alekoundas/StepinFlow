@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetLookupWindowHandler
+    internal class GetLookupWindowHandler
     {
         private readonly IWindowService _windowService;
 

@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class PasteFlowStepHandler
+    internal class PasteFlowStepHandler
     {
         private readonly DataService _dataService;
 

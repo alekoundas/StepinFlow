@@ -9,7 +9,7 @@ namespace Transport.Ipc.Handlers
     /// The flows that invoke this one. Shown on a sub-flow so editing it is a decision rather
     /// than a surprise for whoever depends on it.
     /// </summary>
-    public class GetFlowCallersHandler
+    internal class GetFlowCallersHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

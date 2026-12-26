@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>The one executing now is never deleted: the cleanup on Home would take the rows it is writing.</summary>
-    public class DeleteExecutionHandler
+    internal class DeleteExecutionHandler
     {
         private readonly DataService _dataService;
         private readonly IExecutionEngine _executionEngine;

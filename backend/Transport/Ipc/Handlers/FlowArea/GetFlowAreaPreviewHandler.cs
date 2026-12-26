@@ -10,7 +10,7 @@ using Core.Models.Business.AreaPointResolution;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetFlowAreaPreviewHandler
+    internal class GetFlowAreaPreviewHandler
     {
         private readonly IAreaPointResolver _areaPointResolver;
         private readonly IScreenshotService _screenshotService;

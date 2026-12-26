@@ -4,7 +4,7 @@ using Core.Ports;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Requests desktop control and returns. SYSTEM_PERMISSION_CHANGED says how it went.</summary>
-    public class RequestDesktopPermissionHandler
+    internal class RequestDesktopPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
 

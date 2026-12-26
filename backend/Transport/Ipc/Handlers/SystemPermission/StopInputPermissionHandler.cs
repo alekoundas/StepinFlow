@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// Stops the flow executing, then ends input monitoring and returns: the desktop asks for the
     /// password again. SYSTEM_PERMISSION_CHANGED says how it went.
     /// </summary>
-    public class StopInputPermissionHandler
+    internal class StopInputPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
         private readonly IExecutionEngine _executionEngine;

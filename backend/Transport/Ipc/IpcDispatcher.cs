@@ -30,7 +30,7 @@ namespace Transport.Ipc
     /// 
     /// (Roslyn's language server queues its requests the same way.)
     /// </summary>
-    public sealed class IpcDispatcher : IIpcDispatcher
+    internal sealed class IpcDispatcher : IIpcDispatcher
     {
         private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
         {

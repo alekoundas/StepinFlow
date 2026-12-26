@@ -17,7 +17,7 @@ namespace Transport.Ipc.Handlers
     ///
     /// In ADD mode there is no step row yet, so the caller passes the parent step id.
     /// </summary>
-    public class GetLookupReportedStepHandler
+    internal class GetLookupReportedStepHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

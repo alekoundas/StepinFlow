@@ -10,7 +10,7 @@ namespace Transport.Ipc.Handlers
     /// The header's search: flows by name or description, and steps by name, on the repository's
     /// branch. Every word typed has to be in what it finds, in any order and either case.
     /// </summary>
-    public class SearchFlowsHandler
+    internal class SearchFlowsHandler
     {
         private const int MAX_FLOWS = 8;
         private const int MAX_STEPS = 12;

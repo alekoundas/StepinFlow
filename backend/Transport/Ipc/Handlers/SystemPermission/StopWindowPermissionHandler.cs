@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// Stops the flow executing, then ends window control and returns: StepinFlow's extension is
     /// removed from GNOME. SYSTEM_PERMISSION_CHANGED says how it went.
     /// </summary>
-    public class StopWindowPermissionHandler
+    internal class StopWindowPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
         private readonly IExecutionEngine _executionEngine;

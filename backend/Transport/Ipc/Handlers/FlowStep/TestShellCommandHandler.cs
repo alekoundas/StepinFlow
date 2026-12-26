@@ -7,7 +7,7 @@ namespace Transport.Ipc.Handlers
     /// Executes the step's command for real so the author can see what it returns. There is no way to
     /// preview a command without executing it, which is why destructive modes ask first.
     /// </summary>
-    public class TestShellCommandHandler
+    internal class TestShellCommandHandler
     {
         private readonly IShellCommandExecutor _shellCommandExecutor;
 

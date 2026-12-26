@@ -4,7 +4,7 @@ using Core.Models.Dtos.FlowScript;
 
 namespace Transport.Ipc.Handlers
 {
-    public class DiscardFlowChangesHandler
+    internal class DiscardFlowChangesHandler
     {
         private readonly IFlowRestoreService _flowRestoreService;
 

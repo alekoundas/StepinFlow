@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetFlowPointPreviewHandler
+    internal class GetFlowPointPreviewHandler
     {
         private readonly IAreaPointResolver _areaPointResolver;
 

@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class DiscardRecordingHandler
+    internal class DiscardRecordingHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
         private readonly DataService _dataService;

@@ -6,7 +6,7 @@ using Core.Paths;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Where an export goes unless told otherwise, and the scripts already there.</summary>
-    public class GetFlowScriptExportFolderHandler
+    internal class GetFlowScriptExportFolderHandler
     {
         private readonly IFlowScriptService _flowScriptService;
         private readonly IPathService _pathService;

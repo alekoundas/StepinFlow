@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>No screen is an answer, not a failure: a recording with no main area keeps none.</summary>
-    public class GetRecordingScreenHandler
+    internal class GetRecordingScreenHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
 

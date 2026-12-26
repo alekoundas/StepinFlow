@@ -4,7 +4,7 @@ using Core.Models.Dtos.FlowScript;
 
 namespace Transport.Ipc.Handlers
 {
-    public class ExportFlowScriptHandler
+    internal class ExportFlowScriptHandler
     {
         private readonly IFlowScriptService _flowScriptService;
 

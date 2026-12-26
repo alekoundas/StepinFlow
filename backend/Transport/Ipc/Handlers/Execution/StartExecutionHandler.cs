@@ -16,7 +16,7 @@ namespace Transport.Ipc.Handlers
     /// validation error. Refused here, with the reason, before the engine is asked - the engine
     /// executes whatever it is given.
     /// </summary>
-    public class StartExecutionHandler
+    internal class StartExecutionHandler
     {
         private readonly IExecutionEngine _executionEngine;
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;

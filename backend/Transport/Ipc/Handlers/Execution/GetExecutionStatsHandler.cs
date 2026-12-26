@@ -10,7 +10,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// How executions ended, counted by outcome: every flow's or one flow's, over every day or the
     /// last few. A flow the branch hides is left out, as it is from the feed.
     /// </summary>
-    public class GetExecutionStatsHandler
+    internal class GetExecutionStatsHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly TimeProvider _timeProvider;

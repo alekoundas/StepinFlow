@@ -10,7 +10,7 @@ namespace Transport.Ipc.Handlers.Execution
     /// many rows, and reads the rest back from here; it works while the execution is still going,
     /// for whatever has been written so far.
     /// </summary>
-    public class GetExecutionStepsHandler
+    internal class GetExecutionStepsHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

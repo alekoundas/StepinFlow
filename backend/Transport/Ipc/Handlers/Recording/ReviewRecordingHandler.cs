@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Sent once, as the tester continues from Review, rather than once per change.</summary>
-    public class ReviewRecordingHandler
+    internal class ReviewRecordingHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
 

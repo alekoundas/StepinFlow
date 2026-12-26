@@ -7,7 +7,7 @@ namespace Transport.Ipc.Handlers
     /// <summary>
     /// Every template image a flow has, with its picture and how many steps link to it.
     /// </summary>
-    public class GetFlowTemplatesHandler
+    internal class GetFlowTemplatesHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// Stops the flow executing, then ends browser tabs and returns: the desktop's accessibility is
     /// turned off, for every program. SYSTEM_PERMISSION_CHANGED says how it went.
     /// </summary>
-    public class StopBrowserTabsPermissionHandler
+    internal class StopBrowserTabsPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
         private readonly IExecutionEngine _executionEngine;

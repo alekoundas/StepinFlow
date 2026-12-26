@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetLazyFlowHandler
+    internal class GetLazyFlowHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

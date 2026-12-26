@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>The flow as Export writes it, for the editor's Script tab. Nothing is written to disk.</summary>
-    public class RenderFlowScriptHandler
+    internal class RenderFlowScriptHandler
     {
         private readonly IFlowScriptService _flowScriptService;
 

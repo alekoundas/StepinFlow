@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.AutoMapper
 {
-    public class AutoMapperProfile : Profile
+    internal class AutoMapperProfile : Profile
     {
         // Entity -> Dto maps are free to carry navigations, the JSON serializer handles the cycles.
         //

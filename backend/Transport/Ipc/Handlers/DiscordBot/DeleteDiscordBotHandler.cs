@@ -12,7 +12,7 @@ namespace Transport.Ipc.Handlers
     /// steps in flows they are not looking at, so it is refused rather than flagged afterwards.
     /// The refusal names the flows, otherwise the user is left hunting for them.
     /// </summary>
-    public class DeleteDiscordBotHandler
+    internal class DeleteDiscordBotHandler
     {
 
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;

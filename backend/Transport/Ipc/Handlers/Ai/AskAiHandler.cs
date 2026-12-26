@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Ai
 {
     /// <summary>Starts an answer and comes straight back. How it goes arrives as AI_CHAT_EVENT.</summary>
-    public class AskAiHandler
+    internal class AskAiHandler
     {
         private readonly IAiChatSessionService _chatSessionService;
 

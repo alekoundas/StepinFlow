@@ -4,7 +4,7 @@ using Core.Ports;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Requests window control and returns: StepinFlow's extension is put in GNOME. SYSTEM_PERMISSION_CHANGED says how it went.</summary>
-    public class RequestWindowPermissionHandler
+    internal class RequestWindowPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
 

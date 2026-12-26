@@ -17,7 +17,7 @@ namespace Transport.Ipc.Handlers
     /// steps use are copied into the new sub-flow and the steps repointed, which is what makes it
     /// self contained enough to call from anywhere.
     /// </summary>
-    public class ExtractSubFlowHandler
+    internal class ExtractSubFlowHandler
     {
         private readonly DataService _dataService;
 

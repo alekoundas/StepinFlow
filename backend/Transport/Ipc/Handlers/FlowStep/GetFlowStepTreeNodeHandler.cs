@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetFlowStepTreeNodeHandler
+    internal class GetFlowStepTreeNodeHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

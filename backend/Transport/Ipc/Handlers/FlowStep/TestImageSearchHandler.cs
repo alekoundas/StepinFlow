@@ -14,7 +14,7 @@ namespace Transport.Ipc.Handlers
     /// Runs the step's search against the live screen without clicking anything. Takes the whole
     /// dto rather than an id so it works on unsaved form state.
     /// </summary>
-    public class TestImageSearchHandler
+    internal class TestImageSearchHandler
     {
         private readonly IAreaPointResolver _areaPointResolver;
         private readonly IImageCodecService _imageCodecService;

@@ -9,7 +9,7 @@ namespace Transport.Ipc.Handlers
     /// with what was saved for the Check page. The flow is the one the setup created, which the page
     /// knows and the session does not.
     /// </summary>
-    public class ImportRecordingDraftHandler
+    internal class ImportRecordingDraftHandler
     {
         private readonly IRecordingSessionService _recordingSessionService;
         private readonly IFlowGenerationService _flowGenerationService;

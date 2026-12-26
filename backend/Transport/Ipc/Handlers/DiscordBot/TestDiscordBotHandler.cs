@@ -14,7 +14,7 @@ namespace Transport.Ipc.Handlers
     /// Takes the values off the form rather than an id, so a webhook can be checked before it is
     /// ever saved.
     /// </summary>
-    public class TestDiscordBotHandler
+    internal class TestDiscordBotHandler
     {
         private readonly IDiscordNotifier _notifier;
 

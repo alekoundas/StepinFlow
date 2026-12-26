@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Lookup
 {
     /// <summary>Local models worth offering, with the ones already downloaded marked.</summary>
-    public class GetLookupAiModelSuggestionsHandler
+    internal class GetLookupAiModelSuggestionsHandler
     {
         private readonly IAiModelService _modelService;
 

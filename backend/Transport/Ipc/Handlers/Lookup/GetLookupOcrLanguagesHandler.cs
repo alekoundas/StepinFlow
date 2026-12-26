@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class GetLookupOcrLanguagesHandler
+    internal class GetLookupOcrLanguagesHandler
     {
         private readonly IOcrService _ocrService;
 

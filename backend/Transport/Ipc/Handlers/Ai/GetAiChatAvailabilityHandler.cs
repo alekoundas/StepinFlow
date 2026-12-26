@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Ai
 {
     /// <summary>Whether the chat can be offered, and why not when it cannot.</summary>
-    public class GetAiChatAvailabilityHandler
+    internal class GetAiChatAvailabilityHandler
     {
         private readonly IFlowQuestionService _flowQuestionService;
 

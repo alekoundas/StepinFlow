@@ -15,7 +15,7 @@ namespace Transport.Ipc.Handlers
     /// Asked by the parent rather than by step, because in ADD mode there is no row yet: FlowId is
     /// the root flow, FlowStepId the parent step (null at the root, where there is nothing to leave).
     /// </summary>
-    public class GetLookupBreakHandler
+    internal class GetLookupBreakHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
 

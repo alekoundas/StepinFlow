@@ -10,7 +10,7 @@ namespace Transport.Ipc.Handlers
     /// step's result needs the whole parent chain, so a per branch check would reload the same
     /// tree on every expand.
     /// </summary>
-    public class ValidateFlowHandler
+    internal class ValidateFlowHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IFlowValidationService _flowValidationService;

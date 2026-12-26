@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SetFlowStepDisabledHandler
+    internal class SetFlowStepDisabledHandler
     {
         private readonly DataService _dataService;
 

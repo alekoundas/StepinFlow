@@ -5,7 +5,7 @@ using Core.Ports;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SystemStartInputCaptureHandler
+    internal class SystemStartInputCaptureHandler
     {
         private readonly IInputListenerService _inputListenerService;
         private readonly ISystemPermissionService _systemPermissionService;

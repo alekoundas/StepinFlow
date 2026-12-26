@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DataAccess.Configurations
 {
-    public class FlowAreaConfiguration : IEntityTypeConfiguration<FlowArea>
+    internal class FlowAreaConfiguration : IEntityTypeConfiguration<FlowArea>
     {
         public void Configure(EntityTypeBuilder<FlowArea> builder)
         {

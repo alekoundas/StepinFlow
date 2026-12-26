@@ -10,7 +10,7 @@ namespace Transport.Ipc.Handlers
     /// Where a location as its form has it lands on screen now, worked out the way an execution
     /// does, so the form's Test goes where the flow will.
     /// </summary>
-    public class ResolveFlowPointHandler
+    internal class ResolveFlowPointHandler
     {
         private readonly IMapper _mapper;
         private readonly IAreaPointResolver _areaPointResolver;

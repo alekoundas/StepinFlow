@@ -5,7 +5,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers.Ai
 {
     /// <summary>Where the local model stands: downloaded, in memory, and how much memory it takes.</summary>
-    public class GetAiLocalModelStatusHandler
+    internal class GetAiLocalModelStatusHandler
     {
         private readonly IAiModelService _modelService;
 

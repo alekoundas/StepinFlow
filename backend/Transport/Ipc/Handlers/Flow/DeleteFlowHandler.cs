@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers
     /// Refused while an execution is using the flow, as its own or as a sub-flow it calls: the
     /// cleanup on Home would take the rows the execution is still writing against.
     /// </summary>
-    public class DeleteFlowHandler
+    internal class DeleteFlowHandler
     {
         private readonly DataService _dataService;
         private readonly IExecutionEngine _executionEngine;

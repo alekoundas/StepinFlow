@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DataAccess.Configurations
 {
-    public class ExecutionStepConfiguration : IEntityTypeConfiguration<ExecutionStep>
+    internal class ExecutionStepConfiguration : IEntityTypeConfiguration<ExecutionStep>
     {
         public void Configure(EntityTypeBuilder<ExecutionStep> builder)
         {

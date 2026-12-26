@@ -12,7 +12,7 @@ namespace Transport.Ipc.Handlers
     /// is one of the last ones kept, otherwise off disk. The path is built here from the
     /// execution's folder and the step's file, so nothing the renderer sends decides what is read.
     /// </summary>
-    public class GetExecutionStepScreenshotHandler
+    internal class GetExecutionStepScreenshotHandler
     {
         private readonly IDbContextFactory<AppDbContext> _dbContextFactory;
         private readonly IExecutionHistoryService _history;

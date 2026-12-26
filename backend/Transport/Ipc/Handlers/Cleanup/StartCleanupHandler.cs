@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Starts the cleanup and returns. CLEANUP_PROGRESS says how it goes.</summary>
-    public class StartCleanupHandler
+    internal class StartCleanupHandler
     {
         private readonly ICleanupService _cleanupService;
 

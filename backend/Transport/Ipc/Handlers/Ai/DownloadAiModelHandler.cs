@@ -8,7 +8,7 @@ namespace Transport.Ipc.Handlers.Ai
     /// Starts a download and comes straight back. It runs for minutes, so how it is going arrives
     /// on the broadcast pipe rather than on this call.
     /// </summary>
-    public class DownloadAiModelHandler
+    internal class DownloadAiModelHandler
     {
         private readonly IAiModelService _modelService;
 

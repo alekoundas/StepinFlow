@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DataAccess.Configurations
 {
-    public class FlowPointConfiguration : IEntityTypeConfiguration<FlowPoint>
+    internal class FlowPointConfiguration : IEntityTypeConfiguration<FlowPoint>
     {
         public void Configure(EntityTypeBuilder<FlowPoint> builder)
         {

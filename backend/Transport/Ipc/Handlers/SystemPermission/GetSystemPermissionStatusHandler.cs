@@ -4,7 +4,7 @@ using Core.Ports;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>The permissions, for Home's card and the banner.</summary>
-    public class GetSystemPermissionStatusHandler
+    internal class GetSystemPermissionStatusHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
 

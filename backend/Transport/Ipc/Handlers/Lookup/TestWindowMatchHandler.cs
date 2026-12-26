@@ -7,7 +7,7 @@ using System.Drawing;
 
 namespace Transport.Ipc.Handlers
 {
-    public class TestWindowMatchHandler
+    internal class TestWindowMatchHandler
     {
         private readonly IWindowService _windowService;
 

@@ -4,7 +4,7 @@ using Core.Ports;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>Requests input monitoring and returns: the desktop asks for an admin password. SYSTEM_PERMISSION_CHANGED says how it went.</summary>
-    public class RequestInputPermissionHandler
+    internal class RequestInputPermissionHandler
     {
         private readonly ISystemPermissionService _systemPermissionService;
 

@@ -11,7 +11,7 @@ namespace DataAccess.Interceptors
     /// Makes a template's thumbnail on the way to the database, so whichever path saves a picture -
     /// a capture, an edit, an import, a recording - the tree shows the picture that is saved.
     /// </summary>
-    public sealed class TemplateThumbnailInterceptor : SaveChangesInterceptor
+    internal sealed class TemplateThumbnailInterceptor : SaveChangesInterceptor
     {
         // Sharp at twice the size a tree row draws it.
         private const int THUMBNAIL_EDGE = 96;

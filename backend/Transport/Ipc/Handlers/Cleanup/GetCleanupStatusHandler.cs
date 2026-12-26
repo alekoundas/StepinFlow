@@ -4,7 +4,7 @@ using Core.Models.Dtos;
 namespace Transport.Ipc.Handlers
 {
     /// <summary>What the deletes left, for the card on Home.</summary>
-    public class GetCleanupStatusHandler
+    internal class GetCleanupStatusHandler
     {
         private readonly ICleanupService _cleanupService;
 

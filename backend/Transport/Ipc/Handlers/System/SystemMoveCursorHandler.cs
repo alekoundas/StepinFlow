@@ -3,7 +3,7 @@ using Core.Models.Dtos;
 
 namespace Transport.Ipc.Handlers
 {
-    public class SystemMoveCursorHandler
+    internal class SystemMoveCursorHandler
     {
         private readonly IMouseService _mouseService;
 
