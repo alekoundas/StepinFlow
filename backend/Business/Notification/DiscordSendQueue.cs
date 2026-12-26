@@ -1,8 +1,6 @@
-using System.Collections.Concurrent;
 using System.Threading.Channels;
 
 using Core.Models.Business;
-using Microsoft.Extensions.Logging;
 
 namespace Business.Notification
 {
@@ -24,20 +22,19 @@ namespace Business.Notification
         private readonly Channel<DiscordMessage> _channel = Channel.CreateUnbounded<DiscordMessage>(
             new UnboundedChannelOptions { SingleReader = true });
 
-        private readonly ConcurrentDictionary<int, DateTime> _lastSentByBot = new ConcurrentDictionary<int, DateTime>();
+        private readonly Lock _lockObj = new Lock();
+        private readonly Dictionary<int, DateTime> _lastSentByBot = new Dictionary<int, DateTime>();
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
         private readonly Task _pump;
         private bool _disposed;
 
         private readonly IDiscordNotifier _notifier;
         private readonly TimeProvider _timeProvider;
-        private readonly ILogger<DiscordSendQueue> _logger;
 
-        public DiscordSendQueue(IDiscordNotifier notifier, TimeProvider timeProvider, ILogger<DiscordSendQueue> logger)
+        public DiscordSendQueue(IDiscordNotifier notifier, TimeProvider timeProvider)
         {
             _notifier = notifier;
             _timeProvider = timeProvider;
-            _logger = logger;
 
             _pump = Task.Run(() => PumpAsync(_cts.Token));
         }
@@ -80,31 +77,19 @@ namespace Business.Notification
         // Private methods
         // ================================================================
 
-        /// <summary>
-        /// Atomic so two steps failing at once cannot both decide the window is clear.
-        /// </summary>
+        // Atomic so two steps failing at once cannot both decide the window is clear.
         private bool TryClaimSlot(int discordBotId, TimeSpan minimumInterval)
         {
-            DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
-            bool claimed = false;
+            lock (_lockObj)
+            {
+                DateTime now = _timeProvider.GetUtcNow().UtcDateTime;
+                if (_lastSentByBot.TryGetValue(discordBotId, out DateTime previous) && now - previous < minimumInterval)
+                    return false;
 
-            _lastSentByBot.AddOrUpdate(
-                discordBotId,
-                _ =>
-                {
-                    claimed = true;
-                    return now;
-                },
-                (_, previous) =>
-                {
-                    if (now - previous < minimumInterval)
-                        return previous;
+                _lastSentByBot[discordBotId] = now;
 
-                    claimed = true;
-                    return now;
-                });
-
-            return claimed;
+                return true;
+            }
         }
 
         private async Task PumpAsync(CancellationToken ct)

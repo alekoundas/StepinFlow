@@ -2,6 +2,7 @@ using Business.Notification;
 using Core.Models.Business;
 using Microsoft.Extensions.Time.Testing;
 using Tests.Shared.Fakes;
+using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Notification
 {
@@ -78,6 +79,27 @@ namespace Business.Tests.Notification
 
             (await ArrivedAsync()).ShouldBe("one");
             (await ArrivedAsync()).ShouldBe("two");
+        }
+
+        [Fact]
+        public async Task Of_several_messages_at_the_very_same_moment_one_is_taken()
+        {
+            const int MESSAGES = 4;
+
+            // It is a matter of luck whether they meet, so many times.
+            for (int botId = 1; botId <= 300; botId++)
+            {
+                DiscordMessage message = Message("It failed.", botId);
+                using Barrier together = new Barrier(MESSAGES);
+
+                bool[] taken = await Task.WhenAll(Enumerable.Range(0, MESSAGES).Select(_ => Task.Factory.StartNew(() =>
+                {
+                    together.SignalAndWait();
+                    return _queue.Enqueue(message, HALF_A_MINUTE);
+                }, Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+                taken.Count(x => x).ShouldBe(1);
+            }
         }
 
         [Fact]

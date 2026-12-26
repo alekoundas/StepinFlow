@@ -53,6 +53,9 @@ History has three levels: nothing, steps only, or steps and screenshots.
 Turning history off changes what is **stored**, never what a flow **does**. The engine keeps the
 same values in memory either way, so a step still reads the step above it.
 
+Where a step's result would hold a secret input's value, its name stands instead, `{{password}}`. A
+step that reads that result still gets the value.
+
 Steps are written in batches while the execution goes, a second behind it at most. Nothing is
 deleted on its own: an execution, or every execution of a flow, is deleted from the Executions page,
 and deleting a flow deletes its executions. What is deleted is gone from every page at once. Its steps,

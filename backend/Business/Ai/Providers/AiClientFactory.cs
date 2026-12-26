@@ -1,5 +1,6 @@
 using System.ClientModel;
 
+using Business.Ai.Helpers;
 using Core.Enums;
 using Core.Models.Business;
 
@@ -16,7 +17,7 @@ namespace Business.Ai.Providers
     /// Local and cloud were the same client with a different address for a while, because Ollama
     /// serves an OpenAI compatible api. That endpoint gives no way to set the context window and
     /// reloads the model at its own 4096 default, which is not enough to hold the system prompt,
-    /// eleven tool schemas and a screenshot at the same time. So Ollama gets its own client, talking
+    /// the tool schemas and a screenshot at the same time. So Ollama gets its own client, talking
     /// to its native api, and everything above this class still only ever sees an IChatClient.
     /// </summary>
     internal sealed class AiClientFactory : IAiClientFactory
@@ -65,7 +66,7 @@ namespace Business.Ai.Providers
 
             // From the factory, so it connects the way OllamaConnectionHelper does and keeps its connection.
             HttpClient httpClient = _httpClientFactory.CreateClient(nameof(AiClientFactory));
-            httpClient.BaseAddress = new Uri(settings.OllamaUrl);
+            httpClient.BaseAddress = OllamaUrlHelper.ToBaseAddress(settings.OllamaUrl);
             OllamaApiClient ollama = new OllamaApiClient(httpClient, settings.OllamaModel);
 
             return new OllamaContextChatClient(ollama, contextLength);

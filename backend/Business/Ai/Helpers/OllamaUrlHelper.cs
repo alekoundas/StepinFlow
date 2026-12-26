@@ -6,9 +6,10 @@ namespace Business.Ai.Helpers
     /// </summary>
     internal static class OllamaUrlHelper
     {
-        public static string ToOpenAiEndpoint(string baseUrl)
+        /// <summary>For a client that adds each path itself. Without the slash a path the address has would be lost.</summary>
+        public static Uri ToBaseAddress(string baseUrl)
         {
-            return $"{Trim(baseUrl)}/v1";
+            return new Uri($"{Trim(baseUrl)}/");
         }
 
         /// <summary>The models actually downloaded onto this machine.</summary>

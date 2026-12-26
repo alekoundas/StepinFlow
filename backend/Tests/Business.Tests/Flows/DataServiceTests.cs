@@ -787,6 +787,29 @@ namespace Business.Tests.Flows
             Steps(flowId).ShouldNotContain(x => x.Name == "Wait");
         }
 
+        // Deleting a flow only marks it: its rows stay until the cleanup, and no page shows them.
+        [Fact]
+        public async Task No_step_is_saved_into_a_flow_deleted_meanwhile()
+        {
+            int flowId = await NewFlowAsync();
+            int loopId = (await _dataService.FlowStep.CreateAsync(new FlowStep { RootId = flowId, FlowId = flowId, FlowStepType = FlowStepTypeEnum.LOOP, Name = "Loop" }, [], Ct)).Data;
+            FlowStep wait = new FlowStep { RootId = flowId, FlowId = flowId, FlowStepType = FlowStepTypeEnum.WAIT, Name = "Wait" };
+            (await _dataService.Flow.DeleteAsync(flowId, Ct)).IsSuccess.ShouldBeTrue();
+
+            List<ResultDto<int>> refused =
+            [
+                await _dataService.FlowStep.CreateAsync(wait, [], Ct),
+                await _dataService.FlowStep.CreateTreeAsync(flowId, null, 0, [wait], [new FlowInput { Name = "email" }], Ct),
+                await _dataService.FlowStep.CreateTreeAsync(null, loopId, 0, [wait], [], Ct),
+                await _dataService.FlowStep.PasteAsync(new FlowStepPasteDto { FlowStepId = loopId, TargetFlowId = flowId, TargetIndex = 1 }, Ct),
+                await _dataService.FlowStep.CreateAsync(new FlowStep { RootId = 999, FlowId = 999, FlowStepType = FlowStepTypeEnum.WAIT }, [], Ct),
+                await _dataService.FlowStep.CreateTreeAsync(999, null, 0, [wait], [], Ct),
+            ];
+
+            refused.ShouldAllBe(x => !x.IsSuccess && x.ErrorMessage == "The flow to save into no longer exists.");
+            Steps(flowId).ShouldHaveSingleItem().Name.ShouldBe("Loop");
+        }
+
         // The draft handler makes a branch row with no name.
         [Fact]
         public async Task A_tree_of_new_steps_names_its_branches()

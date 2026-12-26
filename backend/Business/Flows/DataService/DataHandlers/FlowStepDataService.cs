@@ -34,6 +34,9 @@ namespace Business.Flows.DataService.DataHandlers
         {
             await using AppDbContext dbContext = await DbContextFactory.CreateDbContextAsync(ct);
 
+            if (!await dbContext.Flows.AnyAsync(x => x.Id == step.RootId && !x.IsDeleted, ct))
+                return ResultDto<int>.Failure("The flow to save into no longer exists.");
+
             ResultDto<int> created = await CreateAsync(dbContext, step, templates, ct);
             if (created.IsSuccess)
                 _flowChangeQueue.Changed(step.RootId);
@@ -228,7 +231,7 @@ namespace Business.Flows.DataService.DataHandlers
             }
 
             // Check the flow always exists by now.
-            if (rootId == null || !await dbContext.Flows.AnyAsync(x => x.Id == rootId, ct))
+            if (rootId == null || !await dbContext.Flows.AnyAsync(x => x.Id == rootId && !x.IsDeleted, ct))
                 return ResultDto<int>.Failure("The flow to save into no longer exists.");
 
             // A check the steps hang nothing under still gets both branch rows.

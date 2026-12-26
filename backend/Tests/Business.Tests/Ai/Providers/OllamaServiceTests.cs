@@ -67,6 +67,7 @@ namespace Business.Tests.Ai.Providers
 
             model.Name.ShouldBe(MODEL);
             model.Capabilities.ShouldBe(["completion", "tools", "vision"]);
+            model.ContextLength.ShouldBe(262_144);
         }
 
         [Fact]
@@ -81,6 +82,8 @@ namespace Business.Tests.Ai.Providers
         [Theory]
         [InlineData("""{"capabilities":["tools"]}""", "tools")]
         [InlineData("""{"details":{"format":"gguf"}}""", "")]
+        [InlineData("""{"capabilities":["tools"],"model_info":{"general.architecture":"llama","llama.embedding_length":4096}}""", "tools")]
+        [InlineData("""{"capabilities":["tools"],"model_info":{"llama.context_length":"a lot"}}""", "tools")]
         [InlineData("null", "")]
         public async Task An_older_Ollama_that_says_less_is_still_understood(string answer, string capabilities)
         {
@@ -178,8 +181,10 @@ namespace Business.Tests.Ai.Providers
 
             await Should.ThrowAsync<OperationCanceledException>(() => _ollama.ListModelsAsync(ADDRESS, given.Token));
             await Should.ThrowAsync<OperationCanceledException>(() => _ollama.HasModelAsync(ADDRESS, MODEL, given.Token));
+            await Should.ThrowAsync<OperationCanceledException>(() => _ollama.DescribeAsync(ADDRESS, MODEL, given.Token));
             await Should.ThrowAsync<OperationCanceledException>(() => _ollama.ListLoadedModelsAsync(ADDRESS, given.Token));
             await Should.ThrowAsync<OperationCanceledException>(() => _ollama.UnloadAsync(ADDRESS, MODEL, given.Token));
+            _services.Log.Entries.ShouldBeEmpty();
         }
 
         [Theory]

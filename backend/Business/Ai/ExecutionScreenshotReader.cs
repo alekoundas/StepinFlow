@@ -86,16 +86,11 @@ namespace Business.Ai
             if (screenshots.Count == 0)
                 return [];
 
-            // The step that ended it, or failing that the last one that failed at all. An execution
-            // that went fine still kept screenshots worth looking at, so the last one stands in.
-            int failedAt = screenshots
-                .Where(x => folder.ErrorFlowStepId != null && x.FlowStepId == folder.ErrorFlowStepId)
-                .Select(x => x.Sequence)
-                .DefaultIfEmpty(screenshots.LastOrDefault(x => x.Outcome == StepOutcomeEnum.FAILURE)?.Sequence ?? screenshots[^1].Sequence)
-                .First();
-
-            int index = screenshots.FindIndex(x => x.Sequence == failedAt);
-            if (index < 0)
+            // The last one that failed. An execution that went fine still kept screenshots worth
+            // looking at, so the last one stands in. It does for one that ended with an error too:
+            // the step that raised it left no screenshot, and the last one is the closest to it.
+            int index = screenshots.FindLastIndex(x => x.Outcome == StepOutcomeEnum.FAILURE);
+            if (index < 0 || folder.ErrorFlowStepId != null)
                 index = screenshots.Count - 1;
 
             List<AiImage> images = new List<AiImage>();
@@ -108,7 +103,7 @@ namespace Business.Ai
             if (index > 0)
                 AddScreenshot(images, folder.FolderName, screenshots[index - 1].ScreenshotFileName, EarlierLabel(screenshots[index - 1], screenshots[index]), $"Earlier screen \"{screenshots[index - 1].Name}\"");
 
-            AddScreenshot(images, folder.FolderName, screenshots[index].ScreenshotFileName, "The screen AT the step that failed. This is what the search actually looked at.", $"Screen at \"{screenshots[index].Name}\"");
+            AddScreenshot(images, folder.FolderName, screenshots[index].ScreenshotFileName, ShownLabel(screenshots[index]), $"Screen at \"{screenshots[index].Name}\"");
 
             return images;
         }
@@ -166,14 +161,26 @@ namespace Business.Ai
         // dozens of steps and a whole sub-flow between the two. Calling that "just before" invites
         // the one reading two distant pictures cannot support: that nothing happened in between, so
         // the flow was waiting on something.
-        private static string EarlierLabel(StepScreenshot earlier, StepScreenshot failed)
+        private static string EarlierLabel(StepScreenshot earlier, StepScreenshot shown)
         {
-            int stepsApart = failed.Sequence - earlier.Sequence;
+            int stepsApart = shown.Sequence - earlier.Sequence;
+
+            string shownAs = "the last screen";
+            if (shown.Outcome == StepOutcomeEnum.FAILURE)
+                shownAs = "the step that failed";
 
             if (stepsApart == 1)
-                return "The screen just BEFORE the step that failed. Nothing executed in between these two.";
+                return $"The screen just BEFORE {shownAs}. Nothing executed in between these two.";
 
-            return $"The screen at an earlier step, \"{earlier.Name}\", {stepsApart} steps before the one that failed. Steps executed in between that captured nothing, so what changed between this and the next picture does not say what caused it.";
+            return $"The screen at an earlier step, \"{earlier.Name}\", {stepsApart} steps before {shownAs}. Steps executed in between that captured nothing, so what changed between this and the next picture does not say what caused it.";
+        }
+
+        private static string ShownLabel(StepScreenshot shown)
+        {
+            if (shown.Outcome == StepOutcomeEnum.FAILURE)
+                return $"The screen AT the step that failed, \"{shown.Name}\". This is what the search actually looked at.";
+
+            return $"The last screen the execution kept, at the step \"{shown.Name}\". That step did not fail.";
         }
 
         private void AddScreenshot(List<AiImage> images, string folderName, string fileName, string label, string name)

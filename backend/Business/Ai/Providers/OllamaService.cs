@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Business.Ai.Helpers;
 using Core.Models.Dtos;
 using Microsoft.Extensions.Logging;
@@ -86,7 +87,7 @@ namespace Business.Ai.Providers
                     ContextLength = shown?.ContextLength() ?? 0,
                 };
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 _logger.LogWarning(ex, "Could not read the capabilities of {Model}.", model);
 
@@ -169,6 +170,7 @@ namespace Business.Ai.Providers
             // Everything the gguf declares. The context length is under a key named after the
             // architecture - qwen2.context_length, llama.context_length - so it is found by its
             // suffix rather than by guessing the family.
+            [JsonPropertyName("model_info")]
             public Dictionary<string, JsonElement> ModelInfo { get; set; } = new Dictionary<string, JsonElement>();
 
             public int ContextLength()

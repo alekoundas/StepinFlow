@@ -138,10 +138,14 @@ namespace Business
             services.AddHttpClient(nameof(AiModelDownloadService), client =>
             {
                 client.Timeout = Timeout.InfiniteTimeSpan;
-            }).ConfigurePrimaryHttpMessageHandler(OllamaConnectionHelper.CreateHandler);
+            })
+            .ConfigurePrimaryHttpMessageHandler(OllamaConnectionHelper.CreateHandler)
+            .AddHttpMessageHandler(() => new OllamaErrorHandler());
 
             // What the model answers through. HttpClient's own 100 seconds, as when OllamaSharp made its own client.
-            services.AddHttpClient(nameof(AiClientFactory)).ConfigurePrimaryHttpMessageHandler(OllamaConnectionHelper.CreateHandler);
+            services.AddHttpClient(nameof(AiClientFactory))
+                .ConfigurePrimaryHttpMessageHandler(OllamaConnectionHelper.CreateHandler)
+                .AddHttpMessageHandler(() => new OllamaErrorHandler());
 
             // A text reader is eight megabytes or so.
             services.AddHttpClient(nameof(OcrReaderDownloadService), client =>

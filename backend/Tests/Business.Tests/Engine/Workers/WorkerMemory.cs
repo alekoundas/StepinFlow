@@ -21,7 +21,7 @@ namespace Business.Tests.Engine.Workers
         public static EngineMemory WithInputs(IReadOnlyDictionary<string, string> inputValues, params FlowStep[] steps)
         {
             EngineMemory memory = new EngineMemory(new FakeImageCodecService(), TimeProvider.System);
-            memory.Reset(steps.ToDictionary(x => x.Id), inputValues, keepsScreenshots: false);
+            memory.Reset(steps.ToDictionary(x => x.Id), inputValues, secretNames: [], keepsScreenshots: false);
             return memory;
         }
 
@@ -29,7 +29,7 @@ namespace Business.Tests.Engine.Workers
         public static EngineMemory KeepingScreenshots(IImageCodecService codec, params FlowStep[] steps)
         {
             EngineMemory memory = new EngineMemory(codec, TimeProvider.System);
-            memory.Reset(steps.ToDictionary(x => x.Id), new Dictionary<string, string>(), keepsScreenshots: true);
+            memory.Reset(steps.ToDictionary(x => x.Id), new Dictionary<string, string>(), secretNames: [], keepsScreenshots: true);
             return memory;
         }
 

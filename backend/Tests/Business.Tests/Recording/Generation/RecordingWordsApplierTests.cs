@@ -117,14 +117,16 @@ namespace Business.Tests.Recording.Generation
         }
 
         [Fact]
-        public void A_name_of_three_letters_is_enough()
+        public void A_name_of_three_letters_is_taken_and_one_shorter_is_left_and_said()
         {
             Click("Login");
+            Click("Cart");
             RecordingDraft draft = Draft();
 
-            Name(draft, new StepWords { Id = "S1", Name = "Pay" });
+            Name(draft, new StepWords { Id = "S1", Name = "Pay" }, new StepWords { Id = "S2", Name = "OK" });
 
-            SearchesOf(draft).Single().Step.Name.ShouldBe("Pay");
+            SearchesOf(draft).Select(x => x.Step.Name).ShouldBe(["Pay", "Find Cart"]);
+            _applied.NotTaken.ShouldBe(["The name for S2 was too short, so it is still \"Find Cart\"."]);
         }
 
         [Fact]

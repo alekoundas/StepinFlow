@@ -1,3 +1,4 @@
+using System.Net;
 using Business.Ai.Providers;
 using Core.Enums;
 using Microsoft.Extensions.AI;
@@ -47,6 +48,25 @@ namespace Business.Tests.Ai.Providers
             OllamaChat chat = _services.Ollama.Chats.ShouldHaveSingleItem();
             chat.Model.ShouldBe(TestServices.LOCAL_MODEL);
             chat.Request.GetProperty("options").GetProperty("num_ctx").GetInt32().ShouldBe(8192);
+        }
+
+        // The status page asks at an address of its own making, so it said that all was well.
+        [Theory]
+        [InlineData("http://localhost:11434/", "http://localhost:11434")]
+        [InlineData("http://localhost:11434/v1", "http://localhost:11434")]
+        [InlineData("http://localhost:11434/v1/", "http://localhost:11434")]
+        [InlineData("http://localhost:11434/ollama", "http://localhost:11434/ollama")]
+        [InlineData("http://localhost:11434/ollama/", "http://localhost:11434/ollama")]
+        public async Task A_question_goes_where_the_model_was_found(string typed, string address)
+        {
+            _services.Database.SaveSetting(AppSettingKeyEnum.AI_OLLAMA_MODEL, TestServices.LOCAL_MODEL);
+            _services.Database.SaveSetting(AppSettingKeyEnum.AI_OLLAMA_URL, typed);
+            _services.Web.Answers($"{address}/api/tags", HttpStatusCode.OK, $$"""{"models":[{"name":"{{TestServices.LOCAL_MODEL}}"}]}""");
+            _services.Web.Answers($"{address}/api/chat", HttpStatusCode.OK, """{"message":{"role":"assistant","content":"It worked."},"done":true}""");
+
+            using IChatClient client = (await _factory.CreateAsync(Ct)).ShouldNotBeNull();
+
+            (await client.GetResponseAsync("Hello", cancellationToken: Ct)).Text.ShouldBe("It worked.");
         }
 
         [Fact]

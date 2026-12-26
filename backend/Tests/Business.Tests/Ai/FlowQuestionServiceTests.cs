@@ -473,7 +473,7 @@ namespace Business.Tests.Ai
             IReadOnlyList<OllamaMessage> messages = _services.Ollama.Chats.ShouldHaveSingleItem().Messages;
             messages.SelectMany(x => x.Images).ShouldHaveSingleItem().ShouldBe([42]);
             messages[^1].Images.ShouldHaveSingleItem();
-            string.Concat(messages.Select(x => x.Text)).ShouldContain("The screen AT the step that failed.");
+            string.Concat(messages.Select(x => x.Text)).ShouldContain("The screen AT the step that failed, \"Check number\".");
         }
 
         [Theory]

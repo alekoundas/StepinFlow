@@ -26,14 +26,16 @@ namespace Business.Tests.Ai.Helpers
         public void What_is_typed_after_the_address_is_left_out(string address)
         {
             OllamaUrlHelper.ToTagsEndpoint(address).ShouldBe("http://localhost:11434/api/tags");
+            OllamaUrlHelper.ToBaseAddress(address).AbsoluteUri.ShouldBe("http://localhost:11434/");
         }
 
         [Theory]
-        [InlineData("http://ai.example.com/ollama", "http://ai.example.com/ollama/api/tags")]
-        [InlineData("http://ai.example.com/v1x", "http://ai.example.com/v1x/api/tags")]
-        public void A_path_of_the_address_s_own_is_kept(string address, string endpoint)
+        [InlineData("http://ai.example.com/ollama")]
+        [InlineData("http://ai.example.com/v1x")]
+        public void A_path_of_the_address_s_own_is_kept(string address)
         {
-            OllamaUrlHelper.ToTagsEndpoint(address).ShouldBe(endpoint);
+            OllamaUrlHelper.ToTagsEndpoint(address).ShouldBe($"{address}/api/tags");
+            new Uri(OllamaUrlHelper.ToBaseAddress(address), "api/chat").AbsoluteUri.ShouldBe($"{address}/api/chat");
         }
 
         [Theory]

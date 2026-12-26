@@ -1,3 +1,4 @@
+using System.Net;
 using Business.Ai.AiModels;
 using Core.Enums;
 using Core.Models.Dtos;
@@ -191,6 +192,17 @@ namespace Business.Tests.Ai.AiModels
 
             _downloads.Current.ShouldNotBeNull().Error.ShouldBe("The download stopped. The connection was lost.");
             _services.Log.Entries.ShouldHaveSingleItem().ShouldStartWith($"Warning: Could not download the model {MODEL}.");
+        }
+
+        [Fact]
+        public async Task A_name_Ollama_refuses_at_once_ends_with_its_own_words_too()
+        {
+            _services.Web.Answers($"{FakeOllama.ADDRESS}/api/pull", HttpStatusCode.BadRequest, """{"error":"invalid model name"}""");
+            Start("qwen 3.5");
+
+            await SaidAsync(x => x.IsDone);
+
+            _downloads.Current.ShouldNotBeNull().Error.ShouldBe("The download stopped. invalid model name");
         }
 
         [Fact]

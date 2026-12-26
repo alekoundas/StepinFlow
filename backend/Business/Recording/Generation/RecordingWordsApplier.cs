@@ -39,8 +39,10 @@ namespace Business.Recording.Generation
                 string name = Cleaned(step.Name, MAXIMUM_NAME + 1).TrimEnd('.');
                 if (name.Length >= MINIMUM_NAME && name.Length <= MAXIMUM_NAME)
                     draft.Rename(search.Step, name);
-                else if (name.Length > 0)
+                else if (name.Length > MAXIMUM_NAME)
                     applied.NotTaken.Add($"The name for {id} was longer than a line, so it is still \"{search.Step.Name}\".");
+                else if (name.Length > 0)
+                    applied.NotTaken.Add($"The name for {id} was too short, so it is still \"{search.Step.Name}\".");
 
                 string comment = Cleaned(step.Comment, MAXIMUM_SENTENCE);
                 if (comment.Length > 0)

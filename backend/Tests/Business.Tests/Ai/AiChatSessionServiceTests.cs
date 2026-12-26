@@ -1,3 +1,4 @@
+using System.Net;
 using Business.Ai;
 using Core.Enums;
 using Core.Models.Dtos;
@@ -134,6 +135,18 @@ namespace Business.Tests.Ai
             AiChatEventDto failed = Said("a")[^1];
             (failed.Error, failed.ErrorDetail).ShouldBe(("The model could not be reached.", "The connection was lost."));
             _services.Log.Entries.ShouldHaveSingleItem().ShouldBe("Warning: The model could not be reached. The connection was lost.");
+        }
+
+        [Fact]
+        public async Task A_model_too_big_for_this_machine_says_so_in_Ollama_s_words()
+        {
+            const string TOO_BIG = "model requires more system memory (9.1 GiB) than is available (4.0 GiB)";
+            _services.Ollama.Refuses(HttpStatusCode.InternalServerError, TOO_BIG);
+
+            Start("a");
+            await SaidAsync("a", AiChatEventTypeEnum.FAILED);
+
+            Said("a")[^1].ErrorDetail.ShouldBe(TOO_BIG);
         }
     }
 }

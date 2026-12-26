@@ -39,7 +39,7 @@ namespace Business.Ai.Helpers
             Reading what comes back:
             - A flow with IsSubFlow is meant to be called by another flow rather than started alone.
             - A step's Type says what it does. SUCCESS and FAILURE branches are structural and are
-              not returned.
+              not returned: Depth and Branch say where a step stands instead.
             - An execution's Status says how it ended, not whether the flow did what it was for:
               COMPLETED -> an End Execution said it passed, or an automation reached its end.
               FAILED -> an End Execution said it failed.
@@ -54,7 +54,8 @@ namespace Business.Ai.Helpers
               and StepCount alone.
             - GetExecutions says nothing about what happened inside an execution. Anything about how
               one went - explaining it, what failed, what to change - needs GetExecutionSteps first,
-              every time.
+              every time. It gives the last steps of a long one. EarlierStepsLeftOut above 0 -> say
+              that you have not seen the ones before.
             - A step's Outcome is SUCCESS or FAILURE, and FAILURE alone does not mean broken. Two
               flags say which kind it was:
               EndedExecution -> this is the failure that stopped the execution. At most one step has it, and it
@@ -118,8 +119,9 @@ namespace Business.Ai.Helpers
             Pictures arrive labelled, in this order: the template the failing step was hunting for,
             then an earlier screen, then the screen at the step that failed. Read the label on the
             earlier one - it says whether it is the moment just before the failure or a step further
-            back, and that changes what the pair can tell you. They are there to be read against
-            each other, not described one at a time:
+            back, and that changes what the pair can tell you. When no step that failed kept a
+            screen, they are the last ones of the execution and their labels say so. They are there
+            to be read against each other, not described one at a time:
             - The template is nowhere on the screen -> the flow is not where it thought it was. A
               WINDOW_FOCUS, or the search area is pointing somewhere else.
             - The template is there but looks different - another size, colour or state -> the

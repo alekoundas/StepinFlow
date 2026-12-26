@@ -244,16 +244,17 @@ namespace Business.Tests.Recording.Generation
             Steps(flowId).Count.ShouldBe(stepCount);
         }
 
-        // Its rows go while the draft is made of the screenshots.
+        // Deleted while the draft is made of the screenshots.
         [Fact]
         public async Task A_recording_into_a_flow_deleted_meanwhile_writes_nothing_and_says_so()
         {
             int flowId = await _invoices.NewFlowAsync();
+            int stepCount = Steps(flowId).Count;
 
             RecordingScreenDto? ScreenOfADeletedFlow(int index)
             {
                 using AppDbContext db = _services.Database.CreateDbContext();
-                db.Flows.Where(x => x.Id == flowId).ExecuteDelete();
+                db.Flows.Where(x => x.Id == flowId).ExecuteUpdate(x => x.SetProperty(flow => flow.IsDeleted, true));
 
                 return ScreenAt(index);
             }
@@ -261,7 +262,7 @@ namespace Business.Tests.Recording.Generation
             ResultDto<FlowScriptImportResultDto> inserted = await _generation.InsertPlainDraftAsync(new RecordingDraftPositionDto { FlowId = flowId, Index = 0 }, _recording, _reviewed, ScreenOfADeletedFlow, Ct);
 
             inserted.ErrorMessage.ShouldBe("The flow to save into no longer exists.");
-            Steps(flowId).ShouldBeEmpty();
+            Steps(flowId).Count.ShouldBe(stepCount);
         }
 
         // Two steps of one name, as a flow could have before names had to differ. A script refers to

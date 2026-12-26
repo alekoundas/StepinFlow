@@ -64,9 +64,9 @@ namespace Business.Tests.Ai
             return new ExecutionStep { Name = step.Name, FlowStepId = step.Id, FlowStepType = step.FlowStepType, Sequence = sequence, Outcome = outcome, ScreenshotFileName = fileName };
         }
 
-        private Task<IReadOnlyList<AiImage>> ReadAsync(int? errorFlowStepId, params ExecutionStep[] steps)
+        private Task<IReadOnlyList<AiImage>> ReadAsync(params ExecutionStep[] steps)
         {
-            Execution execution = new Execution { FlowId = _flow.Id, Status = ExecutionStatusEnum.FAILED, ScreenshotFolderName = FOLDER, ErrorFlowStepId = errorFlowStepId };
+            Execution execution = new Execution { FlowId = _flow.Id, Status = ExecutionStatusEnum.FAILED, ScreenshotFolderName = FOLDER };
             return _reader.GetForExecutionAsync(_services.Database.SaveExecution(execution, steps), Ct);
         }
 
@@ -81,13 +81,13 @@ namespace Business.Tests.Ai
             FlowStep find = AddStep("Find the field", ("field", [1, 2]));
             SaveFlow();
 
-            IReadOnlyList<AiImage> images = await ReadAsync(find.Id, Executed(open, 1), Executed(find, 2, StepOutcomeEnum.FAILURE));
+            IReadOnlyList<AiImage> images = await ReadAsync(Executed(open, 1), Executed(find, 2, StepOutcomeEnum.FAILURE));
 
             images.Select(x => x.Name).ShouldBe(["Template \"field\"", "Earlier screen \"Open the page\"", "Screen at \"Find the field\""]);
             images.Select(x => x.MediaType).ShouldBe(["image/png", "image/jpeg", "image/jpeg"]);
             images[0].Label.ShouldBe("The template image it was searching for, \"field\". Anything erased from it shows as white and was not part of the search.");
             images[1].Label.ShouldBe("The screen just BEFORE the step that failed. Nothing executed in between these two.");
-            images[2].Label.ShouldBe("The screen AT the step that failed. This is what the search actually looked at.");
+            images[2].Label.ShouldBe("The screen AT the step that failed, \"Find the field\". This is what the search actually looked at.");
 
             // What was erased from the template shows as white, and the screens are made smaller.
             images[0].Bytes.ShouldBe([1, 2, 8]);
@@ -104,47 +104,80 @@ namespace Business.Tests.Ai
             FlowStep find = AddStep("Find the field");
             SaveFlow();
 
-            IReadOnlyList<AiImage> images = await ReadAsync(find.Id, Executed(start, 1, hasScreenshot: false), Executed(open, 2), Executed(wait, 3, hasScreenshot: false), Executed(find, 4, StepOutcomeEnum.FAILURE));
+            IReadOnlyList<AiImage> images = await ReadAsync(Executed(start, 1, hasScreenshot: false), Executed(open, 2), Executed(wait, 3, hasScreenshot: false), Executed(find, 4, StepOutcomeEnum.FAILURE));
 
-            images[0].Label.ShouldStartWith("The screen at an earlier step, \"Open the page\", 2 steps before the one that failed.");
+            images[0].Label.ShouldStartWith("The screen at an earlier step, \"Open the page\", 2 steps before the step that failed.");
         }
 
         [Fact]
         public async Task A_failure_at_the_first_screen_has_nothing_before_it()
         {
             FlowStep find = AddStep("Find the field");
+            FlowStep close = AddStep("Close");
             SaveFlow();
 
-            (await ReadAsync(find.Id, Executed(find, 1, StepOutcomeEnum.FAILURE))).ShouldHaveSingleItem().Name.ShouldBe("Screen at \"Find the field\"");
-        }
-
-        // A failure further on was caught by its Failure branch; the one that ended it is what is asked about.
-        [Fact]
-        public async Task The_step_that_ended_it_is_the_one_shown_even_with_others_failed_after_it()
-        {
-            FlowStep ended = AddStep("Find the field");
-            FlowStep caught = AddStep("Find the banner");
-            SaveFlow();
-
-            IReadOnlyList<AiImage> images = await ReadAsync(ended.Id, Executed(ended, 1, StepOutcomeEnum.FAILURE), Executed(caught, 2, StepOutcomeEnum.FAILURE));
-
-            images.ShouldHaveSingleItem().Name.ShouldBe("Screen at \"Find the field\"");
+            (await ReadAsync(Executed(find, 1, StepOutcomeEnum.FAILURE), Executed(close, 2))).ShouldHaveSingleItem().Name.ShouldBe("Screen at \"Find the field\"");
         }
 
         [Fact]
-        public async Task With_no_step_having_ended_it_the_last_failure_is_shown()
+        public async Task Of_several_failures_the_last_one_is_shown()
         {
             FlowStep first = AddStep("Find the field");
             FlowStep second = AddStep("Find the banner");
             FlowStep last = AddStep("Close");
             SaveFlow();
 
-            IReadOnlyList<AiImage> images = await ReadAsync(null, Executed(first, 1, StepOutcomeEnum.FAILURE), Executed(second, 2, StepOutcomeEnum.FAILURE), Executed(last, 3));
+            IReadOnlyList<AiImage> images = await ReadAsync(Executed(first, 1, StepOutcomeEnum.FAILURE), Executed(second, 2, StepOutcomeEnum.FAILURE), Executed(last, 3));
 
             images[^1].Name.ShouldBe("Screen at \"Find the banner\"");
         }
 
-        // The step that ended it kept no screenshot, as a check on a value does.
+        [Fact]
+        public async Task Of_a_step_in_a_loop_the_pass_that_failed_is_shown()
+        {
+            FlowStep find = AddStep("Find the field");
+            SaveFlow();
+
+            IReadOnlyList<AiImage> images = await ReadAsync(Executed(find, 1), Executed(find, 2), Executed(find, 3, StepOutcomeEnum.FAILURE), Executed(find, 4));
+
+            images.Select(x => x.Bytes[0]).ShouldBe([(byte)2, (byte)3]);
+        }
+
+        // A step that raises an error has no row, only the execution says which one it was. Its
+        // earlier passes went well, and a failure further back was caught.
+        [Fact]
+        public async Task An_execution_that_ended_with_an_error_shows_the_last_screens_before_it()
+        {
+            FlowStep find = AddStep("Find the field");
+            FlowStep banner = AddStep("Find the banner");
+            FlowStep open = AddStep("Open the page");
+            SaveFlow();
+            ExecutionStep[] steps = [Executed(find, 1), Executed(banner, 2, StepOutcomeEnum.FAILURE), Executed(open, 3), Executed(find, 4), Executed(open, 5)];
+            Execution errored = new Execution { FlowId = _flow.Id, Status = ExecutionStatusEnum.ERRORED, ScreenshotFolderName = FOLDER, ErrorFlowStepId = find.Id };
+
+            IReadOnlyList<AiImage> images = await _reader.GetForExecutionAsync(_services.Database.SaveExecution(errored, steps), Ct);
+
+            images.Select(x => x.Bytes[0]).ShouldBe([(byte)4, (byte)5]);
+            images.ShouldAllBe(x => !x.Label.Contains("the step that failed", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public async Task After_an_execution_that_went_fine_the_labels_name_no_failure()
+        {
+            FlowStep start = AddStep("Start the browser");
+            FlowStep open = AddStep("Open the page");
+            FlowStep find = AddStep("Find the field");
+            SaveFlow();
+
+            IReadOnlyList<AiImage> images = await ReadAsync(Executed(open, 1), Executed(find, 2));
+            images[0].Label.ShouldBe("The screen just BEFORE the last screen. Nothing executed in between these two.");
+            images[1].Label.ShouldBe("The last screen the execution kept, at the step \"Find the field\". That step did not fail.");
+
+            images = await ReadAsync(Executed(open, 1), Executed(start, 2, hasScreenshot: false), Executed(find, 3));
+            images[0].Label.ShouldStartWith("The screen at an earlier step, \"Open the page\", 2 steps before the last screen.");
+        }
+
+        // A check on a value looks at no screen of its own.
         [Fact]
         public async Task A_failure_that_kept_no_screen_gives_the_last_one_that_did()
         {
@@ -152,9 +185,10 @@ namespace Business.Tests.Ai
             FlowStep check = AddStep("Check the price");
             SaveFlow();
 
-            IReadOnlyList<AiImage> images = await ReadAsync(check.Id, Executed(read, 1), Executed(check, 2, StepOutcomeEnum.FAILURE, hasScreenshot: false));
+            AiImage image = (await ReadAsync(Executed(read, 1), Executed(check, 2, StepOutcomeEnum.FAILURE, hasScreenshot: false))).ShouldHaveSingleItem();
 
-            images.ShouldHaveSingleItem().Bytes.ShouldBe([1]);
+            image.Bytes.ShouldBe([1]);
+            image.Label.ShouldBe("The last screen the execution kept, at the step \"Read the price\". That step did not fail.");
         }
 
         [Fact]
@@ -163,7 +197,7 @@ namespace Business.Tests.Ai
             FlowStep find = AddStep("Find the field", ("one", [1]), ("two", [2]), ("three", [3]));
             SaveFlow();
 
-            IReadOnlyList<AiImage> images = await ReadAsync(find.Id, Executed(find, 1, StepOutcomeEnum.FAILURE));
+            IReadOnlyList<AiImage> images = await ReadAsync(Executed(find, 1, StepOutcomeEnum.FAILURE));
 
             images.Select(x => x.Name).ShouldBe(["Template \"one\"", "Template \"two\"", "Screen at \"Find the field\""]);
         }
@@ -174,7 +208,7 @@ namespace Business.Tests.Ai
             FlowStep find = AddStep("Find the field", ("not cut yet", null), ("broken", []), ("field", [1]));
             SaveFlow();
 
-            IReadOnlyList<AiImage> images = await ReadAsync(find.Id, Executed(find, 1, StepOutcomeEnum.FAILURE));
+            IReadOnlyList<AiImage> images = await ReadAsync(Executed(find, 1, StepOutcomeEnum.FAILURE));
 
             images.Select(x => x.Name).ShouldBe(["Template \"field\"", "Screen at \"Find the field\""]);
         }
@@ -187,7 +221,7 @@ namespace Business.Tests.Ai
             ExecutionStep executed = Executed(find, 1, StepOutcomeEnum.FAILURE);
             executed.FlowStepId = null;
 
-            (await ReadAsync(null, executed)).ShouldHaveSingleItem().Name.ShouldBe("Screen at \"Find the field\"");
+            (await ReadAsync(executed)).ShouldHaveSingleItem().Name.ShouldBe("Screen at \"Find the field\"");
         }
 
         // ================================================================
@@ -203,7 +237,7 @@ namespace Business.Tests.Ai
             ExecutionStep[] steps = [Executed(open, 1), Executed(find, 2, StepOutcomeEnum.FAILURE)];
             File.Delete(_services.Paths.GetExecutionScreenshotPath(FOLDER, "1.jpg")!);
 
-            (await ReadAsync(find.Id, steps)).ShouldHaveSingleItem().Name.ShouldBe("Screen at \"Find the field\"");
+            (await ReadAsync(steps)).ShouldHaveSingleItem().Name.ShouldBe("Screen at \"Find the field\"");
             _services.Log.Entries.ShouldBeEmpty();
         }
 
@@ -216,7 +250,7 @@ namespace Business.Tests.Ai
 
             await using FileStream inUse = new FileStream(_services.Paths.GetExecutionScreenshotPath(FOLDER, "1.jpg")!, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-            (await ReadAsync(find.Id, step)).ShouldBeEmpty();
+            (await ReadAsync(step)).ShouldBeEmpty();
             _services.Log.Entries.ShouldHaveSingleItem().ShouldStartWith("Warning: Could not read the screenshot 1.jpg.");
         }
 
@@ -226,7 +260,7 @@ namespace Business.Tests.Ai
             FlowStep find = AddStep("Find the field", ("field", [1]));
             SaveFlow();
 
-            (await ReadAsync(find.Id, Executed(find, 1, StepOutcomeEnum.FAILURE, hasScreenshot: false))).ShouldBeEmpty();
+            (await ReadAsync(Executed(find, 1, StepOutcomeEnum.FAILURE, hasScreenshot: false))).ShouldBeEmpty();
 
             Execution noFolder = new Execution { FlowId = _flow.Id, Status = ExecutionStatusEnum.FAILED };
             (await _reader.GetForExecutionAsync(_services.Database.SaveExecution(noFolder, Executed(find, 1)), Ct)).ShouldBeEmpty();
@@ -255,7 +289,7 @@ namespace Business.Tests.Ai
             SaveFlow();
 
             (await _reader.IsAllowedAsync(Ct)).ShouldBeFalse();
-            (await ReadAsync(find.Id, Executed(find, 1))).ShouldBeEmpty();
+            (await ReadAsync(Executed(find, 1))).ShouldBeEmpty();
         }
 
         [Theory]
@@ -268,7 +302,7 @@ namespace Business.Tests.Ai
             SaveFlow();
 
             (await _reader.IsAllowedAsync(Ct)).ShouldBe(canSeeTheScreen);
-            (await ReadAsync(find.Id, Executed(find, 1))).Count.ShouldBe(canSeeTheScreen ? 1 : 0);
+            (await ReadAsync(Executed(find, 1))).Count.ShouldBe(canSeeTheScreen ? 1 : 0);
         }
     }
 }

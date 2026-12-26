@@ -120,36 +120,53 @@ namespace Business.Ai.Tools
                 points.Select(PointSummaryOf).ToList());
         }
 
-        [Description("The steps of one flow, in tree order. Optionally filtered to one step type.")]
-        public async Task<IReadOnlyList<StepSummary>> GetFlowSteps(
+        [Description("The steps of one flow, in the editor's order. A step is inside the nearest one above it with a smaller Depth: in its SUCCESS or FAILURE branch, as Branch says, or directly in it when there is no Branch, as in a loop. Optionally filtered to one step type, which leaves out the steps they are inside.")]
+        public async Task<IReadOnlyList<FlowStepSummary>> GetFlowSteps(
             [Description("The flow id.")] int flowId,
             [Description("Optional step type, for example SEARCH_IMAGE, SEARCH_TEXT, CURSOR_CLICK, KEYBOARD_INPUT, SYSTEM_COMMAND. Empty returns every step.")] string flowStepType)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
-            List<StepSummary> steps = await Steps(dbContext)
-                .Where(x => x.FlowId == flowId || x.RootId == flowId)
+            // Success and Failure rows too, since a step's place in the tree goes through them.
+            List<Core.Models.Database.FlowStep> tree = await dbContext.FlowSteps
+                .AsNoTracking()
+                .Where(x => x.RootId == flowId)
+                .Select(x => new Core.Models.Database.FlowStep
+                {
+                    Id = x.Id,
+                    ParentFlowStepId = x.ParentFlowStepId,
+                    FlowStepType = x.FlowStepType,
+                    OrderNumber = x.OrderNumber,
+                })
+                .ToListAsync();
+
+            List<StepSummary> wanted = await Steps(dbContext)
+                .Where(x => x.RootId == flowId)
                 .Where(x => flowStepType == "" || x.FlowStepType.ToString() == flowStepType)
-                .OrderBy(x => x.ParentFlowStepId)
-                .ThenBy(x => x.OrderNumber)
-                .Take(MAX_ROWS * 4)
                 .Select(Projection())
                 .ToListAsync();
 
-            foreach (StepSummary step in steps)
-                RememberStep(step.Id, step.FlowId, step.Name);
+            Dictionary<int, StepSummary> wantedById = Redact(wanted).ToDictionary(x => x.Id);
 
-            return Redact(steps);
+            List<FlowStepSummary> steps = InEditorOrder(tree)
+                .Where(x => wantedById.ContainsKey(x.Step.Id))
+                .Take(MAX_ROWS * 4)
+                .Select(x => new FlowStepSummary(x.Depth, x.Branch, wantedById[x.Step.Id]))
+                .ToList();
+
+            foreach (FlowStepSummary step in steps)
+                RememberStep(step.Step.Id, step.Step.FlowId, step.Step.Name);
+
+            return steps;
         }
 
-        [Description("Searches every flow's steps for text, across the area each step works in (its name, process and window title), typed text, commands, conditions and step names. Use this for questions like 'which flows use Chrome'.")]
+        [Description("Searches every flow's steps for text, across the area each step works in (its name, process and window title), typed text, commands, conditions and step names. Use this for questions like 'which flows use Chrome'. Pass an empty text to list every step of a type.")]
         public async Task<IReadOnlyList<StepSummary>> SearchSteps(
-            [Description("Text to look for, for example an application name.")] string text,
+            [Description("Text to look for, for example an application name. Empty lists all.")] string text,
             [Description("Optional step type to narrow to. Empty searches every type.")] string flowStepType)
         {
             List<string> tokens = SearchPatterns(text);
-            if (tokens.Count == 0)
-                return [];
+            bool isListAll = tokens.Count == 0;
 
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
@@ -158,14 +175,17 @@ namespace Business.Ai.Tools
             bool canSearchTypedText = _canSendScreenData;
 
             List<StepSummary> steps = await Steps(dbContext)
+                .Where(x => dbContext.Flows.Any(flow => flow.Id == x.RootId && !flow.IsHidden))
                 .Where(x => flowStepType == "" || x.FlowStepType.ToString() == flowStepType)
-                .Where(x => tokens.Any(t =>
+                .Where(x => isListAll || tokens.Any(t =>
                     EF.Functions.Like(x.Name, t) ||
                     (x.FlowArea != null && (EF.Functions.Like(x.FlowArea.Name, t) || EF.Functions.Like(x.FlowArea.ProcessName, t) || EF.Functions.Like(x.FlowArea.TitlePattern, t))) ||
                     (canSearchTypedText && EF.Functions.Like(x.KeyboardInputText, t)) ||
                     EF.Functions.Like(x.ShellCommandValue, t) ||
                     EF.Functions.Like(x.ShellArguments, t) ||
                     EF.Functions.Like(x.ConditionText, t)))
+                .OrderBy(x => x.RootId)
+                .ThenBy(x => x.Id)
                 .Take(MAX_ROWS)
                 .Select(Projection())
                 .ToListAsync();
@@ -258,8 +278,8 @@ namespace Business.Ai.Tools
                 .ToListAsync();
         }
 
-        [Description("The steps of one execution, in the order they happened. Indent by depth to read it as a tree. Says of each failure whether it ended the execution or was caught by a Failure branch. An image search's BestScore comes with the template that scored it and that template's own accuracy - read one against the other.")]
-        public async Task<IReadOnlyList<ExecutionStepSummary>> GetExecutionSteps([Description("The execution id, from GetExecutions.")] int executionId)
+        [Description("The steps of one execution, in the order they happened. Of a long one only the last 200, with how many came before them. Indent by depth to read it as a tree. Says of each failure whether it ended the execution or was caught by a Failure branch. An image search's BestScore comes with the template that scored it and that template's own accuracy - read one against the other.")]
+        public async Task<LastExecutionSteps> GetExecutionSteps([Description("The execution id, from GetExecutions.")] int executionId)
         {
             await using AppDbContext dbContext = await _dbContextFactory.CreateDbContextAsync();
 
@@ -274,8 +294,9 @@ namespace Business.Ai.Tools
             List<ExecutedStep> steps = await dbContext.ExecutionSteps
                 .AsNoTracking()
                 .Where(x => x.ExecutionId == executionId && !x.Execution.IsDeleted)
-                .OrderBy(x => x.Sequence)
+                .OrderByDescending(x => x.Sequence)
                 .Take(MAX_ROWS * 4)
+                .OrderBy(x => x.Sequence)
                 .Select(x => new ExecutedStep(
                     x.Sequence,
                     x.Depth,
@@ -307,7 +328,10 @@ namespace Business.Ai.Tools
 
             await RememberExecutedStepsAsync(dbContext, steps);
 
-            return steps
+            // Sequence counts from zero, so the first one says how many came before it.
+            int leftOut = steps.FirstOrDefault()?.Sequence ?? 0;
+
+            List<ExecutionStepSummary> summaries = steps
                 .Select(x => new ExecutionStepSummary(
                     x.Sequence,
                     x.Depth,
@@ -324,6 +348,8 @@ namespace Business.Ai.Tools
                     closest.GetValueOrDefault(x.BestTemplateId ?? 0)?.Name,
                     closest.GetValueOrDefault(x.BestTemplateId ?? 0)?.Accuracy))
                 .ToList();
+
+            return new LastExecutionSteps(leftOut, summaries);
         }
 
         [Description("How many steps of each type a flow has. Use this for \"what does this flow mostly do\" instead of listing every step.")]
@@ -352,8 +378,6 @@ namespace Business.Ai.Tools
             List<Core.Models.Database.FlowStep> steps = await dbContext.FlowSteps
                 .AsNoTracking()
                 .Where(x => x.RootId == flowId)
-                .OrderBy(x => x.ParentFlowStepId)
-                .ThenBy(x => x.OrderNumber)
                 .Select(x => new Core.Models.Database.FlowStep
                 {
                     Id = x.Id,
@@ -369,7 +393,8 @@ namespace Business.Ai.Tools
                 .ToListAsync();
 
             // A disabled check verifies nothing, and a disabled End Execution ends nothing.
-            List<FlowCheckNode> nodes = TreeStepHelper.WithoutDisabled(steps)
+            List<FlowCheckNode> nodes = InEditorOrder(TreeStepHelper.WithoutDisabled(steps))
+                .Select(x => x.Step)
                 .Select(x => new FlowCheckNode
                 {
                     Id = x.Id,
@@ -612,6 +637,40 @@ namespace Business.Ai.Tools
                 .Where(x => x.FlowStepType != FlowStepTypeEnum.SUCCESS && x.FlowStepType != FlowStepTypeEnum.FAILURE);
         }
 
+        // Each step above what it holds, as the editor shows them. The rows of the branches come
+        // too, but add no depth of their own: a step in one is one deeper than the step that has it.
+        private static List<PlacedStep> InEditorOrder(IReadOnlyCollection<Core.Models.Database.FlowStep> steps)
+        {
+            // The last one first, since the one pushed last is taken first.
+            ILookup<int?, Core.Models.Database.FlowStep> children = steps
+                .OrderByDescending(x => x.OrderNumber)
+                .ToLookup(x => x.ParentFlowStepId);
+
+            Stack<PlacedStep> pending = new Stack<PlacedStep>();
+            foreach (Core.Models.Database.FlowStep step in children[null])
+                pending.Push(new PlacedStep(step, 0, null));
+
+            List<PlacedStep> placed = new List<PlacedStep>();
+            while (pending.Count > 0)
+            {
+                PlacedStep current = pending.Pop();
+                placed.Add(current);
+
+                int depth = current.Depth + 1;
+                string? branch = null;
+                if (TreeStepHelper.IsBranchChild(current.Step.FlowStepType))
+                {
+                    depth = current.Depth;
+                    branch = current.Step.FlowStepType.ToString();
+                }
+
+                foreach (Core.Models.Database.FlowStep child in children[current.Step.Id])
+                    pending.Push(new PlacedStep(child, depth, branch));
+            }
+
+            return placed;
+        }
+
         /// <summary>
         /// The fields that answer a question about a step. Every type shares one shape, so a step
         /// that does not use a field simply leaves it empty rather than needing its own type.
@@ -653,6 +712,11 @@ namespace Business.Ai.Tools
         /// <summary><c>AreaName</c> is where a search looks, or the window a window step acts on.</summary>
         public record StepSummary(int Id, int FlowId, string Name, string Type, string? AreaName, string TypedText, string Command, string ConditionText, int? SubFlowId, int? FlowAreaId, int? FlowPointId);
 
+        /// <summary><c>Branch</c> null is a step at the top, or right inside a loop.</summary>
+        public record FlowStepSummary(int Depth, string? Branch, StepSummary Step);
+
+        private sealed record PlacedStep(Core.Models.Database.FlowStep Step, int Depth, string? Branch);
+
         public record StepDetail(int Id, int FlowId, string Name, string Type, Dictionary<string, object?> Settings, AreaSummary? Area, List<TemplateSummary> Templates);
 
         public record TemplateSummary(int Id, string Name, float Accuracy, int ClickOffsetX, int ClickOffsetY, int AuthoredFlowAreaWidth, int AuthoredFlowAreaHeight, int AuthoredDpi);
@@ -660,6 +724,8 @@ namespace Business.Ai.Tools
         public record ExecutionSummary(int Id, int FlowId, string FlowName, string Status, DateTime StartedOn, int StepCount, string ErrorMessage);
 
         public record ExecutionStepSummary(int Sequence, int Depth, string Name, string Type, string Outcome, bool EndedExecution, bool WasHandled, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, string? ClosestTemplate, float? ClosestTemplateAccuracy);
+
+        public record LastExecutionSteps(int EarlierStepsLeftOut, IReadOnlyList<ExecutionStepSummary> Steps);
 
         private sealed record ExecutedStep(int Sequence, int Depth, string Name, string Type, StepOutcomeEnum Outcome, int? FlowStepId, int DurationMilliseconds, string? Value, string? Message, int? ExitCode, float? BestScore, int? BestTemplateId);
 

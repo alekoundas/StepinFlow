@@ -6,7 +6,7 @@ namespace Business.Ai.Providers
     /// Sets the two things Ollama gets wrong for this app by default.
     ///
     /// num_ctx, because Ollama serves 4096 tokens whatever the model can hold - a model advertising
-    /// 256K still arrives at 4K - and the system prompt, eleven tool schemas and one screenshot do
+    /// 256K still arrives at 4K - and the system prompt, the tool schemas and one screenshot do
     /// not fit in that. A num_ctx baked into a model's own Modelfile still wins over this, which is
     /// what the reported context in settings is for.
     ///

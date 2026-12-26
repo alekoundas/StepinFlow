@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text.Json;
 
 using Business.AppSettings;
 using Business.Engine;
@@ -8,10 +9,12 @@ using Business.Engine.Workers;
 using Business.FlowScript;
 using Business.Tests.Fakes;
 using Core.Enums;
+using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Core.Paths;
 using DataAccess;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tests.Shared;
 using Tests.Shared.Fakes;
@@ -187,6 +190,100 @@ namespace Business.Tests.Engine
             await ExecuteAsync(flowId);
 
             _workers.Typed.ShouldBe(["main.example.com"]);
+        }
+
+        // ================================================================
+        // Secret inputs
+        // ================================================================
+
+        private static Flow Login(params FlowInput[] inputs)
+        {
+            return new Flow { Name = "Login", FlowInputs = inputs };
+        }
+
+        private static FlowInput Password()
+        {
+            return new FlowInput { Name = "password", IsSecret = true, SecretValue = "hunter2" };
+        }
+
+        // Every column of its rows, every event and every line of the log.
+        private static async Task<string> LeftBehindByAsync(TestServices services, int flowId)
+        {
+            ExecutionEngine engine = (ExecutionEngine)services.Service<IExecutionEngine>();
+            await engine.StartAsync(new ExecutionStartDto { FlowId = flowId }, Ct);
+            await engine.Completion.WaitAsync(TIMEOUT, Ct);
+
+            List<string?> left = new List<string?>(services.Log.Entries);
+            lock (services.Broadcasts.Sent)
+                left.AddRange(services.Broadcasts.Sent.Select(x => JsonSerializer.Serialize(x.Payload)));
+
+            await using AppDbContext db = services.Database.CreateDbContext();
+            await db.Executions.LoadAsync(Ct);
+            await db.ExecutionSteps.LoadAsync(Ct);
+            left.AddRange(db.ChangeTracker.Entries().SelectMany(x => x.Properties).Select(x => x.CurrentValue?.ToString()));
+
+            return string.Join('\n', left);
+        }
+
+        // With the app's own workers, history and Discord: a password could stay behind in any of them.
+        [Fact]
+        public async Task A_secret_reaches_the_program_and_the_steps_below_and_stays_behind_nowhere()
+        {
+            await using TestServices services = new TestServices();
+            services.Shell.Answer = new ShellOutput(0, "Signed in with hunter2", "hunter2 is a weak one");
+
+            FlowStep signIn = new FlowStep { Name = "Sign in", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandValue = "login --user {{user}} --password {{password}}" };
+            FlowStep signedIn = SuccessOf(signIn);
+            FlowStep check = Under(signedIn, new FlowStep { Name = "Check it", FlowStepType = FlowStepTypeEnum.CHECK_VALUE, FlowStepReference = signIn, ConditionType = ConditionTypeEnum.EQUALS, ConditionText = "Signed in with {{password}}" });
+            FlowStep passed = SuccessOf(check);
+            FlowStep type = Under(passed, new FlowStep { Name = "Type it", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputText = "{{Sign in}}" });
+            FlowStep tell = Under(passed, new FlowStep { Name = "Tell", FlowStepType = FlowStepTypeEnum.NOTIFY, FlowStepReference = signIn, DiscordBot = new DiscordBot { Name = "Alerts", WebhookUrl = FakeDiscord.WEBHOOK } });
+            int flowId = services.Database.SaveFlow(Login(new FlowInput { Name = "user", DefaultValue = "anna" }, Password()), signIn, signedIn, check, passed, type, tell);
+
+            string left = await LeftBehindByAsync(services, flowId);
+
+            services.Shell.Executed.ShouldBe(["login --user anna --password hunter2 | "]);
+            services.Keyboard.Actions.ShouldBe(["type Signed in with hunter2"]);
+
+            left.ShouldNotContain("hunter2");
+            left.ShouldContain("login --user anna --password {{password}}");
+            left.ShouldContain("Signed in with {{password}}");
+            left.ShouldContain("{{password}} is a weak one");
+            (await services.Discord.TakenAsync()).Content.ShouldContain("Signed in with {{password}}");
+        }
+
+        [Fact]
+        public async Task Nor_does_it_stay_in_the_sentence_that_says_why_a_step_failed()
+        {
+            await using TestServices services = new TestServices();
+            services.Processes.LaunchError = "The system cannot find the file specified.";
+
+            // The whole line is the program, since its quote is never closed.
+            FlowStep launch = new FlowStep { Name = "Open", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandMode = ShellCommandModeEnum.LAUNCH_APP, ShellCommandValue = "\"login --password {{password}}" };
+            FlowStep press = new FlowStep { Name = "Press", FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "{{password}}" };
+            int flowId = services.Database.SaveFlow(Login(Password()), launch, press);
+
+            string left = await LeftBehindByAsync(services, flowId);
+
+            left.ShouldNotContain("hunter2");
+            left.ShouldContain("login --password {{password}}: The system cannot find the file specified.");
+            left.ShouldContain("\"{{password}}\" is not a key combination this can press.");
+        }
+
+        // The started flow's input wins, and what it gives openly is no secret of the sub-flow's.
+        [Fact]
+        public async Task An_open_input_is_not_hidden_because_a_sub_flow_calls_its_own_a_secret()
+        {
+            await using TestServices services = new TestServices();
+            FlowStep signIn = new FlowStep { Name = "Sign in", FlowStepType = FlowStepTypeEnum.SYSTEM_COMMAND, ShellCommandValue = "login --password {{password}}" };
+            int subFlowId = services.Database.SaveFlow(new Flow { Name = "Sign in", FlowInputs = [Password()] }, signIn);
+            FlowInput open = new FlowInput { Name = "password", DefaultValue = "everybody" };
+            int flowId = services.Database.SaveFlow(Login(open), new FlowStep { Name = "Sign in as a guest", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId });
+
+            string left = await LeftBehindByAsync(services, flowId);
+
+            services.Shell.Executed.ShouldBe(["login --password everybody | "]);
+            left.ShouldContain("login --password everybody");
         }
 
 
