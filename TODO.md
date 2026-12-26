@@ -379,7 +379,9 @@ the history.
       an update that changed the documents, `AiDocumentIndexService` embeds every chunk, and nothing
       stops it halfway. In WSL that took 18 seconds, and a backend asked to stop meanwhile was still
       there 8 seconds later (2026-12-24). Electron kills it after 10, and the next start begins the
-      index anew. It should stop between two chunks when StepinFlow closes, on Windows too.
+      index anew. Left alone it crashed after 35 seconds (2026-12-25), by the look of it because the
+      host gives up at 30 and lets go of what the index still uses. It should stop between two
+      chunks when StepinFlow closes, on Windows too.
 - [ ] **An AI flow step, and where it stops.** A step that asks a model about the screen, rather
       than a model that drives the app. Not a GUI agent: an agent puts the model in the execution
       loop and gives up reproducibility, breakpoints and a run you can read - which is everything
@@ -875,9 +877,6 @@ the history.
       `ExecutionEventDto.Started` and the rest, `AreaResolution` and `PointResolution`'s
       `Ok`/`Fail`, `ExecutionStep.Success`/`Failure`, `Diagnostic.Error`/`Warning` with its
       `ToString` - build the model and decide nothing; whether they count is open.
-- [ ] **One `internal` member left.** House style since 2026-12-01 (PROJECT.md, C# style): a member
-      is public or private. `IpcRequestPipe.HandleRequestsAsync` is internal only so
-      `IpcRequestPipeTests` can hand it a stream of its own; public would open it to App as well.
 
 ## Tests
 
@@ -936,10 +935,9 @@ the history.
       recursion that crashes the process) cover every version below 15.1.4, and both fixes, 15.1.4
       and 16.3.0, are under the paid licence.
 
-      **It is contained**, 2026-09-26: `Business` no longer references it at all, so every remaining
-      use is in `Transport` mapping entities onto dtos, plus the profile in `App`. Naming `IMapper`
-      in the domain is now a compile error rather than a habit, and an architecture test says which
-      two projects may hold it. Whatever replaces it is a change to one layer.
+      **It is contained**: `Transport` alone references it, to map entities onto dtos, and has its
+      profile. Naming `IMapper` in the domain is a compile error rather than a habit, and an
+      architecture test keeps it to that one project. Whatever replaces it is a change to one layer.
 
       **Not decided.** 61 sites and one profile, so it is a real job. `Mapperly` is
       the replacement worth the effort rather than a like-for-like swap - MIT, source generated,
@@ -972,15 +970,15 @@ the history.
 - [ ] **Twenty handler files sit in a sub-namespace and the other 132 do not.** `Handlers.Ai`
       (10), `Handlers.Execution` (8) and `Handlers.Lookup` (2) against `Transport.Ipc.Handlers`
       everywhere else. It cost nothing while dispatch was reflective; now `IpcDispatcher.cs` and
-      `Program.cs` each carry three `using` lines that exist only for those files. Flattening them
-      deletes six lines and the inconsistency - it is the IDE0130 argument, finally with a price
-      attached.
+      `TransportRegistration.cs` each carry three `using` lines that exist only for those files.
+      Flattening them deletes six lines and the inconsistency - it is the IDE0130 argument, finally
+      with a price attached.
 
 - [ ] **`Transport/Cli/` when phase 12 lands.** The project is one folder per transport by design;
       `Ipc/` is the only one so far. Anything a second transport would need lives in `Business`
       already, by the thin-handler rule.
 
-- [ ] **The pipes on macOS.** `PathHelper.GetPipePath` and Electron's `pipePath`
+- [ ] **The pipes on macOS.** `PathService.GetPipePath` and Electron's `pipePath`
       (`backend-service.ts`) put the sockets in `$XDG_RUNTIME_DIR`, which macOS does not set, so the
       backend stops there and says why. macOS has a per-person `$TMPDIR` instead, and a socket path
       of at most 104 bytes, where Linux allows 108.

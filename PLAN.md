@@ -44,6 +44,7 @@ and Linux building and starting by 2026-12-10.
 | Tests 5 | The engine end to end on SQLite, by 2026-10-26: what it broadcasts, the `Execution` row, how it ends, one execution at a time, the debugger | §15 |
 | Tests, machine-only | The match-mode table on real PNGs against the real OpenCV; every P/Invoke bound to its library; the live-desktop tests traited `Desktop` and left out by default; `probes/` deleted | §8, §15 |
 | Tests, shared | `Tests.Shared`, by 2026-12-25: one fake for each port, a database the migrations build once and each test gets a copy of, and saving a flow or an execution | §15 |
+| Tests, every call | All 151 calls the frontend makes, by 2026-12-25: each from its JSON to its answer, through the app's own services on a real database, real files and real git, with only the ports and the network faked. For it `Program.cs`'s list of services moved into a registration class in each project, and `IPathService` says where StepinFlow keeps its things, so a test has them in a folder of its own, its pipes included. The six bugs they found are fixed: a failed call's log, the times' zone, a flow's step count, the depth of a tree, capitals in four drop-downs, and the flow a Discord bot is used in | §2, §4, §5, §15 |
 
 **Next:** the tests, item by item (Tests, below); then phase 7.1's checks by hand; then phase 9,
 happy-path validation and the fix loop, in the order its last paragraph gives;
@@ -738,10 +739,10 @@ alike.
 
 `PROJECT.md` §15 has the tests there are, how they are wired and what they found. What follows is
 one piece of work, agreed 2026-12-25: every function of the backend tested with every scenario we
-can think of. At least 90% of the lines, and 99 to 100% where that comes easily. That day it was
-77.6%, and of 600 bugs planted in the code the tests met 576 and caught 480. One item at a time,
-each reviewed and committed before the next. The percentage beside an item is a guess at the total
-once it is done.
+can think of. At least 90% of the lines, and 99 to 100% where that comes easily. It began at 76.4%,
+with 480 caught of the 576 planted bugs the tests met, and with every call tested it is 89.7%. One
+item at a time, each reviewed and committed before the next. The percentage beside an item is a
+guess at the total once it is done.
 
 **The rules**
 
@@ -749,41 +750,33 @@ once it is done.
   Never for its own classes; the ones there are go as each area gets its tests. A fake passes the
   same tests as what it stands in for (item 6).
 - **Lines are counted**, Windows and Linux together, all but EF's generated migrations. What cannot
-  be covered stays in the number and is listed with why.
+  be covered stays in the number and is named with why (`PROJECT.md` §15, Coverage).
+- **An item ends with a new count**, for `README.md` and `PROJECT.md`: coverlet writes a report per
+  test project on each system, and ReportGenerator puts them together. That is done outside the
+  repository; `npm run coverage:backend` knows Windows alone.
 - **Production code is moved for a test only after asking**, and a bug a test finds is told, with
   its fix, before it is changed.
 - **One test class per class**, in folders that mirror the code's.
 
 **The items**
 
-- [ ] **2. Coverage in one command**, Windows and Linux put together, with the list of what cannot
-      be covered. A release stops when the number falls under the minimum; until it reaches 90%, the
-      minimum is the last number we had. Today's `npm run coverage:backend` measures Windows alone,
-      and leaves out `Platform.Shared` and `Platform.Linux`.
-- [ ] **3. Every call from the frontend** (85%): all 151, from the JSON to the answer, with the real
-      services, database and git, and nothing faked but the ports.
-      - To ask first: moving `Program.cs`'s 228 registrations beside the three classes in
-        `App/DependencyInjection`; handing the data folder to the seven classes that take it from
-        `PathHelper` themselves; and one line of `IpcBroadcastService`, since a second one in the
-        same program throws once the first has sent something.
-      - Bugs to tell: the Flows list and the question before a delete count a flow's top-level steps
-        alone (`GetLazyFlowHandler`); a Discord bot that cannot be deleted because a nested step
-        uses it does not say which flow (`DeleteDiscordBotHandler`); and a `DiscordBot.create` that
-        fails writes the webhook's address to the log (`IpcDispatcher`).
-      - Fails at random: `A_flow_a_save_says_changed_is_written_once_the_saves_go_quiet`.
-- [ ] **4. AI, Discord and settings** (89%), with stand-ins for Ollama, OpenAI and Discord.
+- [ ] **4. AI, Discord and settings** (90%), with stand-ins for Ollama, OpenAI and Discord.
       - To ask first: what a cloud model may be shown. A step's typed text is kept back, but not the
         step's name, which holds its first 30 characters, nor what was read off the screen
         (`DbQueryTools`). Settings has hidden the cloud model since 0.8.4.
       - Bugs to tell: Ollama's context length is never read (`OllamaShowResponse.ModelInfo`), and a
         saved password used in a command stands in the execution's history as it is
         (`SystemCommandStepWorker`).
-- [ ] **5. The program's start** (90%, the minimum reached), as a whole: an empty folder, a request
-      over the pipe, a clean close. On Linux, where `XDG_DATA_HOME` and `XDG_RUNTIME_DIR` give it
-      folders of its own; on Windows it would open the installed StepinFlow's database.
-- [ ] **6. Windows and Linux code** (94%), on windows and programs the tests open themselves, on
-      Windows on a desktop nobody sees. The few that need the real mouse stay off unless asked for,
-      as `Desktop` tests are today. Here each port's fake gets the tests its real adapter passes.
+- [ ] **5. The program's start** (91%), as a whole: an account without so much as
+      `~/.local/share`, the data folder its owner's alone (700) whether it was there before or
+      not, a request over the pipe, a clean close. On Linux, where `XDG_DATA_HOME` and
+      `XDG_RUNTIME_DIR` give it folders of its own; on Windows it would open the installed
+      StepinFlow's database.
+      - Bug to tell: closing waits for the documentation index (`TODO.md`).
+- [ ] **6. Windows and Linux code** (96%), on windows and programs the tests open
+      themselves, on Windows on a desktop nobody sees. The few that need the real mouse stay off
+      unless asked for, as `Desktop` tests are today, and so are not in the number. Here each
+      port's fake gets the tests its real adapter passes.
       - Fails at random: `A_KWin_that_takes_no_script_is_named`.
 - [ ] **7. Every scenario, class by class** (97 to 98%). Each public function gets the same list:
       every branch, the limits, empty or deleted things, every refusal, cancelling, two at once. The
@@ -792,6 +785,9 @@ once it is done.
         nothing, so any tree and any results will do: the walk ends, its stack ends empty, every
         step it returns exists, and no loop makes more passes than its count. CsCheck shrinks a
         failing tree to the smallest that still fails; ask before downloading it.
+      - Seen while testing the calls, and small: an area can be saved as its own parent, which no
+        form offers (`FlowAreaDataService`); a proposed check that cannot be dropped gives no reason
+        (`DropCheckAsync`); and nobody fills `ResultDto.Errors`.
 - [ ] **8. Stryker.NET over the whole backend**, once the rest is done. It changes the code a little
       at a time and reports each change no test notices, two days of it by a guess; then tests for
       what it shows. Ask before downloading it. On 2026-12-25 its support for our test platform was

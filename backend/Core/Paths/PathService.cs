@@ -39,18 +39,6 @@ namespace Core.Paths
             return _appDataPath;
         }
 
-        /// <summary>
-        /// Linux only, makes the root app folder its owner's alone (700). Older Ubuntu and Debian
-        /// let every account on the PC read a home folder; Windows' profile folder is the person's own.
-        /// </summary>
-        public void MakeAppDataPathPrivate()
-        {
-            if (OperatingSystem.IsWindows())
-                return;
-
-            File.SetUnixFileMode(GetAppDataPath(), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
         /// <summary> Get ".../Database/StepinFlowSQLite.db" path. Creates the folder if missing. </summary>
         public string GetDatabaseFilePath()
         {

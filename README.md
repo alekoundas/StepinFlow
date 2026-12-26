@@ -201,12 +201,12 @@ App ──→ Transport ──→ Business ──→ DataAccess ──→ Core
 
 `Business` holds the domain — validation, the flow script, the execution walker, the searcher — and
 **cannot reach native code**, because it references none of the platform projects. The ports it
-calls (`IScreenshotService`, `IMousePlatform`, `IGitService` …) are declared in `Core` and
-bound to their adapters in `App`, the composition root - the Windows or the Linux ones, by the
-framework `App` is built for, or the shared ones that are the same on every system. `Transport` is
-how a request gets in and cannot reach the machine either. That boundary is what keeps the domain
-testable without a screen, and it is where the Linux port slotted in: its first step added
-`Platform.Linux`, with a stand-in for every adapter, and changed no line of `Business`.
+calls (`IScreenshotService`, `IMousePlatform`, `IGitService` …) are declared in `Core`. Each
+platform project binds them to its own adapters, and `App`, the composition root, picks the
+projects: the shared one, and the Windows or the Linux one by the framework it is built for.
+`Transport` is how a request gets in and cannot reach the machine either. That boundary is what
+keeps the domain testable without a screen, and it is where the Linux port slotted in: its first
+step added `Platform.Linux`, with a stand-in for every adapter, and changed no line of `Business`.
 
 It is enforced three ways rather than by convention: the target framework, a banned-API list that
 makes `Process` and `DllImport` a build error outside the platform projects, and architecture tests.
@@ -217,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**2591 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**3055 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -227,11 +227,13 @@ failed while loading.
   `"move 200,80"`, `"press LeftCtrl+LeftShift+T"` — so a test reads like the flow it drives
 - **A real SQLite database per test**, built by the real migrations, and a test that fails if an
   entity changes without one
+- **Every call the window can make**, all 151, from its JSON to its answer, through the app's own
+  services, a real database and real git; only the PC and the network are faked
 - **The flow script** round-trips byte for byte and row for row, against an approved sample file a
   person has read
 - **Template matching on real PNGs** against the real OpenCV, so the table of match scores in
   PROJECT.md is a test rather than a claim
-- **77.6% of the lines covered** on 2026-12-25, counting Windows and Linux together, on the way to
+- **89.7% of the lines covered** on 2026-12-26, counting Windows and Linux together, on the way to
   90% at least
 
 ```bash

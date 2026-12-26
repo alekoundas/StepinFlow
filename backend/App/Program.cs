@@ -31,10 +31,12 @@ namespace App
 #if WINDOWS
             // DPI aware! without it Windows virtualizes every rect to 96.
             Platform.Windows.Native.NativeScreenMetrics.EnablePerMonitorDpiAwareness();
+#else
+            // Linux only, before anything writes to the data folder!
+            // Makes the root app folder its owner alone (700). 
+            if (!OperatingSystem.IsWindows()) // `dotnet ef` executes this build on Windows too.
+                File.SetUnixFileMode(pathService.GetAppDataPath(), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 #endif
-
-            // Linux only, before anything writes to the data folder.
-            PathHelper.MakeAppDataPathPrivate();
 
             // Before a model is loaded, which is when the reports begin.
             TurnOffUsageReports();
@@ -51,7 +53,6 @@ namespace App
 
 
             builder.Services.AddSingleton<IPathService>(pathService);
-
 
             // TimeProvider offers an abstraction over the DateTime.UtcNow. That means the methods are easy to unit test.
             builder.Services.AddSingleton(TimeProvider.System);

@@ -120,7 +120,8 @@ a page shows.
 
 **`Business` does not reference a platform project: `Platform.Windows`, `Platform.Linux` or
 `Platform.Shared`.** They are siblings. `App` is the only project that knows they exist, because
-`App` is the composition root and binding a port to an adapter is its job and nobody else's.
+`App` is the composition root: each platform project binds the ports to its own adapters, and `App`
+picks the projects.
 
 ### Ports and adapters
 
@@ -149,7 +150,7 @@ Core/Ports/IGitService               →  Platform.Shared/Git/GitService
 Core/Ports/IIpcBroadcastService      →  Transport/Ipc/IpcBroadcastService
 ```
 
-On Linux, `App` binds `Platform.Linux` in place of `Platform.Windows`. Its screenshots, monitors,
+On Linux, `App` picks `Platform.Linux` in place of `Platform.Windows`. Its screenshots, monitors,
 cursor and input are real, through one session with the desktop, and so are locking, sleeping and
 shutting down, programs, windows, browser tabs and what a press landed on (Linux, below). `App`
 picks once, by `XDG_CURRENT_DESKTOP`, what the one window adapter asks: `KWinScript`, or on GNOME
@@ -164,6 +165,37 @@ themselves.** `IFlowValidationService`, `IExecutionEngine`, `IAppSettingService`
 `IFlowScriptService` are declared and implemented inside `Business`, so they stay beside their
 implementations. Sweeping every interface into `Ports` would make the folder mean "interfaces"
 again and the name would stop carrying information.
+
+### What each project registers
+
+**Each project registers its own services, in one class at its root**: `DataAccessRegistration`,
+`BusinessRegistration`, `TransportRegistration`, `PlatformSharedRegistration`, and one for each
+system, `PlatformWindowsRegistration` and `PlatformLinuxRegistration`. `Program.cs` calls them one
+after another, so it says which projects are in the app, and each project says what it brings. What
+only the program has it registers itself: the paths, the clock and the hosted services.
+
+- **.NET's own libraries do the same.** `AddHttpClient` stands in the library that has
+  `IHttpClientFactory`, and the class behind that interface is internal to it.
+- **`Core` has none**, since it references nothing but the framework. Its one service, the paths, is
+  made by `Program.cs`.
+- **The tests build the app from the same classes** (§15), so a service nobody registers fails a
+  test before it fails a launch.
+
+### Where StepinFlow keeps its things
+
+**`IPathService`, in `Core/Paths/`, is the only one that knows**: the database, the repository, the
+execution history, the exports, the OCR readers, the documentation index, the models and the two
+pipes. A class that needs one takes it in its constructor, where a reader sees that it touches the
+disk.
+
+- **A folder is made as its path is asked for**, so whoever writes in it finds it there. An
+  execution's folder, its screenshots, the models and the pipes are looked up without making any.
+- **`Program.cs` makes the one `PathService` itself**, since the data folder is made private and the
+  database is found before there is anything to inject.
+- **A test makes a real one too**, on a folder of its own, and needs no fake. The pipes are named
+  after that folder, so a test opens real ones while StepinFlow is open and never reaches the app's.
+- **It is not a port**, since Core implements it itself, and not in `Platform.Shared`, which
+  `Business` and `Transport` cannot see. Jellyfin has the same in `IApplicationPaths`.
 
 ### What goes in Platform.Windows
 
@@ -759,10 +791,10 @@ window's own, is added to where the window manager has the window, scaled by the
 both, which says whether the browser counts the desktop's pixels or the screen's. Chromium has its
 window in the desktop's, the shadow it draws included, and its page in the screen's, so its page
 goes by the corner the window has in the screen's. The window's title comes from
-`WindowService.WindowOf`, which the port does not have, so `App` registers one window service for
-all of these. Programs describe themselves only while the desktop's switch for it is on
-(`org.a11y.Status.IsEnabled`), and look at it as they start. Windows needs nothing like it. The
-switch is browser tabs' permission, which launch turns on (above), so a browser open from before
+`WindowService.WindowOf`, which the port does not have, so `PlatformLinuxRegistration` registers one
+window service for all of these. Programs describe themselves only while the desktop's switch for it
+is on (`org.a11y.Status.IsEnabled`), and look at it as they start. Windows needs nothing like it.
+The switch is browser tabs' permission, which launch turns on (above), so a browser open from before
 shows no tabs until it is started again, and a read leaves it as it is. Chromium says nothing even
 then until a program asks for a part's relations, so a read asks for them first (since 2026-12-24).
 Firefox's tree is the probe's of 2026-12-18 and Chromium's is Electron's, whose page was placed
@@ -845,10 +877,12 @@ X11 sessions - Linux Mint's default Cinnamon, Xfce, MATE - are left out until so
 
 ### Building and releasing
 
-Project references resolve at **build** time, not runtime: the adapters `App` binds are those of
-the framework it was built for. Inside one framework the backend asks which system it is on in
-four places, through `OperatingSystem`: the pipes' path, the data folder's mode, whether the input
-hook starts with the app, and in `InputListenerPlatform` the hook's backend and where a press is.
+Project references resolve at **build** time, not runtime: the adapters in `App` are those of
+the framework it was built for. Inside one framework the backend asks which system it is on,
+through `OperatingSystem`, in four classes: `PathService` for the pipes' path, `Program` for the
+data folder's mode and whether the input hook starts with the app, `AppSettingCatalog` for the
+recording gestures' defaults, and `InputListenerPlatform` for the hook's backend and where a press
+is.
 
 `npm run build` builds the renderer into `dist/frontend/`, the backend into `dist/backend/` and
 Electron into `dist/electron/`, with `protobuf.proto` beside the code that reads it. The backend is
@@ -996,18 +1030,20 @@ platform's name from the start. The other route, one multi-targeted platform pro
 `Windows/**` out of the portable build as MAUI does with its `Platforms/` folder, was not taken.
 
 An unsuffixed project cannot reference a platform-suffixed one, so `App` targets
-`net10.0-windows;net10.0`: `Platform.Windows` for the first, `Platform.Linux` for the second. Each
-platform's adapters are registered by a file of its own in `App/DependencyInjection/`,
-`PlatformWindowsRegistration` and `PlatformLinuxRegistration`, and `App.csproj` leaves the other
-out with `Compile Remove`. Neither class exists in the other framework's build, so `Program.cs`
-picks with `#if WINDOWS`; an `OperatingSystem` check there could not compile. The DPI awareness,
-the first line of `Main`, has an `#if WINDOWS` of its own, since `NativeScreenMetrics` is in
-`Platform.Windows` too. They are the backend's only `#if`s. Windows' framework names no version of
+`net10.0-windows;net10.0`: `Platform.Windows` for the first, `Platform.Linux` for the second.
+Neither exists in the other framework's build, so `Program.cs` picks whose services to register with
+`#if WINDOWS`; an `OperatingSystem` check there could not compile. `Main` begins with another, for
+what each system needs first: on Windows the DPI awareness, since `NativeScreenMetrics` is in
+`Platform.Windows` too, and on Linux the data folder made its owner's alone (700), before anything
+is written to it. They are the backend's only `#if`s. Windows' framework names no version of
 its SDK, as nothing calls WinRT. The suffix is what keeps `Business` off `Platform.Windows`, and
 what tells the analyzers that GDI+ and the registry are fine there. .NET has no Linux framework, so
-plain `net10.0` is Linux's, and macOS is planned inside it too. The Windows framework is listed
-only when building on Windows, since a restore elsewhere stops at it with NETSDK1100, and it is
-listed first, so Visual Studio starts it.
+plain `net10.0` is Linux's, and macOS is planned inside it too. `dotnet ef` needs that one on
+Windows as well, `--framework net10.0`, since `DataAccess` has no other, and it executes `Main` as
+far as the host: so a call only Linux has asks which system it is on, inside the `#else` too. The
+Windows framework is listed only when building on Windows, since a restore elsewhere stops at it
+with NETSDK1100, and it is listed first, so Visual Studio starts it.
+
 A build on Windows makes both, so a change that breaks the Linux build fails there and then, not
 first on the Linux runner, which runs only with a release. `dotnet run` and `dotnet publish` are
 told which one to build. `npm run test:backend` runs `backend.slnx` on Windows and
@@ -1074,7 +1110,7 @@ the bridge; the React renderer never talks to .NET directly.
 On Linux each pipe is a socket in `$XDG_RUNTIME_DIR`, `stepinflow-request.sock` and
 `stepinflow-broadcast.sock`: a folder every systemd desktop makes for each person, open to them
 alone, in memory and emptied at sign-out. Electron and the backend each find it for themselves
-(`backend-service.ts`, `PathHelper.GetPipePath`), and without it the backend stops and says why.
+(`backend-service.ts`, `PathService.GetPipePath`), and without it the backend stops and says why.
 .NET takes a rooted pipe name as the socket's path and removes a socket a crash left before it
 listens, so the backend has code for neither. On both systems `PipeOptions.CurrentUserOnly` lets
 only the person's own programs connect.
@@ -1152,7 +1188,10 @@ message IpcBroadcast { string type = 1;   bytes payload = 2; }
 ```
 
 `action` is a string like `"FlowStep.update"`, routed by a switch in `Transport/Ipc/IpcDispatcher.cs`
-to its handler. `payload` is UTF-8 JSON, camelCase, enums as strings, `ReferenceHandler.IgnoreCycles`.
+to its handler. `payload` is UTF-8 JSON, camelCase, enums as strings,
+`ReferenceHandler.IgnoreCycles`, up to 1,000 levels deep. A step inside a step takes two of them,
+and Electron hands the page a tree of 332 at most. A call that fails is logged with its name and
+its error, never with what it was sent, which may be a password.
 
 On a pipe, each message is its length, 4 bytes big-endian, and then the message. A request whose
 length is below 0 or above 256 MB means the two ends are out of step, since everything after it would
@@ -1160,7 +1199,7 @@ be read from the wrong place, so the backend closes the connection and Electron 
 next request. The largest real request, every monitor's screenshot sent back to be cropped, is tens of MB.
 
 The dispatcher is written by hand: one switch arm per action, over 150 of them, and each handler
-registered by name in `Program.cs`.
+registered by name in `TransportRegistration`.
 
 ```
 "Flow.get" => await Handler<GetFlowHandler>().HandleAsync(Payload<int>(request), ct),
@@ -1228,8 +1267,8 @@ keeps their order.
 
 ## 5. Data model
 
-SQLite at `PathHelper.GetDatabaseFilePath()` (`.../Database/StepinFlowSQLite.db`), migrated on startup by
-`HostedLifecycleService` with `dbContext.Database.Migrate()`. Contexts come from
+SQLite at `IPathService.GetDatabaseFilePath` (`.../Database/StepinFlowSQLite.db`), migrated on
+startup by `HostedLifecycleService` with `dbContext.Database.Migrate()`. Contexts come from
 `AddPooledDbContextFactory`.
 
 It is in write-ahead-log mode (`SetWALMode`, asked on every start, kept by the file): a save
@@ -1258,8 +1297,14 @@ default mode that was a journal file made and deleted every time. The database i
 the one options constructor. `TemplateThumbnailInterceptor` makes a template's thumbnail the same
 way, whenever its picture is added or changed: a capture, an edit, an import and a recording all
 leave the tree showing the picture that was saved, and a template saved before thumbnails existed
-gets one the next time a save loads it, even if nothing about it changed. Enums are stored as strings (`HasConversion<string>()`) — which means
-a migration adding one needs a **parseable** `defaultValue`, not `""`.
+gets one the next time a save loads it, even if nothing about it changed.
+
+Every time is saved in UTC. SQLite keeps it without its zone, and a time that goes out without one
+is read by the page as local time, so `AppDbContext` gives every `DateTime` the
+`UtcDateTimeConverter`, which marks it as UTC as it is read.
+
+Enums are stored as strings (`HasConversion<string>()`) — which means a migration adding one needs a
+**parseable** `defaultValue`, not `""`.
 
 A schema change is a migration, and the migration carries the existing data over: a column that
 moves takes its values with it, a table that splits moves its rows, and a renamed enum value
@@ -1297,7 +1342,9 @@ build rather than quietly dropping the field from everything that reads it.
 ### `RootId`
 
 `FlowStep.RootId` denormalises the owning flow id onto every descendant, so a whole tree loads with
-one `WHERE RootId = ?` instead of a recursive CTE.
+one `WHERE RootId = ?` instead of a recursive CTE. `FlowId` is set on the steps at the top alone,
+and `Flow.FlowSteps` holds only those, so a flow's steps are counted, and a step's flow is named,
+by `RootId`.
 
 ### Delete behaviour
 
@@ -2196,7 +2243,7 @@ reads the folder into one, so the recorder can import its crops straight from me
 ### Export and import in the app
 
 **Export** sits beside Execute in the editor's header. Its dialog starts in the app's export folder
-(`PathHelper.GetExportDataPath()`, `StepinFlow\Export` under the user's local application data),
+(`IPathService.GetExportDataPath`, `StepinFlow\Export` under the user's local application data),
 Browse picks another through the system's folder dialog, and a script of the same name there is
 replaced. It ends on where the files went, with "Show in folder".
 
@@ -3184,7 +3231,7 @@ flows kept in a local repository with its discard, restore, branches and remote 
 
 ### Every flow is kept in a repository of the app's own
 
-`%LOCALAPPDATA%\StepinFlow\Repository\` (`PathHelper.GetRepositoryPath`) is a git repository the
+`%LOCALAPPDATA%\StepinFlow\Repository\` (`IPathService.GetRepositoryPath`) is a git repository the
 app makes and owns: every flow as `<Name>.sflw` at the top, its template images in `<Name>/` beside
 it - the layout Export writes. `GitRepositoryService` is the only thing that works in it - it
 writes the flows, reads the changes and commits - and `IGitService` reaches git.
@@ -3521,7 +3568,7 @@ first (§4, Closing), so it writes them. One the app had no chance to stop, in a
 process is killed, writes none.
 
 The execution pages, Explain and the cleanup find a screenshot through
-`PathHelper.GetExecutionFolderPath` and `GetExecutionScreenshotPath`. The names come from the
+`IPathService.GetExecutionFolderPath` and `GetExecutionScreenshotPath`. The names come from the
 database, so one that would land anywhere but directly inside the folder before it gives no path:
 `..`, a path, or `...` and a space, which Windows reads as the history folder itself.
 
@@ -3840,8 +3887,7 @@ pick before anything shows.
 The step count is counted as the walk goes (`ExecutionEngine.GetState()`), so a stopped or errored
 execution keeps it. It used to be written only when the walk reached its end, so every stopped one
 said 0; `CountStoppedExecutionSteps` counted those from the steps their history kept, and an
-execution abandoned at start-up is counted the same way. The two endpoints mark their times as UTC:
-SQLite hands a time back with no zone, which went out with none and was read as local time.
+execution abandoned at start-up is counted the same way.
 
 ### The execution page
 
@@ -4115,26 +4161,27 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-2591 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+3055 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
 `Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
 tell what starts one, 231 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
 en_US compose table and two a Wayland compositor, nine need gsettings or a stand-in for it on Linux,
 three need a GNOME or KDE session on Wayland, and others a machine without one, so Windows skips
 314. Those of windows also need Node, and KDE's `dbus-send` as well. Windows also skips one of the
-listener's, about a press with no known place, which only Linux has.
+listener's, about a press with no known place, and two of the paths', about a missing runtime
+folder: only Linux has those.
 
 | project | tests | what it holds |
 | --- | --- | --- |
-| `Core.Tests` | 301 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default |
-| `Business.Tests` | 1414 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
-| `DataAccess.Tests` | 99 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, template thumbnails, every delete rule, and a delete's space handed back to the disk |
-| `Architecture.Tests` | 16 | the layering in §2 as failing tests |
-| `Transport.Tests` | 114 | Start refusing a flow, or a sub-flow it calls, that has errors; the Move and Drag Test; what each step uses; the steps a Move or a Check Value is offered; the windows an area's Test finds, with their sizes, the first brought to the front when asked; a screenshot of each monitor for the overlay, and a template cut from them; a capture of the keys and the mouse, and why not while a permission is off; an area's preview, or why it has none; the header's search over flows and steps |
+| `Core.Tests` | 314 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default; and where StepinFlow keeps its things - every folder where the last version left it, made as it is asked for, the pipes where Electron looks and named after the folder, and no execution's name leading out of its history |
+| `Business.Tests` | 1416 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the example flows picked by meaning, the documentation's index made at the first launch and kept by the next, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; and that nothing AI is on without the local model, and when a cloud one answers in its place; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `DataAccess.Tests` | 105 | migrations, the model matching them, the AI settings carried to their new keys and back, timestamps, every time read back as UTC, template thumbnails, every delete rule, a delete's space handed back to the disk, and the file made at the first launch and left as it is by the next |
+| `Architecture.Tests` | 19 | the layering in §2 as failing tests; and what the projects register, put together as `Program.cs` does: every service finds what it asks for, on Windows and on Linux's two desktops |
+| `Transport.Tests` | 548 | every call the frontend makes, all 151, from its JSON to its answer, through the app's own services on a real database, real files and real git, with only the ports and the network faked: what it answers, every refusal in the words the person reads, and what changed in the database, the script, the folder or the repository; every field a form saves kept; executions started, paused, stepped, stopped and deleted; a recording made, reviewed, drafted and put in a flow; flows committed, restored, branched, pushed and pulled between two PCs; answers, drafts and downloads from a stand-in for Ollama; each handler built from the app's own list of services; and the two pipes themselves, at the app's own loops - a save holding back what comes after it and a slow read holding back nothing, every answer whole, a request as long as the buffer or longer, a length no request has, a frontend that goes away and comes back, a close that waits for the answers still going, and an event told while nobody was there not told later; and the AutoMapper profile: what a form's DTO may not set on an entity |
 | `Platform.Windows.Tests` | 32 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; a process started again by its program; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 473 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, Chromium woken and its page placed as well, and a browser from before showing nothing until it is started again, with the switch left as it was; what a press landed on, asked of made-up programs that answer as GTK 3, Qt, Firefox and Chromium do - a button and what it sits in, on a monitor at its own size and at twice that, how each kind of control stands, what is on a notebook's page, a page still on its way asked again, the window found by its process, title and size with its shadow left out, and nothing said of a title bar, a menu, a GTK 4 program or what is gone as it is asked about; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
-| `Platform.Shared.Tests` | 134 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture made with a button or a key, one input where the cursor is, held back with its release and its repeats; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
-| `App.Tests` | 8 | the AutoMapper profile: what a form's DTO may not set on an entity; and the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
+| `Platform.Linux.Tests` | 478 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed, and its token kept for the next start, an older version's found and one that cannot be read or written passed over; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, Chromium woken and its page placed as well, and a browser from before showing nothing until it is started again, with the switch left as it was; what a press landed on, asked of made-up programs that answer as GTK 3, Qt, Firefox and Chromium do - a button and what it sits in, on a monitor at its own size and at twice that, how each kind of control stands, what is on a notebook's page, a page still on its way asked again, the window found by its process, title and size with its shadow left out, and nothing said of a title bar, a menu, a GTK 4 program or what is gone as it is asked about; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
+| `Platform.Shared.Tests` | 136 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, one found once both its files are there, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture made with a button or a key, one input where the cursor is, held back with its release and its repeats; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
+| `App.Tests` | 7 | the host's start and stop - a new database migrated, an execution left running abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and a stop waiting for the execution still going to write its history |
 
 ```bash
 npm run test:backend
@@ -4148,11 +4195,33 @@ stay out of CI too, since Xvfb has no portals or compositor.
 
 ### What they share
 
-`Tests.Shared` holds one fake for each of the 18 ports in `Core/Ports`, the database each test gets,
-and what saves a flow or an execution. It references `Core` and `DataAccess` alone: a fake is for
-what is outside StepinFlow, and one of its own services does not build there. The test projects
-still keep fakes of some services from before the rule, and each goes as its area gets its tests
-(`PLAN.md`, Tests).
+`Tests.Shared` holds one fake for each of the 18 ports in `Core/Ports` and one for the network, the
+database each test gets, pictures to put on the screen, and what saves a flow or an execution. It
+references `Core` and `DataAccess` alone: a fake is for what is outside StepinFlow, and one of its
+own services does not build there. `Business.Tests` and `App.Tests` still keep fakes of some
+services from before the rule, and each goes as its area gets its tests (`PLAN.md`, Tests).
+
+### The whole app, without its window
+
+`Transport.Tests` makes every call the frontend can make. `TestApp` builds the app from the classes
+`Program.cs` calls, each project's own registration (§2), on a database and a data folder of the
+test's, and puts a fake in the place of each port that reaches the PC. What can be real is: the
+database, git, OpenCV and everything in `Business`. A call goes in as the JSON the frontend sends,
+and its answer is read as the frontend reads it. It is what `WebApplicationFactory` is for ASP.NET
+Core.
+
+- **A second PC is a second `TestApp`**, and the remote between them a bare folder, which git
+  reaches as it does a server.
+- **The two pipes are real as well**, under names of the test's own (§2), and their tests are the
+  frontend at the other end.
+- **Nothing reaches the network.** Ollama and Discord are addresses `FakeWeb` answers, and any other
+  address fails as it does on a PC that is offline. So `Repository.connect`, which takes only
+  `https://` addresses, is refused here; `GitRepositoryServiceTests` has the rest of it.
+- **The app writes nothing outside the test's folder**, which goes when the test ends.
+- **The models are left out**, so a test does the same on a PC that has not downloaded them.
+- **A form is changed field by field** by `FormFields`, so a field added to a DTO and forgotten on
+  its way to the database fails a test that was there before it.
+- **A call that does something goes through `DoAsync`**, which insists that it says so.
 
 ### The stack
 
@@ -4174,7 +4243,8 @@ in-memory provider, which is not relational, enforces no foreign key, and would 
 rule in §5 unverified. The migrations take a third of a second to build one, so a test program
 builds one, and each test gets a copy of it through SQLite's own backup, under a millisecond. The
 one trick: an in-memory SQLite database lives inside its connection, so the test opens one, holds
-it, and hands EF the connection rather than a connection string.
+it, and hands EF the connection rather than a connection string. The whole app opens connections of
+its own, so `TestApp` gets the same database in a file.
 
 **Names are sentences** - `A_missing_required_template_fails_the_search_even_when_others_match` -
 and the class names the subject. One class per subject, so
@@ -4249,27 +4319,34 @@ architecture rule that is false today failed and named every class that broke it
 
 Seven layer rules, one per project but `App`, each naming what it may not depend on; no OpenCvSharp
 or LibGit2Sharp outside `Platform.Shared`, SharpHook only there and in `Platform.Windows`, and
-AutoMapper only in `Transport` and `App`; `Core` using nothing but the framework; of the flow
-script, only its service and the types it shares used outside it, and no database touched by its
-scanner or its printer; in `Business` and `Transport`, the ports of the mouse, the keyboard and the
-listener used by `Business/Input`'s services alone; and native calls declared nowhere but in the
-`Native/` folders of `Platform.Windows` and `Platform.Linux`. A reference to `Platform.Windows`
-from a plain `net10.0` project does not build at all, but `Platform.Shared` and `Platform.Linux` are
-plain `net10.0` too: `Business` reaching for either would build, and these rules are what stop it.
+AutoMapper only in `Transport`; `Core` using nothing but the framework; of the flow script, only its
+service and the types it shares used outside it, and no database touched by its scanner or its
+printer; in `Business` and `Transport`, the ports of the mouse, the keyboard and the listener used
+by `Business/Input`'s services alone; and native calls declared nowhere but in the `Native/` folders
+of `Platform.Windows` and `Platform.Linux`. A reference to `Platform.Windows` from a plain `net10.0`
+project does not build at all, but `Platform.Shared` and `Platform.Linux` are plain `net10.0` too:
+`Business` reaching for either would build, and these rules are what stop it.
 
 ### Coverage
 
-**77.6% of the lines on 2026-12-25**, Windows and Linux put together: a line counts once a test on
-either reaches it. Core and Platform.Shared have 94%, DataAccess 89%, Business 87%, Platform.Linux
-74%, Platform.Windows 52%, Transport 30% and App 20%. Measured over the production assemblies only -
-libraries that ship debug information would otherwise be counted as ours - and without the generated
-migrations, which the tests execute in full just by building a database. `npm run coverage:backend`
-measures Windows alone, and leaves two of the projects out.
+**89.7% of the lines on 2026-12-26**, Windows and Linux put together: a line counts once a test on
+either reaches it. Transport and Core have 99%, DataAccess 96%, Business and Platform.Shared 95%,
+Platform.Linux 74%, App 21%, since no test starts `Program.cs` yet, and Platform.Windows 19%, or
+just over half with its `Desktop` tests. Measured over the production assemblies only - libraries
+that ship debug information would otherwise be counted as ours - and without the generated
+migrations, which the tests execute in full just by building a database.
+`npm run coverage:backend` shows less: it measures Windows alone, and leaves `Platform.Shared` and
+`Platform.Linux` out.
 
-The aim is 90% at least, and 99 to 100% where that comes easily. What cannot be covered stays in
-the number and is listed with why. A line a test reaches is not yet a line it checks: of 600 bugs
-planted in the code that day, the tests met 576 and caught 480. So a mutation score comes last
-(`PLAN.md`, Tests).
+The aim is 90% at least, and 99 to 100% where that comes easily. What no test can reach stays in
+the number. So far that is Windows' lock and sleep, 10 lines of `SystemActionService`: a test would
+lock the PC and put it to sleep.
+
+A line a test reaches is not yet a line it checks. Before the calls had their tests, 600 bugs were
+planted across the code: the tests met 576 and caught 480. Since then one was planted at each of the
+927 places in `Transport` that had room for one, and 887 are caught. One is never reached, in the
+event pipe's watch for a frontend that has gone; the rest change nothing anyone would see, such as
+a buffer's size. So a mutation score over everything comes last (`PLAN.md`, Tests).
 
 Not tested yet: the frontend. There is no Playwright and will not be: this product *is* a UI
 automation tool, and its end-to-end test is a flow script that tests StepinFlow.
@@ -4284,7 +4361,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 2591 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 3055 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute and are recorded on GNOME and KDE
 Plasma. The recorder still reads the words on its own bar there, which comes next (`PLAN.md` phase
