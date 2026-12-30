@@ -266,8 +266,8 @@ switches tabs: a tab behind another is not on screen, and the search fails sayin
 and `Launch` bring it to the front, trying the front tabs first and then each tab in turn.
 
 A child area is placed inside its parent, either by **ratio** (`ratio x y size width height`, each
-0–1) or by fixed **offset and size** in pixels (`offset x y size width height`). Both say where the
-area starts and how big it is, so both are written the same way.
+0–1 with up to four decimals) or by fixed **offset and size** in pixels (`offset x y size width
+height`). Both say where the area starts and how big it is, so both are written the same way.
 
 Areas go one level deep: a child is inside a root, and an area inside a child is `AREA_TOO_DEEP`.
 

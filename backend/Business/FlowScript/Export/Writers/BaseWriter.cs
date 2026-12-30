@@ -96,11 +96,11 @@ namespace Business.FlowScript.Export.Writers
         }
 
         /// <summary>
-        /// Write a Float with precision of 2.
+        /// Write a Float with precision of 2, up to 4 when it has them.
         /// </summary>
         protected void WriteRatio(float value)
         {
-            WriteText(value.ToString("0.00", CultureInfo.InvariantCulture));
+            WriteText(value.ToString("0.00##", CultureInfo.InvariantCulture));
         }
 
         /// <summary>

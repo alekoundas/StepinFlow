@@ -40,7 +40,7 @@ Areas:
   <[ Window at dpi ]> window process <[ i.exe ]>   at 168dpi
   <[ Window empty process ]>  window process <[  ]>
   <[ Window everything ]>  window process <[ j.exe ]> title is <[ Every part ]>   with frame   started by <[ "C:\Program Files\J\j.exe" --flag ]>   scales with area 9:16   at 96dpi
-  <[ Window child ]>  inside <[ Window everything ]>   ratio 0.50 0.50  size 0.25 0.25
+  <[ Window child ]>  inside <[ Window everything ]>   ratio 0.1234 0.125  size 0.3333 0.6667
   <[ Window plain ]>  window process <[ plain.exe ]>
   <[ Window scales with area ]>  window process <[ h.exe ]>   scales with area 1:1
   <[ Window scales with dpi ]>  window process <[ g.exe ]>   scales with dpi
@@ -59,7 +59,7 @@ Points:
   <[ Point inside ratio at dpi ]>  inside <[ App ]>   ratio 0.50 0.50   at 120dpi
   <[ Point on screen offset ]>  on screen   offset 12 -12
   <[ Point on screen offset at dpi ]>  on screen   offset 0 0   at 120dpi
-  <[ Point on screen ratio ]>  on screen   ratio 0.25 0.75
+  <[ Point on screen ratio ]>  on screen   ratio 0.0625 0.7501
   <[ Point on screen ratio at dpi ]>  on screen   ratio 1.00 0.00   at 144dpi
 
 Inputs:

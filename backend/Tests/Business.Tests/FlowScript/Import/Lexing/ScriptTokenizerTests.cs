@@ -3,7 +3,7 @@ using Business.FlowScript.Enums;
 using Business.FlowScript.Import.Lexing;
 using Business.FlowScript.Models;
 
-namespace Business.Tests.FlowScript
+namespace Business.Tests.FlowScript.Import.Lexing
 {
     /// <summary>
     /// A line cut into tokens: keywords joined from the catalog, quoted text kept whole, and
@@ -27,7 +27,8 @@ namespace Business.Tests.FlowScript
         {
             List<string> wrong = new List<string>();
 
-            foreach (string text in ScriptKeywordCatalog.All.Select(x => x.Text).Distinct())
+            List<string> texts = ScriptKeywordCatalog.All.Select(x => x.Text).Distinct().ToList();
+            foreach (string text in texts)
             {
                 ScriptToken first = Tokenize(text)[0];
                 if (first.Kind != ScriptTokenKindEnum.KEYWORD || first.Value != text)
@@ -40,10 +41,13 @@ namespace Business.Tests.FlowScript
         [Theory]
         [InlineData("Wait Until No Image <[ x ]>", "KEYWORD Wait Until No Image | KEYWORD <[ | QUOTE x | KEYWORD ]> | END_OF_LINE")]
         [InlineData("Break out of <[ x ]>", "KEYWORD Break | KEYWORD out of | KEYWORD <[ | QUOTE x | KEYWORD ]> | END_OF_LINE")]
-        [InlineData("on   screen   offset 1 2", "KEYWORD on screen | KEYWORD offset | NUMBER 1 | NUMBER 2 | END_OF_LINE")]
+        [InlineData("on   screen \t offset 1 2", "KEYWORD on screen | KEYWORD offset | NUMBER 1 | NUMBER 2 | END_OF_LINE")]
         [InlineData("is not empty", "KEYWORD is not empty | END_OF_LINE")]
         [InlineData("is not <[ x ]>", "KEYWORD is not | KEYWORD <[ | QUOTE x | KEYWORD ]> | END_OF_LINE")]
         [InlineData("match shape and colour", "KEYWORD match | KEYWORD shape and colour | END_OF_LINE")]
+        [InlineData("match shape and size", "KEYWORD match | KEYWORD shape | KEYWORD and | KEYWORD size | END_OF_LINE")]
+        [InlineData("Wait For nothing", "KEYWORD Wait | UNKNOWN For | UNKNOWN nothing | END_OF_LINE")]
+        [InlineData("on <[ x ]> screen", "UNKNOWN on | KEYWORD <[ | QUOTE x | KEYWORD ]> | UNKNOWN screen | END_OF_LINE")]
         public void Words_join_into_the_longest_keyword(string line, string expected)
         {
             Describe(line).ShouldBe(expected);
@@ -56,6 +60,8 @@ namespace Business.Tests.FlowScript
         [InlineData("Fnid Image <[ x ]>", "UNKNOWN Fnid | UNKNOWN Image | KEYWORD <[ | QUOTE x | KEYWORD ]> | END_OF_LINE")]
         [InlineData("Press Ctrl+C", "KEYWORD Press | UNKNOWN Ctrl+C | END_OF_LINE")]
         [InlineData("Loop - times", "KEYWORD Loop | UNKNOWN - | KEYWORD times | END_OF_LINE")]
+        [InlineData("with --new -x", "KEYWORD with | UNKNOWN --new | UNKNOWN -x | END_OF_LINE")]
+        [InlineData("wait 800ms", "UNKNOWN wait | NUMBER 800ms | END_OF_LINE")]
         public void A_word_that_is_no_keyword_is_a_number_when_it_starts_like_one(string line, string expected)
         {
             Describe(line).ShouldBe(expected);
@@ -69,6 +75,8 @@ namespace Business.Tests.FlowScript
         [InlineData("<[                  This text ]>", "This text")]
         [InlineData(@"<[ total:  (\d+) ]>", @"total:  (\d+)")]
         [InlineData("<[ Wait to in at ]>", "Wait to in at")]
+        [InlineData("<[ # not a comment ]>", "# not a comment")]
+        [InlineData("<[ ]>", "")]
         [InlineData("<[]>", "")]
         public void A_quote_is_everything_between_its_symbols_trimmed(string line, string value)
         {
@@ -82,9 +90,11 @@ namespace Business.Tests.FlowScript
         // A quote opens only where a word would start.
         [Theory]
         [InlineData("<[ no end", "KEYWORD <[ | QUOTE no end | END_OF_LINE")]
+        [InlineData("<[", "KEYWORD <[ | QUOTE | END_OF_LINE")]
         [InlineData("<[ a <[ b ]>", "KEYWORD <[ | QUOTE a <[ b | KEYWORD ]> | END_OF_LINE")]
         [InlineData("<[ a ]> b ]>", "KEYWORD <[ | QUOTE a | KEYWORD ]> | UNKNOWN b | KEYWORD ]> | END_OF_LINE")]
         [InlineData("<[ a ]>b", "KEYWORD <[ | QUOTE a | KEYWORD ]> | UNKNOWN b | END_OF_LINE")]
+        [InlineData("<[ a ]><[ b ]>", "KEYWORD <[ | QUOTE a | KEYWORD ]> | KEYWORD <[ | QUOTE b | KEYWORD ]> | END_OF_LINE")]
         [InlineData("Notify<[x]>", "UNKNOWN Notify<[x]> | END_OF_LINE")]
         public void A_quote_never_fails_and_opens_only_where_a_word_starts(string line, string expected)
         {
@@ -93,12 +103,14 @@ namespace Business.Tests.FlowScript
 
         [Theory]
         [InlineData("# A fresh profile, to go in at once", "KEYWORD # | QUOTE A fresh profile, to go in at once | END_OF_LINE")]
-        [InlineData("#no space", "KEYWORD # | QUOTE no space | END_OF_LINE")]
+        [InlineData("  #no space", "KEYWORD # | QUOTE no space | END_OF_LINE")]
         [InlineData("#", "KEYWORD # | QUOTE | END_OF_LINE")]
         [InlineData("## Sign in", "KEYWORD ## | QUOTE Sign in | END_OF_LINE")]
-        [InlineData("Flow:    Login and add to cart", "KEYWORD Flow: | QUOTE Login and add to cart | END_OF_LINE")]
+        [InlineData("### Sign in", "KEYWORD ## | QUOTE # Sign in | END_OF_LINE")]
+        [InlineData("Flow:    Login and <[ add ]> to cart", "KEYWORD Flow: | QUOTE Login and <[ add ]> to cart | END_OF_LINE")]
         [InlineData("Id:      8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b111", "KEYWORD Id: | QUOTE 8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b111 | END_OF_LINE")]
         [InlineData("Notify # later", "KEYWORD Notify | KEYWORD # | UNKNOWN later | END_OF_LINE")]
+        [InlineData("Kind: qa test", "KEYWORD Kind: | KEYWORD qa test | END_OF_LINE")]
         public void A_keyword_opening_a_line_can_take_the_rest_of_it_as_written(string line, string expected)
         {
             Describe(line).ShouldBe(expected);
@@ -110,10 +122,15 @@ namespace Business.Tests.FlowScript
             Tokenize(" Move to <[ Find ]>").Select(x => x.Column).ShouldBe([2, 7, 10, 13, 18, 20]);
         }
 
-        [Fact]
-        public void A_quote_starts_at_its_text_not_the_spaces_before_it()
+        // An empty one has no text to start at, so it stands where it closes.
+        [Theory]
+        [InlineData("Id:      nope", 10)]
+        [InlineData("<[   x ]>", 6)]
+        [InlineData("<[   ]>", 6)]
+        [InlineData("<[", 3)]
+        public void A_quote_starts_at_its_text_not_the_spaces_before_it(string line, int column)
         {
-            Tokenize("Id:      nope")[1].Column.ShouldBe(10);
+            Tokenize(line)[1].Column.ShouldBe(column);
         }
 
         [Fact]
@@ -132,7 +149,7 @@ namespace Business.Tests.FlowScript
         [Fact]
         public void Every_token_knows_its_line()
         {
-            ScriptLine line = ScriptLineSplitter.Split("Steps:\nWait 800ms")[1];
+            ScriptLine line = ScriptLineSplitter.Split("Steps:\nWait 800ms <[ x ]>")[1];
 
             ScriptTokenizer.Tokenize(line).ShouldAllBe(x => x.Line == 2);
         }

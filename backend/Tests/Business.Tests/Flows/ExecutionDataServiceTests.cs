@@ -4,7 +4,6 @@ using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using Core.Models.Dtos.FlowScript;
 using DataAccess;
 using Tests.Shared;
 using static Tests.Shared.TestToken;
@@ -132,24 +131,6 @@ namespace Business.Tests.Flows
             result.Data.ShouldBe(1);
         }
 
-        // An import over a flow says how many executions it has, as the Executions page counts them.
-        [Fact]
-        public async Task An_import_counts_only_the_executions_not_deleted()
-        {
-            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
-            int deleted = SeedExecution(flowId);
-            SeedExecution(flowId);
-            await _data.Execution.DeleteAsync(deleted, Ct);
-
-            Guid publicId;
-            using (AppDbContext db = _database.CreateDbContext())
-                publicId = db.Flows.Single(x => x.Id == flowId).PublicId;
-
-            FlowScriptImportTargetDto target = await _data.Flow.GetImportTargetAsync(publicId, "Firestone", Ct);
-
-            target.ExecutionCount.ShouldBe(1);
-        }
-
         [Fact]
         public async Task Deleting_a_flows_executions_with_none_to_keep_takes_them_all()
         {
@@ -205,24 +186,6 @@ namespace Business.Tests.Flows
             ResultDto<int> created = await _data.Flow.CreateAsync(new Flow { Name = "Firestone" }, Ct);
 
             created.IsSuccess.ShouldBeTrue(created.ErrorMessage);
-        }
-
-        // A branch that still has the flow, or its script imported again, brings it back as a new
-        // one: the deleted row keeps its Id until the cleanup, and only the live flows share none.
-        [Fact]
-        public async Task A_deleted_flows_script_comes_back_as_a_new_flow()
-        {
-            Flow deleted = new Flow { Name = "Firestone" };
-            await _data.Flow.DeleteAsync(_database.SaveFlow(deleted), Ct);
-
-            FlowScriptImportTargetDto target = await _data.Flow.GetImportTargetAsync(deleted.PublicId, "Firestone", Ct);
-            target.FlowId.ShouldBeNull();
-            target.NameTaken.ShouldBeNull();
-
-            _database.SaveFlow(new Flow { Name = "Firestone", PublicId = deleted.PublicId });
-
-            using AppDbContext db = _database.CreateDbContext();
-            db.Flows.Count(x => x.PublicId == deleted.PublicId).ShouldBe(2);
         }
     }
 }

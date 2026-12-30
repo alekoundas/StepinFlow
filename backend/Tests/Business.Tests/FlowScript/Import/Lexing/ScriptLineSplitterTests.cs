@@ -1,7 +1,7 @@
 using Business.FlowScript.Import.Lexing;
 using Business.FlowScript.Models;
 
-namespace Business.Tests.FlowScript
+namespace Business.Tests.FlowScript.Import.Lexing
 {
     public sealed class ScriptLineSplitterTests
     {
@@ -12,6 +12,14 @@ namespace Business.Tests.FlowScript
 
             lines.Select(x => x.Raw).ShouldBe(["a", "b", "c", "d"]);
             lines.Select(x => x.Number).ShouldBe([1, 2, 3, 4]);
+        }
+
+        // So a mistake on the line after is reported by the number an editor shows.
+        [Fact]
+        public void Blank_lines_are_counted()
+        {
+            ScriptLineSplitter.Split("a\n\n  \n\nb\n").Select(x => x.Raw).ShouldBe(["a", "", "", "", "b", ""]);
+            ScriptLineSplitter.Split("").Select(x => (x.Number, x.Raw)).ShouldBe([(1, "")]);
         }
 
         [Fact]
@@ -27,6 +35,7 @@ namespace Business.Tests.FlowScript
         [InlineData("\tWait 800ms", 1)]
         [InlineData("\t Wait 800ms", 2)]
         [InlineData("", 0)]
+        [InlineData("   ", 0)]
         public void Each_space_or_tab_in_front_is_one_level(string text, int leadingSpaces)
         {
             ScriptLineSplitter.Split(text).Single().LeadingSpaces.ShouldBe(leadingSpaces);

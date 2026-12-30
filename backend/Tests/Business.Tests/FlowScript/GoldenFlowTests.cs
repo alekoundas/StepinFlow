@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 
 using Business.FlowScript;
@@ -116,7 +115,7 @@ namespace Business.Tests.FlowScript
 
             second.FlowId.ShouldBe(first.FlowId);
             ApprovedFile.ShouldMatch(await ExportAsync(second.FlowId), GOLDEN);
-            RowsThatChanged(before, after).ShouldBeEmpty();
+            ScriptRows.RowsThatChanged(before, after).ShouldBeEmpty();
         }
 
         // The one thing in it that cannot be found is the sub-flow line that names none.
@@ -207,10 +206,10 @@ namespace Business.Tests.FlowScript
             ScriptRows copy = await ScriptRows.LoadAsync(_database, cloned.Data);
             ScriptRows after = await ScriptRows.LoadAsync(_database, imported.FlowId);
 
-            RowsThatChanged(before, copy).ShouldBe([$"Name: {before.Flow.Name} -> Golden copy"]);
+            ScriptRows.RowsThatChanged(before, copy).ShouldBe([$"Name: {before.Flow.Name} -> Golden copy"]);
             copy.Templates.Select(x => x.FlowTemplateId).Distinct().Count().ShouldBe(before.Templates.Select(x => x.FlowTemplateId).Distinct().Count());
             copy.Flow.PublicId.ShouldNotBe(before.Flow.PublicId);
-            RowsThatChanged(before, after).ShouldBeEmpty();
+            ScriptRows.RowsThatChanged(before, after).ShouldBeEmpty();
         }
 
 
@@ -461,16 +460,16 @@ namespace Business.Tests.FlowScript
             return new FlowScriptService(_database, TestDataService.For(_database), new PathService(Path.GetTempPath()));
         }
 
-        // Every picture but the one the file lets go without. They are only as much of a png as the importer reads.
+        // Every picture but the one the file lets go without.
         private static Dictionary<string, byte[]> Pictures()
         {
             return new Dictionary<string, byte[]>
             {
-                ["Company logo.png"] = ScriptImportExportTests.Png(8, 8),
-                ["template-a-file-name-longer-than-the-column.png"] = ScriptImportExportTests.Png(16, 8),
-                ["template-all.png"] = ScriptImportExportTests.Png(120, 24),
-                ["template-captured.png"] = ScriptImportExportTests.Png(80, 20),
-                ["template-dpi.png"] = ScriptImportExportTests.Png(40, 12),
+                ["Company logo.png"] = TestPng.Of(1),
+                ["template-a-file-name-longer-than-the-column.png"] = TestPng.Of(2),
+                ["template-all.png"] = TestPng.Of(3),
+                ["template-captured.png"] = TestPng.Of(4),
+                ["template-dpi.png"] = TestPng.Of(5),
             };
         }
 
@@ -548,82 +547,6 @@ namespace Business.Tests.FlowScript
             }
 
             return missing;
-        }
-
-        // Every row against the row at its place in the tree, and what it points at by that row's place or name.
-        private static List<string> RowsThatChanged(ScriptRows before, ScriptRows after)
-        {
-            List<string> changed = new List<string>();
-            changed.AddRange(ScriptRows.Differences(before.Flow, after.Flow));
-
-            Dictionary<string, FlowStep> afterByPlace = after.Steps.ToDictionary(x => PlaceOf(after, x));
-            changed.AddRange(afterByPlace.Keys.Except(before.Steps.Select(x => PlaceOf(before, x))).Select(x => $"{x}: new"));
-
-            foreach (FlowStep step in before.Steps)
-            {
-                string place = PlaceOf(before, step);
-                FlowStep? match = afterByPlace.GetValueOrDefault(place);
-
-                changed.AddRange(ScriptRows.Differences(step, match).Select(x => $"{place} {step.Name}: {x}"));
-                if (match == null)
-                    continue;
-
-                if (before.AreaName(step.FlowAreaId) != after.AreaName(match.FlowAreaId))
-                    changed.Add($"{place} {step.Name}: area");
-
-                if (PointName(before, step.FlowPointId) != PointName(after, match.FlowPointId) || PointName(before, step.FlowPointEndId) != PointName(after, match.FlowPointEndId))
-                    changed.Add($"{place} {step.Name}: point");
-
-                if (StepPlace(before, step.FlowStepReferenceId) != StepPlace(after, match.FlowStepReferenceId) || StepPlace(before, step.FlowStepReferenceEndId) != StepPlace(after, match.FlowStepReferenceEndId))
-                    changed.Add($"{place} {step.Name}: reference");
-
-                if (step.SubFlowId != match.SubFlowId)
-                    changed.Add($"{place} {step.Name}: sub-flow");
-            }
-
-            foreach (FlowArea area in before.Areas)
-                changed.AddRange(ScriptRows.Differences(area, after.Areas.FirstOrDefault(x => x.Name == area.Name)).Select(x => $"{area.Name}: {x}"));
-
-            foreach (FlowPoint point in before.Points)
-                changed.AddRange(ScriptRows.Differences(point, after.Points.FirstOrDefault(x => x.Name == point.Name)).Select(x => $"{point.Name}: {x}"));
-
-            foreach (FlowInput input in before.Inputs)
-                changed.AddRange(ScriptRows.Differences(input, after.Inputs.FirstOrDefault(x => x.Name == input.Name)).Select(x => $"{input.Name}: {x}"));
-
-            foreach (FlowStepTemplate template in before.Templates)
-            {
-                string place = StepPlace(before, template.FlowStepId) ?? string.Empty;
-                FlowStepTemplate? match = after.Templates.FirstOrDefault(x => StepPlace(after, x.FlowStepId) == place && x.OrderNumber == template.OrderNumber);
-
-                changed.AddRange(ScriptRows.Differences(template, match).Select(x => $"{place} {template.FlowTemplate.Name}: {x}"));
-                changed.AddRange(ScriptRows.Differences(template.FlowTemplate, match?.FlowTemplate).Select(x => $"{place} {template.FlowTemplate.Name}: {x}"));
-            }
-
-            return changed;
-        }
-
-        private static string? PointName(ScriptRows rows, int? id)
-        {
-            return rows.Points.FirstOrDefault(x => x.Id == id)?.Name;
-        }
-
-        private static string? StepPlace(ScriptRows rows, int? id)
-        {
-            FlowStep? step = rows.Steps.FirstOrDefault(x => x.Id == id);
-            if (step == null)
-                return null;
-
-            return PlaceOf(rows, step);
-        }
-
-        // 12.1.0: the first child of the second child of the thirteenth step.
-        private static string PlaceOf(ScriptRows rows, FlowStep step)
-        {
-            FlowStep? parent = rows.Steps.FirstOrDefault(x => x.Id == step.ParentFlowStepId);
-            if (parent == null)
-                return step.OrderNumber.ToString(CultureInfo.InvariantCulture);
-
-            return $"{PlaceOf(rows, parent)}.{step.OrderNumber}";
         }
     }
 }

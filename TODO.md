@@ -218,11 +218,10 @@ the history.
 - [ ] **What a form saves and the script has no words for.** Found 2026-11-07, writing
       `GoldenFlow.approved.sflw`. An export, an import or a branch switch resets these, and only
       `GoldenFlowTests.NotInTheLanguage` says so. A command's start-in folder, success exit codes,
-      result source, keep pattern and timeout. A search's max matches
-      and poll interval. A drag's button. A Notify's bot, which `flow-format.md` admits to, and a
-      text search's language, above. The real database has three of these, all in
-      "Price - Crude Oil": a language, a poll interval of 400 and a bot. Firestone has none. A
-      format change, so the Firestone export has to keep importing. The catalog also lists
+      result source, keep pattern and timeout. A search's max matches and poll interval. A drag's
+      button. And a text search's language, above. The real database has two of these, both in
+      "Price - Crude Oil": a language and a poll interval of 400. Firestone has none. A format
+      change, so the Firestone export has to keep importing. The catalog also lists
       `FlowStepReferenceId` for both searches, which nothing reads: drop it there.
 
 - [ ] **An End Execution that passed loses its message.** Found 2026-11-07. The form offers "Message
@@ -246,7 +245,7 @@ the history.
       plain left click, and the parser writes `LEFT_BUTTON` / `SINGLE_CLICK` for a click and nothing
       for a drag. So a click stored as null returns as left, and a drag stored as left returns as
       null. Harmless - `CursorStepWorker` reads null as left - but it is the one step field a round
-      trip changes, and the only thing stopping `ScriptImportExportTests` comparing steps as
+      trip changes, and the only thing stopping `FlowScriptServiceTests` comparing steps as
       strictly as it compares areas, points and templates.
 - [ ] **An export to a folder of the user's choosing leaves a renamed flow's old files behind.**
       Since 2026-10-25 an export over an earlier one removes the PNGs the flow no longer names, as

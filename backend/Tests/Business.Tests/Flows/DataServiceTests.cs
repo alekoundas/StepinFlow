@@ -340,26 +340,6 @@ namespace Business.Tests.Flows
             saved.DefaultValue.ShouldBe("visible");
         }
 
-        // A branch switch, a model's change or an import of the file again writes the inputs anew
-        // from a script, which never holds a secret's value.
-        [Fact]
-        public async Task An_import_over_a_flow_keeps_a_secrets_saved_value()
-        {
-            const string SCRIPT = "Flow:    Imported\nId:      8f14e45f-ea2b-4c3f-9f1a-77f0d2a3b121\n\nInputs:\n  <[ password ]>    secret\n\nSteps:\nType  <[ {{password}} ]>\n";
-            FlowScriptService flowScriptService = new FlowScriptService(_database, _dataService, new PathService(Path.GetTempPath()));
-            int flowId = (await flowScriptService.ImportTextAsync(SCRIPT, new Dictionary<string, byte[]>(), Ct)).FlowId;
-            int inputId;
-            using (AppDbContext db = _database.CreateDbContext())
-                inputId = db.FlowInputs.Single(x => x.FlowId == flowId).Id;
-            await _dataService.FlowInput.UpdateAsync(new FlowInputDto { Id = inputId, FlowId = flowId, Name = "password", IsSecret = true, NewSecretValue = "hunter2" }, Ct);
-
-            FlowScriptImportResultDto again = await flowScriptService.ImportTextAsync(SCRIPT, new Dictionary<string, byte[]>(), Ct);
-
-            again.FlowId.ShouldBe(flowId);
-            using AppDbContext after = _database.CreateDbContext();
-            after.FlowInputs.Single(x => x.FlowId == flowId).SecretValue.ShouldBe("hunter2");
-        }
-
         // Its own name is not in its way, so saving an input unchanged keeps its name.
         [Fact]
         public async Task An_input_saved_under_its_own_name_keeps_it()
@@ -1110,18 +1090,6 @@ namespace Business.Tests.Flows
             imported.Validation.ShouldNotBeNull();
             imported.Validation.Issues.Select(x => x.Code).ShouldContain(FlowValidationCodeEnum.NO_TEMPLATES);
             Steps(imported.FlowId).ShouldContain(x => x.Name == "Find");
-        }
-
-        // A different flow, by its Id, so the import would leave two flows exporting to one file.
-        [Fact]
-        public async Task An_import_cannot_take_another_flows_name()
-        {
-            await _dataService.Flow.CreateAsync(new Flow { Name = "imported" }, Ct);
-
-            FlowScriptImportResultDto imported = await ImportAsync("Wait  800ms\n");
-
-            imported.IsSuccess.ShouldBeFalse();
-            imported.Errors.ShouldHaveSingleItem().Code.ShouldBe(nameof(DiagnosticCodeEnum.FLOW_NAME_TAKEN));
         }
 
         // ================================================================

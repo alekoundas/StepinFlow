@@ -86,7 +86,7 @@ namespace Business.Tests.FlowScript
             Step(new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_RELOCATE, FlowPoint = origin }, null);
             Step(new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_DRAG, FlowPoint = hamburger, FlowPointEnd = origin, CursorButtonType = CursorButtonTypeEnum.LEFT_BUTTON }, null);
             Step(new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_SCROLL, CursorScrollDirectionType = CursorScrollDirectionTypeEnum.DOWN, LoopCount = 3 }, null);
-            Step(new FlowStep { FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Ctrl+C" }, null);
+            Step(new FlowStep { FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Ctrl+C", KeyboardKeyActionType = KeyboardKeyActionTypeEnum.PRESS }, null);
             Step(new FlowStep { FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Shift", KeyboardKeyActionType = KeyboardKeyActionTypeEnum.HOLD }, null);
             Step(new FlowStep { FlowStepType = FlowStepTypeEnum.CURSOR_CLICK }, null);
             Step(new FlowStep { FlowStepType = FlowStepTypeEnum.KEYBOARD_INPUT, KeyboardInputType = KeyboardInputTypeEnum.COMBINATION, KeyboardInputText = "Shift", KeyboardKeyActionType = KeyboardKeyActionTypeEnum.RELEASE }, null);
