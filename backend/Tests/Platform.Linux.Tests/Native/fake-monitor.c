@@ -519,3 +519,15 @@ EXPORT void fake_monitor_cut_off(struct monitor *monitor)
     }
     pw_thread_loop_unlock(monitor->loop);
 }
+
+// Holds up the thread that stepinflow-screen.c takes its pictures on, as a very busy PC does. Its loop is
+// the first thing in a struct screen. It is let go on the thread that held it up.
+EXPORT void fake_monitor_hold_up(struct pw_thread_loop **screen)
+{
+    pw_thread_loop_lock(*screen);
+}
+
+EXPORT void fake_monitor_let_go(struct pw_thread_loop **screen)
+{
+    pw_thread_loop_unlock(*screen);
+}

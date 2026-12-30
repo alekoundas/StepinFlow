@@ -43,6 +43,12 @@ namespace Platform.Linux.Tests.Native
         [DllImport(LIBRARY, EntryPoint = "fake_monitor_cut_off")]
         public static extern void CutOff(nint monitor);
 
+        [DllImport(LIBRARY, EntryPoint = "fake_monitor_hold_up")]
+        public static extern void HoldUp(nint screen);
+
+        [DllImport(LIBRARY, EntryPoint = "fake_monitor_let_go")]
+        public static extern void LetGo(nint screen);
+
         [DllImport(LIBRARY, EntryPoint = "fake_monitor_close")]
         public static extern void Close(nint monitor);
     }

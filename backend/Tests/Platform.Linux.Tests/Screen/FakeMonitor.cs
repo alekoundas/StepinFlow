@@ -26,6 +26,7 @@ namespace Platform.Linux.Tests.Screen
 
         private readonly nint _monitor;
         private readonly uint _layout;
+        private bool _isUnplugged;
 
         /// <summary>
         /// Shows the picture and is as big. One without pixels only gives it its size, with nothing on it yet.
@@ -116,8 +117,13 @@ namespace Platform.Linux.Tests.Screen
             NativeFakeMonitor.CutOff(_monitor);
         }
 
+        /// <summary>Unplugs it. Whoever watches it is told nothing.</summary>
         public void Dispose()
         {
+            if (_isUnplugged)
+                return;
+
+            _isUnplugged = true;
             NativeFakeMonitor.Close(_monitor);
         }
     }

@@ -265,6 +265,26 @@ namespace Platform.Linux.Tests.SystemPermission
             ShouldTurnOn(permission);
         }
 
+        // The desktop says nothing of it, so the next screenshot finds out.
+        [Fact]
+        public async Task An_unplugged_monitor_turns_it_off_with_why_and_the_next_request_shares_the_one_that_is_left()
+        {
+            await using AllowedDesktop desktop = await AllowedDesktop.StartAsync(TestPicture.Colours(64, 48), TestPicture.Colours(100, 60));
+            using RemoteDesktopSession session = new RemoteDesktopSession(_token, TimeProvider.System);
+            DesktopPermission permission = PermissionOf(session);
+            permission.Request();
+            ShouldTurnOn(permission);
+
+            desktop.Monitors[1].Dispose();
+            desktop.Service.Monitors.RemoveAt(1);
+            SpinWait.SpinUntil(() => WhyNoScreen(session).Length > 0, LONG_ENOUGH).ShouldBeTrue();
+            ShouldSay(permission, "The screen's stream failed: The desktop stopped sharing a monitor.");
+
+            permission.Request().ShouldBeTrue();
+            ShouldTurnOn(permission);
+            session.Streams().Monitors().Count.ShouldBe(1);
+        }
+
 
         // ================================================================
         // Private methods
@@ -305,7 +325,7 @@ namespace Platform.Linux.Tests.SystemPermission
         {
             try
             {
-                session.Streams();
+                session.Streams().Monitors();
                 return string.Empty;
             }
             catch (InvalidOperationException ex)

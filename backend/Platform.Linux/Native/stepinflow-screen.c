@@ -30,6 +30,8 @@
 #define STATE_STREAMING 2
 
 struct stream {
+    uint32_t node_id;
+    struct pw_loop *loop;
     struct pw_stream *pw_stream;
     struct spa_hook listener;
     struct spa_video_info_raw format;
@@ -67,6 +69,8 @@ struct screen {
     struct pw_context *context;
     struct pw_core *core;
     struct spa_hook core_listener;
+    struct pw_registry *registry;
+    struct spa_hook registry_listener;
 
     pthread_mutex_t lock;
     char error[256];
@@ -92,6 +96,27 @@ static void on_core_error(void *data, uint32_t id, int seq, int res, const char 
 static const struct pw_core_events core_events = {
     PW_VERSION_CORE_EVENTS,
     .error = on_core_error,
+};
+
+// The desktop takes a monitor's node away as it stops sharing it, such as one that is unplugged. Its
+// stream only pauses, so the last image would stand for good.
+static void on_node_gone(void *data, uint32_t id)
+{
+    struct screen *screen = data;
+
+    for (int i = 0; i < screen->stream_count; i++) {
+        if (screen->streams[i].node_id != id)
+            continue;
+
+        pthread_mutex_lock(&screen->lock);
+        snprintf(screen->error, sizeof(screen->error), "The desktop stopped sharing a monitor.");
+        pthread_mutex_unlock(&screen->lock);
+    }
+}
+
+static const struct pw_registry_events registry_events = {
+    PW_VERSION_REGISTRY_EVENTS,
+    .global_remove = on_node_gone,
 };
 
 static void set_state(struct stream *stream, int state, const char *error)
@@ -243,21 +268,8 @@ static void on_remove_buffer(void *data, struct pw_buffer *buffer)
     pthread_mutex_unlock(&stream->lock);
 }
 
-static void on_process(void *data)
+static void take_buffer(struct stream *stream, struct pw_buffer *newest)
 {
-    struct stream *stream = data;
-    struct pw_buffer *newest = NULL;
-    struct pw_buffer *next;
-
-    // Only the newest matters; older ones go straight back.
-    while ((next = pw_stream_dequeue_buffer(stream->pw_stream)) != NULL) {
-        if (newest != NULL)
-            pw_stream_queue_buffer(stream->pw_stream, newest);
-        newest = next;
-    }
-    if (newest == NULL)
-        return;
-
     struct spa_buffer *buffer = newest->buffer;
 
     // An id of 0 means the pointer is not over this stream.
@@ -284,6 +296,34 @@ static void on_process(void *data)
 
     if (given_back != NULL)
         pw_stream_queue_buffer(stream->pw_stream, given_back);
+}
+
+// Each in turn: the last may only have moved the cursor, with the newest image in the one before it.
+static int take_waiting(struct spa_loop *loop, bool async, uint32_t seq, const void *data, size_t size, void *user_data)
+{
+    struct stream *stream = user_data;
+    struct pw_buffer *next;
+    (void)loop;
+    (void)async;
+    (void)seq;
+    (void)data;
+    (void)size;
+
+    // Closed meanwhile.
+    if (stream->pw_stream == NULL)
+        return 0;
+
+    while ((next = pw_stream_dequeue_buffer(stream->pw_stream)) != NULL)
+        take_buffer(stream, next);
+    return 0;
+}
+
+// Called on PipeWire's own thread, which a busy PC hardly holds up: a buffer that is not received before
+// the next one comes is lost. It waits in the stream's queue until the loop's thread has its turn.
+static void on_process(void *data)
+{
+    struct stream *stream = data;
+    pw_loop_invoke(stream->loop, take_waiting, 0, NULL, 0, false, stream);
 }
 
 static const struct pw_stream_events stream_events = {
@@ -328,8 +368,11 @@ EXPORT struct screen *sflw_screen_open(int fd, char *error, int error_size)
 
     pw_thread_loop_lock(screen->loop);
     screen->core = pw_context_connect_fd(screen->context, own_fd, NULL, 0);
-    if (screen->core != NULL)
+    if (screen->core != NULL) {
         pw_core_add_listener(screen->core, &screen->core_listener, &core_events, screen);
+        screen->registry = pw_core_get_registry(screen->core, PW_VERSION_REGISTRY, 0);
+        pw_registry_add_listener(screen->registry, &screen->registry_listener, &registry_events, screen);
+    }
     pw_thread_loop_unlock(screen->loop);
 
     if (screen->core == NULL) {
@@ -373,6 +416,8 @@ EXPORT int sflw_screen_add_stream(struct screen *screen, uint32_t node_id, int m
     memset(stream, 0, sizeof(*stream));
     pthread_mutex_init(&stream->lock, NULL);
     stream->state = STATE_CONNECTING;
+    stream->node_id = node_id;
+    stream->loop = pw_thread_loop_get_loop(screen->loop);
 
     struct pw_properties *properties = pw_properties_new(
         PW_KEY_MEDIA_TYPE, "Video",
@@ -393,7 +438,7 @@ EXPORT int sflw_screen_add_stream(struct screen *screen, uint32_t node_id, int m
     params[0] = enum_format(&builder, max_fps);
 
     int result = pw_stream_connect(stream->pw_stream, PW_DIRECTION_INPUT, node_id,
-        PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS, params, 1);
+        PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_RT_PROCESS, params, 1);
     if (result < 0) {
         spa_hook_remove(&stream->listener);
         pw_stream_destroy(stream->pw_stream);
@@ -416,11 +461,11 @@ EXPORT int sflw_screen_state(struct screen *screen, int index, char *error, int 
     }
 
     pthread_mutex_lock(&screen->lock);
-    bool connection_failed = screen->error[0] != '\0';
-    if (connection_failed)
+    bool screen_failed = screen->error[0] != '\0';
+    if (screen_failed)
         copy_text(error, error_size, screen->error);
     pthread_mutex_unlock(&screen->lock);
-    if (connection_failed)
+    if (screen_failed)
         return STATE_FAILED;
 
     struct stream *stream = &screen->streams[index];
@@ -568,8 +613,11 @@ EXPORT void sflw_screen_close(struct screen *screen)
         for (int i = 0; i < screen->stream_count; i++) {
             spa_hook_remove(&screen->streams[i].listener);
             pw_stream_destroy(screen->streams[i].pw_stream);
+            screen->streams[i].pw_stream = NULL;
         }
         if (screen->core != NULL) {
+            spa_hook_remove(&screen->registry_listener);
+            pw_proxy_destroy((struct pw_proxy *)screen->registry);
             spa_hook_remove(&screen->core_listener);
             pw_core_disconnect(screen->core);
         }

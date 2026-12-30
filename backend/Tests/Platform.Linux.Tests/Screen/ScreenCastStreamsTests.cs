@@ -146,6 +146,19 @@ namespace Platform.Linux.Tests.Screen
         }
 
         [Fact]
+        public async Task So_is_one_that_is_unplugged_meanwhile()
+        {
+            await using TestPipeWire pipeWire = await TestPipeWire.StartAsync();
+            using FakeMonitor monitor = new FakeMonitor(pipeWire, NOTHING_YET);
+
+            Task<string> opening = WhyNotOpenAsync(pipeWire, monitor);
+            SpinWait.SpinUntil(monitor.IsWatched, LONG_ENOUGH).ShouldBeTrue();
+            monitor.Dispose();
+
+            (await opening).ShouldBe("The screen's stream failed: The desktop stopped sharing a monitor.");
+        }
+
+        [Fact]
         public async Task Cancelling_lets_go_of_the_monitors()
         {
             await using TestPipeWire pipeWire = await TestPipeWire.StartAsync();
@@ -600,6 +613,42 @@ namespace Platform.Linux.Tests.Screen
             why.ShouldStartWith("The screen's stream failed: ");
             ShouldAllThrow(streams, why);
             _failures.ShouldBe([why]);
+        }
+
+        // Mostly nobody looks at the screen as it happens, so they are paused.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task So_it_is_once_one_is_unplugged(bool isPaused)
+        {
+            await using TestPipeWire pipeWire = await TestPipeWire.StartAsync();
+            using FakeMonitor left = new FakeMonitor(pipeWire, TestPicture.Colours(64, 48));
+            using FakeMonitor right = new FakeMonitor(pipeWire, TestPicture.Colours(100, 60)) { Position = new Point(64, 0) };
+            ScreenCastStreams streams = await OpenAsync(pipeWire, left, right);
+            if (isPaused)
+                Pause(right);
+
+            right.Dispose();
+
+            string why = string.Empty;
+            SpinWait.SpinUntil(() => IsFailing(() => streams.Monitors(), out why), LONG_ENOUGH).ShouldBeTrue();
+            why.ShouldBe("The screen's stream failed: The desktop stopped sharing a monitor.");
+            ShouldAllThrow(streams, why);
+            _failures.ShouldBe([why]);
+        }
+
+        [Fact]
+        public async Task But_not_once_one_goes_that_they_never_showed()
+        {
+            await using TestPipeWire pipeWire = await TestPipeWire.StartAsync();
+            using FakeMonitor shared = new FakeMonitor(pipeWire, TestPicture.Colours(64, 48));
+            using FakeMonitor another = new FakeMonitor(pipeWire, TestPicture.Colours(100, 60));
+            ScreenCastStreams streams = await OpenAsync(pipeWire, shared);
+
+            another.Dispose();
+
+            SpinWait.SpinUntil(() => IsFailing(() => streams.Capture(ALL), out string _), A_MOMENT).ShouldBeFalse();
+            streams.Close(string.Empty);
         }
 
         [Fact]

@@ -4,12 +4,14 @@ using Platform.Linux.Tests.Screen;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using Tests.Shared;
+using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.Native
 {
     /// <summary>
     /// What StepinFlow's C library answers where ScreenCastStreams does not ask, or only as a picture
-    /// changes size under it, and that it gives back what it takes. The rest of it is tested through them.
+    /// changes size under it, what it does with one that comes while its thread is held up, and that it
+    /// gives back what it takes. The rest of it is tested through them.
     /// </summary>
     [Collection(NonParallelCollection.NAME)]
     public sealed class NativeScreenTests : IDisposable
@@ -18,6 +20,10 @@ namespace Platform.Linux.Tests.Native
         private const ulong NOTHING = 0;
 
         private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(10);
+
+        // The monitor sends what is new every ten milliseconds.
+        private static readonly TimeSpan A_FEW_TICKS = TimeSpan.FromMilliseconds(50);
+
         private static readonly RawImage NOTHING_YET = new RawImage { Width = 64, Height = 48 };
 
         private readonly TestEnvironment _environment = new TestEnvironment();
@@ -66,6 +72,50 @@ namespace Platform.Linux.Tests.Native
             }
 
             NativeScreen.Close(screen);
+        }
+
+        // As on a very busy PC, where StepinFlow's thread gets its turn only once both have come.
+        [Fact]
+        public async Task It_is_taken_though_the_pointer_has_moved_since()
+        {
+            await using TestPipeWire pipeWire = await TestPipeWire.StartAsync();
+            using FakeMonitor monitor = new FakeMonitor(pipeWire, TestPicture.Colours(64, 48));
+            nint screen = Open(pipeWire, monitor);
+            WaitForPicture(screen);
+
+            // Nothing is awaited in between, as the test could go on from there on another thread.
+            RawImage later = TestPicture.Colours(64, 48, seed: 2);
+            NativeFakeMonitor.HoldUp(screen);
+            monitor.Show(later);
+            Thread.Sleep(A_FEW_TICKS);
+            monitor.MovePointer(new Point(5, 6));
+            Thread.Sleep(A_FEW_TICKS);
+            NativeFakeMonitor.LetGo(screen);
+
+            SpinWait.SpinUntil(() => NativeScreen.Cursor(screen, 0) == new Point(5, 6), LONG_ENOUGH).ShouldBeTrue();
+            byte[] destination = Untouched(64 * 48 * 4);
+            NativeScreen.Copy(screen, 0, new Rectangle(0, 0, 64, 48), destination);
+            destination.ShouldBe(later.Pixels);
+            NativeScreen.Close(screen);
+        }
+
+        // The closing gets its turn first, as it has waited longer.
+        [Fact]
+        public async Task One_that_still_waits_as_the_screen_closes_is_left()
+        {
+            await using TestPipeWire pipeWire = await TestPipeWire.StartAsync();
+            using FakeMonitor monitor = new FakeMonitor(pipeWire, TestPicture.Colours(64, 48));
+            nint screen = Open(pipeWire, monitor);
+            WaitForPicture(screen);
+
+            NativeFakeMonitor.HoldUp(screen);
+            Task closing = Task.Run(() => NativeScreen.Close(screen), Ct);
+            Thread.Sleep(A_FEW_TICKS);
+            monitor.Show(TestPicture.Colours(64, 48, seed: 2));
+            Thread.Sleep(A_FEW_TICKS);
+            NativeFakeMonitor.LetGo(screen);
+
+            await closing.WaitAsync(LONG_ENOUGH, Ct);
         }
 
         [Fact]
