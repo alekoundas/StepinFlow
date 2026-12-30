@@ -72,6 +72,10 @@ class Window {
     set frameGeometry(wanted) {
         const { x, y, width, height } = wanted;
         const isResized = width !== this.#place.width || height !== this.#place.height;
+        if (isResized && this.#given.endsWhenResized) {
+            setTimeout(() => (this.deleted = true), 30);
+            return;
+        }
         this.#take(this.#given.isFixedSize ? { ...this.#place, x, y } : { x, y, width, height });
 
         if (isResized && this.#given.titleBarOnceResized > 0) this.#titleBar = this.#given.titleBarOnceResized;
@@ -102,13 +106,26 @@ class Window {
     }
 
     setMaximize(vertically, horizontally) {
-        if (this.#given.isMaximized && !vertically && !horizontally) this.#take(this.#free);
+        if (this.#given.isMaximized && !vertically && !horizontally) this.#comeBack();
         if (!desktop.isOldVersion) this.maximizeMode = (vertically ? 1 : 0) + (horizontally ? 2 : 0);
     }
 
     // It stays listed while it fades out.
     closeWindow() {
         if (this.closeable && !this.#given.asksBeforeClosing) setTimeout(() => (this.deleted = true), 30);
+    }
+
+    // Where it was before it filled the screen, for one in steps at the third place it draws itself.
+    #comeBack() {
+        if (!this.#given.comesBackInSteps) {
+            this.#take(this.#free);
+            return;
+        }
+
+        const { x, y, width, height } = this.#free;
+        [80, 40, 0].forEach((left, step) => {
+            setTimeout(() => (this.#place = { x: x + left, y: y + left, width, height }), (step + 1) * this.#given.drawsAfterMs);
+        });
     }
 
     // An X11 window is put there. A Wayland one is asked, and is there once its program has drawn.

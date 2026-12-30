@@ -76,6 +76,15 @@ namespace Platform.Linux.Tests.Screen
         }
 
         [Fact]
+        public void So_it_is_on_a_monitor_below_another()
+        {
+            SharedMonitor below = OneBelowAnother()[1];
+
+            MonitorLayout.ToStreamPixels(below, new Point(100, 1500)).ShouldBe(new PointF(100, 60));
+            MonitorLayout.ToStreamLogical(below, new Point(100, 1500)).ShouldBe(new PointF(100, 60));
+        }
+
+        [Fact]
         public void The_cursor_on_a_stream_is_placed_by_its_monitor()
         {
             List<SharedMonitor> monitors = MonitorLayout.Build(
@@ -112,6 +121,34 @@ namespace Platform.Linux.Tests.Screen
             monitors[1].IsPrimary.ShouldBeTrue();
         }
 
+        // As where the person shares only some of their monitors.
+        [Fact]
+        public void With_none_there_the_first_is()
+        {
+            List<SharedMonitor> monitors = MonitorLayout.Build(
+                [Stream(41, new Rectangle(3840, 0, 1920, 1080)), Stream(42, new Rectangle(1920, 0, 1920, 1080))],
+                [new Size(1920, 1080), new Size(1920, 1080)],
+                []);
+
+            monitors[0].IsPrimary.ShouldBeTrue();
+            monitors[1].IsPrimary.ShouldBeFalse();
+        }
+
+        // As with a screen that another one mirrors.
+        [Fact]
+        public void Of_two_at_the_same_place_the_first_counts()
+        {
+            Rectangle place = new Rectangle(0, 0, 1920, 1080);
+            List<SharedMonitor> monitors = MonitorLayout.Build(
+                [Stream(41, place), Stream(42, place)],
+                [place.Size, place.Size],
+                [Output("DP-1", place, 1), Output("HDMI-A-1", place, 1)]);
+
+            monitors.Where(x => x.IsPrimary).ShouldHaveSingleItem().NodeId.ShouldBe(41u);
+            monitors[0].DeviceId.ShouldBe("DP-1");
+            MonitorLayout.MonitorAt(monitors, new Point(960, 540)).ShouldNotBeNull().NodeId.ShouldBe(41u);
+        }
+
         // Before its first image a stream's size is unknown: the output's scale stands in.
         [Fact]
         public void A_stream_with_no_image_yet_takes_its_size_from_the_output_scale()
@@ -125,16 +162,36 @@ namespace Platform.Linux.Tests.Screen
         }
 
         [Fact]
+        public void With_no_output_to_say_a_scale_it_is_as_big_as_the_desktop_says()
+        {
+            Rectangle place = new Rectangle(0, 0, 1280, 720);
+
+            MonitorLayout.Build([Stream(41, place)], [Size.Empty], []).ShouldHaveSingleItem().Bounds.ShouldBe(place);
+            MonitorLayout.Build([Stream(41, place)], [Size.Empty], [Output("DP-1", place, 0)]).ShouldHaveSingleItem().Bounds.ShouldBe(place);
+        }
+
+        [Fact]
+        public void One_that_nothing_is_known_of_yet_moves_no_other()
+        {
+            List<SharedMonitor> monitors = MonitorLayout.Build(
+                [Stream(41, new Rectangle(1280, 0, 1280, 720)), new ScreenCastStream { NodeId = 42 }],
+                [new Size(2560, 1440), Size.Empty],
+                []);
+
+            monitors[0].Bounds.ShouldBe(new Rectangle(2560, 0, 2560, 1440));
+        }
+
+        [Fact]
         public void A_stream_the_desktop_gave_no_place_takes_the_only_output_and_its_name()
         {
             List<SharedMonitor> monitors = MonitorLayout.Build(
                 [new ScreenCastStream { NodeId = 41 }],
                 [new Size(3588, 1958)],
-                [Output("Virtual-1", new Rectangle(0, 0, 3588, 1958), 1)]);
+                [Output("Virtual-1", new Rectangle(1920, 0, 3588, 1958), 1)]);
 
             SharedMonitor monitor = monitors.ShouldHaveSingleItem();
             monitor.DeviceId.ShouldBe("Virtual-1");
-            monitor.LogicalBounds.ShouldBe(new Rectangle(0, 0, 3588, 1958));
+            monitor.LogicalBounds.ShouldBe(new Rectangle(1920, 0, 3588, 1958));
             monitor.IsPrimary.ShouldBeTrue();
         }
 
@@ -187,6 +244,15 @@ namespace Platform.Linux.Tests.Screen
             MonitorLayout.ToLogical(TwoScales(), new Point(x, y)).ShouldBe(new PointF(logicalX, logicalY));
         }
 
+        [Fact]
+        public void On_a_monitor_below_another_too()
+        {
+            List<SharedMonitor> monitors = OneBelowAnother();
+
+            MonitorLayout.ToLogical(monitors, new Point(100, 1500)).ShouldBe(new PointF(100, 780));
+            MonitorLayout.ToPhysical(monitors, new RectangleF(50, 800, 600, 400)).ShouldBe(new Rectangle(50, 1520, 600, 400));
+        }
+
         [Theory]
         [InlineData(100, 800, 450)]
         [InlineData(1300, 1600, 900)]
@@ -204,6 +270,15 @@ namespace Platform.Linux.Tests.Screen
         {
             return MonitorLayout.Build(
                 [Stream(41, new Rectangle(0, 0, 1280, 720)), Stream(42, new Rectangle(1280, 0, 1920, 1080))],
+                [new Size(2560, 1440), new Size(1920, 1080)],
+                []);
+        }
+
+        // At 100%, under one at 200%.
+        private static List<SharedMonitor> OneBelowAnother()
+        {
+            return MonitorLayout.Build(
+                [Stream(41, new Rectangle(0, 0, 1280, 720)), Stream(42, new Rectangle(0, 720, 1920, 1080))],
                 [new Size(2560, 1440), new Size(1920, 1080)],
                 []);
         }

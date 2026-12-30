@@ -1,5 +1,6 @@
 using Core.Catalogs;
 using Core.Models.Business;
+using Core.Models.Business.Ocr;
 using Core.Models.Dtos;
 using Core.Ports;
 
@@ -15,9 +16,6 @@ namespace Tests.Shared.Fakes
         private readonly HashSet<string> _downloaded = new HashSet<string>();
 
         public int ReadCount { get; private set; }
-
-        /// <summary>Why no text can be read, as with a reader that is not downloaded.</summary>
-        public string? Fails { get; set; }
 
         public int WordReadCount { get; private set; }
 
@@ -42,8 +40,14 @@ namespace Tests.Shared.Fakes
 
         public Task<IReadOnlyList<OcrWord>> ReadWordsAsync(RawImage image, string language, int dpi, CancellationToken ct = default)
         {
+            ct.ThrowIfCancellationRequested();
             WordReadCount++;
             LastDpi = dpi;
+
+            if (image.IsEmpty)
+                return Task.FromResult<IReadOnlyList<OcrWord>>([]);
+
+            ThrowWithoutReader(language);
 
             if (_wordReads.Count > 0)
                 _lastWords = _wordReads.Dequeue();
@@ -53,11 +57,14 @@ namespace Tests.Shared.Fakes
 
         public Task<string> ReadAsync(RawImage image, string language, int dpi, CancellationToken ct = default)
         {
+            ct.ThrowIfCancellationRequested();
             ReadCount++;
             LastDpi = dpi;
 
-            if (Fails != null)
-                throw new InvalidOperationException(Fails);
+            if (image.IsEmpty)
+                return Task.FromResult(string.Empty);
+
+            ThrowWithoutReader(language);
 
             if (_reads.Count > 0)
                 _last = _reads.Dequeue();
@@ -82,9 +89,23 @@ namespace Tests.Shared.Fakes
                     Tag = x.Id,
                     DisplayName = x.Name,
                     IsBuiltIn = x.IsBuiltIn,
-                    IsInstalled = x.IsBuiltIn || _downloaded.Contains(x.Id),
+                    IsInstalled = IsInstalled(x),
                 })
                 .ToList();
+        }
+
+        private bool IsInstalled(OcrReader reader)
+        {
+            return reader.IsBuiltIn || _downloaded.Contains(reader.Id);
+        }
+
+        private void ThrowWithoutReader(string language)
+        {
+            OcrReader reader = OcrReaderCatalog.Find(language)
+                ?? throw new InvalidOperationException($"\"{language}\" is not a text reader this app knows. Pick one in the step.");
+
+            if (!IsInstalled(reader))
+                throw new InvalidOperationException($"The {reader.Name} text reader is not downloaded. Download it in Settings, under Text recognition.");
         }
     }
 }

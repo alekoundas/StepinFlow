@@ -76,6 +76,14 @@ namespace Platform.Linux.Tests.SystemPermission
             await Should.ThrowAsync<OperationCanceledException>(() => returning.WaitAsync(LONG_ENOUGH, Ct));
         }
 
+        [Fact]
+        public async Task Without_a_system_bus_it_says_so()
+        {
+            PersonPresence person = new PersonPresence(TimeProvider.System, null);
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => person.HasLeftAsync(Ct))).Message.ShouldBe("This system has no D-Bus system bus, which logind is on.");
+        }
+
 
         // ================================================================
         // Private methods

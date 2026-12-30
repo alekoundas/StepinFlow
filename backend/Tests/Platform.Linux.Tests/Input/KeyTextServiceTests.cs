@@ -1,4 +1,5 @@
 using Platform.Linux.Input;
+using Platform.Linux.Tests.Native;
 using System.Text;
 using static Platform.Linux.Tests.Input.TestKeymap;
 
@@ -8,6 +9,7 @@ namespace Platform.Linux.Tests.Input
     /// What each key typed, by the test's keymap: letters, accents and AltGr on the layout in use, and
     /// the locks as a keyboard's lights tell them.
     /// </summary>
+    [Collection(NonParallelCollection.NAME)]
     public sealed class KeyTextServiceTests : IDisposable
     {
         private const string CAPS_LIGHT = "input5::capslock";
@@ -157,6 +159,18 @@ namespace Platform.Linux.Tests.Input
             Type(SEMICOLON_KEY, C_KEY, E_KEY).ShouldBe("ψε");
         }
 
+        [Fact]
+        public void In_a_locale_without_accents_every_letter_types_its_own()
+        {
+            using KeyTextService keys = new KeyTextService(_active, () => _keymap, NO_LOCALE, _folder);
+            _active.Layout = GREEK;
+            keys.Start().ShouldBeNull();
+
+            keys.Press(SEMICOLON_KEY).ShouldBeNull();
+            keys.Release(SEMICOLON_KEY);
+            keys.Press(E_KEY).ShouldBe("ε");
+        }
+
         // The click may have gone to another field, which never saw the accent.
         [Fact]
         public void A_click_forgets_an_accent()
@@ -278,19 +292,49 @@ namespace Platform.Linux.Tests.Input
             Type(E_KEY).ShouldBe("e");
         }
 
-        // The Ctrl let go after the stop is never heard, and must not make a shortcut of the next recording's letters.
         [Fact]
-        public void Nothing_is_typed_outside_a_recording_and_a_key_held_over_the_stop_is_forgotten()
+        public void Outside_a_recording_nothing_is_typed()
         {
             _keys.Press(E_KEY).ShouldBeNull();
 
             Start();
-            _keys.Press(LEFT_CTRL);
+            Type(E_KEY).ShouldBe("e");
             _keys.Stop();
+
             _keys.Press(E_KEY).ShouldBeNull();
+        }
+
+        // The Ctrl let go after the stop is never heard, and must not make a shortcut of the next recording's letters.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void A_key_held_as_a_recording_ends_is_up_in_the_next(bool isStopped)
+        {
+            Start();
+            _keys.Press(LEFT_CTRL);
+            if (isStopped)
+                _keys.Stop();
 
             Start();
             Type(E_KEY).ShouldBe("e");
+        }
+
+        [Fact]
+        public void A_recording_that_ends_keeps_no_memory()
+        {
+            string changed = KEYMAP.Replace("[ e, E ]", "[ c, C ]", StringComparison.Ordinal);
+
+            NativeHeap.GrowthOver(50, () =>
+            {
+                _keymap = KEYMAP;
+                Start();
+                Type(E_KEY).ShouldBe("e");
+
+                _keymap = changed;
+                _keys.Click();
+                Type(E_KEY).ShouldBe("c");
+                _keys.Stop();
+            }).ShouldBeLessThan(125_000);
         }
 
         [Fact]
@@ -345,27 +389,5 @@ namespace Platform.Linux.Tests.Input
             File.WriteAllText(Path.Combine(_folder, name, "brightness"), isOn ? "1\n" : "0\n");
         }
 
-
-        // ================================================================
-        // Private types
-        // ================================================================
-
-        private sealed class FakeActiveLayout : IActiveLayout
-        {
-            public int Layout { get; set; } = ENGLISH;
-
-            public string? WhyNot { get; set; }
-
-            public int Reads { get; private set; }
-
-            public int Read()
-            {
-                Reads++;
-                if (WhyNot != null)
-                    throw new InvalidOperationException(WhyNot);
-
-                return Layout;
-            }
-        }
     }
 }

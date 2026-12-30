@@ -62,8 +62,8 @@ namespace Business.Tests.Shell
         public void A_process_of_a_steam_game_is_started_through_steam()
         {
             FakeProcessService processes = new FakeProcessService();
-            processes.Launchers[7] = Library(manifest: MANIFEST, "Firestone", "Firestone.exe");
-            processes.Launchers[8] = "steam://rungameid/1013320";
+            processes.Running[7] = Library(manifest: MANIFEST, "Firestone", "Firestone.exe");
+            processes.Running[8] = "steam://rungameid/1013320";
 
             LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("steam://rungameid/1013320");
             LaunchCommandHelper.OfProcess(processes, 8).ShouldBe("steam://rungameid/1013320");
@@ -73,8 +73,8 @@ namespace Business.Tests.Shell
         public void Any_other_process_is_started_by_its_launcher_and_one_that_will_not_say_by_nothing()
         {
             FakeProcessService processes = new FakeProcessService();
-            processes.Launchers[7] = "/snap/bin/firefox";
-            processes.Launchers[8] = @"C:\Program Files\App\app.exe";
+            processes.Running[7] = "/snap/bin/firefox";
+            processes.Running[8] = @"C:\Program Files\App\app.exe";
 
             LaunchCommandHelper.OfProcess(processes, 7).ShouldBe("/snap/bin/firefox");
             LaunchCommandHelper.OfProcess(processes, 8).ShouldBe("\"C:\\Program Files\\App\\app.exe\"");

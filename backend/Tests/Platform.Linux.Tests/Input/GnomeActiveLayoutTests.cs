@@ -81,6 +81,22 @@ namespace Platform.Linux.Tests.Input
             Should.Throw<InvalidOperationException>(() => activeLayout.Read()).Message.ShouldBe("GNOME's settings do not say which keyboard layout is active.");
         }
 
+        // Waits for as long as StepinFlow does, two seconds.
+        [Fact]
+        public void One_that_does_not_come_to_its_end_is_ended()
+        {
+            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
+            string said = Path.Combine(_folder, "process-id");
+            GnomeActiveLayout activeLayout = new GnomeActiveLayout(Program($"echo $$ > '{said}'\nexec sleep 60\n"));
+
+            long began = TimeProvider.System.GetTimestamp();
+            Should.Throw<InvalidOperationException>(() => activeLayout.Read()).Message.ShouldBe("GNOME's settings do not say which keyboard layout is active.");
+
+            TimeProvider.System.GetElapsedTime(began).ShouldBeLessThan(TimeSpan.FromSeconds(30));
+            string process = Path.Combine("/proc", File.ReadAllText(said).Trim());
+            SpinWait.SpinUntil(() => !Directory.Exists(process), TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        }
+
         [Fact]
         public void Without_gsettings_it_says_so()
         {

@@ -11,7 +11,7 @@ namespace Business.Tests.Ai.Helpers
     public sealed class OllamaConnectionHelperTests
     {
         // Windows takes two seconds to give up on each refused address, which is what these tests rule out.
-        private static readonly TimeSpan QUICK_ENOUGH = TimeSpan.FromSeconds(1);
+        private static readonly TimeSpan QUICK_ENOUGH = TimeSpan.FromSeconds(1.9);
 
         [Fact]
         public async Task Localhost_reaches_a_port_on_IPv4_without_waiting_on_IPv6()

@@ -21,10 +21,11 @@ namespace Transport.Tests.Ipc.Handlers
         [InlineData("stopBrowserTabs", "stop browser tabs", "Browser tabs are not on, or not available on this desktop.")]
         public async Task Its_own_permission_is_stopped_and_a_refusal_says_why(string action, string stopped, string refusal)
         {
+            _app.Permissions.SetAll(PermissionStateEnum.GRANTED);
             await _app.DoAsync($"SystemPermission.{action}");
             _app.Permissions.Calls.ShouldBe([stopped]);
 
-            _app.Permissions.Refuses = true;
+            _app.Permissions.SetAll(PermissionStateEnum.NOT_GRANTED);
             (await _app.RefusedAsync($"SystemPermission.{action}")).ShouldBe(refusal);
         }
 
@@ -38,6 +39,7 @@ namespace Transport.Tests.Ipc.Handlers
         {
             IExecutionEngine engine = _app.Service<IExecutionEngine>();
             EngineStateEnum? asItEnded = null;
+            _app.Permissions.SetAll(PermissionStateEnum.GRANTED);
             _app.Permissions.OnCall = () => asItEnded = engine.GetState().State;
             int executionId = await _app.StartWaitingAsync();
 

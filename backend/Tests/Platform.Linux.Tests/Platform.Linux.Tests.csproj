@@ -19,4 +19,20 @@
     <None Update="Windowing\fake-gnome.mjs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The C library that plays a shared monitor, built on Linux before the C# and copied beside the
+       tests. It needs what Platform.Linux's own needs. %24 is a $ that MSBuild leaves to the shell. -->
+  <PropertyGroup>
+    <FakeMonitorFolder>$(BaseIntermediateOutputPath)native/</FakeMonitorFolder>
+    <FakeMonitorLibrary>$(FakeMonitorFolder)libfake-monitor.so</FakeMonitorLibrary>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <None Include="$(FakeMonitorLibrary)" Link="libfake-monitor.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="BuildFakeMonitor" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Linux'))" Inputs="Native/fake-monitor.c" Outputs="$(FakeMonitorLibrary)">
+    <MakeDir Directories="$(FakeMonitorFolder)" />
+    <Exec Command="gcc -shared -fPIC -O2 -Wall -Wextra -fvisibility=hidden -Wl,--no-undefined -o $(FakeMonitorLibrary) Native/fake-monitor.c %24(pkg-config --cflags --libs libpipewire-0.3)" />
+  </Target>
+
 </Project>

@@ -1,105 +1,256 @@
 using Core.Enums;
 using Core.Models.Dtos;
 using Core.Paths;
+using Core.Ports;
 using Platform.Linux.RemoteDesktop;
 using Platform.Linux.SystemPermission;
+using Platform.Linux.Tests.Browser;
+using Platform.Linux.Tests.DBus;
+using Platform.Linux.Tests.RemoteDesktop;
+using Platform.Linux.Tests.Windowing;
 using Tests.Shared.Fakes;
+using Tests.Shared.Ports;
+using Tmds.DBus.Protocol;
 
 namespace Platform.Linux.Tests.SystemPermission
 {
-    // None of these request anything: on a desktop that can grant them, its dialogs would come up.
-    public sealed class SystemPermissionServiceTests : IDisposable
+    /// <summary>
+    /// Home's card on each desktop: its rows, what launch asks for, and that each button reaches its own
+    /// row, with the desktop's stand-ins on the bus of the session.
+    /// </summary>
+    [Collection(NonParallelCollection.NAME)]
+    public sealed class SystemPermissionServiceTests : BaseSystemPermissionServiceTests, IAsyncDisposable
     {
-        private const string UNSUPPORTED_HERE = "Only where StepinFlow cannot drive the desktop, as on Windows and in CI.";
-        private const string SUPPORTED_HERE = "Only on GNOME or KDE on Wayland.";
+        private static readonly TimeSpan LONG_ENOUGH = TimeSpan.FromSeconds(10);
 
+        private readonly TestEnvironment _environment = new TestEnvironment();
+        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("sflw-permissions-").FullName);
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
-        private readonly RemoteDesktopSession _session;
-        private readonly SystemPermissionService _permissions;
+        private RemoteDesktopSession? _session;
+        private FakeAccessibility? _accessibility;
 
-        public SystemPermissionServiceTests()
+        public async ValueTask DisposeAsync()
         {
-            DesktopPermissionToken token = new DesktopPermissionToken(new PathService(Path.GetTempPath()));
-            _session = new RemoteDesktopSession(token, TimeProvider.System);
-            _permissions = new SystemPermissionService(_session, token, _broadcast, new FakeInputListenerPlatform(), TimeProvider.System);
+            _session?.Dispose();
+            if (_accessibility != null)
+                await _accessibility.DisposeAsync();
+
+            _environment.Dispose();
+            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
-        [Fact]
-        public void Where_they_are_unsupported_the_card_says_why()
+        // Browser tabs are on and desktop control is off, and KDE has no window control.
+        protected override async Task<ISystemPermissionService> OpenAsync()
         {
-            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
+            _accessibility = await FakeAccessibility.StartOnAsync(await TestBus.StartAsync(DBusAddress.Session));
+            SystemPermissionService permissions = PermissionsOn("wayland", "KDE");
+            permissions.RequestBrowserTabs();
+            Settles(() => permissions.GetStatus().BrowserTabs!, PermissionStateEnum.GRANTED);
 
-            SystemPermissionStatusDto status = _permissions.GetStatus();
+            return permissions;
+        }
 
+
+        // ================================================================
+        // The rows
+        // ================================================================
+
+        [Fact]
+        public void Where_StepinFlow_cannot_drive_the_desktop_each_row_says_why_and_nothing_is_asked()
+        {
+            using SystemPermissionService permissions = PermissionsOn("x11", "GNOME");
+
+            permissions.StartAtLaunch();
+            permissions.RequestDesktop().ShouldBeFalse();
+            permissions.StopDesktop().ShouldBeFalse();
+            permissions.RequestInput().ShouldBeFalse();
+            permissions.StopInput().ShouldBeFalse();
+            permissions.RequestWindow().ShouldBeFalse();
+            permissions.StopWindow().ShouldBeFalse();
+            permissions.RequestBrowserTabs().ShouldBeFalse();
+            permissions.StopBrowserTabs().ShouldBeFalse();
+
+            SystemPermissionStatusDto status = permissions.GetStatus();
             status.IsAsked.ShouldBeTrue();
-            status.Desktop.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            status.Desktop.Message.ShouldBe(DesktopEnvironment.UnsupportedReason());
-            status.Input.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            status.Input.Message.ShouldBe(DesktopEnvironment.UnsupportedReason());
-            status.BrowserTabs.ShouldNotBeNull().State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            status.BrowserTabs.Message.ShouldBe(DesktopEnvironment.UnsupportedReason());
+            foreach (PermissionStatusDto? row in new[] { status.Desktop, status.Input, status.Window, status.BrowserTabs })
+            {
+                row.ShouldNotBeNull().State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
+                row.Message.ShouldBe(DesktopEnvironment.UnsupportedReason());
+            }
+
+            _broadcast.Sent.ShouldBeEmpty();
         }
 
         // KDE's window manager takes a script from any program.
-        [Fact]
-        public void Window_control_is_a_permission_on_GNOME_alone()
+        [Theory]
+        [InlineData("GNOME", true)]
+        [InlineData("ubuntu:GNOME", true)]
+        [InlineData("KDE", false)]
+        public void Window_control_is_a_row_on_GNOME_alone(string desktop, bool isRow)
         {
-            (_permissions.GetStatus().Window != null).ShouldBe(DesktopEnvironment.IsGnome());
+            using SystemPermissionService permissions = PermissionsOn("wayland", desktop);
+
+            (permissions.GetStatus().Window != null).ShouldBe(isRow);
+            permissions.GetStatus().BrowserTabs.ShouldNotBeNull();
         }
 
-        // The desktop's accessibility, which GNOME and KDE both have.
         [Fact]
-        public void Browser_tabs_are_a_row_on_every_desktop()
+        public void On_KDE_a_request_for_window_control_does_nothing()
         {
-            _permissions.GetStatus().BrowserTabs.ShouldNotBeNull();
-        }
+            using SystemPermissionService permissions = PermissionsOn("wayland", "KDE");
 
-        [Fact]
-        public void Where_they_are_unsupported_nothing_is_asked_and_the_card_is_told_nothing()
-        {
-            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length > 0, UNSUPPORTED_HERE);
-
-            _permissions.RequestDesktop().ShouldBeFalse();
-            _permissions.StopDesktop().ShouldBeFalse();
-            _permissions.RequestInput().ShouldBeFalse();
-            _permissions.StopInput().ShouldBeFalse();
-            _permissions.RequestWindow().ShouldBeFalse();
-            _permissions.StopWindow().ShouldBeFalse();
-            _permissions.RequestBrowserTabs().ShouldBeFalse();
-            _permissions.StopBrowserTabs().ShouldBeFalse();
-
-            _permissions.GetStatus().Desktop.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            _permissions.GetStatus().Input.State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
-            _permissions.GetStatus().BrowserTabs.ShouldNotBeNull().State.ShouldBe(PermissionStateEnum.UNSUPPORTED);
+            permissions.RequestWindow().ShouldBeFalse();
+            permissions.StopWindow().ShouldBeFalse();
             _broadcast.Sent.ShouldBeEmpty();
         }
 
         [Fact]
-        public void Where_it_is_supported_desktop_control_is_off_until_requested_and_nothing_is_said_yet()
+        public void Before_launch_asks_desktop_control_is_off_without_a_word()
         {
-            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length == 0, SUPPORTED_HERE);
+            using SystemPermissionService permissions = PermissionsOn("wayland", "KDE");
 
-            PermissionStatusDto desktop = _permissions.GetStatus().Desktop;
+            permissions.StopDesktop().ShouldBeFalse();
 
-            desktop.State.ShouldBe(PermissionStateEnum.NOT_GRANTED);
-            desktop.Message.ShouldBeEmpty();
-        }
-
-        [Fact]
-        public void Where_it_is_supported_a_stop_before_desktop_control_is_on_does_nothing()
-        {
-            Assert.SkipUnless(DesktopEnvironment.UnsupportedReason().Length == 0, SUPPORTED_HERE);
-
-            _permissions.StopDesktop().ShouldBeFalse();
-
-            _permissions.GetStatus().Desktop.State.ShouldBe(PermissionStateEnum.NOT_GRANTED);
+            permissions.GetStatus().Desktop.State.ShouldBe(PermissionStateEnum.NOT_GRANTED);
+            permissions.GetStatus().Desktop.Message.ShouldBeEmpty();
             _broadcast.Sent.ShouldBeEmpty();
         }
 
-        public void Dispose()
+
+        // ================================================================
+        // Launch
+        // ================================================================
+
+        [Fact]
+        public async Task Launch_asks_the_person_and_turns_browser_tabs_on_and_the_card_hears_of_each()
         {
-            _permissions.Dispose();
-            _session.Dispose();
+            TestBus bus = await TestBus.StartAsync(DBusAddress.Session);
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartOnAsync(bus);
+            accessibility.IsOn = false;
+            using FakeRemoteDesktop desktop = await FakeRemoteDesktop.StartAsync(bus.Address);
+            desktop.Answer = 1;
+            using SystemPermissionService permissions = PermissionsOn("wayland", "KDE");
+
+            permissions.StartAtLaunch();
+
+            await _broadcast.SentAsync(x => x is SystemPermissionStatusDto status && status.Desktop.State == PermissionStateEnum.WAITING);
+            await _broadcast.SentAsync(x => x is SystemPermissionStatusDto status && status.Desktop.Message == "Access was refused in the desktop's dialog.");
+            await _broadcast.SentAsync(x => x is SystemPermissionStatusDto status && status.BrowserTabs!.State == PermissionStateEnum.GRANTED);
+            accessibility.IsOn.ShouldBeTrue();
+
+            permissions.RequestDesktop().ShouldBeTrue();
+            SpinWait.SpinUntil(() => desktop.Asked().Count(x => x == "Start") == 2, LONG_ENOUGH).ShouldBeTrue();
+            _broadcast.Sent.ToList().ShouldAllBe(x => x.Type == BroadcastTypeEnum.SYSTEM_PERMISSION_CHANGED);
+        }
+
+        // GNOME has it from the sign-in before.
+        [Fact]
+        public async Task On_GNOME_launch_turns_window_control_on_where_its_extension_is_in_place()
+        {
+            await using TestBus bus = await TestBus.StartAsync(DBusAddress.Session);
+            using FakeGnomeAccount account = new FakeGnomeAccount();
+            new GnomeExtensionFiles(account.ExtensionsFolder).Install();
+            using FakeGnomeShell shell = await FakeGnomeShell.StartAsync(bus.Address, account);
+            using SystemPermissionService permissions = PermissionsOf(account);
+
+            permissions.StartAtLaunch();
+
+            await _broadcast.SentAsync(x => x is SystemPermissionStatusDto status && status.Window!.State == PermissionStateEnum.GRANTED);
+            account.TurnedOn.ShouldBe([GnomeExtensionFiles.UUID]);
+        }
+
+        // What launch says is over by then: that it waits for desktop control, that there is none here, and
+        // that browser tabs are on.
+        [Fact]
+        public async Task Once_StepinFlow_closes_the_card_hears_nothing_more()
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartOnAsync(await TestBus.StartAsync(DBusAddress.Session));
+            SystemPermissionService permissions = PermissionsOn("wayland", "KDE");
+            permissions.StartAtLaunch();
+            SpinWait.SpinUntil(() => _broadcast.Sent.Count == 3, LONG_ENOUGH).ShouldBeTrue();
+
+            permissions.Dispose();
+            accessibility.Turn(isOn: false);
+
+            SpinWait.SpinUntil(() => _broadcast.Sent.Count > 3, TimeSpan.FromMilliseconds(300)).ShouldBeFalse();
+        }
+
+
+        // ================================================================
+        // The buttons
+        // ================================================================
+
+        [Fact]
+        public async Task Window_control_is_put_in_the_persons_account_and_taken_out_again()
+        {
+            await using TestBus bus = await TestBus.StartAsync(DBusAddress.Session);
+            using FakeGnomeAccount account = new FakeGnomeAccount();
+            using FakeGnomeShell shell = await FakeGnomeShell.StartAsync(bus.Address, account);
+            using SystemPermissionService permissions = PermissionsOf(account);
+            string extension = Path.Combine(account.ExtensionsFolder, GnomeExtensionFiles.UUID);
+
+            permissions.RequestWindow().ShouldBeTrue();
+            Settles(() => permissions.GetStatus().Window!, PermissionStateEnum.SIGN_OUT_NEEDED);
+            Directory.Exists(extension).ShouldBeTrue();
+
+            permissions.StopWindow().ShouldBeTrue();
+            Settles(() => permissions.GetStatus().Window!, PermissionStateEnum.NOT_GRANTED);
+            Directory.Exists(extension).ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task Browser_tabs_are_turned_on_and_off()
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartOnAsync(await TestBus.StartAsync(DBusAddress.Session));
+            accessibility.IsOn = false;
+            using SystemPermissionService permissions = PermissionsOn("wayland", "KDE");
+
+            permissions.RequestBrowserTabs().ShouldBeTrue();
+            Settles(() => permissions.GetStatus().BrowserTabs!, PermissionStateEnum.GRANTED);
+            accessibility.IsOn.ShouldBeTrue();
+
+            permissions.StopBrowserTabs().ShouldBeTrue();
+            Settles(() => permissions.GetStatus().BrowserTabs!, PermissionStateEnum.NOT_GRANTED);
+            accessibility.IsOn.ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task Input_monitoring_asks_for_the_password()
+        {
+            Assert.SkipUnless(OperatingSystem.IsLinux(), "Looks for pkexec, as on Linux.");
+            Assert.SkipWhen(InputDevices.KeyboardOpens(), "Only where the keyboard does not open, as before StepinFlow's rule.");
+            _environment.Set("PATH", "/nowhere");
+            using SystemPermissionService permissions = PermissionsOn("wayland", "KDE");
+
+            permissions.RequestInput().ShouldBeTrue();
+
+            await _broadcast.SentAsync(x => x is SystemPermissionStatusDto status && status.Input.Message.Contains("pkexec", StringComparison.Ordinal));
+            permissions.StopInput().ShouldBeFalse();
+        }
+
+
+        // ================================================================
+        // Private methods
+        // ================================================================
+
+        private SystemPermissionService PermissionsOn(string sessionType, string desktop)
+        {
+            _environment.SetDesktop(sessionType, desktop);
+
+            DesktopPermissionToken token = new DesktopPermissionToken(_paths);
+            _session = new RemoteDesktopSession(token, TimeProvider.System);
+            return new SystemPermissionService(_session, token, _broadcast, new FakeInputListenerPlatform(), TimeProvider.System);
+        }
+
+        private SystemPermissionService PermissionsOf(FakeGnomeAccount account)
+        {
+            _environment.Set("XDG_DATA_HOME", account.DataFolder);
+            return PermissionsOn("wayland", "GNOME");
+        }
+
+        private static void Settles(Func<PermissionStatusDto> row, PermissionStateEnum state)
+        {
+            SpinWait.SpinUntil(() => row().State == state, LONG_ENOUGH).ShouldBeTrue(row().State + " " + row().Message);
         }
     }
 }

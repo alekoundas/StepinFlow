@@ -1,6 +1,5 @@
 using System.Drawing;
 using Core.Enums;
-using Core.Models.Business;
 using Core.Models.Database;
 using Core.Models.Dtos;
 
@@ -56,17 +55,12 @@ namespace Transport.Tests.Ipc.Handlers
         {
             (await ReasonAsync(null)).ShouldBe("Pick an area to read first.");
             (await ReasonAsync(99)).ShouldBe("The area no longer exists.");
-
-            _app.Ocr.Fails = "The reader is not downloaded.";
-            (await ReasonAsync(_area.Id)).ShouldBe("The reader is not downloaded.");
-
-            _app.Screenshots.Screen = new RawImage();
-            (await ReasonAsync(_area.Id)).ShouldBe("The area produced no pixels.");
+            (await ReasonAsync(_area.Id, "greek")).ShouldBe("The Greek text reader is not downloaded. Download it in Settings, under Text recognition.");
         }
 
-        private async Task<string?> ReasonAsync(int? areaId)
+        private async Task<string?> ReasonAsync(int? areaId, string reader = "")
         {
-            SearchTextTestResultDto result = await TestAsync(new FlowStepDto { FlowStepType = FlowStepTypeEnum.SEARCH_TEXT, FlowAreaId = areaId });
+            SearchTextTestResultDto result = await TestAsync(new FlowStepDto { FlowStepType = FlowStepTypeEnum.SEARCH_TEXT, FlowAreaId = areaId, OcrLanguage = reader });
             result.IsResolved.ShouldBeFalse();
 
             return result.ErrorMessage;

@@ -408,7 +408,7 @@ namespace Business.Tests.Recording
         public async Task A_gesture_waits_for_what_its_application_says_it_pressed()
         {
             _locator.FoundBy = ElementFoundByEnum.FALLBACK;
-            _accessibility.Element = new AccessibleElement { Role = "text field", Bounds = new Rectangle(400, 380, 200, 40) };
+            _accessibility.OnScreen.Add(new AccessibleElement { Role = "text field", Bounds = new Rectangle(400, 380, 200, 40) });
             _accessibility.AnswerMilliseconds = 100;
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
 
@@ -705,13 +705,14 @@ namespace Business.Tests.Recording
         [Fact]
         public async Task A_press_is_asked_of_its_application_where_it_landed()
         {
-            _accessibility.Element = new AccessibleElement
+            _accessibility.OnScreen.Add(new AccessibleElement
             {
                 Role = "button",
                 Name = "Add to cart",
+                Bounds = new Rectangle(250, 380, 100, 40),
                 IsEnabled = false,
                 Inside = [new AccessibleElement { Role = "document", Name = "Swag Labs" }],
-            };
+            });
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
             Raise(RecordedInputTypeEnum.BUTTON_DOWN, 300, 400);
@@ -731,7 +732,7 @@ namespace Business.Tests.Recording
         public async Task A_click_the_model_did_not_find_is_cut_by_the_edges_its_application_gives()
         {
             _locator.FoundBy = ElementFoundByEnum.FALLBACK;
-            _accessibility.Element = new AccessibleElement { Role = "text field", Bounds = new Rectangle(400, 380, 200, 40) };
+            _accessibility.OnScreen.Add(new AccessibleElement { Role = "text field", Bounds = new Rectangle(400, 380, 200, 40) });
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
             Raise(RecordedInputTypeEnum.BUTTON_DOWN);
@@ -746,7 +747,7 @@ namespace Business.Tests.Recording
         [Fact]
         public async Task A_press_answered_only_with_a_window_says_nothing()
         {
-            _accessibility.Element = new AccessibleElement { Role = "pane", Name = "Firestone" };
+            _accessibility.OnScreen.Add(new AccessibleElement { Role = "pane", Name = "Firestone", Bounds = BOUNDS });
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
             Raise(RecordedInputTypeEnum.BUTTON_DOWN);
@@ -765,7 +766,7 @@ namespace Business.Tests.Recording
         [InlineData("\U000F035C", "")]
         public async Task An_icon_font_s_picture_is_no_name(string name, string expected)
         {
-            _accessibility.Element = new AccessibleElement { Role = "button", Name = name };
+            _accessibility.OnScreen.Add(new AccessibleElement { Role = "button", Name = name, Bounds = new Rectangle(480, 390, 40, 20) });
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
             Raise(RecordedInputTypeEnum.BUTTON_DOWN);
@@ -786,7 +787,7 @@ namespace Business.Tests.Recording
         [InlineData(10, "", "", null)]
         public async Task A_press_is_called_as_the_step_it_becomes_is_named(int at, string role, string name, string? called)
         {
-            _accessibility.Element = new AccessibleElement { Role = role, Name = name };
+            _accessibility.OnScreen.Add(new AccessibleElement { Role = role, Name = name, Bounds = new Rectangle(at - 10, at - 10, 40, 20) });
 
             await _session.StartAsync(NewFlow(withMainArea: true), OWN, Ct);
             Raise(RecordedInputTypeEnum.BUTTON_DOWN, at, at);

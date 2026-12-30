@@ -32,8 +32,8 @@ namespace Tests.Shared.Fakes
         /// <summary>A minimised window has no size until it is brought back.</summary>
         public HashSet<WindowHandle> Minimised { get; } = new HashSet<WindowHandle>();
 
-        /// <summary>The window under the cursor, wherever that is.</summary>
-        public TopLevelWindow Pointed { get; set; } = TopLevelWindow.None;
+        /// <summary>The window under the cursor, wherever that is. Null is the top one at the point.</summary>
+        public TopLevelWindow? Pointed { get; set; }
 
         /// <summary>The window keys go to: the last one focused, unless a test says otherwise.</summary>
         public TopLevelWindow InFront { get; set; } = TopLevelWindow.None;
@@ -61,12 +61,19 @@ namespace Tests.Shared.Fakes
         public IReadOnlyList<SystemWindow> ListWindows()
         {
             TimesListed++;
-            return _windows.ToList();
+            return _windows.Where(x => !string.IsNullOrWhiteSpace(x.Title)).ToList();
         }
 
         public TopLevelWindow GetWindowAt(Point point)
         {
-            return Pointed;
+            if (Pointed != null)
+                return Pointed;
+
+            SystemWindow? top = _windows.FirstOrDefault(x => GetWindowBounds(x.Handle, ignoreWindowBorders: false).Contains(point));
+            if (top == null)
+                return TopLevelWindow.None;
+
+            return new TopLevelWindow(top.Handle, top.ProcessId, top.Title);
         }
 
         public TopLevelWindow GetWindowInFront()

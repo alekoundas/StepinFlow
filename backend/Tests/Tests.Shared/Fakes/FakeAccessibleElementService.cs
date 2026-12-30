@@ -4,10 +4,11 @@ using Core.Ports;
 
 namespace Tests.Shared.Fakes
 {
-    /// <summary>The same element wherever it is asked, or none.</summary>
+    /// <summary>The elements a test puts on the screen, and none until then.</summary>
     public sealed class FakeAccessibleElementService : IAccessibleElementService
     {
-        public AccessibleElement? Element { get; set; }
+        /// <summary>Each where its edges are, the last one on top.</summary>
+        public List<AccessibleElement> OnScreen { get; } = new List<AccessibleElement>();
 
         /// <summary>How long a busy application takes to answer.</summary>
         public int AnswerMilliseconds { get; set; }
@@ -20,7 +21,7 @@ namespace Tests.Shared.Fakes
                 Asked.Add(point);
 
             Thread.Sleep(AnswerMilliseconds);
-            return Element;
+            return OnScreen.LastOrDefault(x => x.Bounds.Contains(point));
         }
     }
 }

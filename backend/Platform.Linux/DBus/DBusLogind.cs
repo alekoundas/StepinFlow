@@ -48,13 +48,13 @@ namespace Platform.Linux.DBus
                 (Notification<bool> notification) =>
                 {
                     if (!notification.HasValue)
-                        awake.TrySetException(notification.CompletionReason ?? new InvalidOperationException("The connection to logind closed."));
+                        awake.TrySetException(new InvalidOperationException("The connection to logind closed.", notification.CompletionReason));
                     else if (notification.Value)
                         isAsleep = true;
                     else if (isAsleep)
                         awake.TrySetResult();
                 },
-                ObserverFlags.EmitOnConnectionClosed,
+                ObserverFlags.EmitOnConnectionClosed | ObserverFlags.EmitOnConnectionFailed | ObserverFlags.EmitOnOwnerChanged,
                 emitOnCapturedContext: false);
 
             MessageBuffer messageBuffer = SuspendMessage(connection);

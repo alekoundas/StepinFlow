@@ -1,11 +1,14 @@
 using Core.Enums;
 using Core.Helpers;
 using Core.Models.Business;
+using Core.Ports;
 using Platform.Linux.Models;
 using Platform.Linux.Processes;
 using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
+using Platform.Linux.Windowing.Enums;
 using System.Drawing;
+using Tests.Shared.Ports;
 using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.Windowing
@@ -13,9 +16,9 @@ namespace Platform.Linux.Tests.Windowing
     /// <summary>
     /// Other programs' windows, through a desktop's real script on the test's windows. One monitor at
     /// 100% with one at 200% on its right, but where a test says otherwise. Each desktop executes all of
-    /// these, and has a few of its own.
+    /// these and those of every system, and has a few of its own.
     /// </summary>
-    public abstract class BaseWindowServiceTests : IDisposable
+    public abstract class BaseLinuxWindowServiceTests : BaseWindowServiceTests, IAsyncDisposable
     {
         protected static readonly WindowQuery FIRESTONE = new WindowQuery { ProcessName = "Firestone" };
 
@@ -28,8 +31,13 @@ namespace Platform.Linux.Tests.Windowing
         // Laid out as /proc is.
         private readonly string _processes = Directory.CreateTempSubdirectory("sflw-proc-").FullName;
 
-        public virtual void Dispose()
+        private StartedDesktop? _opened;
+
+        public virtual async ValueTask DisposeAsync()
         {
+            if (_opened != null)
+                await _opened.DisposeAsync();
+
             Directory.Delete(_processes, recursive: true);
             GC.SuppressFinalize(this);
         }
@@ -44,6 +52,24 @@ namespace Platform.Linux.Tests.Windowing
 
         /// <summary>StepinFlow's script there, which nothing has asked yet.</summary>
         private protected abstract IWindowScript ScriptOn(string busAddress);
+
+        // On the monitor at 100%, where the desktop's own pixels are the screen's.
+        protected override async Task<IWindowService> OpenAsync(params TestWindow[] windows)
+        {
+            _opened = await StartAsync(windows.Select(x => new FakeWindow
+            {
+                Title = x.Title,
+                X = x.Place.X,
+                Y = x.Place.Y,
+                Width = x.Place.Width,
+                Height = x.Place.Height,
+                IsMinimized = x.IsMinimised,
+                IsFixedSize = x.IsFixedSize,
+                AsksBeforeClosing = x.AsksBeforeClosing,
+            }).ToArray());
+
+            return _opened.Windows;
+        }
 
         private protected Task<StartedDesktop> StartAsync(params FakeWindow[] windows)
         {
@@ -131,7 +157,7 @@ namespace Platform.Linux.Tests.Windowing
         }
 
         [Fact]
-        public async Task The_window_at_a_point_is_the_top_one_there()
+        public async Task A_window_is_found_by_the_pixels_of_a_monitor_at_twice_its_size()
         {
             await using StartedDesktop desktop = await StartAsync(
                 new FakeWindow { Title = "Under", ProcessId = 7, X = 1920, Y = 0, Width = 1280, Height = 720 },
@@ -200,14 +226,6 @@ namespace Platform.Linux.Tests.Windowing
             window.Surface.ShouldBe(new RectangleF(77, 57, 1326, 796));
         }
 
-        [Fact]
-        public async Task A_minimised_window_has_nothing_to_measure()
-        {
-            await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMinimized = true });
-
-            desktop.Windows.GetWindowBounds(desktop.FindWindow(FIRESTONE), ignoreWindowBorders: false).ShouldBe(Rectangle.Empty);
-        }
-
         // The recording asks inside the input hook, which an exception would end.
         [Fact]
         public async Task Without_desktop_control_windows_are_found_and_not_measured()
@@ -240,18 +258,6 @@ namespace Platform.Linux.Tests.Windowing
         // ================================================================
         // Changing
         // ================================================================
-
-        [Fact]
-        public async Task A_focused_window_comes_out_of_the_taskbar_and_in_front()
-        {
-            await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMinimized = true }, new FakeWindow { Title = "Other", ProcessId = 42, WindowClass = "other", IsInFront = true });
-
-            WindowHandle window = desktop.FindWindow(FIRESTONE);
-            desktop.Windows.FocusWindow(window).ShouldBeTrue();
-
-            desktop.Windows.GetWindowInFront().Handle.ShouldBe(window);
-            desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(100, 80, 1280, 750));
-        }
 
         [Fact]
         public async Task A_window_whose_dialog_takes_the_keys_is_in_front()
@@ -304,14 +310,14 @@ namespace Platform.Linux.Tests.Windowing
         }
 
         [Fact]
-        public async Task A_resize_sets_the_outside_when_the_borders_count()
+        public async Task A_window_still_on_its_way_back_is_waited_for()
         {
-            await using StartedDesktop desktop = await StartAsync(new FakeWindow());
+            await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMaximized = true, DrawsAfterMs = 80, ComesBackInSteps = true });
 
             WindowHandle window = desktop.FindWindow(FIRESTONE);
-            desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: false).ShouldBeTrue();
+            desktop.Windows.ResizeWindow(window, 1753, 909, ignoreWindowBorders: true).ShouldBeTrue();
 
-            desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(100, 80, 1000, 600));
+            desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(102, 110, 1753, 909));
         }
 
         [Fact]
@@ -336,23 +342,21 @@ namespace Platform.Linux.Tests.Windowing
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: true).ShouldBe(new Rectangle(102, 130, 1000, 600));
         }
 
-        // As on Windows: it was told, which is all the step asks.
         [Fact]
-        public async Task A_window_that_keeps_its_size_was_still_told()
+        public async Task A_window_whose_program_ends_as_it_is_resized_was_not_resized()
         {
-            await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsFixedSize = true });
+            await using StartedDesktop desktop = await StartAsync(new FakeWindow { EndsWhenResized = true });
 
             WindowHandle window = desktop.FindWindow(FIRESTONE);
-            desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: false).ShouldBeTrue();
 
-            desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(100, 80, 1280, 750));
+            desktop.Windows.ResizeWindow(window, 1000, 600, ignoreWindowBorders: true).ShouldBeFalse();
+            desktop.Windows.IsWindowOpen(window).ShouldBeFalse();
         }
 
         [Theory]
-        [InlineData(false, 40, 60, 1280, 750)]
         [InlineData(true, 40, 60, 1280, 750)]
         [InlineData(false, 2120, 100, 2560, 1500)]
-        public async Task A_moved_window_has_its_corner_there_and_keeps_its_size(bool isMaximized, int x, int y, int width, int height)
+        public async Task A_window_is_moved_out_of_full_size_and_to_a_monitor_at_twice_its_size(bool isMaximized, int x, int y, int width, int height)
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMaximized = isMaximized });
 
@@ -362,38 +366,15 @@ namespace Platform.Linux.Tests.Windowing
             desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(new Rectangle(x, y, width, height));
         }
 
+        // It is looked at every 20 ms until it has kept its place for 200, and for a whole second only where it keeps moving.
         [Fact]
-        public async Task A_closed_window_is_not_there_any_more()
+        public async Task A_window_that_is_back_at_once_is_not_waited_for_long()
         {
-            await using StartedDesktop desktop = await StartAsync(new FakeWindow());
+            await using StartedDesktop desktop = await StartAsync(new FakeWindow { IsMaximized = true });
 
-            WindowHandle window = desktop.FindWindow(FIRESTONE);
-            desktop.Windows.IsWindowOpen(window).ShouldBeTrue();
-            desktop.Windows.CloseWindow(window).ShouldBeTrue();
+            desktop.Windows.MoveWindow(desktop.FindWindow(FIRESTONE), 40, 60).ShouldBeTrue();
 
-            for (int i = 0; i < 100 && desktop.Windows.IsWindowOpen(window); i++)
-                await Task.Delay(20, Ct);
-
-            desktop.Windows.IsWindowOpen(window).ShouldBeFalse();
-            desktop.FindWindow(FIRESTONE).ShouldBe(WindowHandle.None);
-            desktop.Windows.GetProcessId(window).ShouldBe(0);
-            desktop.Windows.GetWindowBounds(window, ignoreWindowBorders: false).ShouldBe(Rectangle.Empty);
-            desktop.Windows.FocusWindow(window).ShouldBeFalse();
-            desktop.Windows.CloseWindow(window).ShouldBeFalse();
-            desktop.Windows.MoveWindow(window, 0, 0).ShouldBeFalse();
-            desktop.Windows.ResizeWindow(window, 800, 600, ignoreWindowBorders: true).ShouldBeFalse();
-        }
-
-        [Fact]
-        public async Task A_window_that_asks_before_closing_took_the_close_and_is_still_there()
-        {
-            await using StartedDesktop desktop = await StartAsync(new FakeWindow { AsksBeforeClosing = true });
-
-            WindowHandle window = desktop.FindWindow(FIRESTONE);
-            desktop.Windows.CloseWindow(window).ShouldBeTrue();
-
-            await Task.Delay(100, Ct);
-            desktop.Windows.IsWindowOpen(window).ShouldBeTrue();
+            desktop.Script.TimesAsked(WindowRequestTypeEnum.FIND).ShouldBeLessThan(15);
         }
 
         [Fact]
@@ -409,13 +390,12 @@ namespace Platform.Linux.Tests.Windowing
         }
 
         [Fact]
-        public async Task No_window_has_no_handle_to_ask_about()
+        public async Task A_handle_that_was_never_a_windows_is_not_open()
         {
             await using StartedDesktop desktop = await StartAsync(new FakeWindow());
 
-            desktop.Windows.IsWindowOpen(WindowHandle.None).ShouldBeFalse();
             desktop.Windows.IsWindowOpen(new WindowHandle(99)).ShouldBeFalse();
-            desktop.Windows.FocusWindow(WindowHandle.None).ShouldBeFalse();
+            desktop.Windows.FocusWindow(new WindowHandle(99)).ShouldBeFalse();
         }
 
 

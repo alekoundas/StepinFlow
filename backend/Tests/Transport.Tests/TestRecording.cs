@@ -27,10 +27,9 @@ namespace Transport.Tests
 
             _app = app;
             _app.Windows.With(window, "shop.exe", "Shop", new Rectangle(100, 100, 800, 600), APPLICATION);
-            _app.Windows.Pointed = new TopLevelWindow(window, APPLICATION, "Shop");
-            _app.Windows.InFront = _app.Windows.Pointed;
+            _app.Windows.InFront = new TopLevelWindow(window, APPLICATION, "Shop");
             _app.Screenshots.Screen = TestPicture.Noise(1000, 800);
-            _app.Elements.Element = new AccessibleElement { Role = "button", Name = "Checkout", Bounds = new Rectangle(450, 380, 100, 40) };
+            _app.Elements.OnScreen.Add(new AccessibleElement { Role = "button", Name = "Checkout", Bounds = new Rectangle(450, 380, 100, 40) });
             _app.Ocr.Reads("Checkout");
         }
 

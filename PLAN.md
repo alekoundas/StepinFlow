@@ -45,6 +45,8 @@ and Linux building and starting by 2026-12-10.
 | Tests, machine-only | The match-mode table on real PNGs against the real OpenCV; every P/Invoke bound to its library; the live-desktop tests traited `Desktop` and left out by default; `probes/` deleted | §8, §15 |
 | Tests, shared | `Tests.Shared`, by 2026-12-25: one fake for each port, a database the migrations build once and each test gets a copy of, and saving a flow or an execution | §15 |
 | Tests, every call | All 151 calls the frontend makes, by 2026-12-25: each from its JSON to its answer, through the app's own services on a real database, real files and real git, with only the ports and the network faked. For it `Program.cs`'s list of services moved into a registration class in each project, and `IPathService` says where StepinFlow keeps its things, so a test has them in a folder of its own, its pipes included. The six bugs they found are fixed: a failed call's log, the times' zone, a flow's step count, the depth of a tree, capitals in four drop-downs, and the flow a Discord bot is used in | §2, §4, §5, §15 |
+| Tests, the program's start | The whole program on Linux, by 2026-12-26, started and ended as Electron does, in a home folder of the test's own, and its parts started and stopped in a host on both systems. Two bugs they found are fixed: a database update cut short is finished by the next start, and closing stops the documentation's index | §5, §15 |
+| Tests, Windows and Linux | By 2026-12-27: Windows' windows and browser tabs on a desktop nobody sees, programs of the tests' own, and Linux's services on stand-ins that speak D-Bus and Wayland, with monitors shared through a real PipeWire. Each fake whose answers `Business` builds on passes the tests of the real thing. Two bugs they found are fixed: a minimised window had a size on Windows, and on Linux nothing told StepinFlow that the desktop's service behind desktop control had gone. What is left of it is under Tests, below | §15 |
 
 **Next:** the tests, item by item (Tests, below); then phase 7.1's checks by hand; then phase 9,
 happy-path validation and the fix loop, in the order its last paragraph gives;
@@ -740,15 +742,16 @@ alike.
 `PROJECT.md` §15 has the tests there are, how they are wired and what they found. What follows is
 one piece of work, agreed 2026-12-25: every function of the backend tested with every scenario we
 can think of. At least 90% of the lines, and 99 to 100% where that comes easily. It began at 76.4%,
-with 480 caught of the 576 planted bugs the tests met, and with every call, all of Ask AI and the
-program's own start tested it is 92.3%. One item at a time, each reviewed and committed before the
-next. The percentage beside an item is a guess at the total once it is done.
+with 480 caught of the 576 planted bugs the tests met. With every call, all of Ask AI, the program's
+own start and nearly all that talks to Windows and Linux tested, it is 97.7%. One item at a
+time, each reviewed and committed before the next. The percentage beside an item is a guess at the
+total once it is done.
 
 **The rules**
 
 - **A fake only for what is outside StepinFlow**: the mouse, the screen, a cloud model, the clock.
   Never for its own classes; the ones there are go as each area gets its tests. A fake passes the
-  same tests as what it stands in for (item 6).
+  same tests as what it stands in for (`Tests.Shared/Ports`).
 - **Lines are counted**, Windows and Linux together, all but EF's generated migrations. What cannot
   be covered stays in the number and is named with why (`PROJECT.md` §15, Coverage).
 - **An item ends with a new count**, for `README.md` and `PROJECT.md`: coverlet writes a report per
@@ -770,24 +773,26 @@ next. The percentage beside an item is a guess at the total once it is done.
         stays for what is read off the screen.
       - **A stand-in for OpenAI** needs its client to take its connection from `IHttpClientFactory`
         (`AiClientFactory`), as Ollama's does.
-- [ ] **5. The program's start.** Tested, on Linux as a whole and in a host on both systems. Left,
-      each changed only once agreed, are the bugs this found:
-      - **On Linux it watches every folder below the one it is started in**, for a settings file it
-        does not have: the whole home folder when opened from the menu. Each folder takes one of
-        the watches the kernel allows a person, which other programs need too.
-      - **A background part that fails ends the backend with nothing on its stderr**, so Electron's
-        page says "The backend exited with code 0." and the reason stands in the log alone. Nothing
-        is known to make one fail on a PC that one person uses. Two signed in to the same Windows PC
-        should: its accounts share the names of pipes, so the second one's backend is refused them
-        (tried with a pipe of another account's, not with two people).
-- [ ] **6. Windows and Linux code** (96%), on windows and programs the tests open
-      themselves, on Windows on a desktop nobody sees. The few that need the real mouse stay off
-      unless asked for, as `Desktop` tests are today, and so are not in the number. Here each
-      port's fake gets the tests its real adapter passes.
-      - Fails at random: `A_KWin_that_takes_no_script_is_named`.
-- [ ] **7. Every scenario, class by class** (97 to 98%). Each public function gets the same list:
+- [ ] **6. Windows and Linux code.** Tested, on windows and programs of the tests' own, and on Linux
+      on stand-ins that speak D-Bus and Wayland and a PipeWire of the tests' own. Left, each only
+      once agreed:
+      - **An unplugged monitor stays on Linux, with its last picture**, where the person shares more
+        than one, and a flow could find a button in it. By their source both desktops only end that
+        monitor's stream, which StepinFlow does not notice, as the tests' monitor shows; not tried
+        on a PC with two. `stepinflow-screen.c` would listen for its node going and fail the
+        stream, so Home asks for desktop control again: 26 lines, tried in a copy.
+      - **A picture can get lost on Linux** where something holds StepinFlow up as it receives them,
+        such as a very busy PC: if the pointer's next move comes meanwhile, `on_process` looks at
+        that alone, and the old picture stands until the monitor changes again. Taking each in turn
+        lost none of 60, where today's code lost all.
+      - **Shutdown on Windows**, 35 lines, and **input monitoring once it is allowed on Linux**, 62,
+        need a constructor that takes the program and the folders, as others have.
+- [ ] **7. Every scenario, class by class** (about 99%). Each public function gets the same list:
       every branch, the limits, empty or deleted things, every refusal, cancelling, two at once. The
       22 step parsers, the 22 step writers and the five validators have no test class of their own.
+      - The fakes of StepinFlow's own classes go: git, the image codec and image matching in
+        `Tests.Shared`, for which `Business.Tests` gets `Platform.Shared`, and the eight in
+        `Business.Tests/Fakes`.
       - Random input for the script language, the recorder and the walker. The walker executes
         nothing, so any tree and any results will do: the walk ends, its stack ends empty, every
         step it returns exists, and no loop makes more passes than its count. CsCheck shrinks a
@@ -795,12 +800,14 @@ next. The percentage beside an item is a guess at the total once it is done.
       - Seen while testing the calls, and small: an area can be saved as its own parent, which no
         form offers (`FlowAreaDataService`); a proposed check that cannot be dropped gives no reason
         (`DropCheckAsync`); a change to a step, an area, a point or an input of a flow deleted a
-        moment before counts as saved, where a new one is refused; and nobody fills
-        `ResultDto.Errors`.
+        moment before counts as saved, where a new one is refused; nobody fills
+        `ResultDto.Errors`; and a text search's Test answers for a screenshot without pixels, which
+        no system gives (`TestSearchTextHandler`).
 - [ ] **8. Stryker.NET over the whole backend**, once the rest is done. It changes the code a little
       at a time and reports each change no test notices, two days of it by a guess; then tests for
       what it shows. Ask before downloading it. On 2026-12-25 its support for our test platform was
-      in preview, and right only with one process at a time.
+      in preview, and right only with one process at a time. `Platform.Windows` stays out of it: the
+      person's own windows stutter in each round of its tests.
 
 ### Optional
 

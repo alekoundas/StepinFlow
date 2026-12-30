@@ -1,3 +1,5 @@
+using Core.Enums;
+
 namespace Transport.Tests.Ipc.Handlers
 {
     /// <summary>The Request button of each permission: RequestDesktop, RequestInput, RequestWindow and RequestBrowserTabs.</summary>
@@ -17,10 +19,11 @@ namespace Transport.Tests.Ipc.Handlers
         [InlineData("requestBrowserTabs", "request browser tabs", "Browser tabs are on, being turned, or not available on this desktop.")]
         public async Task Its_own_permission_is_requested_and_a_refusal_says_why(string action, string requested, string refusal)
         {
+            _app.Permissions.SetAll(PermissionStateEnum.NOT_GRANTED);
             await _app.DoAsync($"SystemPermission.{action}");
             _app.Permissions.Calls.ShouldBe([requested]);
 
-            _app.Permissions.Refuses = true;
+            _app.Permissions.SetAll(PermissionStateEnum.GRANTED);
             (await _app.RefusedAsync($"SystemPermission.{action}")).ShouldBe(refusal);
         }
     }

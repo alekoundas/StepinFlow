@@ -25,7 +25,7 @@ namespace Business.Tests.Recording.Generation
         {
             _services = services;
             services.Windows.With(new WindowHandle(7), "chrome", processId: CHROME);
-            services.Processes.Launchers[CHROME] = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+            services.Processes.Running[CHROME] = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
 
             Recorded.Actions.Add(new RecordedActionDto { Index = 0, Kind = RecordedActionKindEnum.CLICK, LocationX = 400, LocationY = 300, ScreenshotIndex = 0, WaitedMilliseconds = 1200, Window = RecordedWindowEnum.MAIN_AREA });
             Recorded.Actions.Add(new RecordedActionDto { Index = 1, Kind = RecordedActionKindEnum.TYPING, Text = "ops@example.com" });

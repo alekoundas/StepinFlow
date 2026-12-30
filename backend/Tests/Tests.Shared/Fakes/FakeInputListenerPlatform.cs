@@ -14,6 +14,9 @@ namespace Tests.Shared.Fakes
         /// <summary>Why what a key types cannot be heard. Null when it can.</summary>
         public string? WhyNoText { get; set; }
 
+        /// <summary>How many times the global hook was started.</summary>
+        public int TimesHooked { get; private set; }
+
         public void Raise(RecordedInputTypeEnum type)
         {
             Raise(new RecordedInput { Type = type });
@@ -31,6 +34,7 @@ namespace Tests.Shared.Fakes
 
         public Task StartGlobalHookAsync(CancellationToken ct)
         {
+            TimesHooked++;
             return Task.CompletedTask;
         }
 

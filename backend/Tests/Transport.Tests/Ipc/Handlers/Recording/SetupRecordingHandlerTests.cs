@@ -47,7 +47,7 @@ namespace Transport.Tests.Ipc.Handlers
         {
             WindowHandle window = new WindowHandle(7);
             _app.Windows.With(window, "shop.exe", inside: new Rectangle(0, 0, 640, 480), processId: 9);
-            _app.Processes.Launchers[9] = @"C:\Shop\shop.exe";
+            _app.Processes.Running[9] = @"C:\Shop\shop.exe";
             RecordingSetupDto form = new RecordingSetupDto { Name = "Buy", ProcessName = "shop.exe", AddsLaunchStep = true, AddsResizeStep = true, WindowWidth = 1280, WindowHeight = 720 };
 
             int id = await _app.CallAsync<int>("Recording.setup", form);

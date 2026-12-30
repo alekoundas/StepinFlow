@@ -6,7 +6,18 @@ namespace Platform.Linux.Tests.Windowing
         /// <summary>The version GNOME has at the next sign-in.</summary>
         public string GnomeVersion { get; set; } = "50.1";
 
-        public string ExtensionsFolder { get; } = Directory.CreateTempSubdirectory("sflw-extensions-").FullName;
+        /// <summary>Where its programs keep what is theirs, as XDG_DATA_HOME says.</summary>
+        public string DataFolder { get; } = Directory.CreateTempSubdirectory("sflw-gnome-").FullName;
+
+        public FakeGnomeAccount()
+        {
+            Directory.CreateDirectory(ExtensionsFolder);
+        }
+
+        public string ExtensionsFolder
+        {
+            get { return Path.Combine(DataFolder, "gnome-shell", "extensions"); }
+        }
 
         /// <summary>The extensions turned on in GNOME's Extensions app, by uuid, and the switch above them all.</summary>
         public HashSet<string> TurnedOn { get; } = new HashSet<string>();
@@ -14,7 +25,7 @@ namespace Platform.Linux.Tests.Windowing
 
         public void Dispose()
         {
-            Directory.Delete(ExtensionsFolder, recursive: true);
+            Directory.Delete(DataFolder, recursive: true);
         }
     }
 }

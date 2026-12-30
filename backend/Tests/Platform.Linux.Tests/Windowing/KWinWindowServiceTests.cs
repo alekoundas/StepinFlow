@@ -6,14 +6,14 @@ using System.Drawing;
 namespace Platform.Linux.Tests.Windowing
 {
     /// <summary>KDE's windows, with <see cref="FakeKWin"/> for KWin.</summary>
-    public sealed class KWinWindowServiceTests : BaseWindowServiceTests
+    public sealed class KWinWindowServiceTests : BaseLinuxWindowServiceTests
     {
         private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-kwin-").FullName);
 
-        public override void Dispose()
+        public override async ValueTask DisposeAsync()
         {
+            await base.DisposeAsync();
             Directory.Delete(_paths.GetAppDataPath(), recursive: true);
-            base.Dispose();
         }
 
         protected override async Task<IDisposable> StartWindowManagerAsync(string busAddress, FakeDesktop desktop)

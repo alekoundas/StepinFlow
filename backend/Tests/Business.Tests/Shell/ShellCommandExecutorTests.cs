@@ -115,7 +115,7 @@ namespace Business.Tests.Shell
         [Fact]
         public async Task Every_mode_but_a_launch_is_done_by_something_and_none_by_the_shell()
         {
-            _processes.Running.Add("chrome.exe");
+            _processes.Running[7] = "chrome.exe";
 
             foreach (ShellCommandModeEnum mode in Enum.GetValues<ShellCommandModeEnum>().Where(x => x != ShellCommandModeEnum.LAUNCH_APP && x != ShellCommandModeEnum.CUSTOM))
             {
@@ -134,7 +134,7 @@ namespace Business.Tests.Shell
         [Fact]
         public async Task Kill_a_process_ends_every_process_of_the_name()
         {
-            _processes.Running.Add("chrome.exe");
+            _processes.Running[7] = "chrome.exe";
 
             ShellCommandResultDto result = await ExecuteAsync(ShellCommandModeEnum.KILL_PROCESS, " chrome.exe ");
 
@@ -159,7 +159,7 @@ namespace Business.Tests.Shell
         [Fact]
         public async Task Kill_a_process_fails_saying_why_when_one_would_not_end()
         {
-            _processes.Running.Add("game.exe");
+            _processes.Running[7] = "game.exe";
             _processes.KillAllError = "1 of the 2 processes named game.exe would not end: Access is denied.";
 
             ShellCommandResultDto result = await ExecuteAsync(ShellCommandModeEnum.KILL_PROCESS, "game.exe");
@@ -172,7 +172,7 @@ namespace Business.Tests.Shell
         [Fact]
         public async Task Is_a_process_running_succeeds_only_while_one_is()
         {
-            _processes.Running.Add("game.exe");
+            _processes.Running[7] = "game.exe";
 
             (await ExecuteAsync(ShellCommandModeEnum.IS_PROCESS_RUNNING, "game.exe")).IsSuccess.ShouldBeTrue();
             (await ExecuteAsync(ShellCommandModeEnum.IS_PROCESS_RUNNING, "notepad.exe")).ExitCode.ShouldBe(1);

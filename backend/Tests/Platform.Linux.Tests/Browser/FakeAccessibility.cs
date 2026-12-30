@@ -74,6 +74,9 @@ namespace Platform.Linux.Tests.Browser
         /// <summary>A browser started while the switch was off is not.</summary>
         public bool IsBrowserOnBus { get; set; } = true;
 
+        /// <summary>The browser ends as it is told to bring a tab to the front, before it answers.</summary>
+        public bool EndsAsATabIsChosen { get; set; }
+
         /// <summary>What the browser is made with: Firefox's, or "Chromium".</summary>
         public string Toolkit { get; set; } = "Gecko";
 
@@ -86,7 +89,13 @@ namespace Platform.Linux.Tests.Browser
         /// <summary>Skips the test where no bus can be made for it, as on Windows.</summary>
         public static async Task<FakeAccessibility> StartAsync(params FakeBrowserWindow[] windows)
         {
-            FakeAccessibility accessibility = new FakeAccessibility(await TestBus.StartAsync(), windows);
+            return await StartOnAsync(await TestBus.StartAsync(), windows);
+        }
+
+        /// <summary>On a bus the test has other parts of the desktop on too. It goes with this one.</summary>
+        public static async Task<FakeAccessibility> StartOnAsync(TestBus bus, params FakeBrowserWindow[] windows)
+        {
+            FakeAccessibility accessibility = new FakeAccessibility(bus, windows);
             await accessibility._desktop.ConnectAsync();
             await accessibility._browser.ConnectAsync();
 
@@ -109,7 +118,19 @@ namespace Platform.Linux.Tests.Browser
                 return;
 
             IsOn = isOn;
-            SayTurned();
+            SayTurned("IsEnabled", isOn);
+        }
+
+        /// <summary>The switch beside it, which has nothing to do with browsers.</summary>
+        public void TurnScreenReader(bool isOn)
+        {
+            SayTurned("ScreenReaderEnabled", isOn);
+        }
+
+        /// <summary>The desktop has the browser listed for a moment longer.</summary>
+        public void CloseBrowser()
+        {
+            _browser.Dispose();
         }
 
         public async ValueTask DisposeAsync()
@@ -218,10 +239,15 @@ namespace Platform.Linux.Tests.Browser
                 case "GetText" when node.Text != null:
                     AccessibilityReplies.Text(context, node.Text);
                     break;
+                case "SelectChild" when EndsAsATabIsChosen:
+                case "DoAction" when EndsAsATabIsChosen:
+                    context.DisposesAsynchronously = true;
+                    _ = Task.Run(CloseBrowser);
+                    break;
                 case "SelectChild" when parts.Length == 2 && parts[1] == "tabs" && Windows[WindowOf(parts)].CanSelect:
                     int child = arguments.ReadInt32();
                     Asked.Add($"SelectChild {parts[0]}/tabs {child}");
-                    AccessibilityReplies.Whether(context, Choose(Windows[WindowOf(parts)], child - 1));
+                    AccessibilityReplies.Whether(context, !Windows[WindowOf(parts)].RefusesToSelect && Choose(Windows[WindowOf(parts)], child - 1));
                     break;
                 case "DoAction" when node.Role == ROLE_PAGE_TAB:
                     Asked.Add($"DoAction {string.Join('/', parts)}");
@@ -234,8 +260,8 @@ namespace Platform.Linux.Tests.Browser
         }
 
         // A window w0 has its pages w0/page/0 on, each with a field, then its toolbar w0/bar, which
-        // holds its tab strip w0/tabs and its address bar w0/address. The strip starts with a button,
-        // so a tab's place in it is one past its number: w0/tab/0 on.
+        // holds its tab strip w0/tabs, its address bar w0/address and its find bar w0/find. The strip
+        // starts with a button, so a tab's place in it is one past its number: w0/tab/0 on.
         private FakeNode? Describe(string[] parts)
         {
             if (parts[0] == "root")
@@ -247,11 +273,11 @@ namespace Platform.Linux.Tests.Browser
                 return new FakeNode(ROLE_APPLICATION, "Firefox", [], Rectangle.Empty, null, frames);
             }
 
-            int number = WindowOf(parts);
-            if (number < 0 || number >= Windows.Count)
+            int place = WindowOf(parts);
+            if (place < 0 || place >= Windows.Count)
                 return null;
 
-            FakeBrowserWindow window = Windows[number];
+            FakeBrowserWindow window = Windows[place];
             Rectangle frame = new Rectangle(FakeBrowserWindow.SHADOW_X, FakeBrowserWindow.SHADOW_Y, (int)window.Place.Width, (int)window.Place.Height);
             Rectangle page = new Rectangle(frame.X, PAGE_Y, frame.Width, frame.Bottom - PAGE_Y);
             string id = parts[0];
@@ -272,11 +298,21 @@ namespace Platform.Linux.Tests.Browser
                     children.Add($"{id}/bar");
                     return new FakeNode(ROLE_FRAME, window.Title + window.AddedToTitle, [], frame, null, children);
                 case "page" when parts.Length == 3:
-                    return new FakeNode(ROLE_DOCUMENT_WEB, window.Titles[int.Parse(parts[2], CultureInfo.InvariantCulture)], StatesOf(window, parts[2], STATE_SHOWING), page, null, [$"{id}/page/{parts[2]}/field"]);
+                    int number = int.Parse(parts[2], CultureInfo.InvariantCulture);
+                    if (number != window.Front)
+                        page.Height += window.HiddenPagesHigherBy;
+                    return new FakeNode(ROLE_DOCUMENT_WEB, window.Titles[number], StatesOf(window, parts[2], STATE_SHOWING), page, null, [$"{id}/page/{parts[2]}/field"]);
                 case "page":
                     return new FakeNode(ROLE_ENTRY, "Search", [], Rectangle.Empty, "typed into the page", []);
                 case "bar":
-                    return new FakeNode(ROLE_TOOL_BAR, string.Empty, [], Rectangle.Empty, null, [$"{id}/tabs", $"{id}/address"]);
+                    List<string> controls = [$"{id}/tabs", $"{id}/address"];
+                    if (window.HasList)
+                        controls.Insert(1, $"{id}/list");
+                    if (window.FoundInPage != null)
+                        controls.Add($"{id}/find");
+                    return new FakeNode(ROLE_TOOL_BAR, string.Empty, [], Rectangle.Empty, null, controls);
+                case "list":
+                    return new FakeNode(ROLE_COMBO_BOX, "Profile", [], Rectangle.Empty, null, []);
                 case "tabs" when parts.Length == 3:
                     return new FakeNode(ROLE_PUSH_BUTTON, "Firefox View", [], Rectangle.Empty, null, []);
                 case "tabs":
@@ -287,7 +323,9 @@ namespace Platform.Linux.Tests.Browser
                 case "tab":
                     return new FakeNode(ROLE_PAGE_TAB, window.Titles[int.Parse(parts[2], CultureInfo.InvariantCulture)], StatesOf(window, parts[2], STATE_SELECTED), Rectangle.Empty, null, []);
                 case "address":
-                    return new FakeNode(ROLE_COMBO_BOX, "Search or enter address", [], Rectangle.Empty, window.Addresses[window.Front], []);
+                    return new FakeNode(window.HasPlainAddressBar ? ROLE_ENTRY : ROLE_COMBO_BOX, "Search or enter address", [], Rectangle.Empty, window.Addresses[window.Front], []);
+                case "find":
+                    return new FakeNode(ROLE_ENTRY, "Find in page", [], Rectangle.Empty, window.FoundInPage, []);
                 default:
                     return null;
             }
@@ -296,7 +334,7 @@ namespace Platform.Linux.Tests.Browser
         // The front tab's page shows and its tab is selected.
         private static int[] StatesOf(FakeBrowserWindow window, string tab, int frontState)
         {
-            if (int.Parse(tab, CultureInfo.InvariantCulture) == window.Front)
+            if (window.SaysFront && int.Parse(tab, CultureInfo.InvariantCulture) == window.Front)
                 return [frontState];
 
             return [];
@@ -320,13 +358,13 @@ namespace Platform.Linux.Tests.Browser
             return true;
         }
 
-        // As the desktop does after each turn of the switch.
-        private void SayTurned()
+        // As the desktop does after each turn of a switch.
+        private void SayTurned(string name, bool isOn)
         {
             using MessageWriter writer = _desktop.GetMessageWriter();
             writer.WriteSignalHeader(null, SWITCH_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", "sa{sv}as");
             writer.WriteString("org.a11y.Status");
-            writer.WriteDictionary(new Dictionary<string, VariantValue> { { "IsEnabled", VariantValue.Bool(IsOn) } });
+            writer.WriteDictionary(new Dictionary<string, VariantValue> { { name, VariantValue.Bool(isOn) } });
             ArrayStart invalidated = writer.WriteArrayStart(DBusType.String);
             writer.WriteArrayEnd(invalidated);
             _desktop.TrySendMessage(writer.CreateMessage());

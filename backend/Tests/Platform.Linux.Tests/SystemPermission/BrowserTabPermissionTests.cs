@@ -138,6 +138,50 @@ namespace Platform.Linux.Tests.SystemPermission
             permission.Request().ShouldBeFalse();
         }
 
+        // As when it is taken off the system while StepinFlow is open.
+        [Fact]
+        public async Task Accessibility_that_has_gone_since_leaves_it_off_and_says_why()
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync();
+            using BrowserTabPermission permission = new BrowserTabPermission(accessibility.BusAddress, string.Empty, () => { });
+            accessibility.IsInstalled = false;
+
+            permission.Request().ShouldBeTrue();
+
+            await SettledAsync(permission, PermissionStateEnum.NOT_GRANTED, "The name org.a11y.Bus was not provided");
+        }
+
+        // The switch for screen readers is beside it.
+        [Fact]
+        public async Task Another_switch_of_the_desktops_accessibility_changes_nothing()
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync();
+            int timesSaid = 0;
+            using BrowserTabPermission permission = new BrowserTabPermission(accessibility.BusAddress, string.Empty, () => timesSaid++);
+            permission.StartAtLaunch();
+            await SettledAsync(permission, PermissionStateEnum.GRANTED);
+
+            accessibility.TurnScreenReader(isOn: true);
+            accessibility.Turn(isOn: false);
+
+            await SettledAsync(permission, PermissionStateEnum.NOT_GRANTED);
+            timesSaid.ShouldBe(2);
+        }
+
+        [Fact]
+        public async Task Once_StepinFlow_closes_it_follows_the_switch_no_more()
+        {
+            await using FakeAccessibility accessibility = await FakeAccessibility.StartAsync();
+            BrowserTabPermission permission = new BrowserTabPermission(accessibility.BusAddress, string.Empty, () => { });
+            permission.StartAtLaunch();
+            await SettledAsync(permission, PermissionStateEnum.GRANTED);
+
+            permission.Dispose();
+            accessibility.Turn(isOn: false);
+
+            SpinWait.SpinUntil(() => permission.GetStatus().State != PermissionStateEnum.GRANTED, TimeSpan.FromMilliseconds(300)).ShouldBeFalse();
+        }
+
         // As on Windows, and in a session with no bus.
         [Fact]
         public void Where_it_cannot_be_asked_it_is_unavailable_from_the_start_and_says_why()

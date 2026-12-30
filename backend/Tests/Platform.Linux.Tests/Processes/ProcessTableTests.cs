@@ -43,6 +43,16 @@ namespace Platform.Linux.Tests.Processes
             _processes.NameOf(41).ShouldBe(name);
         }
 
+        // As one that writes a title over its command line, without the zero each argument ends with.
+        [Fact]
+        public void A_command_line_that_does_not_end_is_read_to_where_it_stops()
+        {
+            Add(41, "a-program-named", 'S');
+            File.WriteAllText(Path.Combine(_folder, "41", "cmdline"), "/usr/bin/a-program-named-at-length");
+
+            _processes.NameOf(41).ShouldBe("a-program-named-at-length");
+        }
+
         // Steam starts a game through programs that carry its path after their own.
         [Theory]
         [InlineData("reaper", "reaper", "/home/someone/Steam/ubuntu12_32/reaper")]

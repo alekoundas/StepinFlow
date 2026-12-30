@@ -13,6 +13,10 @@ namespace Platform.Linux.Tests.Input
         public const int GREEK = 1;
 
         public const string LOCALE = "en_US.UTF-8";
+
+        /// <summary>One no system has, so it has no rules for accents.</summary>
+        public const string NO_LOCALE = "xx_XX.UTF-8";
+
         public const string COMPOSE_FILE = "/usr/share/X11/locale/en_US.UTF-8/Compose";
 
         // The keys' evdev codes, 8 below the keymap's.

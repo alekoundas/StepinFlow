@@ -29,7 +29,7 @@ namespace Core.Ports
         /// <summary>
         /// Bounds in physical pixels. Ignoring the borders leaves out the title bar too, so a stored
         /// offset means the same thing whatever chrome the window happens to have.
-        /// Empty when the handle is not a live window.
+        /// Empty when the handle is not a live window, or is minimised.
         /// </summary>
         Rectangle GetWindowBounds(WindowHandle handle, bool ignoreWindowBorders);
 

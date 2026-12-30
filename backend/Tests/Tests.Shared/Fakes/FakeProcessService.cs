@@ -1,3 +1,4 @@
+using Core.Helpers;
 using Core.Ports;
 
 namespace Tests.Shared.Fakes
@@ -5,8 +6,8 @@ namespace Tests.Shared.Fakes
     /// <summary>Starts and ends nothing: keeps what it was asked, and does what a test says a program would.</summary>
     public sealed class FakeProcessService : IProcessService
     {
-        /// <summary>What starts each running process's app, by its id. Any other has exited or will not say.</summary>
-        public Dictionary<int, string> Launchers { get; } = new Dictionary<int, string>();
+        /// <summary>The processes running, by id: what starts each one's app, which it is named after.</summary>
+        public Dictionary<int, string> Running { get; } = new Dictionary<int, string>();
 
         /// <summary>Each process ended by its id.</summary>
         public List<int> Killed { get; } = new List<int>();
@@ -23,12 +24,10 @@ namespace Tests.Shared.Fakes
                 return false;
 
             Killed.Add(processId);
+            Running.Remove(processId);
             OnKill?.Invoke();
             return true;
         }
-
-        /// <summary>The programs running, by name.</summary>
-        public HashSet<string> Running { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public List<string> KilledByName { get; } = new List<string>();
 
@@ -37,7 +36,7 @@ namespace Tests.Shared.Fakes
 
         public bool IsRunning(string name)
         {
-            return Running.Contains(name);
+            return IdsOf(name).Count > 0;
         }
 
         public string? KillAll(string name)
@@ -46,13 +45,15 @@ namespace Tests.Shared.Fakes
                 return KillAllError;
 
             KilledByName.Add(name);
-            Running.Remove(name);
+            foreach (int processId in IdsOf(name))
+                Running.Remove(processId);
+
             return null;
         }
 
         public string? FindLauncher(int processId)
         {
-            return Launchers.GetValueOrDefault(processId);
+            return Running.GetValueOrDefault(processId);
         }
 
         /// <summary>The programs this machine lacks. Any other is where it was asked for.</summary>
@@ -83,10 +84,27 @@ namespace Tests.Shared.Fakes
         {
             if (LaunchError != null)
                 return LaunchError;
+            if (MissingPrograms.Contains(program))
+                return "there is no such program or file on this PC.";
 
             Launched.Add($"{program} | {arguments}");
             OnLaunch?.Invoke();
             return null;
+        }
+
+        private List<int> IdsOf(string name)
+        {
+            string program = ProcessNameHelper.WithoutEnding(name);
+            if (program.Length == 0)
+                return [];
+
+            return Running.Where(x => string.Equals(NameOf(x.Value), program, StringComparison.OrdinalIgnoreCase)).Select(x => x.Key).ToList();
+        }
+
+        // The end of its path, as either system writes one.
+        private static string NameOf(string program)
+        {
+            return ProcessNameHelper.WithoutEnding(program.Split('\\', '/')[^1]);
         }
     }
 }

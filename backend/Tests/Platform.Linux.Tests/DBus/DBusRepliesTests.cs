@@ -34,6 +34,19 @@ namespace Platform.Linux.Tests.DBus
         }
 
         [Fact]
+        public void What_is_of_another_kind_than_expected_reads_as_empty_too()
+        {
+            Dictionary<string, VariantValue> results = new Dictionary<string, VariantValue>
+            {
+                ["restore_token"] = VariantValue.UInt32(7),
+                ["devices"] = VariantValue.String("3"),
+            };
+
+            DBusReplies.ReadText(results, "restore_token").ShouldBeEmpty();
+            DBusReplies.ReadUInt32(results, "devices").ShouldBe(0u);
+        }
+
+        [Fact]
         public void A_value_inside_variants_is_unwrapped()
         {
             Dictionary<string, VariantValue> results = new Dictionary<string, VariantValue>

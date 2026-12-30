@@ -23,8 +23,14 @@ namespace Platform.Linux.Tests.Windowing
         /// <summary>What its title bar becomes with its first new size.</summary>
         public double TitleBarOnceResized { get; set; }
 
+        /// <summary>Its program ends as it is told a new size, and never draws at it.</summary>
+        public bool EndsWhenResized { get; set; }
+
         /// <summary>How long a Wayland program takes to draw itself at a new place. 0 is an X11 one.</summary>
         public int DrawsAfterMs { get; set; }
+
+        /// <summary>Maximised no more, it draws itself at two places on the way before it is back.</summary>
+        public bool ComesBackInSteps { get; set; }
 
         public bool IsMinimized { get; set; }
         public bool IsFullScreen { get; set; }

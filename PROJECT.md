@@ -562,9 +562,10 @@ its window loses the focus and gets it back: the editor's bug, unfixed on 2026-1
 ([gnome-text-editor 840](https://gitlab.gnome.org/GNOME/gnome-text-editor/-/issues/840)).
 
 **Losing the session.** Both desktops show while the screen is shared, and the person can stop it
-there. The session's `Closed` signal ends it: the next screenshot or press fails with the reason,
-desktop control shows Off on Home's card, and the banner comes back. A session that ended took its
-held keys with it, so letting go of them as the execution ends fails, which is only logged.
+there. The session's `Closed` signal ends it, and so does the desktop's service going, as when it
+crashes or an update starts it again: the next screenshot or press fails with the reason, desktop
+control shows Off on Home's card, and the banner comes back. A session that ended took its held
+keys with it, so letting go of them as the execution ends fails, which is only logged.
 
 **It comes back after a lock.** GNOME ends the session every time the screen locks or goes blank, a
 Lock or Sleep step's lock included, and opens none until the screen is unlocked. KDE keeps it
@@ -960,10 +961,11 @@ working. Two jobs go first, side by side: the backend tests and the type checks 
 Linux the tests `backend.linux.slnf` holds and a publish of the Linux backend, with `ldd` run over
 every `.so` in it, failing on any library not found. Before the tests it installs gcc, pkg-config
 and the development files of PipeWire and Wayland, which the screen library is compiled with
-(Linux, above), and before the `ldd` check libinput and libXt, which SharpHook needs and the deb and
-the rpm depend on. A short job waits for both, works out the version, tags the commit and creates
-the draft release. The draft comes first because electron-builder starts two uploads at once and
-each creates a draft when it finds none, which splits the files between them.
+(Linux, above), and PipeWire itself, which its tests share a screen through; before the `ldd` check
+it installs libinput and libXt, which SharpHook needs and the deb and the rpm depend on. A short
+job waits for both, works out the version, tags the commit and creates the draft release. The draft
+comes first because electron-builder starts two uploads at once and each creates a draft when it
+finds none, which splits the files between them.
 
 Then two jobs go side by side, each stamping that version, building, and having electron-builder
 upload to the draft: the Windows installer with the `latest.yml` that `electron-updater` reads, and
@@ -4224,27 +4226,25 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-3634 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
-`Architecture.Tests` - and eight more that need a live desktop, left out unless asked for. Some in
-`Platform.Linux.Tests` skip where they cannot hold: 28 find, start and end programs on Linux or
-tell what starts one, 231 start a D-Bus bus of their own, 43 need libxkbcommon, seven of those the
-en_US compose table and two a Wayland compositor, nine need gsettings or a stand-in for it on Linux,
-three need a GNOME or KDE session on Wayland, and others a machine without one, so Windows skips
-314. Those of windows also need Node, and KDE's `dbus-send` as well. Windows also skips one of the
-listener's, about a press with no known place, and two of the paths', about a missing runtime
-folder: only Linux has those. It skips one of the connection to Ollama's, which listens on the
-network, as Windows' firewall would ask about it, and the eleven that start the whole program.
+4160 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+`Architecture.Tests` - and three more that need a live desktop, left out unless asked for. Windows
+skips 654. 638 of them are in `Platform.Linux.Tests`, and need what only Linux has: 333 a D-Bus bus
+of their own, 108 a PipeWire of their own, the rest libxkbcommon, a Wayland socket, bash, or Linux's
+own programs and files. Those of windows also need Node, and KDE's `dbus-send` as well. Of the
+others, eleven start the whole program, two are about a missing runtime folder and one about a press
+with no known place, which only Linux has. One is about the window in front, and one listens on the
+network, as Ollama may, which Windows' firewall would ask about.
 
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 349 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default; the settings, with what each is worth until it is changed and what it refuses; and where StepinFlow keeps its things - every folder where the last version left it, made as it is asked for, the pipes where Electron looks and named after the folder, and no execution's name leading out of its history |
-| `Business.Tests` | 1939 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger, a secret's value kept out of the command, the message and the error a step leaves behind - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; Ask AI end to end - the words as they come, each tool with what it reads and what it keeps back, what the model is told of the page the person is on, the screenshots it is sent, a stop, a refusal and a lost connection; the local model described, downloaded, stopped and let go of its memory; that nothing AI is on without it, and when a cloud one answers in its place; the documentation and the example flows found by meaning, in an index made at the first launch and kept by the next; the element under a click; a flow changed by a model, and every answer refused with why; the settings saved, read back and never shown their secrets; Discord's messages with their limits, their pictures and their turn; and that Ollama is reached over IPv4 first, and given up on quickly when it is not there |
+| `Business.Tests` | 1989 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger, a secret's value kept out of the command, the message and the error a step leaves behind - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in, the flow script, the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; Ask AI end to end - the words as they come, each tool with what it reads and what it keeps back, what the model is told of the page the person is on, the screenshots it is sent, a stop, a refusal and a lost connection; the local model described, downloaded, stopped and let go of its memory; that nothing AI is on without it, and when a cloud one answers in its place; the documentation and the example flows found by meaning, in an index made at the first launch and kept by the next; the element under a click; a flow changed by a model, and every answer refused with why; the settings saved, read back and never shown their secrets; Discord's messages with their limits, their pictures and their turn; that Ollama is reached over IPv4 first, and given up on quickly when it is not there; and each fake put through the tests of what it stands in for (below) |
 | `DataAccess.Tests` | 111 | migrations, one that is cut short changing nothing and finished by the next start, the model matching them, the AI settings carried to their new keys and back, timestamps, every time read back as UTC, template thumbnails, every delete rule, a delete's space handed back to the disk, and the file made at the first launch and left as it is by the next |
 | `Architecture.Tests` | 20 | the layering in §2 as failing tests; that a project exposes only what another one uses; and what the projects register, put together as `Program.cs` does: every service finds what it asks for, on Windows and on Linux's two desktops |
 | `Transport.Tests` | 548 | every call the frontend makes, all 151, from its JSON to its answer, through the app's own services on a real database, real files and real git, with only the ports and the network faked: what it answers, every refusal in the words the person reads, and what changed in the database, the script, the folder or the repository; every field a form saves kept; executions started, paused, stepped, stopped and deleted; a recording made, reviewed, drafted and put in a flow; flows committed, restored, branched, pushed and pulled between two PCs; answers, drafts and downloads from a stand-in for Ollama; each handler built from the app's own list of services; and the two pipes themselves, at the app's own loops - a save holding back what comes after it and a slow read holding back nothing, every answer whole, a request as long as the buffer or longer, a length no request has, a frontend that goes away and comes back, a close that waits for the answers still going, and an event told while nobody was there not told later; and the AutoMapper profile: what a form's DTO may not set on an entity |
-| `Platform.Windows.Tests` | 32 + 7 | every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press as SharpHook gets it, through a stand-in that presses nothing; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; a program running under its name with and without its ending, and a blank name that is none; a process started again by its program; an empty rectangle giving an empty screenshot; and, traited `Desktop`, real monitors, each captured whole, the window in front, the window list, the cursor, a hidden window of the test's own resized inside its title bar and borders and whole, and UI Automation asked about a window of the test's own - a button, a ticked check box, a password field and a disabled button in a group |
-| `Platform.Linux.Tests` | 478 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; the session and the Home card where access is unsupported, before it opens and once disposed, and its token kept for the next start, an older version's found and one that cannot be read or written passed over; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, Chromium woken and its page placed as well, and a browser from before showing nothing until it is started again, with the switch left as it was; what a press landed on, asked of made-up programs that answer as GTK 3, Qt, Firefox and Chromium do - a button and what it sits in, on a monitor at its own size and at twice that, how each kind of control stands, what is on a notebook's page, a page still on its way asked again, the window found by its process, title and size with its shadow left out, and nothing said of a title bar, a menu, a GTK 4 program or what is gone as it is asked about; where a permission stands, told after each change and at no other time, and of many requests at once one going through; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
-| `Platform.Shared.Tests` | 136 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, one found once both its files are there, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture made with a button or a key, one input where the cursor is, held back with its release and its repeats; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
+| `Platform.Windows.Tests` | 142 + 2 | Windows' services on windows and programs of the tests' own, the windows on a desktop nobody sees (below): a window found by its program and title, front first, and at a point on one of its controls; measured whole and inside its title bar and borders, and as nothing where it is minimised; moved, resized and closed, brought back first where it is minimised, one that keeps its size, one whose title bar wraps as it narrows, and one that asks before it closes; a browser's tabs as the strip has them and which is in front, its address and never a field in the page, the page in sight and not a bigger one out of it, a tab selected, pressed or refused, and a window of thousands of things not read to its end; what a press lands on - each kind by its name in English, whether it is ticked, filled, a password or not to be used yet, what it sits in, and nothing of a program that hangs; the programs Launch would find - a path, a name on the PATH with or without its ending, an App Paths entry - and a Linux name or path found nowhere; one started in its folder with its arguments, and ended by its name, or by its id with all it started, but never one that holds other programs' windows, nor StepinFlow itself; a command's output and its errors, read in the console's code page however long they are, and a cancelled one ended with what it started; the monitors where Windows has them, each at its scale; a screenshot as big as its rectangle, black where no monitor is; every P/Invoke in the assembly bound to its library and never called, so a misspelt entry point fails by name; every key's own SharpHook code, and each press and notch as SharpHook gets it, through a stand-in that presses nothing; and, traited `Desktop`, every monitor captured whole with its picture, and the window in front |
+| `Platform.Linux.Tests` | 839 | every P/Invoke in the assembly bound to its library, as on Windows; the desktop's D-Bus replies read - a session handle either way, what the desktop left out, values inside variants, each stream's node, place and size; a call waited for until it is answered, refused or five seconds old; the monitors laid out from the streams and the Wayland outputs - at 100% and 200%, at two scales without overlapping, a point sent to its monitor's stream in logical units or pixels, the cursor placed by its monitor, each named by the output at its place or by its index, the one at the logical origin primary, a stream with no image yet sized by its output's scale, a window in logical units to pixels and back by the monitor showing most of it; a start that shared no monitor refused before PipeWire; the presses sent one at a time in the order made, a refused one passed over, and no answer in five seconds or a lost connection ending them; keys and buttons as evdev codes; what each keyboard layout types, read from a keymap by libxkbcommon - the keysym the layout has, a dead key and a letter from the compose table, the levels GNOME reaches, the key KDE is sent for each with the layout's own Shift, AltGr or both held, and control characters as nothing - a text on one layout a character at a time, an accent with its letter, each character the layout lacks named once, a layout that lacks some read again while it is being switched, and the compositor's own keymap where one runs; the active layout, from KWin and from GNOME's settings - the last used, one removed since passed over, the first before any switch, and its place among the three the keymap holds - with what each says when it cannot; what each key typed for a recording - on each layout, under Shift, the locks and AltGr, none under Ctrl, Alt or Win, an accent with its letter, the Compose key, a layout switched by keys or before a click - and a start refused with why; KDE's lines per notch; GNOME and KDE on Wayland driven, and an X11 session or another desktop told why not; desktop control asked of a stand-in for the desktop's dialog - the keyboard, the mouse and the monitors at once, the pointer beside the screenshots or not at all, an answer that stands in for the dialog next time, its token found where an older version left it and one that cannot be read or written passed over, a refusal, half an answer, a desktop too old or without the service, the dialog taken away as StepinFlow closes, and what each screenshot and press says until it is open; desktop control open, over a real PipeWire with monitors of the test's own - every pixel in the four layouts, across two monitors and past their edge, a new resolution, a picture marked as broken or too big for its place passed over, the pointer from one monitor to the other, the streams asleep once unused and asked twice as often while the mouse is heard, each press as KDE's service gets it and as GNOME's, and its end by the person, the desktop, its service, the whole bus, PipeWire or a press left without an answer, which Home's row and every later use say; the monitors and the keymap as the C library reads them from a stand-in for the Wayland compositor - names, turns and scales from its older and newer parts, sixteen monitors at most, and one that leaves halfway; no memory kept by what is read for each text typed and each recording; processes named from a `/proc` of the test's own, a name the kernel cut read whole and an exited process left out; the packaged app a systemd scope names, a snap's command, a second install's included, and a Flatpak's id, and none for the menu's, a terminal's, the session's or a snap's hook; and, on Linux alone, a program found on the PATH or by its path, and a Windows path or name found nowhere, programs of the test's own started apart from StepinFlow and ended by their name or with what they started, links, folders and documents handed to the opener, and what starts a process's app - its Steam game's link before anything else, an AppImage's file, a Flatpak's launcher, else its own program; windows on both desktops through their real scripts, which Node executes on made-up windows behind a stand-in for KWin and one for GNOME Shell - found by program, class and title, front first, measured by their monitor, focused, moved, resized out of the taskbar, full screen, maximised and a tile, and closed - and a window manager that is missing, refuses the script, does not answer or comes back; GNOME's extension put in the person's account, turned on once they have signed in again, turned off by them, replaced by a newer one and removed, with what Home's card says of each; the lock, sleep, shutdown and cancel sent to a stand-in for logind on a private bus, with what it refuses and the program that holds it back, and the person away from the screen, back, or never gone; a browser's tabs over a stand-in for the desktop's accessibility - the address bar and never a field in a page, the tabs in strip order and the one in front, a Flatpak's window found by its title, a tab chosen by its strip or pressed, the page in physical pixels on a monitor at twice its size, Chromium woken and its page placed as well, and a browser from before showing nothing until it is started again, with the switch left as it was; what a press landed on, asked of made-up programs that answer as GTK 3, Qt, Firefox and Chromium do - a button and what it sits in, on a monitor at its own size and at twice that, how each kind of control stands, what is on a notebook's page, a page still on its way asked again, the window found by its process, title and size with its shadow left out, and nothing said of a title bar, a menu, a GTK 4 program or what is gone as it is asked about; each row of Home's card on, off, waiting and unsupported, with input monitoring's password asked through a stand-in for pkexec and its rule as udev reads it; where a permission stands, told after each change and at no other time, and of many requests at once one going through; a command that bash executes as in the person's own terminal, with its output and errors apart, its exit code, its folder, and what it started ended with it; and browser tabs' permission turning the switch on at launch where it is off, Request turning it on and Stop off for the whole desktop, a desktop that will not turn it, Home's row following it as anyone turns it, and a desktop without accessibility |
+| `Platform.Shared.Tests` | 141 + 1 | PaddleOCR with the real models on lines drawn straight, tilted and at 150%, each read word for word where it was drawn, a reader not downloaded, one found once both its files are there, a reader's character list with an empty entry and an escape only YAML has refused, and the blank columns a word's edges go to; git through the real libgit2, in a folder of its own: changes, commits of only what was picked, a flow's history, what a commit changed, a `.gitignore` that lets back only some files, branches made, checked out and compared, a push one repository fetches and is reset to, through a bare repository standing in for the server, and a remote that is not there or a server on this machine answering 401, 403 or 404, each said as what to change; the global hook, its inputs raised by a stand-in for SharpHook's - what each key typed right after it, or why it cannot be told, a key a program pressed marked, the mouse only while asked for, where each press was, and a gesture made with a button or a key, one input where the cursor is, held back with its release and its repeats; every key, button and notch its hook hears, named as StepinFlow names it; and OpenCV: grouping clicked elements, a template with erased pixels beside a flat patch, on drawn screenshots, one of a single colour refused, whether a picture shows enough to be found again, the match-mode table in §8 on real PNGs in `Assets/`, and PNG and JPEG to and from BGRA - a PNG back exactly, a padded row, grey, colour, a palette with a transparent entry and 16 bits, a JPEG keeping the colour without the alpha at the quality asked for, the thumbnail of a template, a screenshot shrunk to an edge and a template's erased pixels turned white |
 | `App.Tests` | 21 | the program itself, on Linux, started as Electron starts it - on an account that has nothing yet and on one it knows, its data folder its owner's alone, a call answered, what happens told, the desktop's permission asked for, and neither a database command nor a web request in its log - and ended by its input closing, by signing out, in the middle of its start, by a kill, also while it makes its database, and with a command still going, the next start finding what was saved; the host's start and stop on both systems - a new database ready before anything else starts, one that cannot give its space back used as it is, an execution left going abandoned, closing stdin stopping the app, a stop asked for elsewhere not waiting for stdin, and an execution still going stopped with its history written before anything else stops; and the documentation's index made beside the start, which a close does not wait for, with nothing that goes wrong in it stopping the app |
 
 ```bash
@@ -4261,11 +4261,12 @@ compositor.
 ### What they share
 
 `Tests.Shared` holds one fake for each of the 18 ports in `Core/Ports` and one for the network with
-Ollama and Discord on it, the database each test gets, pictures to put on the screen, models small
-enough to know their answers, what a project wrote into the log, and what saves a flow or an
-execution. It references `Core` and `DataAccess` alone: a fake is for what is outside StepinFlow,
-and one of its own services does not build there. `Business.Tests` still keeps fakes of some
-services from before the rule, and each goes as its area gets its tests (`PLAN.md`, Tests).
+Ollama and Discord on it, the tests a fake shares with the real thing, the database each test gets,
+pictures to put on the screen, models small enough to know their answers, what a project wrote into
+the log, and what saves a flow or an execution. It references `Core` and `DataAccess` alone: a fake
+is for what is outside StepinFlow, and one of its own services does not build there. From before the
+rule are the fakes `Business.Tests` keeps of some services, and three here that stand for
+StepinFlow's own git and OpenCV. Each goes as its area gets its tests (`PLAN.md`, Tests).
 
 - **`FakeOllama` answers as Ollama does**, from its API's description and, where that says too
   little, its source: models listed, described, downloaded and unloaded, an answer written a word at
@@ -4280,6 +4281,54 @@ services from before the rule, and each goes as its area gets its tests (`PLAN.m
   network faked.
 - **A model whose answers are known** is written by the test, small, in ONNX's own format
   (`OnnxModelWriter`). The app loads and asks it as it does the one it downloads.
+
+### A fake passes the tests of the real thing
+
+`Tests.Shared/Ports` has a class of tests for each port whose answers `Business` builds on: windows,
+programs, the shell, a browser's tabs, what is at a point, screenshots, permissions and text
+recognition. Each system's own service passes them, and so does its fake (`Business.Tests/Fakes`),
+which then cannot answer as no PC would. Elsewhere these are called contract tests, and such a fake
+a verified one.
+
+- **It changed fakes on its first day.** They listed windows without a title, gave a smaller picture
+  at the edge of the screen instead of one with a black rest, read text with a reader that was not
+  downloaded, and took a request for a permission that was on.
+- **Seven have nothing to compare**: the mouse, the keyboard, the listener, the monitors, what a key
+  types, the system's actions and what the window is told. They keep what they were asked, or give
+  back what the test put in.
+
+### Windows and programs of the tests' own
+
+**On Windows the windows are on a desktop nobody sees** (`HiddenDesktop`), which Windows makes
+beside the person's. No monitor shows it, and only a thread put on it finds its windows, so they are
+opened, moved, pressed and closed there while someone works on the PC.
+
+- **Three things it does not have**: a window in front, a picture, and the cursor. The first two are
+  the two `Desktop` tests, and that the cursor moves is seen by hand.
+- **Two things of Windows' held windows up there, and are left out**: a question about the title
+  bar, which for such a desktop may never be answered, while the person's own windows freeze
+  (`HiddenForm`), and the input methods, which made a window open seconds late (`HiddenWindow`).
+- **The person's own windows stutter meanwhile**, up to three seconds at a time over some fifteen,
+  since Windows draws the hidden ones as well.
+- **The programs have no window.** Windows opens one on the person's desktop, whoever starts it.
+- **Where no one can be at the screen**, as in a service's session, those with a window skip.
+
+**On Linux every service of the desktop is a stand-in that speaks its protocol**, and all that is
+StepinFlow's is real, its window scripts and its C library included. On a D-Bus bus of the test's
+own are the desktop's RemoteDesktop service with a person who answers its dialog, logind, the
+accessibility tree, and KWin or GNOME Shell, for which Node executes the scripts; on a socket, a
+Wayland compositor with its monitors and its keymap; and on a PipeWire, the monitors the person
+shares.
+
+- **None asks anything of the desktop it is started from** but its keymap, where it has one. The
+  addresses and folders StepinFlow would find are the tests' own from the first moment
+  (`TestSession`), what a test changes of them is put back (`TestEnvironment`), and its bus starts
+  no program that is installed on the PC (`TestBus`).
+- **PipeWire is the real one**, a daemon of the test's own, and only the monitor on it is played
+  (`FakeMonitor`): its picture in each layout a desktop sends, its pointer, a new resolution, a
+  picture marked as broken, and its end. Where PipeWire is not installed, these tests skip.
+- **What needs desktop control open starts from `AllowedDesktop`**, a desktop whose person allows
+  StepinFlow what it asks.
 
 ### The whole app, without its window
 
@@ -4357,9 +4406,13 @@ gap - which is how the last untested worker got its tests.
   `--`.
 - **One `Directory.Build.props`.** Test projects are recognised by the `.Tests` suffix and get their
   packages and settings there, and inherit everything else - analyzers, warnings as errors and the
-  shared banned list. A test reaching for `DateTime.UtcNow` fails like anything else. One file has
-  the list taken off it, `TestProgram.cs`, since starting a program is what it is for.
-  `Tests.Shared` has no tests to execute, so its name ends in something else.
+  shared banned list. A test reaching for `DateTime.UtcNow` fails like anything else. Eight files
+  have the list taken off them, by name: those that start the app or another program, make the
+  hidden desktop, stand in for Wayland or a monitor, or count what a C library holds.
+  `Tests.Shared` executes no test itself, so its name ends in something else.
+- **`Platform.Linux.Tests` compiles a C file of its own on Linux**, `fake-monitor.c`, with what
+  `Platform.Linux` needs for its own (§2, Linux): a monitor agrees with PipeWire how its pictures
+  look, which is inline C there as well.
 - **xUnit's generated `Main` blocks on a task**, which the banned list refuses.
   `XUNIT_GENERATED_DISABLE_WARNINGS` silences warnings in that generated file and nowhere else.
 - **Exit code 8, "no tests ran", is not a failure**, so a project whose tests are all filtered out
@@ -4370,7 +4423,9 @@ gap - which is how the last untested worker got its tests.
 - **A Linux test that writes a program and starts it executes with no other test beside it**, by its
   `NonParallelCollection`. A program another test starts in that instant holds a copy of every file
   the tests have open, the new one included, and Linux refuses to start a file open for writing. Two
-  classes failed that way at random, about one time in seven, until 2026-12-23.
+  classes failed that way at random, about one time in seven, until 2026-12-23. The same goes for
+  one that changes the environment, or counts the memory C libraries hold: the whole test program
+  shares both.
 - **The engine's tests wait rather than poll.** The engine keeps the execution's task as
   `Completion`, and the broadcast fake hands back a task for an event - a pause at a given step -
   so a test waits for exactly what it needs and no sleep loop decides how long that is.
@@ -4424,28 +4479,34 @@ project does not build at all, but `Platform.Shared` and `Platform.Linux` are pl
 
 ### Coverage
 
-**92.3% of the lines on 2026-12-26**, Windows and Linux put together: a line counts once a test on
-either reaches it. Transport and Core have 99%, Business 98%, DataAccess 96%, Platform.Shared 95%,
-App 90%, Platform.Linux 76%, and Platform.Windows 20%, or just over half with its `Desktop` tests.
-Measured over the production assemblies only - libraries that ship debug information would otherwise
-be counted as ours - and without the generated migrations, which the tests execute in full just by
-building a database.
+**97.7% of the lines on 2026-12-27**, Windows and Linux put together: a line counts once a test on
+either reaches it. Transport and Core have 99%, Business and Platform.Linux 98%, DataAccess 97%,
+Platform.Shared 95%, Platform.Windows 92% and App 90%. Measured over the production assemblies
+only - libraries that ship debug information would otherwise be counted as ours - and without the
+generated migrations, which the tests execute in full just by building a database.
 `npm run coverage:backend` shows less: it measures Windows alone, and leaves `Platform.Shared` and
 `Platform.Linux` out.
 
-The aim is 90% at least, and 99 to 100% where that comes easily. What no test can reach stays in
-the number. So far that is Windows' lock and sleep, 10 lines of `SystemActionService`: a test would
-lock the PC and put it to sleep. In `Program.cs` it is what only Windows executes, since no test
-starts the program there, and the answer to ONNX Runtime's library being gone. And in the AI code,
-five lines that answer for a page of the guide missing from the program itself.
+The aim is 90% at least, and 99 to 100% where that comes easily. What no test reaches stays in the
+number, and is most of all:
+
+- **What would touch the PC**, 47 lines: Windows' lock, sleep and shutdown, and the real cursor
+  moved.
+- **Input monitoring once it is allowed on Linux**, 62 lines, since a test cannot have a keyboard
+  plugged in or taken out.
+- **What only Windows executes in `Program.cs`**, since no test starts the program there.
+- **What answers for something that is not there**: ONNX Runtime's library, a page of the guide
+  missing from the program itself, a program that ends between being found and being asked.
 
 A line a test reaches is not yet a line it checks. Before the calls had their tests, 600 bugs were
 planted across the code: the tests met 576 and caught 480. Since then one was planted at each of the
 927 places in `Transport` that had room for one, and 887 are caught. One is never reached, in the
-event pipe's watch for a frontend that has gone; the rest change nothing anyone would see, such as
-a buffer's size. The same was done to the code of Ask AI, Discord, the settings and a recording's
-draft: 1564 places, 1482 caught. Of 25 planted in `Program.cs` by hand every one is caught. A
-mutation score over everything comes last (`PLAN.md`, Tests).
+event pipe's watch for a frontend that has gone; the rest change nothing anyone would see, such as a
+buffer's size. The same was done to the code of Ask AI, Discord, the settings and a recording's
+draft: 1564 places, 1482 caught. In what talks to Windows and Linux it was 1360 places, 1257 caught,
+and in the C library that Linux's screen comes through 293, with 235 caught; most of the rest
+changes nothing that shows. Of 25 planted in `Program.cs` by hand every one is caught. A mutation
+score over everything comes last (`PLAN.md`, Tests).
 
 Not tested yet: the frontend. There is no Playwright and will not be: this product *is* a UI
 automation tool, and its end-to-end test is a flow script that tests StepinFlow.
@@ -4460,7 +4521,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 3634 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 4160 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute and are recorded on GNOME and KDE
 Plasma. The recorder still reads the words on its own bar there, which comes next (`PLAN.md` phase

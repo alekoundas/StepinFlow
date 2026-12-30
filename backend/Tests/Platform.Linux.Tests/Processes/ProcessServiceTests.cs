@@ -1,5 +1,8 @@
+using Core.Ports;
 using Platform.Linux.Processes;
 using Platform.Linux.Shell;
+using System.Runtime.Versioning;
+using Tests.Shared.Ports;
 
 namespace Platform.Linux.Tests.Processes
 {
@@ -8,38 +11,64 @@ namespace Platform.Linux.Tests.Processes
     /// since a program is ended by its name.
     /// </summary>
     [Collection(NonParallelCollection.NAME)]
-    public sealed class ProcessServiceTests : IDisposable
+    public sealed class ProcessServiceTests : BaseProcessServiceTests, IDisposable
     {
-        private const string LINUX_ONLY = "Only Linux finds, starts and ends programs this way.";
-
         private const string WAITS = "while :; do sleep 1; done";
 
-        private readonly string _folder = Directory.CreateTempSubdirectory("sflw-programs-").FullName;
-        private readonly string _name = "sflw-" + Guid.NewGuid().ToString("N")[..12];
+        private readonly string _folder;
         private readonly ProcessTable _table = new ProcessTable();
         private readonly ProcessService _processes;
 
         public ProcessServiceTests()
         {
+            Assert.SkipUnless(OperatingSystem.IsLinux(), "Only Linux finds, starts and ends programs this way.");
+            _folder = Directory.CreateTempSubdirectory("sflw-programs-").FullName;
             _processes = new ProcessService(_table);
         }
 
         public void Dispose()
         {
-            if (OperatingSystem.IsLinux())
-            {
-                foreach (string program in Directory.EnumerateFiles(_folder).Where(x => Path.GetFileName(x).StartsWith(_name, StringComparison.Ordinal)))
-                    _processes.KillAll(Path.GetFileName(program));
-            }
+            foreach (string program in Directory.EnumerateFiles(_folder).Where(x => Path.GetFileName(x).StartsWith(Name, StringComparison.Ordinal)))
+                _processes.KillAll(Path.GetFileName(program));
 
             Directory.Delete(_folder, recursive: true);
         }
 
+        protected override IProcessService Processes
+        {
+            get { return _processes; }
+        }
+
+        protected override string NoSuchProgram
+        {
+            get { return Path.Combine(_folder, "no-such-program"); }
+        }
+
+        // The copy keeps the shell's permission to execute, whatever is written into it after.
+        protected override string Install(string name)
+        {
+            string path = Path.Combine(_folder, name);
+            File.Copy("/bin/sh", path);
+            return path;
+        }
+
+        protected override int Start(string program)
+        {
+            string name = Path.GetFileName(program);
+            List<int> before = _table.IdsOf(name);
+            _processes.Launch(program, $"-c \"{WAITS}\"", string.Empty).ShouldBeNull();
+
+            return _table.IdsOf(name).Except(before).ShouldHaveSingleItem();
+        }
+
+
+        // ================================================================
+        // Finding
+        // ================================================================
+
         [Fact]
         public void A_name_is_found_on_the_path()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-
             string? found = _processes.FindProgram("sh");
 
             found.ShouldNotBeNull();
@@ -49,8 +78,6 @@ namespace Platform.Linux.Tests.Processes
         [Fact]
         public void A_path_is_found_when_its_file_is_there()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-
             _processes.FindProgram("/bin/sh").ShouldBe("/bin/sh");
             _processes.FindProgram("/bin/no-such-program").ShouldBeNull();
         }
@@ -61,42 +88,35 @@ namespace Platform.Linux.Tests.Processes
         [InlineData("firefox.exe")]
         public void A_program_this_machine_lacks_is_not_found(string program)
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-
             _processes.FindProgram(program).ShouldBeNull();
             _processes.Launch(program, "", "").ShouldBe("there is no such program or file on this PC.");
         }
 
+        // As Unity names a game's.
         [Fact]
-        public void A_program_is_started_found_and_ended_by_its_name()
+        public void A_program_whose_file_has_an_ending_goes_by_its_name_without_it()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-            string program = Program(_name + ".x86_64");
+            string program = Install(Name + ".x86_64");
+            int processId = Start(program);
 
-            _processes.IsRunning(_name).ShouldBeFalse();
-            _processes.Launch(program, $"-c \"{WAITS}\"", "").ShouldBeNull();
-
-            _processes.IsRunning(_name).ShouldBeTrue();
-            _processes.IsRunning(_name + ".exe").ShouldBeTrue();
-            int processId = _table.IdsOf(_name).ShouldHaveSingleItem();
+            _processes.IsRunning(Name).ShouldBeTrue();
             _processes.FindLauncher(processId).ShouldBe(program);
 
-            _processes.KillAll(_name).ShouldBeNull();
-
-            SpinWait.SpinUntil(() => !Directory.Exists($"/proc/{processId}"), 5000).ShouldBeTrue();
-            _processes.IsRunning(_name).ShouldBeFalse();
-            _processes.FindLauncher(processId).ShouldBeNull();
+            _processes.KillAll(Name).ShouldBeNull();
+            SpinWait.SpinUntil(() => !_processes.IsRunning(Name), 5000).ShouldBeTrue();
         }
+
+
+        // ================================================================
+        // Starting
+        // ================================================================
 
         // Or it would end as StepinFlow closes, or as it next writes a line.
         [Fact]
         public void What_is_started_shares_nothing_with_StepinFlow()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
+            int processId = Start(Install(Name));
 
-            _processes.Launch(Program(_name), $"-c \"{WAITS}\"", "").ShouldBeNull();
-
-            int processId = _table.IdsOf(_name).ShouldHaveSingleItem();
             string[] stat = File.ReadAllText($"/proc/{processId}/stat").Split(' ');
             stat[5].ShouldBe(stat[0], "its session is its own");
 
@@ -107,57 +127,20 @@ namespace Platform.Linux.Tests.Processes
         [Fact]
         public void The_folder_it_starts_in_and_its_arguments_reach_the_program()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-            Program(_name);
+            Install(Name);
 
             // A relative path is from that folder too.
-            _processes.Launch($"./{_name}", "-c \"pwd > place; echo \\\"$0\\\" > first\" \"two words\"", _folder).ShouldBeNull();
+            _processes.Launch($"./{Name}", "-c \"pwd > place; echo \\\"$0\\\" > first\" \"two words\"", _folder).ShouldBeNull();
 
             File.ReadAllText(Path.Combine(_folder, "place")).Trim().ShouldBe(_folder);
             File.ReadAllText(Path.Combine(_folder, "first")).Trim().ShouldBe("two words");
-        }
-
-        [Fact]
-        public void A_windows_program_is_ended_with_everything_it_started()
-        {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-            string started = Program(_name + "-started");
-            _processes.Launch(Program(_name), $"-c \"{started} -c '{WAITS}' & wait\"", "").ShouldBeNull();
-            _processes.IsRunning(_name + "-started").ShouldBeTrue();
-
-            _processes.Kill(_table.IdsOf(_name).ShouldHaveSingleItem()).ShouldBeTrue();
-
-            SpinWait.SpinUntil(() => !_processes.IsRunning(_name) && !_processes.IsRunning(_name + "-started"), 5000).ShouldBeTrue();
-        }
-
-        // Force closing a window of plasmashell's would take the whole panel with it. This one is the
-        // test's, told by its path from any the PC has, and ended by its id.
-        [Fact]
-        public async Task The_desktop_itself_is_not_ended()
-        {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-            string program = Program("plasmashell");
-            _processes.Launch(program, $"-c \"{WAITS}\"", "").ShouldBeNull();
-            int desktop = _table.IdsOf("plasmashell").Single(x => _table.ProgramOf(x) == program);
-
-            try
-            {
-                _processes.Kill(desktop).ShouldBeFalse();
-
-                _table.NameOf(desktop).ShouldBe("plasmashell");
-            }
-            finally
-            {
-                await new ShellService().ExecuteAsync($"kill -9 {desktop}", string.Empty, CancellationToken.None);
-            }
         }
 
         // A file just downloaded, an AppImage above all.
         [Fact]
         public void A_program_not_allowed_to_execute_says_so()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-            string program = Path.Combine(_folder, _name);
+            string program = Path.Combine(_folder, Name);
             File.WriteAllBytes(program, File.ReadAllBytes("/bin/sh"));
 
             string? notStarted = _processes.Launch(program, "", "");
@@ -166,11 +149,31 @@ namespace Platform.Linux.Tests.Processes
             notStarted.ShouldStartWith("its file is not allowed to execute.");
         }
 
+        // As the system keeps some of its own.
+        [Fact]
+        [UnsupportedOSPlatform("windows")]
+        public void A_program_that_may_be_executed_but_not_read_is_started()
+        {
+            string program = Install(Name);
+            File.SetUnixFileMode(program, UnixFileMode.UserExecute);
+
+            _processes.Launch(program, $"-c \"{WAITS}\"", string.Empty).ShouldBeNull();
+
+            _processes.IsRunning(Name).ShouldBeTrue();
+        }
+
+        [Fact]
+        public void A_folder_to_start_in_that_is_not_there_is_told()
+        {
+            string program = Install(Name);
+
+            _processes.Launch(program, string.Empty, Path.Combine(_folder, "no-such-folder")).ShouldNotBeNullOrWhiteSpace();
+        }
+
         [Fact]
         public void A_program_that_cannot_execute_says_so()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-            string program = Program(_name);
+            string program = Install(Name);
             File.WriteAllText(program, "#!/no/such/interpreter\n");
 
             string? notStarted = _processes.Launch(program, "", "");
@@ -183,8 +186,7 @@ namespace Platform.Linux.Tests.Processes
         [Fact]
         public void A_document_is_opened_even_when_it_may_execute()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-            string document = Program("notes to self.txt");
+            string document = Install("notes to self.txt");
             File.WriteAllText(document, $"touch '{_folder}/executed'\n");
 
             WithOpener(exitCode: 0).Launch(document, "", "").ShouldBeNull();
@@ -196,7 +198,6 @@ namespace Platform.Linux.Tests.Processes
         [Fact]
         public void A_link_and_a_folder_go_to_what_the_desktop_opens_them_with()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
             ProcessService processes = WithOpener(exitCode: 0);
 
             processes.Launch("steam://rungameid/1013320", "", "").ShouldBeNull();
@@ -209,8 +210,6 @@ namespace Platform.Linux.Tests.Processes
         [Fact]
         public void A_link_nothing_opens_says_so()
         {
-            Assert.SkipUnless(OperatingSystem.IsLinux(), LINUX_ONLY);
-
             WithOpener(exitCode: 4).Launch("steam://rungameid/1013320", "", "").ShouldBe("no program on this PC opens it.");
             new ProcessService(_table, "no-such-opener").Launch("steam://rungameid/1013320", "", "")
                 .ShouldBe("no-such-opener, which opens links and documents, is not installed.");
@@ -218,21 +217,86 @@ namespace Platform.Linux.Tests.Processes
 
 
         // ================================================================
-        // Private methods
+        // Ending
         // ================================================================
 
-        // The copy keeps the shell's permission to execute, whatever is written into it after.
-        private string Program(string name)
+        [Fact]
+        public void A_process_ended_by_its_id_takes_everything_it_started_with_it()
         {
-            string path = Path.Combine(_folder, name);
-            File.Copy("/bin/sh", path);
-            return path;
+            string started = Install(Name + "-started");
+            _processes.Launch(Install(Name), $"-c \"{started} -c '{WAITS}' & wait\"", "").ShouldBeNull();
+            _processes.IsRunning(Name + "-started").ShouldBeTrue();
+
+            _processes.Kill(_table.IdsOf(Name).ShouldHaveSingleItem()).ShouldBeTrue();
+
+            SpinWait.SpinUntil(() => !_processes.IsRunning(Name) && !_processes.IsRunning(Name + "-started"), 5000).ShouldBeTrue();
         }
+
+        [Fact]
+        public void A_program_ended_by_its_name_leaves_what_it_started()
+        {
+            string started = Install(Name + "-started");
+            _processes.Launch(Install(Name), $"-c \"{started} -c '{WAITS}' & wait\"", "").ShouldBeNull();
+            _processes.IsRunning(Name + "-started").ShouldBeTrue();
+
+            _processes.KillAll(Name).ShouldBeNull();
+
+            SpinWait.SpinUntil(() => !_processes.IsRunning(Name), 5000).ShouldBeTrue();
+            _processes.IsRunning(Name + "-started").ShouldBeTrue();
+        }
+
+        // Force closing a window of plasmashell's would take the whole panel with it. This one is the
+        // test's, told by its path from any the PC has, and ended by its id.
+        [Theory]
+        [InlineData("plasmashell")]
+        [InlineData("kwin_wayland")]
+        [InlineData("gnome-shell")]
+        public async Task The_desktop_itself_is_not_ended(string name)
+        {
+            int desktop = Start(Install(name));
+
+            try
+            {
+                _processes.Kill(desktop).ShouldBeFalse();
+
+                _table.NameOf(desktop).ShouldBe(name);
+            }
+            finally
+            {
+                await new ShellService().ExecuteAsync($"kill -9 {desktop}", string.Empty, CancellationToken.None);
+            }
+        }
+
+        [Fact]
+        public void StepinFlow_does_not_end_itself()
+        {
+            _processes.Kill(Environment.ProcessId).ShouldBeFalse();
+        }
+
+        // The first is the system's own first process, which the kernel lets nobody end. The second ended meanwhile.
+        [Fact]
+        public void A_program_of_another_user_says_why_it_goes_on()
+        {
+            Assert.SkipWhen(Environment.IsPrivilegedProcess, "Only root may end the programs of others.");
+            string processes = Directory.CreateDirectory(Path.Combine(_folder, "processes")).FullName;
+            foreach (int processId in new[] { 1, int.MaxValue })
+                File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(processes, $"{processId}")).FullName, "stat"), $"{processId} (sflw) S 1");
+
+            string? notEnded = new ProcessService(new ProcessTable(processes)).KillAll("sflw");
+
+            notEnded.ShouldNotBeNull();
+            notEnded.ShouldStartWith("1 of the 2 processes named sflw would not end: ");
+        }
+
+
+        // ================================================================
+        // Private methods
+        // ================================================================
 
         // Writes down what it is asked to open.
         private ProcessService WithOpener(int exitCode)
         {
-            string opener = Program("opener");
+            string opener = Install("opener");
             File.WriteAllText(opener, $"#!/bin/sh\necho \"$1\" > '{_folder}/opened'\nexit {exitCode}\n");
             return new ProcessService(_table, opener);
         }

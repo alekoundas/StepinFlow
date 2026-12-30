@@ -1,9 +1,11 @@
 using Core.Paths;
 using Microsoft.Extensions.Time.Testing;
+using Platform.Linux.DBus;
 using Platform.Linux.Tests.DBus;
 using Platform.Linux.Windowing;
 using Platform.Linux.Windowing.Enums;
 using Platform.Linux.Windowing.Models;
+using Tmds.DBus.Protocol;
 using static Tests.Shared.TestToken;
 
 namespace Platform.Linux.Tests.Windowing
@@ -46,6 +48,7 @@ namespace Platform.Linux.Tests.Windowing
 
             script.Ask(LIST);
             kwin.Scripts().ShouldHaveSingleItem();
+            script.Dispose();
             script.Dispose();
 
             (await IsTrueSoonAsync(() => kwin.Scripts().Count == 0)).ShouldBeTrue();
@@ -95,22 +98,67 @@ namespace Platform.Linux.Tests.Windowing
             using KWinScript script = ScriptOn(bus);
 
             Should.Throw<InvalidOperationException>(() => script.Ask(LIST)).Message.ShouldBe("Windows cannot be found or changed: KDE's window manager did not take StepinFlow's script.");
-            File.Exists(kwin.Files().ShouldHaveSingleItem()).ShouldBeFalse();
+
+            // A moment after the request has ended.
+            string file = kwin.Files().ShouldHaveSingleItem();
+            (await IsTrueSoonAsync(() => !File.Exists(file))).ShouldBeTrue();
         }
 
-        // Waits for as long as StepinFlow does, five seconds.
         [Fact]
         public async Task A_KWin_that_does_not_answer_is_given_the_script_again_by_the_next_request()
         {
             await using TestBus bus = await TestBus.StartAsync();
             using FakeKWin kwin = await FakeKWin.StartAsync(bus.Address, DesktopOf(new FakeWindow()));
             kwin.IsStuck = true;
-            using KWinScript script = ScriptOn(bus);
+            FakeTimeProvider clock = new FakeTimeProvider();
+            using KWinScript script = new KWinScript(_paths, clock, bus.Address, string.Empty);
 
-            Should.Throw<InvalidOperationException>(() => script.Ask(LIST)).Message.ShouldBe(STUCK);
+            Task asking = Task.Run(() => script.Ask(LIST), Ct);
+            while (!asking.IsCompleted)
+            {
+                await Task.Delay(20, Ct);
+                clock.Advance(TimeSpan.FromSeconds(20));
+            }
+
+            (await Should.ThrowAsync<InvalidOperationException>(() => asking)).Message.ShouldBe(STUCK);
             (await IsTrueSoonAsync(() => kwin.Scripts().Count == 0)).ShouldBeTrue();
 
             kwin.IsStuck = false;
+            script.Ask(LIST).ShouldHaveSingleItem();
+        }
+
+        // The request that finds out waits for as long as StepinFlow does, five seconds.
+        [Fact]
+        public async Task One_that_started_again_is_given_the_script_again()
+        {
+            await using TestBus bus = await TestBus.StartAsync();
+            using FakeKWin kwin = await FakeKWin.StartAsync(bus.Address, DesktopOf(new FakeWindow()));
+            using KWinScript script = ScriptOn(bus);
+            script.Ask(LIST).ShouldHaveSingleItem();
+
+            await kwin.StartAgainAsync();
+
+            Should.Throw<InvalidOperationException>(() => script.Ask(LIST)).Message.ShouldBe(STUCK);
+            script.Ask(LIST).ShouldHaveSingleItem();
+            kwin.Files().Count.ShouldBe(2);
+        }
+
+        // It is on the bus for as long as it has a script, where any program can call it.
+        [Fact]
+        public async Task A_call_the_script_never_makes_is_refused_and_disturbs_nothing()
+        {
+            await using TestBus bus = await TestBus.StartAsync();
+            using FakeKWin kwin = await FakeKWin.StartAsync(bus.Address, DesktopOf(new FakeWindow()));
+            using KWinScript script = ScriptOn(bus);
+            script.Ask(LIST);
+            using DBusConnection stranger = new DBusConnection(bus.Address);
+            await stranger.ConnectAsync();
+
+            // const SERVICE = ":1.7"; is the script's first line.
+            string stepinFlow = kwin.Texts().ShouldHaveSingleItem().Split('"')[1];
+            MessageBuffer call = DBusCalls.WithoutArguments(stranger, stepinFlow, DBusKWin.CALLBACK_PATH, "org.example.Stranger", "Quit");
+
+            (await Should.ThrowAsync<DBusErrorReplyException>(() => stranger.CallMethodAsync(call))).ErrorName.ShouldBe("org.freedesktop.DBus.Error.UnknownMethod");
             script.Ask(LIST).ShouldHaveSingleItem();
         }
 

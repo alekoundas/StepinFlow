@@ -19,6 +19,7 @@ namespace Platform.Linux.Tests.Windowing
         private readonly Lock _lock = new Lock();
         private readonly List<Script> _scripts = new List<Script>();
         private readonly List<string> _files = new List<string>();
+        private readonly List<string> _texts = new List<string>();
 
         private FakeKWin(string busAddress)
         {
@@ -71,6 +72,27 @@ namespace Platform.Linux.Tests.Windowing
         {
             lock (_lock)
                 return _files.ToList();
+        }
+
+        /// <summary>What each of them held.</summary>
+        public List<string> Texts()
+        {
+            lock (_lock)
+                return _texts.ToList();
+        }
+
+        /// <summary>As after a crash, when the desktop starts it again at once, without its scripts.</summary>
+        public async Task StartAgainAsync()
+        {
+            List<Script> scripts;
+            lock (_lock)
+                scripts = _scripts.ToList();
+
+            foreach (Script script in scripts)
+            {
+                Unload(script.Name);
+                await script.Execution;
+            }
         }
 
         /// <summary>Takes a script and executes it, for a test that stands in for StepinFlow too.</summary>
@@ -143,6 +165,7 @@ namespace Platform.Linux.Tests.Windowing
             lock (_lock)
             {
                 _files.Add(file);
+                _texts.Add(File.ReadAllText(file));
                 if (TakesNoScript || _scripts.Any(x => x.Name == name))
                     return -1;
 
@@ -159,7 +182,7 @@ namespace Platform.Linux.Tests.Windowing
                 foreach (Script script in _scripts.Where(x => !x.IsStarted && !IsStuck))
                 {
                     script.IsStarted = true;
-                    _ = ExecuteAsync(script);
+                    script.Execution = ExecuteAsync(script);
                 }
             }
         }
@@ -216,6 +239,7 @@ namespace Platform.Linux.Tests.Windowing
             public string Name { get; }
             public string File { get; }
             public bool IsStarted { get; set; }
+            public Task Execution { get; set; } = Task.CompletedTask;
             public CancellationTokenSource Stop { get; } = new CancellationTokenSource();
         }
     }

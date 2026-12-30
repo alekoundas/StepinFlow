@@ -46,7 +46,10 @@ namespace Platform.Linux.Tests.DBus
         public bool IsIdle { get; set; }
         public bool IsInFront { get; set; } = true;
 
-        /// <summary>Done once it was asked to sleep and has answered.</summary>
+        /// <summary>How many times it has said how the person's session is.</summary>
+        public int TimesTold { get; private set; }
+
+        /// <summary>Done once it was asked to sleep and its answer is through.</summary>
         public Task Asleep
         {
             get { return _asleep.Task; }
@@ -79,6 +82,18 @@ namespace Platform.Linux.Tests.DBus
             SendPrepareForSleep(false);
         }
 
+        /// <summary>As when it crashes.</summary>
+        public void End()
+        {
+            _connection.Dispose();
+        }
+
+        /// <summary>The bus crashes, and everyone on it is cut off.</summary>
+        public async Task CrashBusAsync()
+        {
+            await _bus.CrashAsync();
+        }
+
         /// <summary>A program holds something back, such as "sleep:shutdown", and either blocks it or delays it.</summary>
         public void Inhibit(string what, string who, string why, string mode)
         {
@@ -108,6 +123,7 @@ namespace Platform.Linux.Tests.DBus
 
                 case "GetAll" when context.Request.PathAsString == SESSION_PATH:
                     ReplySession(context);
+                    TimesTold++;
                     break;
 
                 case "ListInhibitors":
@@ -144,7 +160,7 @@ namespace Platform.Linux.Tests.DBus
                     SendPrepareForSleep(false);
                     SendPrepareForSleep(true);
                     ReplyDone(context);
-                    _asleep.TrySetResult();
+                    _ = TellAsleepAsync();
                     break;
 
                 default:
@@ -169,6 +185,13 @@ namespace Platform.Linux.Tests.DBus
         private bool IsBlocked(string what)
         {
             return _inhibitors.Any(x => x.Mode == "block" && x.What.Split(':').Contains(what));
+        }
+
+        // The bus passes messages on in order, so its answer to this one comes after that reply is through.
+        private async Task TellAsleepAsync()
+        {
+            await _connection.ListServicesAsync();
+            _asleep.TrySetResult();
         }
 
         private void SendPrepareForSleep(bool isGoingToSleep)

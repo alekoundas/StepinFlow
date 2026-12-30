@@ -46,9 +46,9 @@ namespace Platform.Linux.DBus
                     if (notification.HasValue)
                         response.TrySetResult(notification.Value);
                     else
-                        response.TrySetException(notification.CompletionReason ?? new InvalidOperationException("The connection to the desktop closed."));
+                        response.TrySetException(new InvalidOperationException("The connection to the desktop closed.", notification.CompletionReason));
                 },
-                ObserverFlags.EmitOnConnectionClosed,
+                ObserverFlags.EmitOnConnectionClosed | ObserverFlags.EmitOnConnectionFailed | ObserverFlags.EmitOnOwnerChanged,
                 emitOnCapturedContext: false);
 
             using CancellationTokenRegistration cancelled = ct.Register(() =>

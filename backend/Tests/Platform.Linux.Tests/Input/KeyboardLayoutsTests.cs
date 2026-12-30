@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Time.Testing;
 using Platform.Linux.Input;
 using Platform.Linux.Input.Models;
+using Platform.Linux.Tests.Native;
+using Platform.Linux.Tests.Wayland;
 using static Platform.Linux.Tests.Input.TestKeymap;
 using static Tests.Shared.TestToken;
 
@@ -9,13 +11,21 @@ namespace Platform.Linux.Tests.Input
     /// <summary>
     /// What each layout types, read by libxkbcommon from the test's keymap.
     /// </summary>
-    public sealed class KeyboardLayoutsTests
+    [Collection(NonParallelCollection.NAME)]
+    public sealed class KeyboardLayoutsTests : IDisposable
     {
         private const int RETURN = 0xff0d;
         private const int DEAD_ACUTE = 0xfe51;
         private const int GREEK_EPSILON = 0x7e5;
         private const int GREEK_PSI = 0x7f8;
         private const int EURO_SIGN = 0x20ac;
+
+        private readonly TestEnvironment _environment = new TestEnvironment();
+
+        public void Dispose()
+        {
+            _environment.Dispose();
+        }
 
         [Fact]
         public void Each_layout_is_read_with_its_name()
@@ -46,6 +56,37 @@ namespace Platform.Linux.Tests.Input
 
             layouts[GREEK].Presses['έ'].ShouldBe([DEAD_ACUTE, GREEK_EPSILON]);
             layouts[GREEK].Presses.ShouldNotContainKey('é');
+        }
+
+        [Fact]
+        public void In_a_locale_without_accents_a_layout_types_what_its_keys_have()
+        {
+            SkipUnlessInstalled();
+
+            List<KeyboardLayout> layouts = KeyboardLayouts.Read(KEYMAP, isGnome: true, NO_LOCALE);
+
+            layouts[GREEK].Presses['ε'].ShouldBe([GREEK_EPSILON]);
+            layouts[GREEK].Presses.ShouldNotContainKey('έ');
+        }
+
+        // As from the person's own ~/.XCompose: one that makes a whole word, one of a letter alone, and one
+        // with the accent after its letter.
+        [Theory]
+        [InlineData("<dead_acute> <Greek_psi> : \"ωχ\"")]
+        [InlineData("<Greek_psi> : \"ω\"")]
+        [InlineData("<Greek_psi> <dead_acute> : \"ω\"")]
+        public void Another_rule_than_an_accent_and_its_letter_types_no_character(string rule)
+        {
+            SkipUnlessInstalled();
+            string rules = Path.GetTempFileName();
+            File.WriteAllText(rules, "<dead_acute> <Greek_epsilon> : \"έ\"\n" + rule + "\n");
+            _environment.Set("XCOMPOSEFILE", rules);
+
+            KeyboardLayout greek = KeyboardLayouts.Read(KEYMAP, isGnome: true, LOCALE)[GREEK];
+            File.Delete(rules);
+
+            greek.Presses['έ'].ShouldBe([DEAD_ACUTE, GREEK_EPSILON]);
+            greek.Presses.ShouldNotContainKey('ω');
         }
 
         // GNOME holds the layout's own Shift or AltGr, and presses a key alone for AltGr with Shift.
@@ -177,8 +218,19 @@ namespace Platform.Linux.Tests.Input
             KeyboardLayout english = new KeyboardLayout { Name = "English (US)" };
             KeyboardLayout greek = new KeyboardLayout { Name = "Greek", Presses = { ['ψ'] = [GREEK_PSI] } };
             Queue<KeyboardLayout> active = new Queue<KeyboardLayout>([english, english, greek]);
+            List<string> done = new List<string>();
 
-            KeyboardLayouts.ReadActiveFor("ψ", active.Dequeue, () => clock.Advance(TimeSpan.FromSeconds(5)), clock, Ct).ShouldBe(greek);
+            KeyboardLayouts.ReadActiveFor("ψ", () =>
+            {
+                done.Add("read");
+                return active.Dequeue();
+            }, () =>
+            {
+                done.Add("waited");
+                clock.Advance(TimeSpan.FromSeconds(5));
+            }, clock, Ct).ShouldBe(greek);
+
+            done.ShouldBe(["read", "waited", "read", "read"]);
         }
 
         [Fact]
@@ -227,6 +279,78 @@ namespace Platform.Linux.Tests.Input
             SkipUnlessInstalled();
 
             Should.Throw<InvalidOperationException>(() => KeyboardLayouts.Read("no keymap", isGnome: true, LOCALE)).Message.ShouldBe("the desktop's keymap could not be read.");
+        }
+
+        // KWin does not say which is in use where there is one.
+        [Fact]
+        public void The_only_layout_is_the_active_one_without_asking()
+        {
+            FakeActiveLayout active = new FakeActiveLayout { WhyNot = "the desktop did not say." };
+
+            KeyboardLayouts.ActiveOf(1, active).ShouldBe(0);
+            active.Reads.ShouldBe(0);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void Of_several_the_active_one_is_the_one_the_desktop_says(int layout)
+        {
+            KeyboardLayouts.ActiveOf(2, new FakeActiveLayout { Layout = layout }).ShouldBe(layout);
+        }
+
+        // As one added in the settings since the keymap was read.
+        [Fact]
+        public void One_that_is_not_in_the_keymap_is_told()
+        {
+            FakeActiveLayout active = new FakeActiveLayout { Layout = 2 };
+
+            Should.Throw<InvalidOperationException>(() => KeyboardLayouts.ActiveOf(2, active)).Message.ShouldBe("the active keyboard layout is not in the desktop's keymap.");
+        }
+
+        [Theory]
+        [InlineData("el_GR.UTF-8", "de_DE.UTF-8", "en_US.UTF-8", "el_GR.UTF-8")]
+        [InlineData(null, "de_DE.UTF-8", "en_US.UTF-8", "de_DE.UTF-8")]
+        [InlineData("", "", "en_US.UTF-8", "en_US.UTF-8")]
+        [InlineData(null, null, null, "C")]
+        public void Accents_follow_the_locale_that_applications_take(string? all, string? type, string? language, string expected)
+        {
+            _environment.Set("LC_ALL", all);
+            _environment.Set("LC_CTYPE", type);
+            _environment.Set("LANG", language);
+
+            KeyboardLayouts.ComposeLocale().ShouldBe(expected);
+        }
+
+        [Fact]
+        public async Task The_desktops_layouts_are_those_of_its_keymap()
+        {
+            SkipUnlessInstalled();
+            await using FakeCompositor compositor = FakeCompositor.Start(_environment);
+            compositor.Keymap = KEYMAP;
+
+            KeyboardLayouts.ReadDesktop(isGnome: false).Select(x => x.Name).ShouldBe(["English (US)", "Greek"]);
+        }
+
+        // They are read anew for each text a flow types, and each leaves 5 KB at least if anything of it is kept.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Reading_them_over_and_over_keeps_no_memory(bool isGnome)
+        {
+            SkipUnlessInstalled();
+            await using FakeCompositor compositor = FakeCompositor.Start(_environment);
+            compositor.Keymap = KEYMAP;
+
+            NativeHeap.GrowthOver(50, () => KeyboardLayouts.ReadDesktop(isGnome)).ShouldBeLessThan(125_000);
+        }
+
+        [Fact]
+        public async Task A_desktop_that_gives_no_keymap_says_why()
+        {
+            await using FakeCompositor compositor = FakeCompositor.Start(_environment);
+
+            Should.Throw<InvalidOperationException>(() => KeyboardLayouts.ReadKeymap()).Message.ShouldBe("the desktop gave no keymap.");
         }
 
         [Fact]

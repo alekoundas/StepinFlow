@@ -48,6 +48,24 @@ namespace Platform.Linux.Tests.SystemActions
             await Should.ThrowAsync<OperationCanceledException>(() => sleeping.WaitAsync(LONG_ENOUGH, Ct));
         }
 
+        // logind alone, as when it crashes, or the whole bus with it. Nothing would tell of the waking.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task So_does_logind_going_meanwhile_and_it_is_told(bool isWholeBus)
+        {
+            await using FakeLogind logind = await FakeLogind.StartAsync();
+
+            Task<string?> sleeping = ServiceOn(logind.BusAddress).SleepAsync(Ct);
+            await logind.Asleep.WaitAsync(LONG_ENOUGH, Ct);
+            if (isWholeBus)
+                await logind.CrashBusAsync();
+            else
+                logind.End();
+
+            (await sleeping.WaitAsync(LONG_ENOUGH, Ct)).ShouldBe("The connection to logind closed.");
+        }
+
         [Fact]
         public async Task A_shutdown_is_scheduled_for_when_its_delay_is_over()
         {
@@ -147,6 +165,17 @@ namespace Platform.Linux.Tests.SystemActions
             logind.Inhibit("shutdown", "person", "user session inhibited", "block");
 
             (await ServiceOn(logind.BusAddress).ScheduleShutdownAsync(TimeSpan.Zero, Ct)).ShouldBe("Operation denied due to active block inhibitor");
+        }
+
+        // Its program let go between the two questions.
+        [Fact]
+        public async Task So_is_one_that_has_ended_since()
+        {
+            await using FakeLogind logind = await FakeLogind.StartAsync();
+            logind.WhyNotError = "org.freedesktop.login1.BlockedByInhibitorLock";
+            logind.WhyNot = "Operation denied due to active block inhibitor";
+
+            (await ServiceOn(logind.BusAddress).SleepAsync(Ct)).ShouldBe("Operation denied due to active block inhibitor");
         }
 
         [Fact]

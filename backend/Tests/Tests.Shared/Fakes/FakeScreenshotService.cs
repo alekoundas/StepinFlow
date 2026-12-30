@@ -17,10 +17,14 @@ namespace Tests.Shared.Fakes
         public RawImage Capture(Rectangle bounds)
         {
             Captured.Add(bounds);
-            if (Screen != null)
-                return RawImageHelper.Crop(Screen, new Rectangle(0, 0, Screen.Width, Screen.Height), bounds);
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return new RawImage();
 
-            return new RawImage { Width = bounds.Width, Height = bounds.Height, Stride = bounds.Width * 4, Pixels = new byte[bounds.Width * bounds.Height * 4] };
+            RawImage screenshot = new RawImage { Width = bounds.Width, Height = bounds.Height, Stride = bounds.Width * 4, Pixels = new byte[bounds.Width * bounds.Height * 4] };
+            if (Screen != null)
+                RawImageHelper.Paste(screenshot, bounds, Screen, new Rectangle(0, 0, Screen.Width, Screen.Height));
+
+            return screenshot;
         }
     }
 }

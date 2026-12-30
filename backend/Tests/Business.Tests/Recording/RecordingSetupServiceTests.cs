@@ -40,7 +40,7 @@ namespace Business.Tests.Recording
 
             _resolver.AreasByName["chrome"] = AreaResolution.Ok(new Rectangle(0, 0, 800, 600), CHROME_WINDOW);
             _windows.With(CHROME_WINDOW, "chrome", processId: CHROME);
-            _processes.Launchers[CHROME] = CHROME_PATH;
+            _processes.Running[CHROME] = CHROME_PATH;
         }
 
         public void Dispose()

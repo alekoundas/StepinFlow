@@ -1,4 +1,5 @@
 using Core.Models.Business;
+using Core.Ports;
 using Platform.Linux.DBus;
 using Platform.Linux.Elements;
 using Platform.Linux.Models;
@@ -7,6 +8,7 @@ using Platform.Linux.Tests.Browser;
 using Platform.Linux.Windowing;
 using Platform.Linux.Windowing.Models;
 using System.Drawing;
+using Tests.Shared.Ports;
 
 namespace Platform.Linux.Tests.Elements
 {
@@ -14,7 +16,7 @@ namespace Platform.Linux.Tests.Elements
     /// What a press landed on, read over AT-SPI, with <see cref="FakeProgram"/> for the program pressed
     /// and the window manager's side handed its window.
     /// </summary>
-    public sealed class AccessibleElementServiceTests
+    public sealed class AccessibleElementServiceTests : BaseAccessibleElementServiceTests, IAsyncDisposable
     {
         // AT-SPI's numbers for them.
         private const uint ROLE_CHECK_BOX = 7;
@@ -49,6 +51,22 @@ namespace Platform.Linux.Tests.Elements
             new SharedMonitor { DeviceId = "DP-1", IsPrimary = true, LogicalBounds = new Rectangle(0, 0, 1920, 1080), Bounds = new Rectangle(0, 0, 1920, 1080) },
             new SharedMonitor { DeviceId = "eDP-1", LogicalBounds = new Rectangle(1920, 0, 1280, 720), Bounds = new Rectangle(1920, 0, 2560, 1440) },
         ];
+
+        private PressedProgram? _opened;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_opened != null)
+                await _opened.DisposeAsync();
+        }
+
+        protected override async Task<(IAccessibleElementService Elements, Rectangle AddToCart, Rectangle Pay)> OpenAsync()
+        {
+            _opened = await PressedProgram.StartAsync("gtk", 1, Window(
+                Part(ROLE_PUSH_BUTTON, "Add to cart", 40, 40, 120, 30), Part(ROLE_PUSH_BUTTON, "Pay", 40, 200, 90, 40)));
+
+            return (_opened.Elements, _opened.PlaceOf(40, 40, 120, 30), _opened.PlaceOf(40, 200, 90, 40));
+        }
 
 
         // ================================================================
@@ -161,6 +179,28 @@ namespace Platform.Linux.Tests.Elements
         }
 
         [Fact]
+        public async Task Where_no_tab_says_it_is_the_one_in_front_only_the_notebook_is_named()
+        {
+            FakePart tab = Part(ROLE_PAGE_TAB, "First", 0, 0, 100, 30, Part(ROLE_PUSH_BUTTON, "Pay", 20, 80, 100, 30));
+            await using PressedProgram program = await PressedProgram.StartAsync("gtk", 1, Window(Part(ROLE_PAGE_TAB_LIST, "Order", 0, 0, 800, 600, tab)));
+
+            program.Press(50, 95).ShouldBe("tab \"Order\", in window \"Checkout\"");
+        }
+
+        // As of a program that has something in itself, which would go on for ever.
+        [Fact]
+        public async Task Parts_in_parts_are_followed_only_so_deep()
+        {
+            FakePart part = Part(ROLE_PANEL, "Level 30", 0, 0, 800, 600);
+            for (int level = 29; level > 0; level--)
+                part = Part(ROLE_PANEL, "Level " + level, 0, 0, 800, 600, part);
+
+            await using PressedProgram program = await PressedProgram.StartAsync("gtk", 1, Window(part));
+
+            program.Press(50, 50).ShouldStartWith("group \"Level 24\", in group \"Level 23\"");
+        }
+
+        [Fact]
         public async Task A_press_on_the_words_of_a_browsers_tab_is_one_on_the_tab()
         {
             await using PressedProgram program = await PressedProgram.StartAsync("Gecko", 1, Window(
@@ -173,6 +213,19 @@ namespace Platform.Linux.Tests.Elements
         // ================================================================
         // A page on its way
         // ================================================================
+
+        // Each of a window's pages is in the same place.
+        [Fact]
+        public async Task The_page_of_a_tab_switched_away_from_is_passed_over()
+        {
+            FakePart window = Browser(Part(ROLE_PUSH_BUTTON, "Add to cart", 40, 100, 120, 30));
+            FakePart hidden = Part(ROLE_DOCUMENT_WEB, "News", 0, 60, 800, 540, Part(ROLE_PUSH_BUTTON, "Subscribe", 40, 100, 120, 30));
+            hidden.States = [STATE_ENABLED];
+            window.Parts.Add(Part(ROLE_PANEL, string.Empty, 0, 60, 800, 540, hidden));
+            await using PressedProgram program = await PressedProgram.StartAsync("Chromium", 1, window);
+
+            program.Press(100, 115).ShouldBe("button \"Add to cart\", in document \"Shop page\", in window \"Shop\"");
+        }
 
         [Fact]
         public async Task A_page_that_is_not_there_yet_is_asked_again()
@@ -199,10 +252,13 @@ namespace Platform.Linux.Tests.Elements
         // Its window
         // ================================================================
 
-        // A program has its window alone, or all it paints with the shadow around it. One in pixels of
-        // another size cannot be placed.
+        // A program has its window alone, or all it paints with the shadow around it, and can be a pixel
+        // off by rounding. One in pixels of another size cannot be placed.
         [Theory]
         [InlineData(0, 0, 800, 600, true, "button \"Save\"")]
+        [InlineData(0, 0, 801, 601, true, "button \"Save\"")]
+        [InlineData(0, 0, 802, 600, true, "nothing")]
+        [InlineData(0, 0, 800, 602, true, "nothing")]
         [InlineData(26, 23, 800, 600, false, "button \"Save\"")]
         [InlineData(0, 0, 852, 646, true, "button \"Save\"")]
         [InlineData(0, 0, 852, 646, false, "nothing")]
@@ -224,6 +280,21 @@ namespace Platform.Linux.Tests.Elements
             program.Press(60, 60).Split(", ")[0].ShouldBe(said);
             if (said != "nothing")
                 program.EdgesAt(60, 60).ShouldBe(new Rectangle(40, 40, 120, 30));
+        }
+
+        // The shadow is in the desktop's pixels, and what is pressed in the screen's.
+        [Fact]
+        public async Task One_with_a_shadow_is_placed_on_a_monitor_at_twice_its_size_too()
+        {
+            FakePart window = Part(ROLE_FRAME, "Checkout", 0, 0, 852, 646, Part(ROLE_PUSH_BUTTON, "Save", 26 + 40, 23 + 40, 120, 30));
+            DesktopWindow desktop = DesktopWindowOf(window, 2);
+            desktop.Inside = new RectangleF(2000, 100, 800, 600);
+            desktop.Outside = desktop.Inside;
+            desktop.Surface = RectangleF.Inflate(desktop.Inside, 26, 23);
+            await using PressedProgram program = await PressedProgram.StartAsync("gtk", 2, [window], [desktop]);
+
+            program.Press(60, 60).ShouldBe("button \"Save\", in window \"Checkout\"");
+            program.EdgesAt(60, 60).ShouldBe(new Rectangle(80, 80, 240, 60));
         }
 
         [Fact]
@@ -274,6 +345,31 @@ namespace Platform.Linux.Tests.Elements
             program.Press(50, 50).Split(", ")[0].ShouldBe(said);
         }
 
+        // As a program's tooltip, beside its window.
+        [Fact]
+        public async Task A_window_without_a_name_is_not_taken_for_one_with_a_title()
+        {
+            FakePart nameless = Window(Part(ROLE_PUSH_BUTTON, "Other", 0, 0, 800, 600));
+            nameless.Name = string.Empty;
+            FakePart window = Window(Part(ROLE_PUSH_BUTTON, "Save", 0, 0, 800, 600));
+            DesktopWindow desktop = DesktopWindowOf(window, 1);
+            desktop.Title = "Checkout — Shop";
+            await using PressedProgram program = await PressedProgram.StartAsync("gtk", 1, [nameless, window], [desktop]);
+
+            program.Press(50, 50).ShouldBe("button \"Save\", in window \"Checkout\"");
+        }
+
+        [Fact]
+        public async Task Nor_is_one_with_a_name_taken_for_one_without_a_title()
+        {
+            FakePart window = Window(Part(ROLE_PUSH_BUTTON, "Save", 0, 0, 800, 600));
+            DesktopWindow desktop = DesktopWindowOf(window, 1);
+            desktop.Title = string.Empty;
+            await using PressedProgram program = await PressedProgram.StartAsync("gtk", 1, [window], [desktop]);
+
+            program.Press(50, 50).ShouldBe("nothing");
+        }
+
         // GTK 4 has its parts further up and left than they are drawn.
         [Fact]
         public async Task Nothing_is_said_of_a_GTK_4_program()
@@ -281,6 +377,17 @@ namespace Platform.Linux.Tests.Elements
             await using PressedProgram program = await PressedProgram.StartAsync("GTK", 1, Window(Part(ROLE_PUSH_BUTTON, "Save", 0, 0, 800, 600)));
 
             program.Press(50, 50).ShouldBe("nothing");
+        }
+
+        // As a button that its own press takes out of the window.
+        [Fact]
+        public async Task What_sits_in_nothing_any_more_is_named_all_the_same()
+        {
+            FakePart button = Part(ROLE_PUSH_BUTTON, "Save", 0, 0, 800, 600);
+            await using PressedProgram program = await PressedProgram.StartAsync("gtk", 1, Window(button));
+            button.Parent = null;
+
+            program.Press(50, 50).ShouldBe("button \"Save\"");
         }
 
         [Fact]
@@ -350,7 +457,6 @@ namespace Platform.Linux.Tests.Elements
         {
             private readonly FakeAccessibility _accessibility;
             private readonly AccessibilityBus _bus;
-            private readonly AccessibleElementService _elements;
             private readonly Point _corner;
             private readonly int _scale;
 
@@ -361,12 +467,13 @@ namespace Platform.Linux.Tests.Elements
                 _scale = scale;
 
                 WindowService service = new WindowService(new WindowsScript(windows), new ProcessTable("/nowhere"), () => MONITORS, TimeProvider.System);
-                _elements = new AccessibleElementService(service, _bus);
+                Elements = new AccessibleElementService(service, _bus);
                 _corner = service.BoundsOf(windows[0], ignoreWindowBorders: true).Location;
                 Program = program;
             }
 
             public FakeProgram Program { get; }
+            public AccessibleElementService Elements { get; }
 
             public static Task<PressedProgram> StartAsync(string toolkit, int scale, FakePart window)
             {
@@ -385,10 +492,16 @@ namespace Platform.Linux.Tests.Elements
                 return new PressedProgram(accessibility, program, scale, desktop);
             }
 
+            /// <summary>Where a place in its first window is on the screen, on the monitor at 100%.</summary>
+            public Rectangle PlaceOf(int x, int y, int width, int height)
+            {
+                return new Rectangle(_corner.X + x, _corner.Y + y, width, height);
+            }
+
             /// <summary>What a press there landed on, in the desktop's pixels from the inside of its first window.</summary>
             public AccessibleElement? ElementAt(int x, int y)
             {
-                return _elements.ElementAt(new Point(_corner.X + x * _scale, _corner.Y + y * _scale));
+                return Elements.ElementAt(new Point(_corner.X + x * _scale, _corner.Y + y * _scale));
             }
 
             /// <summary>The same in words.</summary>

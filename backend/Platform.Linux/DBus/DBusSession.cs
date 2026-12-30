@@ -14,7 +14,7 @@ namespace Platform.Linux.DBus
         // Public methods
         // ================================================================
 
-        /// <summary>Calls onEnded, with why, when the desktop closes the session or the connection drops.</summary>
+        /// <summary>Calls onEnded, with why, when the desktop closes the session, its service goes or the connection drops.</summary>
         public static ValueTask<IDisposable> WatchClosedAsync(DBusConnection connection, string session, Action<string> onEnded)
         {
             return connection.WatchSignalAsync(DBusDesktop.DBUS_SERVICE, session, DBUS_INTERFACE, "Closed",
@@ -26,7 +26,7 @@ namespace Platform.Linux.DBus
                     else
                         onEnded("The connection to the desktop closed.");
                 },
-                ObserverFlags.EmitOnConnectionClosed,
+                ObserverFlags.EmitOnConnectionClosed | ObserverFlags.EmitOnConnectionFailed | ObserverFlags.EmitOnOwnerChanged,
                 emitOnCapturedContext: false);
         }
 

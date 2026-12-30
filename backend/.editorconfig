@@ -111,8 +111,16 @@ dotnet_diagnostic.IDE0005.severity = none
 [Core/Helpers/RegexHelper.cs]
 dotnet_diagnostic.RS0030.severity = none
 
-# TestProgram starts the app itself, as Electron does, which no port is there for.
+#RS0030 "The symbol is banned in this project" (A "Process" is accepted ONLY where the tests start the app itself)
 [Tests/App.Tests/TestProgram.cs]
+dotnet_diagnostic.RS0030.severity = none
+
+#RS0030 "The symbol is banned in this project" (A "DllImport" or "Process" is accepted ONLY where the tests make a hidden desktop or start a program)
+[Tests/Platform.Windows.Tests/{Native/NativeDesktop,Native/NativeProcess,Processes/TestPrograms}.cs]
+dotnet_diagnostic.RS0030.severity = none
+
+#RS0030 "The symbol is banned in this project" (A "DllImport" is accepted ONLY where the tests stand in for a Linux desktop or measure a C library's memory)
+[Tests/Platform.Linux.Tests/Native/{NativeEnvironment,NativeFakeMonitor,NativeHeap,NativeSocket}.cs]
 dotnet_diagnostic.RS0030.severity = none
 
 

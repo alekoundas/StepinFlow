@@ -13,6 +13,7 @@ namespace Tests.Shared.Fakes
 
         public async Task<ShellOutput> ExecuteAsync(string command, string workingDirectory, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
             Executed.Add($"{command} | {workingDirectory}");
 
             if (NeverExits)

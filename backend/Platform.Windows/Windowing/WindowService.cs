@@ -42,10 +42,14 @@ namespace Platform.Windows.Windowing
         /// <summary>
         /// Bounds in physical pixels. Ignoring the borders leaves out the title bar too, so a stored
         /// offset means the same thing whatever chrome the window happens to have.
-        /// Returns empty when the handle is not a live window.
+        /// Returns empty when the handle is not a live window, or is minimised.
         /// </summary>
         public Rectangle GetWindowBounds(WindowHandle handle, bool ignoreWindowBorders)
         {
+            // Windows keeps a minimised one far off the screen, at a size of its own.
+            if (NativeWindow.IsIconic(handle.Value))
+                return Rectangle.Empty;
+
             if (ignoreWindowBorders)
                 return NativeWindow.GetClientBounds(handle.Value);
 

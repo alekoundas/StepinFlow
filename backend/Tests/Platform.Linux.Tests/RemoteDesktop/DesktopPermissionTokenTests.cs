@@ -1,5 +1,6 @@
 using Core.Paths;
 using Platform.Linux.RemoteDesktop;
+using System.Runtime.Versioning;
 
 namespace Platform.Linux.Tests.RemoteDesktop
 {
@@ -71,6 +72,22 @@ namespace Platform.Linux.Tests.RemoteDesktop
                 Should.NotThrow(() => Token().Save("another"));
             }
 
+            Token().Read().ShouldBe("a token");
+        }
+
+        // As one that StepinFlow left there while it was started as root.
+        [Fact]
+        [UnsupportedOSPlatform("windows")]
+        public void So_is_one_the_person_may_not_read()
+        {
+            Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Only where a file can be kept from the tests, as on Linux.");
+            Token().Save("a token");
+
+            File.SetUnixFileMode(_file, UnixFileMode.None);
+            Token().Read().ShouldBeEmpty();
+            Should.NotThrow(() => Token().Save("another"));
+
+            File.SetUnixFileMode(_file, UnixFileMode.UserRead);
             Token().Read().ShouldBe("a token");
         }
     }

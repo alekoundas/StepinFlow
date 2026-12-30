@@ -3,8 +3,10 @@ using Core.Models.Business;
 using Core.Models.Business.Ocr;
 using Core.Models.Dtos;
 using Core.Paths;
+using Core.Ports;
 using OpenCvSharp;
 using Platform.Shared.Ocr;
+using Tests.Shared.Ports;
 using static Tests.Shared.TestToken;
 
 namespace Platform.Shared.Tests.Ocr
@@ -13,7 +15,7 @@ namespace Platform.Shared.Tests.Ocr
     /// PaddleOCR on pictures drawn here, so what every line says and where it is, is known. Needs
     /// the line finder and the Latin reader in AiModels, which `npm run models` fetches.
     /// </summary>
-    public sealed class PaddleOcrServiceTests : IDisposable
+    public sealed class PaddleOcrServiceTests : BaseOcrServiceTests, IDisposable
     {
         private const int WIDTH = 1400;
         private const int HEIGHT = 800;
@@ -36,6 +38,11 @@ namespace Platform.Shared.Tests.Ocr
         public PaddleOcrServiceTests()
         {
             _ocr = new PaddleOcrService(_paths);
+        }
+
+        protected override IOcrService Ocr
+        {
+            get { return _ocr; }
         }
 
         public void Dispose()

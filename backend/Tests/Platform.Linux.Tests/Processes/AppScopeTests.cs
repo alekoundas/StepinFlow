@@ -15,6 +15,15 @@ namespace Platform.Linux.Tests.Processes
             AppScope.UnitOf(cgroup).ShouldBe("snap.firefox.firefox-0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5e6f.scope");
         }
 
+        // As on a systemd from before it, or of a process that has exited.
+        [Theory]
+        [InlineData("1:name=systemd:/user.slice/app-gnome-firefox-4821.scope\n")]
+        [InlineData("")]
+        public void Without_the_unified_cgroup_there_is_no_unit(string cgroup)
+        {
+            AppScope.UnitOf(cgroup).ShouldBeNull();
+        }
+
         [Theory]
         [InlineData("snap.firefox.firefox-0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5e6f.scope", "firefox")]
         [InlineData("snap.code.code.0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5e6f.scope", "code")]
@@ -28,6 +37,7 @@ namespace Platform.Linux.Tests.Processes
         [Theory]
         [InlineData("app-flatpak-org.mozilla.firefox-4821.scope", "org.mozilla.firefox")]
         [InlineData("app-flatpak-org.example.My\\x2dApp-4821.scope", "org.example.My-App")]
+        [InlineData("app-flatpak-org.example.Box20-4821.scope", "org.example.Box20")]
         public void A_flatpak_apps_unit_names_its_id(string unit, string id)
         {
             AppScope.FlatpakIdOf(unit).ShouldBe(id);
@@ -42,6 +52,22 @@ namespace Platform.Linux.Tests.Processes
         [InlineData("snap.firefox.hook.configure-0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5e6f.scope")]
         [InlineData("snap.cups.cupsd.service")]
         public void Any_other_unit_names_no_package(string unit)
+        {
+            AppScope.SnapCommandOf(unit).ShouldBeNull();
+            AppScope.FlatpakIdOf(unit).ShouldBeNull();
+        }
+
+        // Named after neither, by a person or by a newer version of theirs.
+        [Theory]
+        [InlineData("snap.code.code.scope")]
+        [InlineData("snap.firefox.firefox-0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5exy.scope")]
+        [InlineData("snap.firefox.firefox_0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5e6f.scope")]
+        [InlineData("snap..firefox-0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5e6f.scope")]
+        [InlineData("snap.0f8e6d2c-4b1a-4c3e-9d7f-1a2b3c4d5e6f.scope")]
+        [InlineData("app-flatpak-org.example.App.scope")]
+        [InlineData("app-flatpak-org.example.App-.scope")]
+        [InlineData("app-flatpak-org.example.App-48x1.scope")]
+        public void Nor_does_one_that_only_starts_as_theirs_do(string unit)
         {
             AppScope.SnapCommandOf(unit).ShouldBeNull();
             AppScope.FlatpakIdOf(unit).ShouldBeNull();

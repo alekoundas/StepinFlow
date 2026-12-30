@@ -172,6 +172,10 @@ class Window {
         if (this.#isFullScreen || this.maximized_horizontally || this.maximized_vertically) return;
 
         const isResized = width !== this.#place.width || height !== this.#place.height;
+        if (isResized && this.#given.endsWhenResized) {
+            setTimeout(() => stack.splice(stack.indexOf(this.#self), 1), 30);
+            return;
+        }
         this.#take(this.#given.isFixedSize ? { ...this.#place, x, y } : { x, y, width, height });
 
         if (isResized && this.#given.titleBarOnceResized > 0) this.#titleBar = this.#given.titleBarOnceResized;
@@ -187,7 +191,20 @@ class Window {
         if (!this.maximized_horizontally && !this.maximized_vertically) return;
         if (flags & Meta.MaximizeFlags.HORIZONTAL) this.maximized_horizontally = false;
         if (flags & Meta.MaximizeFlags.VERTICAL) this.maximized_vertically = false;
-        if (!this.maximized_horizontally && !this.maximized_vertically && !this.#isFullScreen) this.#take(this.#free);
+        if (!this.maximized_horizontally && !this.maximized_vertically && !this.#isFullScreen) this.#comeBack();
+    }
+
+    // Where it was before it filled the screen, for one in steps at the third place it draws itself.
+    #comeBack() {
+        if (!this.#given.comesBackInSteps) {
+            this.#take(this.#free);
+            return;
+        }
+
+        const { x, y, width, height } = this.#free;
+        [80, 40, 0].forEach((left, step) => {
+            setTimeout(() => (this.#place = { x: x + left, y: y + left, width, height }), (step + 1) * this.#given.drawsAfterMs);
+        });
     }
 
     // An X11 window is put there. A Wayland one is told its new size, and is there once its program

@@ -7,7 +7,7 @@ using System.Drawing;
 namespace Platform.Linux.Tests.Windowing
 {
     /// <summary>GNOME's windows, with <see cref="FakeGnomeShell"/> for GNOME Shell and the extension turned on.</summary>
-    public sealed class GnomeWindowServiceTests : BaseWindowServiceTests
+    public sealed class GnomeWindowServiceTests : BaseLinuxWindowServiceTests
     {
         private readonly FakeGnomeAccount _account = new FakeGnomeAccount();
 
@@ -27,10 +27,10 @@ namespace Platform.Linux.Tests.Windowing
             return new GnomeExtension(busAddress, string.Empty);
         }
 
-        public override void Dispose()
+        public override async ValueTask DisposeAsync()
         {
+            await base.DisposeAsync();
             _account.Dispose();
-            base.Dispose();
         }
 
         [Theory]
