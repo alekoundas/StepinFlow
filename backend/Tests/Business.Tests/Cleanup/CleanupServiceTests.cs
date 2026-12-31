@@ -3,10 +3,10 @@ using Business.Cleanup.Cleaners;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
-using Core.Paths;
 using DataAccess;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Tests.Shared;
 using Tests.Shared.Fakes;
 using static Tests.Shared.TestToken;
@@ -14,173 +14,188 @@ using static Tests.Shared.TestToken;
 namespace Business.Tests.Cleanup
 {
     /// <summary>
-    /// What the cleanup on Home takes: the deleted executions' steps, screenshots and rows, the
-    /// deleted flows' rows, and only those.
+    /// The cleanup on Home: what it would take, its three stages in order, one at a time, and what
+    /// it says when it ends.
     /// </summary>
     public sealed class CleanupServiceTests : IDisposable
     {
-        private const int MORE_THAN_A_CHUNK = 7_000;
+        private const long WORTH_THE_CARD = 50L * 1024 * 1024;
 
         private readonly TestDatabase _database = new TestDatabase();
+        private readonly TestHistory _history;
+        private readonly TestLog _log = new TestLog("Business");
         private readonly FakeIpcBroadcastService _broadcast = new FakeIpcBroadcastService();
 
-        // The history is inside a folder of the test's own, so a name reaching outside it reaches
-        // nothing else.
-        private readonly PathService _paths = new PathService(Directory.CreateTempSubdirectory("stepinflow-cleanup-").FullName);
+        public CleanupServiceTests()
+        {
+            _history = new TestHistory(_database);
+        }
 
         public void Dispose()
         {
+            _history.Dispose();
             _database.Dispose();
-            Directory.Delete(_paths.GetAppDataPath(), recursive: true);
         }
 
-        private CleanupService Cleanup(IDbContextFactory<AppDbContext>? database = null)
+        private CleanupService CleanupOf(IDbContextFactory<AppDbContext> database)
         {
-            IDbContextFactory<AppDbContext> db = database ?? _database;
+            LoggerFactory logs = new LoggerFactory([_log]);
 
             return new CleanupService(
-                db,
-                new ExecutionCleaner(db, _paths, NullLogger<ExecutionCleaner>.Instance),
-                new FlowCleaner(db),
-                new DatabaseFileCleaner(db, NullLogger<DatabaseFileCleaner>.Instance),
+                database,
+                new ExecutionCleaner(database, _history.Paths, logs.CreateLogger<ExecutionCleaner>()),
+                new FlowCleaner(database),
+                new DatabaseFileCleaner(database, logs.CreateLogger<DatabaseFileCleaner>()),
                 _broadcast,
-                TimeProvider.System,
-                NullLogger<CleanupService>.Instance);
+                new HurryingClock(),
+                logs.CreateLogger<CleanupService>());
         }
 
-        // Its screenshot on disk, in a folder of its own.
-        private int SeedExecution(int flowId, string folderName, bool isDeleted, int steps = 3, int? flowStepId = null)
+        private List<CleanupProgressDto> Told()
         {
-            Execution execution = new Execution { FlowId = flowId, Status = ExecutionStatusEnum.STOPPED, ScreenshotFolderName = folderName, IsDeleted = isDeleted };
-            ExecutionStep[] executed = Enumerable.Range(0, steps).Select(x => new ExecutionStep { Name = "Find the button", FlowStepId = flowStepId }).ToArray();
-            int executionId = _database.SaveExecution(execution, executed);
-
-            string folder = Path.Combine(_paths.GetExecutionHistoryDataPath(), folderName);
-            Directory.CreateDirectory(folder);
-            File.WriteAllBytes(Path.Combine(folder, "0 Find the button.jpg"), [1, 2, 3]);
-
-            return executionId;
+            return _broadcast.Sent.Select(x => (CleanupProgressDto)x.Payload!).ToList();
         }
 
-        private List<int> AllExecutionIds()
-        {
-            using AppDbContext db = _database.CreateDbContext();
+        // ================================================================
+        // The status
+        // ================================================================
 
-            return db.Executions.OrderBy(x => x.Id).Select(x => x.Id).ToList();
+        [Fact]
+        public async Task With_nothing_deleted_there_is_nothing_to_win_back()
+        {
+            CleanupStatusDto nothingYet = await CleanupOf(_database).GetStatusAsync(Ct);
+            _history.Save(_database.SaveFlow(new Flow { Name = "Shop", IsHidden = true }), "Shop - 1", isDeleted: false);
+            CleanupStatusDto nothingDeleted = await CleanupOf(_database).GetStatusAsync(Ct);
+
+            nothingYet.ShouldBeEquivalentTo(new CleanupStatusDto());
+            nothingDeleted.ShouldBeEquivalentTo(new CleanupStatusDto());
         }
 
-        private List<int> AllStepExecutionIds()
+        // The screenshots of each are three bytes.
+        [Theory]
+        [InlineData(2, 4, 3)]
+        [InlineData(1, 0, 0)]
+        public async Task The_deleted_executions_are_worth_their_steps_share_of_the_database_and_their_screenshots(int first, int second, int kept)
         {
-            using AppDbContext db = _database.CreateDbContext();
+            int shop = _database.SaveFlow(new Flow { Name = "Shop" });
+            _history.Save(shop, "Shop - 1", isDeleted: true, first);
+            _history.Save(shop, "Shop - 2", isDeleted: true, second);
+            _history.Save(shop, "Shop - 3", isDeleted: false, kept);
+            _database.SaveFlow(new Flow { Name = "Checkout", IsDeleted = true, IsHidden = true });
 
-            return db.ExecutionSteps.Select(x => x.ExecutionId).Distinct().Order().ToList();
+            CleanupStatusDto status = await CleanupOf(_database).GetStatusAsync(Ct);
+
+            await using AppDbContext db = _database.CreateDbContext();
+            long used = await AppDbContextInitialize.PageCountAsync(db, Ct) * await AppDbContextInitialize.PageSizeAsync(db, Ct);
+            status.ShouldBeEquivalentTo(new CleanupStatusDto { ExecutionCount = 2, FlowCount = 1, Bytes = (long)((double)used * (first + second) / (first + second + kept)) + 6 });
         }
 
-        private static async Task CleanUpAsync(CleanupService cleanup)
+        // Only where they can be given back: a database never switched to it keeps them for itself.
+        // The deleted steps' share is of the rest.
+        [Fact]
+        public async Task The_free_pages_count_where_the_disk_can_have_them_back()
         {
+            string file = Path.Combine(_history.Paths.GetAppDataPath(), "cleanup.db");
+            using TestDatabase switched = TestDatabase.InFile(file);
+
+            foreach (TestDatabase database in new[] { _database, switched })
+            {
+                int shop = database.SaveFlow(new Flow { Name = "Shop" });
+                database.SaveExecution(new Execution { FlowId = shop, IsDeleted = true }, new ExecutionStep());
+                database.SaveExecution(new Execution { FlowId = shop }, new ExecutionStep());
+                int checkout = database.SaveFlow(new Flow { Name = "Checkout", FlowTemplates = [new FlowTemplate { TemplateImage = new byte[1_000_000] }] });
+
+                await using AppDbContext db = database.CreateDbContext();
+                await db.Flows.Where(x => x.Id == checkout).ExecuteDeleteAsync(Ct);
+                long pageSize = await AppDbContextInitialize.PageSizeAsync(db, Ct);
+                long used = await AppDbContextInitialize.PageCountAsync(db, Ct) * pageSize;
+                long free = await AppDbContextInitialize.FreePageCountAsync(db, Ct) * pageSize;
+                free.ShouldBeGreaterThan(900_000);
+
+                long bytes = used / 2;
+                if (database == switched)
+                    bytes = free + ((used - free) / 2);
+
+                (await CleanupOf(database).GetStatusAsync(Ct)).Bytes.ShouldBe(bytes);
+            }
+        }
+
+        [Theory]
+        [InlineData(WORTH_THE_CARD - 1, false)]
+        [InlineData(WORTH_THE_CARD, true)]
+        public async Task The_card_on_Home_shows_from_50_MB(long bytes, bool isWorthCleaning)
+        {
+            _history.Save(_database.SaveFlow(new Flow { Name = "Shop" }), "Shop - 1", isDeleted: true, steps: 0);
+            using (FileStream screenshot = File.OpenWrite(Directory.GetFiles(_history.FolderOf("Shop - 1")).Single()))
+                screenshot.SetLength(bytes);
+
+            CleanupStatusDto status = await CleanupOf(_database).GetStatusAsync(Ct);
+
+            (status.Bytes, status.IsWorthCleaning).ShouldBe((bytes, isWorthCleaning));
+        }
+
+        // ================================================================
+        // A cleanup
+        // ================================================================
+
+        [Fact]
+        public async Task It_takes_everything_that_was_deleted_in_three_stages()
+        {
+            int shop = _database.SaveFlow(new Flow { Name = "Shop" });
+            List<string> before = _database.EveryRow();
+            _history.Save(shop, "Shop - 1", isDeleted: true);
+            _database.SaveFlow(new Flow { Name = "Checkout", IsDeleted = true, IsHidden = true });
+            CleanupService cleanup = CleanupOf(_database);
+
             cleanup.Start().ShouldBeTrue();
             await cleanup.Completion;
+
+            _database.EveryRow().ShouldBe(before);
+            _history.Folders().ShouldBeEmpty();
+            Told().Select(x => x.Stage).Distinct().ShouldBe([CleanupStageEnum.EXECUTIONS, CleanupStageEnum.FLOWS, CleanupStageEnum.SPACE]);
+            Told()[^1].ShouldBeEquivalentTo(new CleanupProgressDto { Stage = CleanupStageEnum.SPACE, IsDone = true });
+            Told().Count(x => x.IsDone).ShouldBe(1);
+            (await cleanup.GetStatusAsync(Ct)).ShouldBeEquivalentTo(new CleanupStatusDto());
         }
 
-
-        [Fact]
-        public async Task Cleaning_up_takes_the_deleted_executions_steps_screenshots_and_rows()
-        {
-            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
-            SeedExecution(flowId, "Firestone - 1", isDeleted: true, steps: MORE_THAN_A_CHUNK);
-            int kept = SeedExecution(flowId, "Firestone - 2", isDeleted: false);
-
-            await CleanUpAsync(Cleanup());
-
-            AllExecutionIds().ShouldBe([kept]);
-            AllStepExecutionIds().ShouldBe([kept]);
-            Directory.Exists(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 1")).ShouldBeFalse();
-            Directory.Exists(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 2")).ShouldBeTrue();
-        }
-
-        // A sub-flow's steps were executed by its callers' executions too, which stay.
-        [Fact]
-        public async Task Cleaning_up_takes_the_deleted_flows_and_clears_the_links_to_their_steps()
-        {
-            FlowStep find = new FlowStep { Name = "Find the button" };
-            int subFlowId = _database.SaveFlow(new Flow { Name = "Claim rewards", IsDeleted = true, IsHidden = true }, find);
-            int callerId = _database.SaveFlow(new Flow { Name = "Firestone" });
-            int callerExecutionId = SeedExecution(callerId, "Firestone - 1", isDeleted: false, flowStepId: find.Id);
-
-            await CleanUpAsync(Cleanup());
-
-            using AppDbContext db = _database.CreateDbContext();
-            db.Flows.Select(x => x.Id).ToList().ShouldBe([callerId]);
-            db.FlowSteps.Any(x => x.RootId == subFlowId).ShouldBeFalse();
-            db.ExecutionSteps.Where(x => x.ExecutionId == callerExecutionId).Select(x => x.FlowStepId).Distinct().ToList().ShouldBe([null]);
-        }
-
-        // The name comes from the database: one that reaches outside, or is the history itself, is left alone.
-        // Windows drops a path's trailing dots and spaces, so "...", " " and ".. " are the history itself too.
+        // Each stage opens the database once. What the ones before it did stays done.
         [Theory]
-        [InlineData("..")]
-        [InlineData(".")]
-        [InlineData("...")]
-        [InlineData(" ")]
-        [InlineData(".. ")]
-        [InlineData(@"..\Database")]
-        public async Task A_folder_name_that_is_not_one_of_the_historys_own_is_not_deleted(string folderName)
+        [InlineData(CleanupStageEnum.EXECUTIONS, 1, 1)]
+        [InlineData(CleanupStageEnum.FLOWS, 0, 1)]
+        [InlineData(CleanupStageEnum.SPACE, 0, 0)]
+        public async Task One_that_fails_says_where_and_why_and_the_next_takes_the_rest(CleanupStageEnum stage, int executions, int flows)
         {
-            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
-            int executionId = SeedExecution(flowId, "Firestone - 1", isDeleted: true);
-            using (AppDbContext db = _database.CreateDbContext())
-            {
-                db.Executions.Where(x => x.Id == executionId).ExecuteUpdate(x => x.SetProperty(execution => execution.ScreenshotFolderName, folderName));
-            }
+            _history.Save(_database.SaveFlow(new Flow { Name = "Shop" }), "Shop - 1", isDeleted: true);
+            _database.SaveFlow(new Flow { Name = "Checkout", IsDeleted = true, IsHidden = true });
+            FailingDatabase failing = new FailingDatabase(_database, (int)stage, new SqliteException("database or disk is full", 13));
+            CleanupService cleanup = CleanupOf(failing);
 
-            await CleanUpAsync(Cleanup());
+            cleanup.Start().ShouldBeTrue();
+            await cleanup.Completion;
 
-            AllExecutionIds().ShouldBeEmpty();
-            Directory.Exists(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 1")).ShouldBeTrue();
+            Told()[^1].ShouldBeEquivalentTo(new CleanupProgressDto { Stage = stage, IsDone = true, Error = "database or disk is full" });
+            _log.Entries.ShouldBe([$"Error: The cleanup stopped part way, at {stage}. database or disk is full"]);
+            CleanupStatusDto status = await cleanup.GetStatusAsync(Ct);
+            (status.ExecutionCount, status.FlowCount, status.Progress).ShouldBe((executions, flows, null));
+
+            cleanup.Start().ShouldBeTrue();
+            await cleanup.Completion;
+
+            Told()[^1].Error.ShouldBeEmpty();
+            status = await cleanup.GetStatusAsync(Ct);
+            (status.ExecutionCount, status.FlowCount).ShouldBe((0, 0));
         }
 
+        // Nobody closed the app, so Home would wait for an end that never came.
         [Fact]
-        public async Task The_status_says_what_the_deletes_left()
+        public async Task A_cancelled_query_is_an_error_like_any_other_while_the_app_is_open()
         {
-            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
-            SeedExecution(flowId, "Firestone - 1", isDeleted: true);
-            SeedExecution(flowId, "Firestone - 2", isDeleted: true);
-            SeedExecution(flowId, "Firestone - 3", isDeleted: false);
-            _database.SaveFlow(new Flow { Name = "Claim rewards", IsDeleted = true, IsHidden = true });
+            CleanupService cleanup = CleanupOf(new FailingDatabase(_database, 0, new OperationCanceledException("The query was cancelled.")));
 
-            CleanupStatusDto status = await Cleanup().GetStatusAsync(Ct);
+            cleanup.Start().ShouldBeTrue();
+            await cleanup.Completion;
 
-            (status.ExecutionCount, status.FlowCount).ShouldBe((2, 1));
-            status.Bytes.ShouldBeGreaterThan(0);
-            status.IsWorthCleaning.ShouldBeFalse();
-            status.Progress.ShouldBeNull();
-        }
-
-        [Fact]
-        public async Task Enough_to_win_back_is_worth_the_card_on_Home()
-        {
-            SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }), "Firestone - 1", isDeleted: true);
-            using (FileStream screenshot = File.Create(Path.Combine(_paths.GetExecutionHistoryDataPath(), "Firestone - 1", "1 Big.jpg")))
-                screenshot.SetLength(60L * 1024 * 1024);
-
-            CleanupStatusDto status = await Cleanup().GetStatusAsync(Ct);
-
-            status.IsWorthCleaning.ShouldBeTrue();
-        }
-
-        [Fact]
-        public async Task It_says_how_it_goes_and_ends_done()
-        {
-            SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }), "Firestone - 1", isDeleted: true, steps: MORE_THAN_A_CHUNK);
-
-            await CleanUpAsync(Cleanup());
-
-            List<CleanupProgressDto> sent = _broadcast.Sent.Where(x => x.Type == BroadcastTypeEnum.CLEANUP_PROGRESS).Select(x => (CleanupProgressDto)x.Payload!).ToList();
-            sent.Select(x => x.Stage).Distinct().ShouldBe([CleanupStageEnum.EXECUTIONS, CleanupStageEnum.FLOWS, CleanupStageEnum.SPACE]);
-            sent.ShouldContain(x => x.Stage == CleanupStageEnum.EXECUTIONS && x.Done == MORE_THAN_A_CHUNK && x.Total == MORE_THAN_A_CHUNK);
-
-            CleanupProgressDto last = sent[^1];
-            (last.IsDone, last.Error).ShouldBe((true, string.Empty));
+            Told().ShouldHaveSingleItem().Error.ShouldBe("The query was cancelled.");
         }
 
         [Fact]
@@ -188,13 +203,13 @@ namespace Business.Tests.Cleanup
         {
             // Held at its first word, so it is still going.
             _broadcast.HoldAt(x => true);
-            CleanupService cleanup = Cleanup();
+            CleanupService cleanup = CleanupOf(_database);
 
             cleanup.Start().ShouldBeTrue();
             await _broadcast.SentAsync(x => true);
 
             cleanup.Start().ShouldBeFalse();
-            (await cleanup.GetStatusAsync(Ct)).Progress.ShouldNotBeNull();
+            (await cleanup.GetStatusAsync(Ct)).Progress.ShouldNotBeNull().Stage.ShouldBe(CleanupStageEnum.EXECUTIONS);
 
             _broadcast.Release();
             await cleanup.Completion;
@@ -203,76 +218,68 @@ namespace Business.Tests.Cleanup
             await cleanup.Completion;
         }
 
-        // What is left waits for the next cleanup.
+        // ================================================================
+        // Closing
+        // ================================================================
+
+        // What is left waits for the next cleanup, and nobody is there to be told of an end.
         [Fact]
         public async Task Closing_the_app_stops_it_between_two_chunks()
         {
-            int executionId = SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }), "Firestone - 1", isDeleted: true);
+            _history.Save(_database.SaveFlow(new Flow { Name = "Shop" }), "Shop - 1", isDeleted: true);
+            List<string> before = _database.EveryRow();
             _broadcast.HoldAt(x => true);
-            CleanupService cleanup = Cleanup();
+            CleanupService cleanup = CleanupOf(_database);
 
             cleanup.Start().ShouldBeTrue();
             await _broadcast.SentAsync(x => true);
 
-            ValueTask closing = cleanup.DisposeAsync();
+            Task closing = cleanup.DisposeAsync().AsTask();
+            closing.IsCompleted.ShouldBeFalse();
             _broadcast.Release();
             await closing;
 
-            AllExecutionIds().ShouldBe([executionId]);
-            cleanup.Start().ShouldBeFalse();
+            _database.EveryRow().ShouldBe(before);
+            Told().ShouldHaveSingleItem().IsDone.ShouldBeFalse();
+            _log.Entries.ShouldBeEmpty();
         }
 
-        // A file, since that is where the space is.
         [Fact]
-        public async Task Cleaning_up_hands_the_space_back_to_the_disk()
+        public async Task None_starts_once_the_app_closes()
         {
-            string file = Path.Combine(_paths.GetAppDataPath(), "cleanup.db");
-            FileDatabase database = new FileDatabase(file);
+            CleanupService cleanup = CleanupOf(_database);
 
-            await using (AppDbContext db = database.CreateDbContext())
-            {
-                db.Executions.Add(new Execution
-                {
-                    Flow = new Flow { Name = "Firestone" },
-                    IsDeleted = true,
-                    ExecutionSteps = Enumerable.Range(0, 10_000).Select(i => new ExecutionStep { Sequence = i, Message = new string('x', 200) }).ToList(),
-                });
-                await db.SaveChangesAsync(Ct);
-                await AppDbContextInitialize.EmptyWALAsync(db, Ct);
-            }
+            await cleanup.DisposeAsync();
+            await cleanup.DisposeAsync();
 
-            long full = new FileInfo(file).Length;
-
-            await CleanUpAsync(Cleanup(database));
-
-            await using (AppDbContext db = database.CreateDbContext())
-                (await AppDbContextInitialize.FreePageCountAsync(db, Ct)).ShouldBe(0);
-
-            new FileInfo(file).Length.ShouldBeLessThan(full / 4);
+            cleanup.Start().ShouldBeFalse();
+            _broadcast.Sent.ShouldBeEmpty();
         }
-
 
         // ================================================================
         // Private types
         // ================================================================
 
-        private sealed class FileDatabase : IDbContextFactory<AppDbContext>
+        // Fails once, for whoever opens it after as many others.
+        private sealed class FailingDatabase : IDbContextFactory<AppDbContext>
         {
-            private readonly DbContextOptions<AppDbContext> _options;
+            private readonly TestDatabase _database;
+            private readonly Exception _error;
+            private int _left;
 
-            public FileDatabase(string file)
+            public FailingDatabase(TestDatabase database, int others, Exception error)
             {
-                _options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={file};Pooling=False").Options;
-
-                using AppDbContext db = CreateDbContext();
-                AppDbContextInitialize.SetWALMode(db);
-                AppDbContextInitialize.Migrate(db);
-                AppDbContextInitialize.SetVacuumMode(db);
+                _database = database;
+                _left = others;
+                _error = error;
             }
 
             public AppDbContext CreateDbContext()
             {
-                return new AppDbContext(_options);
+                if (_left-- == 0)
+                    throw _error;
+
+                return _database.CreateDbContext();
             }
         }
     }

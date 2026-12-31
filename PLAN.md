@@ -743,7 +743,7 @@ alike.
 one piece of work, agreed 2026-12-25: every function of the backend tested with every scenario we
 can think of. At least 90% of the lines, and 99 to 100% where that comes easily. It began at 76.4%,
 with 480 caught of the 576 planted bugs the tests met. With every call, all of Ask AI, the program's
-own start and nearly all that talks to Windows and Linux tested, it is 97.8%. One item at a
+own start and nearly all that talks to Windows and Linux tested, it is 98.1%. One item at a
 time, each reviewed and committed before the next. The percentage beside an item is a guess at the
 total once it is done.
 
@@ -780,10 +780,9 @@ total once it is done.
       the folders, as others have.
 - [ ] **7. Every scenario, class by class** (about 99%). Each public function gets the same list:
       every branch, the limits, empty or deleted things, every refusal, cancelling, two at once. The
-      script language has it since 2026-12-30. Left, one part at a time: the five validators, which
-      have no test class of their own, with the flows' data services and the cleanup; the engine,
-      its walker and its workers; the recorder; and what is left of git, `Core`, the database and
-      `Platform.Shared`.
+      script language has it since 2026-12-30, and validation, the flows' data services and the
+      cleanup since 2026-12-31. Left, one part at a time: the engine, its walker and its workers;
+      the recorder; and what is left of git, `Core`, the database and `Platform.Shared`.
       - The fakes of StepinFlow's own classes go with them: git, the image codec and image
         matching in `Tests.Shared`, for which `Business.Tests` gets `Platform.Shared`, and the
         eight in `Business.Tests/Fakes`.

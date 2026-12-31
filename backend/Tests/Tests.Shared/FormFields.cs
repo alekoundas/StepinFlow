@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 
-namespace Transport.Tests
+namespace Tests.Shared
 {
     /// <summary>
     /// The fields of any form, so a save that loses one is seen, also a field newer than the test.

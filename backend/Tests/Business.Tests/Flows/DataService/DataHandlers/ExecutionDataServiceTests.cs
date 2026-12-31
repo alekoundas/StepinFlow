@@ -1,28 +1,27 @@
-using Business.Flows.DataService;
-using Business.Repository;
+using Business.Flows.DataService.DataHandlers;
 using Business.Tests.Fakes;
 using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
+using Microsoft.EntityFrameworkCore.Storage;
 using Tests.Shared;
 using static Tests.Shared.TestToken;
 
 namespace Business.Tests.Flows
 {
     /// <summary>
-    /// Deleting executions, one or a flow's, and a flow with its executions: gone from every query
-    /// at once, their rows left for the cleanup on Home. The one executing now is the handlers' to keep.
+    /// Deleting executions, one or a flow's: gone from every query at once, their rows left for the
+    /// cleanup on Home. The one executing now is the handlers' to keep.
     /// </summary>
     public sealed class ExecutionDataServiceTests : IDisposable
     {
         private readonly TestDatabase _database = new TestDatabase();
-        private readonly FlowChangeQueue _changes = new FlowChangeQueue();
-        private readonly DataService _data;
+        private readonly ExecutionDataService _executions;
 
         public ExecutionDataServiceTests()
         {
-            _data = TestDataService.For(_database, _changes);
+            _executions = TestDataService.For(_database).Execution;
         }
 
         public void Dispose()
@@ -62,16 +61,6 @@ namespace Business.Tests.Flows
             return db.Executions.Where(x => x.IsDeleted).OrderBy(x => x.Id).Select(x => x.Id).ToList();
         }
 
-        // What the repository will write again.
-        private List<int> ChangedFlowIds()
-        {
-            List<int> flowIds = [];
-            while (_changes.Reader.TryRead(out int flowId))
-                flowIds.Add(flowId);
-
-            return flowIds;
-        }
-
 
         [Fact]
         public async Task Deleting_an_execution_hides_it_at_once_and_leaves_its_rows_for_the_cleanup()
@@ -80,9 +69,9 @@ namespace Business.Tests.Flows
             int deleted = SeedExecution(flowId);
             int kept = SeedExecution(flowId);
 
-            ResultDto<bool> result = await _data.Execution.DeleteAsync(deleted, Ct);
+            ResultDto<bool> result = await _executions.DeleteAsync(deleted, Ct);
 
-            result.IsSuccess.ShouldBeTrue();
+            (result.IsSuccess, result.Data).ShouldBe((true, true));
             ExecutionIds().ShouldBe([kept]);
             StepExecutionIds().ShouldBe([kept]);
             DeletedExecutionIds().ShouldBe([deleted]);
@@ -92,14 +81,16 @@ namespace Business.Tests.Flows
         }
 
         [Fact]
-        public async Task Deleting_an_execution_twice_says_it_is_not_there_any_more()
+        public async Task An_execution_that_is_not_there_any_more_is_refused()
         {
             int executionId = SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }));
-            await _data.Execution.DeleteAsync(executionId, Ct);
+            await _executions.DeleteAsync(executionId, Ct);
 
-            ResultDto<bool> again = await _data.Execution.DeleteAsync(executionId, Ct);
+            ResultDto<bool> again = await _executions.DeleteAsync(executionId, Ct);
+            ResultDto<bool> neverThere = await _executions.DeleteAsync(99, Ct);
 
-            again.IsSuccess.ShouldBeFalse();
+            (again.IsSuccess, again.ErrorMessage).ShouldBe((false, "That execution is not there any more."));
+            (neverThere.IsSuccess, neverThere.ErrorMessage).ShouldBe((false, "That execution is not there any more."));
         }
 
         [Fact]
@@ -110,9 +101,9 @@ namespace Business.Tests.Flows
             int kept = SeedExecution(flowId);
             int other = SeedExecution(_database.SaveFlow(new Flow { Name = "Login" }));
 
-            ResultDto<int> result = await _data.Execution.DeleteForFlowAsync(flowId, kept, Ct);
+            ResultDto<int> result = await _executions.DeleteForFlowAsync(flowId, kept, Ct);
 
-            result.Data.ShouldBe(1);
+            (result.IsSuccess, result.Data).ShouldBe((true, 1));
             ExecutionIds().ShouldBe([kept, other]);
             DeletedExecutionIds().ShouldBe([deleted]);
         }
@@ -123,12 +114,13 @@ namespace Business.Tests.Flows
         {
             int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int first = SeedExecution(flowId);
-            await _data.Execution.DeleteAsync(first, Ct);
+            await _executions.DeleteAsync(first, Ct);
             SeedExecution(flowId);
 
-            ResultDto<int> result = await _data.Execution.DeleteForFlowAsync(flowId, 0, Ct);
+            (await _executions.DeleteForFlowAsync(flowId, 0, Ct)).Data.ShouldBe(1);
+            ResultDto<int> none = await _executions.DeleteForFlowAsync(flowId, 0, Ct);
 
-            result.Data.ShouldBe(1);
+            (none.IsSuccess, none.Data).ShouldBe((true, 0));
         }
 
         [Fact]
@@ -138,54 +130,38 @@ namespace Business.Tests.Flows
             int first = SeedExecution(flowId);
             int second = SeedExecution(flowId);
 
-            ResultDto<int> result = await _data.Execution.DeleteForFlowAsync(flowId, 0, Ct);
+            ResultDto<int> result = await _executions.DeleteForFlowAsync(flowId, 0, Ct);
 
             result.Data.ShouldBe(2);
             DeletedExecutionIds().ShouldBe([first, second]);
         }
 
         [Fact]
-        public async Task Deleting_a_flow_hides_it_and_its_executions_for_good()
+        public async Task Deleting_inside_a_transaction_ends_with_it()
+        {
+            int executionId = SeedExecution(_database.SaveFlow(new Flow { Name = "Firestone" }));
+
+            await using (AppDbContext db = _database.CreateDbContext())
+            {
+                await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(Ct);
+                (await ExecutionDataService.DeleteWhereAsync(db, x => x.Id == executionId, Ct)).ShouldBe(1);
+                await transaction.RollbackAsync(Ct);
+            }
+
+            ExecutionIds().ShouldBe([executionId]);
+        }
+
+        [Fact]
+        public async Task A_cancelled_delete_leaves_every_execution()
         {
             int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
             int executionId = SeedExecution(flowId);
+            CancellationToken cancelled = new CancellationToken(canceled: true);
 
-            ResultDto<bool> result = await _data.Flow.DeleteAsync(flowId, Ct);
+            await Should.ThrowAsync<OperationCanceledException>(() => _executions.DeleteAsync(executionId, cancelled));
+            await Should.ThrowAsync<OperationCanceledException>(() => _executions.DeleteForFlowAsync(flowId, 0, cancelled));
 
-            result.IsSuccess.ShouldBeTrue();
-            ExecutionIds().ShouldBeEmpty();
-            DeletedExecutionIds().ShouldBe([executionId]);
-            ChangedFlowIds().ShouldContain(flowId);
-
-            using AppDbContext db = _database.CreateDbContext();
-            Flow flow = db.Flows.Single(x => x.Id == flowId);
-            (flow.IsDeleted, flow.IsHidden).ShouldBe((true, true));
-        }
-
-        // As deleting the row would: the validator then says the step has no sub-flow.
-        [Fact]
-        public async Task Deleting_a_sub_flow_clears_its_callers_and_has_their_scripts_written_again()
-        {
-            int subFlowId = _database.SaveFlow(new Flow { Name = "Claim rewards", IsSubFlow = true });
-            FlowStep call = new FlowStep { Name = "Claim", FlowStepType = FlowStepTypeEnum.SUB_FLOW, SubFlowId = subFlowId };
-            int callerId = _database.SaveFlow(new Flow { Name = "Firestone" }, call);
-
-            await _data.Flow.DeleteAsync(subFlowId, Ct);
-
-            using AppDbContext db = _database.CreateDbContext();
-            db.FlowSteps.Single(x => x.Id == call.Id).SubFlowId.ShouldBeNull();
-            ChangedFlowIds().ShouldContain(callerId);
-        }
-
-        [Fact]
-        public async Task A_deleted_flows_name_is_free_at_once()
-        {
-            int flowId = _database.SaveFlow(new Flow { Name = "Firestone" });
-            await _data.Flow.DeleteAsync(flowId, Ct);
-
-            ResultDto<int> created = await _data.Flow.CreateAsync(new Flow { Name = "Firestone" }, Ct);
-
-            created.IsSuccess.ShouldBeTrue(created.ErrorMessage);
+            ExecutionIds().ShouldBe([executionId]);
         }
     }
 }

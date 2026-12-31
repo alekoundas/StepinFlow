@@ -4248,19 +4248,20 @@ list wherever it reaches, and a folder glob reaches further than anyone remember
 
 ## 15. Tests
 
-4821 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
+5155 tests, all passing, in nine projects under `backend/Tests/` - one per production project, plus
 `Architecture.Tests` - and three more that need a live desktop, left out unless asked for. Windows
-skips 661. 645 of them are in `Platform.Linux.Tests`, and need what only Linux has: 333 a D-Bus bus
+skips 662. 645 of them are in `Platform.Linux.Tests`, and need what only Linux has: 333 a D-Bus bus
 of their own, 115 a PipeWire of their own, the rest libxkbcommon, a Wayland socket, bash, or Linux's
 own programs and files. Those of windows also need Node, and KDE's `dbus-send` as well. Of the
-others, eleven start the whole program, two are about a missing runtime folder and one about a press
-with no known place, which only Linux has. One is about the window in front, and one listens on the
-network, as Ollama may, which Windows' firewall would ask about.
+others, eleven start the whole program, two are about a missing runtime folder, one about a press
+with no known place and one about a folder closed to its own owner, which only Linux has. One is
+about the window in front, and one listens on the network, as Ollama may, which Windows' firewall
+would ask about.
 
 | project | tests | what it holds |
 | --- | --- | --- |
 | `Core.Tests` | 349 | the pure helpers - regular expressions, conditions, variables, names, the tree rules, window matching, a program's name without its ending, command lines - the key names and the recording gestures, with each system's own by default; the settings, with what each is worth until it is changed and what it refuses; and where StepinFlow keeps its things - every folder where the last version left it, made as it is asked for, the pipes where Electron looks and named after the folder, and no execution's name leading out of its history |
-| `Business.Tests` | 2643 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger, a secret's value kept out of the command, the message and the error a step leaves behind - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in; the flow script - each line read into its row and written back, each mistake refused at its word and in words of its own, a flow replaced by its file with its executions and its secrets kept, and a sub-flow, a bot or a picture that is not here warned about; the searcher, the resolver, validation, the flow-editing rules, the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; Ask AI end to end - the words as they come, each tool with what it reads and what it keeps back, what the model is told of the page the person is on, the screenshots it is sent, a stop, a refusal and a lost connection; the local model described, downloaded, stopped and let go of its memory; that nothing AI is on without it, and when a cloud one answers in its place; the documentation and the example flows found by meaning, in an index made at the first launch and kept by the next; the element under a click; a flow changed by a model, and every answer refused with why; the settings saved, read back and never shown their secrets; Discord's messages with their limits, their pictures and their turn; that Ollama is reached over IPv4 first, and given up on quickly when it is not there; and each fake put through the tests of what it stands in for (below) |
+| `Business.Tests` | 2977 | the walker, the engine end to end - what it broadcasts, the `Execution` row, how it ends, what it lets go of, one execution at a time, the debugger, a secret's value kept out of the command, the message and the error a step leaves behind - the history's batches and the last screenshots it keeps, deleting executions with their folders, the workers, the presses and waits a click, a drag, a scroll and a key combination are made of, who hears the global hook and who is refused, the recorder and what changed on the screen between its screenshots, with OCR's misreadings, what its application said each press landed on and what Review calls it, a gesture asked about while paused with what it pressed found meanwhile and its answer kept for Review, a click on nothing told apart, a check's rule and the notifications it sends, what the local model is shown and when it is not, the notes a model is given of it, the request a cloud model waits on the tester for with its screen text marked, the draft named as its application named each press and nested by page, clicks on one picture folded into one Find All Images, the outline a model reads and its words put on the draft field by field, the tester's stages and their notifications, and the checks it proposes - only for words seen after their click, told from the draft's, and dropped with what they held kept - a real recording of Swag Labs asked of the local model when `-p:Model=true` brings it in; the flow script - each line read into its row and written back, each mistake refused at its word and in words of its own, a flow replaced by its file with its executions and its secrets kept, and a sub-flow, a bot or a picture that is not here warned about; the searcher, the resolver; validation - each rule kept and broken, in the words the person reads, and a flow ten thousand steps deep; a flow and all that is in it saved, copied, pasted, moved, extracted, replaced by its script and deleted, with every row it leaves compared, and each change whole or not at all when the disk is full; the cleanup - what it takes, what it leaves, and one stopped halfway finished by the next; the repository's writing and its commits, discard, restore, branch switches, connecting, pushing and pulling; Ask AI end to end - the words as they come, each tool with what it reads and what it keeps back, what the model is told of the page the person is on, the screenshots it is sent, a stop, a refusal and a lost connection; the local model described, downloaded, stopped and let go of its memory; that nothing AI is on without it, and when a cloud one answers in its place; the documentation and the example flows found by meaning, in an index made at the first launch and kept by the next; the element under a click; a flow changed by a model, and every answer refused with why; the settings saved, read back and never shown their secrets; Discord's messages with their limits, their pictures and their turn; that Ollama is reached over IPv4 first, and given up on quickly when it is not there; and each fake put through the tests of what it stands in for (below) |
 | `DataAccess.Tests` | 111 | migrations, one that is cut short changing nothing and finished by the next start, the model matching them, the AI settings carried to their new keys and back, timestamps, every time read back as UTC, template thumbnails, every delete rule, a delete's space handed back to the disk, and the file made at the first launch and left as it is by the next |
 | `Architecture.Tests` | 20 | the layering in §2 as failing tests; that a project exposes only what another one uses; and what the projects register, put together as `Program.cs` does: every service finds what it asks for, on Windows and on Linux's two desktops |
 | `Transport.Tests` | 548 | every call the frontend makes, all 151, from its JSON to its answer, through the app's own services on a real database, real files and real git, with only the ports and the network faked: what it answers, every refusal in the words the person reads, and what changed in the database, the script, the folder or the repository; every field a form saves kept; executions started, paused, stepped, stopped and deleted; a recording made, reviewed, drafted and put in a flow; flows committed, restored, branched, pushed and pulled between two PCs; answers, drafts and downloads from a stand-in for Ollama; each handler built from the app's own list of services; and the two pipes themselves, at the app's own loops - a save holding back what comes after it and a slow read holding back nothing, every answer whole, a request as long as the buffer or longer, a length no request has, a frontend that goes away and comes back, a close that waits for the answers still going, and an event told while nobody was there not told later; and the AutoMapper profile: what a form's DTO may not set on an entity |
@@ -4285,10 +4286,11 @@ compositor.
 `Tests.Shared` holds one fake for each of the 18 ports in `Core/Ports` and one for the network with
 Ollama and Discord on it, the tests a fake shares with the real thing, the database each test gets,
 pictures to put on the screen, models small enough to know their answers, what a project wrote into
-the log, and what saves a flow or an execution. It references `Core` and `DataAccess` alone: a fake
-is for what is outside StepinFlow, and one of its own services does not build there. From before the
-rule are the fakes `Business.Tests` keeps of some services, and three here that stand for
-StepinFlow's own git and OpenCV. Each goes as its area gets its tests (`PLAN.md`, Tests).
+the log, what saves a flow or an execution, and what changes each field of a form. It references
+`Core` and `DataAccess` alone: a fake is for what is outside StepinFlow, and one of its own services
+does not build there. From before the rule are the fakes `Business.Tests` keeps of some services,
+and three here that stand for StepinFlow's own git and OpenCV. Each goes as its area gets its tests
+(`PLAN.md`, Tests).
 
 - **`FakeOllama` answers as Ollama does**, from its API's description and, where that says too
   little, its source: models listed, described, downloaded and unloaded, an answer written a word at
@@ -4412,7 +4414,8 @@ rule in §5 unverified. The migrations take a third of a second to build one, so
 builds one, and each test gets a copy of it through SQLite's own backup, under a millisecond. The
 one trick: an in-memory SQLite database lives inside its connection, so the test opens one, holds
 it, and hands EF the connection rather than a connection string. The whole app opens connections of
-its own, so `TestApp` gets the same database in a file.
+its own, so `TestApp` gets the same database in a file. A change that is refused, cancelled or cut
+short is checked against every row of every table (`EveryRow`), so nothing half saved goes unseen.
 
 **Names are sentences** - `A_missing_required_template_fails_the_search_even_when_others_match` -
 and the class names the subject. One class per subject, so
@@ -4503,7 +4506,7 @@ project does not build at all, but `Platform.Shared` and `Platform.Linux` are pl
 
 ### Coverage
 
-**97.8% of the lines on 2026-12-30**, Windows and Linux put together: a line counts once a test on
+**98.1% of the lines on 2026-12-31**, Windows and Linux put together: a line counts once a test on
 either reaches it. Transport and Core have 99%, Business and Platform.Linux 98%, DataAccess 97%,
 Platform.Shared 95%, Platform.Windows 92% and App 90%. Measured over the production assemblies
 only - libraries that ship debug information would otherwise be counted as ours - and without the
@@ -4528,9 +4531,10 @@ planted across the code: the tests met 576 and caught 480. Since then one was pl
 event pipe's watch for a frontend that has gone; the rest change nothing anyone would see, such as a
 buffer's size. The same was done to the code of Ask AI, Discord, the settings and a recording's
 draft: 1564 places, 1482 caught. In what talks to Windows and Linux it was 1360 places, 1257 caught,
-in the C library that Linux's screen comes through 305, with 247 caught, and in the flow script
-1836, with 1799 caught; most of the rest changes nothing that shows. Of 25 planted in `Program.cs`
-by hand every one is caught. A mutation score over everything comes last (`PLAN.md`, Tests).
+in the C library that Linux's screen comes through 305, with 247 caught, in the flow script 1836,
+with 1799 caught, and in what checks, saves and cleans up flows 1612, with 1518 caught; most of
+the rest changes nothing that shows. Of 25 planted in `Program.cs` by hand every one is caught. A
+mutation score over everything comes last (`PLAN.md`, Tests).
 
 Not tested yet: the frontend. There is no Playwright and will not be: this product *is* a UI
 automation tool, and its end-to-end test is a flow script that tests StepinFlow.
@@ -4545,7 +4549,7 @@ Working on Windows: the flow builder, the recorder with Review and its plain dra
 that survives another monitor and DPI, OCR, sub-flows, validation, Discord notifications, the
 execution engine with breakpoints, step into and step over, execution history with the screenshots
 leading up to its end, the flow script in both directions, flows kept and committed in a local git
-repository, and the AI assistant on a local Ollama model with OpenAI on top. 4821 backend tests.
+repository, and the AI assistant on a local Ollama model with OpenAI on top. 5155 backend tests.
 
 On Linux, in the releases since 0.10.0 (2026-12-23), flows execute and are recorded on GNOME and KDE
 Plasma. The recorder still reads the words on its own bar there, which comes next (`PLAN.md` phase

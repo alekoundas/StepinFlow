@@ -2,6 +2,7 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using Microsoft.Extensions.Time.Testing;
+using Tests.Shared;
 
 namespace Transport.Tests.Ipc.Handlers
 {

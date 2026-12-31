@@ -315,21 +315,6 @@ namespace Business.FlowScript.Import.Parsers
                 throw Unexpected("the end of the line");
         }
 
-        /// <summary>
-        /// Expect END_OF_LINE from current token.
-        /// Doesnt throw.
-        /// </summary>
-        protected bool ExpectOptionalEnd()
-        {
-            if (CurrentToken.Kind != ScriptTokenKindEnum.END_OF_LINE)
-            {
-                _expected.Add("the end of the line");
-                return false;
-            }
-
-            return true;
-        }
-
 
         // ================================================================
         // Private methods 

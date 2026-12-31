@@ -217,7 +217,7 @@ See [PROJECT.md](PROJECT.md) for the full architecture.
 
 ## Tests
 
-**4821 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
+**5155 backend tests**, and four of the layers found a real bug on their first run — `Press Ctrl+1`
 pressing Ctrl+B, `Wait Until No Image` failing exactly when the image went away, `System 99`
 parsing as a system action that does not exist, and an engine that refused every start after one
 failed while loading.
@@ -226,7 +226,7 @@ failed while loading.
 - **Hand-written fakes** for every port, recording what they were told as readable lines —
   `"move 200,80"`, `"press LeftCtrl+LeftShift+T"` — so a test reads like the flow it drives
 - **A real SQLite database per test**, built by the real migrations, and a test that fails if an
-  entity changes without one
+  entity changes without one; a change that is refused or cut short has to leave every row as it was
 - **Every call the window can make**, all 151, from its JSON to its answer, through the app's own
   services, a real database and real git; only the PC and the network are faked
 - **The whole program on Linux**, started as Electron starts it: a new account, a call answered, a
@@ -241,7 +241,7 @@ failed while loading.
   person has read, and each mistake in one is reported at its word
 - **Template matching on real PNGs** against the real OpenCV, so the table of match scores in
   PROJECT.md is a test rather than a claim
-- **97.8% of the lines covered** on 2026-12-30, counting Windows and Linux together
+- **98.1% of the lines covered** on 2026-12-31, counting Windows and Linux together
 
 ```bash
 npm run test:backend

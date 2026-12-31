@@ -360,11 +360,7 @@ namespace Business.Tests.Repository
             await data.FlowInput.DeleteAsync(input.Data, Ct);
             await data.Flow.DeleteAsync(flow.Data, Ct);
 
-            List<int> changed = [];
-            while (changes.Reader.TryRead(out int flowId))
-                changed.Add(flowId);
-
-            changed.ShouldBe([flow.Data, flow.Data, flow.Data, flow.Data, flow.Data, flow.Data]);
+            TestDataService.ChangedFlowIds(changes).ShouldBe([flow.Data, flow.Data, flow.Data, flow.Data, flow.Data, flow.Data]);
         }
     }
 }

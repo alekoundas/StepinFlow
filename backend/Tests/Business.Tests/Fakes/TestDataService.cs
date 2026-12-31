@@ -26,5 +26,15 @@ namespace Business.Tests.Fakes
                 new DiscordBotDataService(database),
                 new ExecutionDataService(database));
         }
+
+        /// <summary>The flows it said have changed since the last look, for the repository to write again.</summary>
+        public static List<int> ChangedFlowIds(FlowChangeQueue flowChangeQueue)
+        {
+            List<int> flowIds = [];
+            while (flowChangeQueue.Reader.TryRead(out int flowId))
+                flowIds.Add(flowId);
+
+            return flowIds;
+        }
     }
 }

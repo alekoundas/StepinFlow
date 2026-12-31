@@ -110,6 +110,26 @@ namespace Tests.Shared
             return execution.Id;
         }
 
+        /// <summary>Every row of every table, to see that a change that failed left nothing behind.</summary>
+        public List<string> EveryRow()
+        {
+            using AppDbContext db = CreateDbContext();
+            List<string> tables = db.Model.GetEntityTypes().Select(x => x.GetTableName()!).Distinct().Order().ToList();
+            List<string> rows = [];
+
+            foreach (string table in tables)
+            {
+                using SqliteCommand command = _connection.CreateCommand();
+                command.CommandText = $"SELECT * FROM \"{table}\"";
+                using SqliteDataReader reader = command.ExecuteReader();
+
+                while (reader.Read())
+                    rows.Add($"{table}: {string.Join(", ", Enumerable.Range(0, reader.FieldCount).Select(x => ColumnOf(reader, x)))}");
+            }
+
+            return rows;
+        }
+
         public void Dispose()
         {
             SqliteConnection.ClearPool(_connection);
@@ -120,6 +140,15 @@ namespace Tests.Shared
         // ================================================================
         // Private methods
         // ================================================================
+
+        private static string ColumnOf(SqliteDataReader reader, int column)
+        {
+            object value = reader.GetValue(column);
+            if (value is byte[] bytes)
+                value = Convert.ToHexString(bytes);
+
+            return $"{reader.GetName(column)} {value}";
+        }
 
         private static SqliteConnection Migrate()
         {

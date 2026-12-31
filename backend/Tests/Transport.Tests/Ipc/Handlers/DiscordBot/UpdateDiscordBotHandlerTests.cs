@@ -1,4 +1,5 @@
 using Core.Models.Dtos;
+using Tests.Shared;
 
 namespace Transport.Tests.Ipc.Handlers
 {

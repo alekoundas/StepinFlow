@@ -19,6 +19,9 @@ namespace Tests.Shared.Fakes
 
         public int WordReadCount { get; private set; }
 
+        /// <summary>How often it was asked which readers there are.</summary>
+        public int LanguagesAskedCount { get; private set; }
+
         public FakeOcrService Reads(params string[] texts)
         {
             foreach (string text in texts)
@@ -83,6 +86,8 @@ namespace Tests.Shared.Fakes
 
         public IReadOnlyList<OcrLanguageDto> GetLanguages()
         {
+            LanguagesAskedCount++;
+
             return OcrReaderCatalog.All
                 .Select(x => new OcrLanguageDto
                 {
