@@ -2,6 +2,7 @@ using Core.Enums;
 using Core.Models.Database;
 using Core.Models.Dtos;
 using DataAccess;
+using Microsoft.EntityFrameworkCore;
 
 namespace Transport.Tests.Ipc.Handlers
 {
@@ -30,10 +31,9 @@ namespace Transport.Tests.Ipc.Handlers
             return _app.DisposeAsync();
         }
 
-        // What the page sends for a step at the top of the flow.
-        private ExtractSubFlowDto Extract(FlowStep step, string name)
+        private static ExtractSubFlowDto Extract(FlowStep step, string name)
         {
-            return new ExtractSubFlowDto { FlowStepId = step.Id, Name = name, SourceRootId = _flowId, SourceFlowId = _flowId, SourceOrderNumber = step.OrderNumber };
+            return new ExtractSubFlowDto { FlowStepId = step.Id, Name = name };
         }
 
         [Fact]
@@ -56,11 +56,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task A_step_inside_another_leaves_its_call_inside_it()
         {
-            ExtractSubFlowDto request = Extract(_inside, "Once");
-            request.SourceFlowId = null;
-            request.SourceParentFlowStepId = _loop.Id;
-
-            ExtractSubFlowResultDto result = await _app.CallAsync<ExtractSubFlowResultDto>("Flow.extractSubFlow", request);
+            ExtractSubFlowResultDto result = await _app.CallAsync<ExtractSubFlowResultDto>("Flow.extractSubFlow", Extract(_inside, "Once"));
 
             FlowStep call = StepsOf(_flowId).Single(x => x.Id == result.FlowStepId);
             (call.ParentFlowStepId, call.FlowId, call.OrderNumber).ShouldBe((_loop.Id, null, 0));
@@ -80,10 +76,7 @@ namespace Transport.Tests.Ipc.Handlers
         [Fact]
         public async Task A_step_that_is_gone_is_refused()
         {
-            ExtractSubFlowDto request = Extract(_loop, "Twice");
-            request.FlowStepId = 99;
-
-            (await _app.RefusedAsync("Flow.extractSubFlow", request)).ShouldBe("That step no longer exists.");
+            (await _app.RefusedAsync("Flow.extractSubFlow", new ExtractSubFlowDto { FlowStepId = 99, Name = "Twice" })).ShouldBe("That step no longer exists.");
             NothingMoved();
         }
 
@@ -116,14 +109,14 @@ namespace Transport.Tests.Ipc.Handlers
             NothingMoved();
         }
 
+        // The call is the last row saved, once the sub-flow is made and the steps have moved.
         [Fact]
-        public async Task A_place_that_is_gone_is_refused_and_nothing_is_half_done()
+        public async Task A_save_that_fails_is_refused_and_nothing_is_half_done()
         {
-            ExtractSubFlowDto request = Extract(_loop, "Twice");
-            request.SourceFlowId = null;
-            request.SourceParentFlowStepId = 99;
+            using (AppDbContext db = _app.Database.CreateDbContext())
+                db.Database.ExecuteSql($"CREATE TRIGGER NoNewStep BEFORE INSERT ON FlowSteps BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END");
 
-            await _app.RefusedAsync("Flow.extractSubFlow", request);
+            await _app.RefusedAsync("Flow.extractSubFlow", Extract(_loop, "Twice"));
 
             NothingMoved();
         }

@@ -73,18 +73,9 @@ namespace Business.Tests.Flows
             return db.Flows.Single(x => x.Id == flowId);
         }
 
-        // A step's extraction, with its place as the tree sends it.
         private static ExtractSubFlowDto Extract(FlowStep step, string name)
         {
-            return new ExtractSubFlowDto
-            {
-                FlowStepId = step.Id,
-                Name = name,
-                SourceRootId = step.RootId,
-                SourceFlowId = step.FlowId,
-                SourceParentFlowStepId = step.ParentFlowStepId,
-                SourceOrderNumber = step.OrderNumber,
-            };
+            return new ExtractSubFlowDto { FlowStepId = step.Id, Name = name };
         }
 
         // ================================================================
@@ -715,7 +706,7 @@ namespace Business.Tests.Flows
             TestDataService.ChangedFlowIds(_changes).ShouldBe([shop, result.SubFlowId]);
         }
 
-        // At the root of the flow and under another step.
+        // At the root of the flow and under another step. No step's number changes, gaps included.
         [Theory]
         [InlineData(0, "XBC")]
         [InlineData(1, "AXC")]
@@ -727,12 +718,13 @@ namespace Business.Tests.Flows
             FlowStep parent = Loop("Parent");
             FlowStep[] inner = [Loop("A", parent), Loop("B", parent), Loop("C", parent)];
             int other = _database.SaveFlow(new Flow { Name = "Other" }, [parent, .. inner]);
+            NumberAsThePage(_database);
 
             await _flows.ExtractSubFlowAsync(Extract(steps[index], "X"), Ct);
             int again = (await _flows.ExtractSubFlowAsync(Extract(inner[index], "X again"), Ct)).Data!.FlowStepId;
 
-            Tree(_database, shop).ShouldBe(order.Select((x, i) => $"{i} {x}"));
-            Tree(_database, other).ShouldBe(order.Select((x, i) => $"  {i} {x}{(x == 'X' ? " again" : "")}").Prepend("0 Parent"));
+            Tree(_database, shop).ShouldBe(order.Select((x, i) => $"{(i * 2) + 1} {x}"));
+            Tree(_database, other).ShouldBe(order.Select((x, i) => $"  {(i * 2) + 1} {x}{(x == 'X' ? " again" : "")}").Prepend("1 Parent"));
             again.ShouldNotBe(inner[index].Id);
         }
 

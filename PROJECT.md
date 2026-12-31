@@ -4532,7 +4532,7 @@ event pipe's watch for a frontend that has gone; the rest change nothing anyone 
 buffer's size. The same was done to the code of Ask AI, Discord, the settings and a recording's
 draft: 1564 places, 1482 caught. In what talks to Windows and Linux it was 1360 places, 1257 caught,
 in the C library that Linux's screen comes through 305, with 247 caught, in the flow script 1836,
-with 1799 caught, and in what checks, saves and cleans up flows 1612, with 1518 caught; most of
+with 1799 caught, and in what checks, saves and cleans up flows 1598, with 1512 caught; most of
 the rest changes nothing that shows. Of 25 planted in `Program.cs` by hand every one is caught. A
 mutation score over everything comes last (`PLAN.md`, Tests).
 

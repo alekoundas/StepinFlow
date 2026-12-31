@@ -38,10 +38,6 @@ export default function ExtractSubFlowButtonComponent({
       const result = await BackendApiService.Flow.extractSubFlow({
         flowStepId: node.entityId,
         name,
-        sourceRootId: rootFlowId,
-        sourceFlowId: node.parentFlowStepId ? undefined : node.parentFlowId,
-        sourceParentFlowStepId: node.parentFlowStepId ?? undefined,
-        sourceOrderNumber: node.orderNumber,
       });
 
       closeAll();

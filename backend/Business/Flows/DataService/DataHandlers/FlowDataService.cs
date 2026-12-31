@@ -459,9 +459,9 @@ namespace Business.Flows.DataService.DataHandlers
                 return ResultDto<ExtractSubFlowResultDto>.Failure(taken);
 
             string sourceName = await dbContext.Flows
-                .Where(x => x.Id == dto.SourceRootId)
+                .Where(x => x.Id == head.RootId)
                 .Select(x => x.Name)
-                .FirstOrDefaultAsync(ct) ?? "another flow";
+                .FirstAsync(ct);
 
             Flow subFlow = new Flow
             {
@@ -479,6 +479,18 @@ namespace Business.Flows.DataService.DataHandlers
             await CopyTemplatesAsync(dbContext, subFlow, moved, ct);
             await CopyInputsAsync(dbContext, head.RootId, subFlow, moved, ct);
 
+            // Takes the step's place, so it is made before the step leaves it.
+            FlowStep placeholder = new FlowStep
+            {
+                Name = dto.Name.Trim(),
+                FlowStepType = FlowStepTypeEnum.SUB_FLOW,
+                RootId = head.RootId,
+                SubFlowId = subFlow.Id,
+                FlowId = head.FlowId,
+                ParentFlowStepId = head.ParentFlowStepId,
+                OrderNumber = head.OrderNumber,
+            };
+
             foreach (FlowStep step in moved)
                 step.RootId = subFlow.Id;
 
@@ -492,24 +504,10 @@ namespace Business.Flows.DataService.DataHandlers
             // Saved before the placeholder is named, so the steps that left are not in its way.
             await dbContext.SaveChangesAsync(ct);
 
-            FlowStep placeholder = new FlowStep
-            {
-                Name = dto.Name.Trim(),
-                FlowStepType = FlowStepTypeEnum.SUB_FLOW,
-                RootId = dto.SourceRootId,
-                SubFlowId = subFlow.Id,
-                FlowId = dto.SourceFlowId,
-                ParentFlowStepId = dto.SourceParentFlowStepId,
-                OrderNumber = dto.SourceOrderNumber,
-            };
-
             await FlowStepDataService.CreateAsync(dbContext, placeholder, [], ct);
-
-            RenumberSource(steps, moving, placeholder, dto);
-            await dbContext.SaveChangesAsync(ct);
-            await FlowTemplateDataService.RemoveUnusedAsync(dbContext, dto.SourceRootId, ct);
+            await FlowTemplateDataService.RemoveUnusedAsync(dbContext, placeholder.RootId, ct);
             await transaction.CommitAsync(ct);
-            _flowChangeQueue.Changed(dto.SourceRootId);
+            _flowChangeQueue.Changed(placeholder.RootId);
             _flowChangeQueue.Changed(subFlow.Id);
 
             return ResultDto<ExtractSubFlowResultDto>.Success(new ExtractSubFlowResultDto
@@ -945,20 +943,6 @@ namespace Business.Flows.DataService.DataHandlers
             }
 
             return areas;
-        }
-
-        // Closes the gap the extraction left, with the placeholder standing where it was.
-        private static void RenumberSource(IReadOnlyList<FlowStep> steps, HashSet<int> moving, FlowStep placeholder, ExtractSubFlowDto dto)
-        {
-            List<FlowStep> siblings;
-            if (dto.SourceParentFlowStepId != null)
-                siblings = steps.Where(x => !moving.Contains(x.Id) && x.ParentFlowStepId == dto.SourceParentFlowStepId).ToList();
-            else
-                siblings = steps.Where(x => !moving.Contains(x.Id) && x.ParentFlowStepId == null && x.FlowId == dto.SourceFlowId).ToList();
-
-            siblings.Add(placeholder);
-
-            TreeStepMoveHelper.ApplyOrder(siblings, placeholder, dto.SourceOrderNumber);
         }
     }
 }
