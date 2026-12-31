@@ -94,7 +94,7 @@ export function DataTreeComponent({ flowId, isReadOnly }: Props) {
       parentFlowStepId?: number,
     ): TreeNodeDto =>
       new TreeNodeDto({
-        key: crypto.randomUUID().toString(),
+        key: flowId ? `new-in-flow-${flowId}` : `new-in-step-${parentFlowStepId}`,
         name: "New item",
         isNew: true,
         leaf: true,
@@ -420,10 +420,15 @@ export function DataTreeComponent({ flowId, isReadOnly }: Props) {
       else add(move.targetParentFlowStepId, false);
 
       for (const parent of parents) {
-        await loadTreeChildren(parent.id, parent.isFlow);
+        const children = await loadTreeChildren(parent.id, parent.isFlow);
+
+        // The selection is a copy from before the move, with the old parent and number.
+        const selectedKey = useWorkflowStore.getState().selectedTreeNode?.key;
+        const selected = children?.find((x) => x.key === selectedKey);
+        if (selected) setSelectedTreeNode(selected);
       }
     },
-    [flowId, loadTreeChildren],
+    [flowId, loadTreeChildren, setSelectedTreeNode],
   );
 
   // The drop asks the backend what the move would do, then confirms it. The preview is what makes
